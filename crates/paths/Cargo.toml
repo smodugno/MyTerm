@@ -10,6 +10,8 @@ license.workspace = true
 [dependencies]
 # Whether this process runs from the Microsoft Store package (ADR-0012): the portable marker is ignored there.
 myxterm-package-identity = { path = "../package-identity" }
+# APP-104: the checksum in each store snapshot's name. The version the files and update crates already use.
+sha2 = "0.10"
 
 [dev-dependencies]
 tempfile = "3"

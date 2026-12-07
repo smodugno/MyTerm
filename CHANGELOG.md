@@ -7,6 +7,7 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 ## [Unreleased]
 
 ### Added
+- **Daily snapshots of your sessions and settings (APP-104, first part)**: before the first save of each day (UTC), MyXterm copies `sessions.toml`, `tunnels.toml`, `settings.toml`, `workspaces.toml` and `credentials.toml` as they are into `backups/<file>/` in its data folder, named by time and SHA-256. Each copy is read back and checked before it is kept; a copy identical to the previous one is not made again; the newest 16 per file are kept. These files hold no passwords, so the copies hold none either. If a copy can't be made, the save still happens. There is no restore in the app yet: to go back by hand, quit MyXterm and copy a snapshot over the file.
 - **Intel Macs (APP-112)**: the release workflow builds a second macOS package for Intel, `myxterm-macos-x86_64-<tag>.dmg` and `.zip`, next to the unchanged Apple silicon `myxterm-macos-arm64-<tag>.dmg` and `.zip`. It is built natively on GitHub's Intel macOS runner, checked to hold only x86_64 code (`lipo`), mounted and started with `--version` there, then signed with the Developer ID and notarized like the Apple silicon one. Each package holds only its own architecture, and `latest.json` lists the Intel files under their own update targets (`macos-x86_64-app`, `macos-x86_64-dmg`), so an installed copy never downloads the other architecture's package (ADR-0013). `SHA256SUMS` and every preview now have 10 files. Not tried by hand on an Intel Mac yet: reports welcome.
 
 ## [0.1.0] - 2026-12-06

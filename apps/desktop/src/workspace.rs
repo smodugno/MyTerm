@@ -8579,13 +8579,21 @@ mod tests {
                 .expose(),
             CANARY.as_bytes()
         );
-        for f in std::fs::read_dir(&dir).expect("ls").flatten() {
-            let bytes = std::fs::read(f.path()).expect("read");
-            assert!(
-                !bytes.windows(CANARY.len()).any(|w| w == CANARY.as_bytes()),
-                "{} holds the secret",
-                f.path().display()
-            );
+        // Every file under it, the store snapshots in `backups/` (APP-104) too.
+        let mut folders = vec![dir.clone()];
+        while let Some(folder) = folders.pop() {
+            for f in std::fs::read_dir(folder).expect("ls").flatten() {
+                if f.path().is_dir() {
+                    folders.push(f.path());
+                    continue;
+                }
+                let bytes = std::fs::read(f.path()).expect("read");
+                assert!(
+                    !bytes.windows(CANARY.len()).any(|w| w == CANARY.as_bytes()),
+                    "{} holds the secret",
+                    f.path().display()
+                );
+            }
         }
         assert!(matches!(
             assign_credential(&mut sessions, "missing", &cred),
