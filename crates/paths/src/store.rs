@@ -553,8 +553,9 @@ fn parse_utc_stamp(s: &str) -> Option<SystemTime> {
         return None;
     }
     let days = u64::try_from(days_from_civil(y as i64, mo as u32, d as u32)).ok()?;
-    let t = SystemTime::UNIX_EPOCH
-        .checked_add(Duration::from_secs(days * 86_400 + h * 3_600 + mi * 60 + se))?;
+    let t = SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(
+        days * 86_400 + h * 3_600 + mi * 60 + se,
+    ))?;
     // Only the canonical form: no `+`, no 30 February, `T` and `Z` in their places.
     (utc_stamp(t) == s).then_some(t)
 }
@@ -1137,13 +1138,23 @@ mod tests {
         let p = d.path().join("s.toml");
         assert_eq!(snapshot_at(&p, day(1)).unwrap(), None, "no file yet");
         std::fs::write(&p, b"one").unwrap();
-        let first = snapshot_at(&p, day(1)).unwrap().expect("the first of the day");
-        assert_eq!(std::fs::read(first).unwrap(), b"one", "the bytes as they were, nothing added");
+        let first = snapshot_at(&p, day(1))
+            .unwrap()
+            .expect("the first of the day");
+        assert_eq!(
+            std::fs::read(first).unwrap(),
+            b"one",
+            "the bytes as they were, nothing added"
+        );
         std::fs::write(&p, b"two").unwrap();
         let later = day(1) + Duration::from_secs(60);
         assert_eq!(snapshot_at(&p, later).unwrap(), None, "one a day");
         assert!(snapshot_at(&p, day(2)).unwrap().is_some(), "the next day");
-        assert_eq!(snapshot_at(&p, day(3)).unwrap(), None, "the same bytes as the newest");
+        assert_eq!(
+            snapshot_at(&p, day(3)).unwrap(),
+            None,
+            "the same bytes as the newest"
+        );
         let got: Vec<Vec<u8>> = snapshots(&p)
             .unwrap()
             .iter()
@@ -1165,8 +1176,13 @@ mod tests {
         let newest = format!("v{}", SNAPSHOTS_KEPT + 3).into_bytes();
         assert_eq!(read_snapshot(&s[0]).unwrap(), newest);
         assert_eq!(read_snapshot(&s[SNAPSHOTS_KEPT - 1]).unwrap(), b"v4");
-        assert!(s.windows(2).all(|w| w[0].taken > w[1].taken), "newest first");
-        let files = std::fs::read_dir(snapshot_dir(&p).unwrap()).unwrap().count();
+        assert!(
+            s.windows(2).all(|w| w[0].taken > w[1].taken),
+            "newest first"
+        );
+        let files = std::fs::read_dir(snapshot_dir(&p).unwrap())
+            .unwrap()
+            .count();
         assert_eq!(files, SNAPSHOTS_KEPT, "the older ones are deleted");
     }
 
@@ -1184,7 +1200,10 @@ mod tests {
         let s = snapshots(&p).unwrap();
         assert_eq!(s.len(), 1, "the damaged one is left out");
         assert_eq!(read_snapshot(&s[0]).unwrap(), b"good");
-        assert!(read_snapshot(&listed[0]).is_err(), "it changed after it was listed");
+        assert!(
+            read_snapshot(&listed[0]).is_err(),
+            "it changed after it was listed"
+        );
         // Anything else in the folder is not a snapshot either.
         let dir = snapshot_dir(&p).unwrap();
         std::fs::write(dir.join("notes.txt"), b"x").unwrap();
@@ -1198,15 +1217,25 @@ mod tests {
         let p = d.path().join("s.toml");
         let fp = save_checked::<io::Error>(&p, Fingerprint::MISSING, true, |_| Ok(b"one".to_vec()))
             .unwrap();
-        assert!(snapshots(&p).unwrap().is_empty(), "nothing before the first save");
+        assert!(
+            snapshots(&p).unwrap().is_empty(),
+            "nothing before the first save"
+        );
         save_checked::<io::Error>(&p, fp, true, |_| Ok(b"two".to_vec())).unwrap();
         let s = snapshots(&p).unwrap();
         assert_eq!(s.len(), 1);
-        assert_eq!(read_snapshot(&s[0]).unwrap(), b"one", "the file before the save");
+        assert_eq!(
+            read_snapshot(&s[0]).unwrap(),
+            b"one",
+            "the file before the save"
+        );
         let q = d.path().join("last.toml");
         write_atomic(&q, b"a", true).unwrap();
         write_atomic(&q, b"b", true).unwrap();
-        assert!(snapshots(&q).unwrap().is_empty(), "write_atomic files keep no history");
+        assert!(
+            snapshots(&q).unwrap().is_empty(),
+            "write_atomic files keep no history"
+        );
         let r = d.path().join("nobak.toml");
         let fp = save_checked::<io::Error>(&r, Fingerprint::MISSING, false, |_| Ok(b"a".to_vec()))
             .unwrap();
@@ -1238,7 +1267,10 @@ mod tests {
         f.set_modified(SystemTime::now() - STALE_UNLOCKED - Duration::from_secs(60))
             .unwrap();
         drop(f);
-        assert!(snapshots(&p).unwrap().is_empty(), "a leftover temp file is not a snapshot");
+        assert!(
+            snapshots(&p).unwrap().is_empty(),
+            "a leftover temp file is not a snapshot"
+        );
         snapshot_at(&p, day(1)).unwrap().expect("snapshot");
         assert!(!tmp.exists(), "an old leftover goes at the next snapshot");
         assert_eq!(snapshots(&p).unwrap().len(), 1);
