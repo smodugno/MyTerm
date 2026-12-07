@@ -17,7 +17,15 @@
 //!    file open), then `fsync` the folder on Unix. After a crash at any point the file is either the old or the new
 //!    version, never empty or torn.
 //!
-//! Limits: the `.bak` is one generation deep (it protects against a torn write, not a bad change two saves ago);
+//! [`save_checked`] with a backup also keeps dated snapshots (APP-104). Before the first save of a UTC day, the file
+//! as it is goes to `backups/<name>/<time>-<sha256>.<ext>` beside it: written to a temp file, read back and checked
+//! against that SHA-256, then renamed into place. A file identical to the newest snapshot is not copied again, and
+//! only the newest [`SNAPSHOTS_KEPT`] stay. [`snapshots`] lists the ones whose bytes still match their name. A
+//! snapshot that fails (a full disk, a file where the folder should be) never stops the save: the `.bak` still
+//! guards it. [`write_atomic`] files (the last session, environment labels) keep no snapshots.
+//!
+//! Limits: the `.bak` is one generation deep (it protects against a torn write, not a bad change two saves ago: the
+//! snapshots are for that);
 //! right after a backup, until the rename, `<name>` and `<name>.bak` are one file (a hard link), harmless since
 //! nothing edits them in place. On Windows there is no folder flush: "durable" means after NTFS commits its
 //! journal. A store file that is a link keeps its lock, temp and backup files beside the link's target, whose folder
@@ -39,6 +47,10 @@ pub const LOCK_WAIT: Duration = Duration::from_secs(5);
 pub const MAX_READ: u64 = 64 * 1024 * 1024;
 /// A temp file older than this is a crash leftover even where the file system has no locks.
 const STALE_UNLOCKED: Duration = Duration::from_secs(600);
+/// Dated snapshots kept per store file (APP-104); MobaXterm keeps 16 versions of its settings too.
+pub const SNAPSHOTS_KEPT: usize = 16;
+/// The folder beside the store files that holds their snapshots, one subfolder per file.
+pub const SNAPSHOTS_DIR: &str = "backups";
 
 /// Serialises writers inside this process (an OS file lock may be per process on some systems).
 static WRITERS: Mutex<()> = Mutex::new(());
@@ -127,12 +139,13 @@ pub fn backup_path(path: &Path) -> PathBuf {
 pub fn write_atomic(path: &Path, bytes: &[u8], backup: bool) -> io::Result<()> {
     let path = resolve(path)?;
     let _lock = WriteLock::acquire(&path)?;
-    write_locked(&path, bytes, backup, &mut |_| {})
+    write_locked(&path, bytes, backup, false, &mut |_| {})
 }
 
 /// Saves `path` if it still matches `expected` (steps 1–6 above). `produce` gets [`OnDisk::Unchanged`] or the
 /// changed bytes and returns what to write (its own state, a merge of both, or an error that refuses the save:
-/// nothing is written then). Returns the fingerprint of what was written, for the next save.
+/// nothing is written then). Returns the fingerprint of what was written, for the next save. With `backup`, also the
+/// day's snapshot (module notes).
 pub fn save_checked<E: From<io::Error>>(
     path: &Path,
     expected: Fingerprint,
@@ -148,7 +161,7 @@ pub fn save_checked<E: From<io::Error>>(
         OnDisk::Changed(current)
     };
     let bytes = produce(disk)?;
-    write_locked(&path, &bytes, backup, &mut |_| {})?;
+    write_locked(&path, &bytes, backup, backup, &mut |_| {})?;
     Ok(Fingerprint::of(Some(&bytes)))
 }
 
@@ -243,10 +256,15 @@ fn write_locked(
     path: &Path,
     bytes: &[u8],
     backup: bool,
+    snapshot: bool,
     at: &mut dyn FnMut(Step),
 ) -> io::Result<()> {
     let dir = parent(path);
     let name = file_name(path)?;
+    if snapshot {
+        // Never fatal (module notes): the `.bak` below still guards this write.
+        let _ = snapshot_at(path, SystemTime::now());
+    }
     let (tmp, mut f) = create_temp(dir, &name)?;
     let r = f.write_all(bytes).and_then(|()| f.sync_all());
     drop(f); // closed before the rename (Windows can't rename an open file)
@@ -345,6 +363,226 @@ fn make_backup(path: &Path, dir: &Path, name: &str) -> io::Result<()> {
         let _ = std::fs::set_permissions(&bak, std::fs::Permissions::from_mode(0o600));
     }
     Ok(())
+}
+
+/// A store file's snapshot (APP-104) whose bytes matched the SHA-256 in its name when it was listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    pub path: PathBuf,
+    /// When it was taken, UTC, as in its name (`20261207T170203Z`).
+    pub stamp: String,
+    pub taken: SystemTime,
+    /// SHA-256 of its bytes, lower-case hex.
+    pub sha256: String,
+    pub len: u64,
+}
+
+/// `backups/<name>` beside `path`: where the snapshots of `path` are.
+pub fn snapshot_dir(path: &Path) -> io::Result<PathBuf> {
+    Ok(parent(path).join(SNAPSHOTS_DIR).join(file_name(path)?))
+}
+
+/// The snapshots of the store file `path`, newest first, each read and checked against the SHA-256 in its name: a
+/// damaged, cut or edited one is left out, as is anything else in the folder. Reads every snapshot, so call it off
+/// the UI thread. A file that is a link has its snapshots beside its target, as its writes do.
+pub fn snapshots(path: &Path) -> io::Result<Vec<Snapshot>> {
+    let path = match std::fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => std::fs::canonicalize(path)?,
+        _ => path.to_path_buf(),
+    };
+    let mut out = Vec::new();
+    for (stamp, sha256, p) in snapshot_files(&snapshot_dir(&path)?)? {
+        let (Ok(Some(b)), Some(taken)) = (read(&p), parse_utc_stamp(&stamp)) else {
+            continue;
+        };
+        if sha256_hex(&b) == sha256 {
+            out.push(Snapshot {
+                path: p,
+                stamp,
+                taken,
+                sha256,
+                len: b.len() as u64,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// The bytes of `s`, checked once more against its SHA-256 (the file may have changed since it was listed).
+pub fn read_snapshot(s: &Snapshot) -> io::Result<Vec<u8>> {
+    match read(&s.path)? {
+        Some(b) if sha256_hex(&b) == s.sha256 => Ok(b),
+        Some(_) => Err(io::Error::new(
+            ErrorKind::InvalidData,
+            format!(
+                "{} is damaged: its bytes don't match its checksum",
+                s.path.display()
+            ),
+        )),
+        None => Err(io::Error::new(
+            ErrorKind::NotFound,
+            format!("{} is gone", s.path.display()),
+        )),
+    }
+}
+
+/// Before `path` is replaced: a snapshot of it as it is now, unless one was taken this UTC day or the newest one has
+/// the same bytes; then only the newest [`SNAPSHOTS_KEPT`] stay. Returns the new snapshot, `None` when none was due.
+/// `now` is a parameter for the tests.
+fn snapshot_at(path: &Path, now: SystemTime) -> io::Result<Option<PathBuf>> {
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.is_file() => {}
+        Ok(_) => return Ok(None),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let name = file_name(path)?;
+    let dir = snapshot_dir(path)?;
+    let stamp = utc_stamp(now);
+    let newest = snapshot_files(&dir)?.into_iter().next();
+    // Listed names are checked stamps (ASCII): the first 8 bytes are the day.
+    if newest
+        .as_ref()
+        .is_some_and(|(s, _, _)| s[..8] == stamp[..8])
+    {
+        return Ok(None);
+    }
+    let Some(bytes) = read(path)? else {
+        return Ok(None);
+    };
+    let sha256 = sha256_hex(&bytes);
+    if newest.is_some_and(|(_, h, _)| h == sha256) {
+        return Ok(None);
+    }
+    ensure_private_dir(parent(&dir))?;
+    ensure_private_dir(&dir)?;
+    clean_stale(&dir, &name, false);
+    let (tmp, mut f) = create_temp(&dir, &name)?;
+    let written = f.write_all(&bytes).and_then(|()| f.sync_all());
+    drop(f);
+    // Kept only if what reached the disk reads back with the checksum its name will carry.
+    let checked = written.and_then(|()| match read(&tmp)? {
+        Some(b) if sha256_hex(&b) == sha256 => Ok(()),
+        _ => Err(io::Error::new(
+            ErrorKind::InvalidData,
+            format!("the snapshot of {name} didn't read back the same"),
+        )),
+    });
+    let ext = Path::new(&name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("snap");
+    let target = dir.join(format!("{stamp}-{sha256}.{ext}"));
+    if let Err(e) = checked.and_then(|()| rename_replacing(&tmp, &target)) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    sync_dir(&dir);
+    if let Ok(all) = snapshot_files(&dir) {
+        for (_, _, old) in all.into_iter().skip(SNAPSHOTS_KEPT) {
+            let _ = std::fs::remove_file(old);
+        }
+    }
+    Ok(Some(target))
+}
+
+/// The snapshot files in `dir` by name (`<stamp>-<sha256>.<ext>`, not read), newest first; a missing folder has
+/// none. Temp files, links, folders and other names are not snapshots.
+fn snapshot_files(dir: &Path) -> io::Result<Vec<(String, String, PathBuf)>> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let mut v: Vec<(String, String, PathBuf)> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| {
+            let (stamp, sha256) = parse_snapshot_name(e.file_name().to_str()?)?;
+            Some((stamp, sha256, e.path()))
+        })
+        .collect();
+    v.sort();
+    v.reverse();
+    Ok(v)
+}
+
+/// `(stamp, sha256)` of a snapshot's file name; `None` for any other name.
+fn parse_snapshot_name(n: &str) -> Option<(String, String)> {
+    let (stem, _ext) = n.rsplit_once('.')?;
+    let (stamp, sha256) = stem.split_once('-')?;
+    let hex = sha256.len() == 64
+        && sha256
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    (hex && parse_utc_stamp(stamp).is_some()).then(|| (stamp.to_string(), sha256.to_string()))
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// `20261207T170203Z`: the UTC time `t`, to the second (before 1970: the epoch).
+fn utc_stamp(t: SystemTime) -> String {
+    let secs = t
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let (y, m, d) = civil_from_days((secs / 86_400) as i64);
+    let s = secs % 86_400;
+    format!(
+        "{y:04}{m:02}{d:02}T{:02}{:02}{:02}Z",
+        s / 3_600,
+        s % 3_600 / 60,
+        s % 60
+    )
+}
+
+/// The time a [`utc_stamp`] stands for; `None` for anything that isn't exactly such a stamp.
+fn parse_utc_stamp(s: &str) -> Option<SystemTime> {
+    if s.len() != 16 || !s.is_ascii() {
+        return None;
+    }
+    let n = |r: std::ops::Range<usize>| s[r].parse::<u64>().ok();
+    let (y, mo, d) = (n(0..4)?, n(4..6)?, n(6..8)?);
+    let (h, mi, se) = (n(9..11)?, n(11..13)?, n(13..15)?);
+    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || se > 59 {
+        return None;
+    }
+    let days = u64::try_from(days_from_civil(y as i64, mo as u32, d as u32)).ok()?;
+    let t = SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(
+        days * 86_400 + h * 3_600 + mi * 60 + se,
+    ))?;
+    // Only the canonical form: no `+`, no 30 February, `T` and `Z` in their places.
+    (utc_stamp(t) == s).then_some(t)
+}
+
+/// Days since 1970-01-01 to (year, month, day), proleptic Gregorian (Howard Hinnant's `civil_from_days`).
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400;
+    (if month <= 2 { y + 1 } else { y }, month as u32, d)
+}
+
+/// The inverse of [`civil_from_days`] (Howard Hinnant's `days_from_civil`).
+fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let mp = i64::from(if m > 2 { m - 3 } else { m + 9 });
+    let doy = (153 * mp + 2) / 5 + i64::from(d) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
 }
 
 /// Removes temp files of `name` a crashed writer left. Called with the lock held, so none of them is live; where
@@ -630,7 +868,7 @@ mod tests {
             write_atomic(&p, b"old", true).unwrap();
             let r = std::panic::catch_unwind(|| {
                 let _l = WriteLock::acquire(&p).unwrap();
-                write_locked(&p, b"new", true, &mut |s| {
+                write_locked(&p, b"new", true, false, &mut |s| {
                     if s == step {
                         panic!("crash at {s:?}");
                     }
@@ -865,5 +1103,190 @@ mod tests {
     fn set_merge_adds_and_removes_from_both_sides() {
         let m = merge_set(&[1, 2, 3], &[1, 3, 4], &[1, 2, 5]);
         assert_eq!(m, vec![1, 4, 5]);
+    }
+
+    /// Noon UTC on day `n` after 1970-01-01.
+    fn day(n: u64) -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_secs(n * 86_400 + 43_200)
+    }
+
+    #[test]
+    fn snapshot_stamps_are_utc_calendar_dates() {
+        assert_eq!(utc_stamp(SystemTime::UNIX_EPOCH), "19700101T000000Z");
+        let t = SystemTime::UNIX_EPOCH + Duration::from_secs(1_796_662_923);
+        assert_eq!(utc_stamp(t), "20261207T170203Z");
+        let leap = SystemTime::UNIX_EPOCH + Duration::from_secs(1_709_251_199);
+        assert_eq!(utc_stamp(leap), "20240229T235959Z");
+        for n in 0..40_000 {
+            assert_eq!(parse_utc_stamp(&utc_stamp(day(n))), Some(day(n)), "day {n}");
+        }
+        for bad in [
+            "20260230T000000Z",
+            "20261301T000000Z",
+            "2026120+T000000Z",
+            "20261207 170203Z",
+            "20261207T170203",
+            "2026120\u{e9}T00000Z",
+        ] {
+            assert_eq!(parse_utc_stamp(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_snapshot_is_taken_once_a_day_and_only_of_new_bytes() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        assert_eq!(snapshot_at(&p, day(1)).unwrap(), None, "no file yet");
+        std::fs::write(&p, b"one").unwrap();
+        let first = snapshot_at(&p, day(1))
+            .unwrap()
+            .expect("the first of the day");
+        assert_eq!(
+            std::fs::read(first).unwrap(),
+            b"one",
+            "the bytes as they were, nothing added"
+        );
+        std::fs::write(&p, b"two").unwrap();
+        let later = day(1) + Duration::from_secs(60);
+        assert_eq!(snapshot_at(&p, later).unwrap(), None, "one a day");
+        assert!(snapshot_at(&p, day(2)).unwrap().is_some(), "the next day");
+        assert_eq!(
+            snapshot_at(&p, day(3)).unwrap(),
+            None,
+            "the same bytes as the newest"
+        );
+        let got: Vec<Vec<u8>> = snapshots(&p)
+            .unwrap()
+            .iter()
+            .map(|s| read_snapshot(s).unwrap())
+            .collect();
+        assert_eq!(got, vec![b"two".to_vec(), b"one".to_vec()], "newest first");
+    }
+
+    #[test]
+    fn only_the_newest_snapshots_are_kept() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        for n in 0..SNAPSHOTS_KEPT as u64 + 4 {
+            std::fs::write(&p, format!("v{n}")).unwrap();
+            assert!(snapshot_at(&p, day(n)).unwrap().is_some(), "{n}");
+        }
+        let s = snapshots(&p).unwrap();
+        assert_eq!(s.len(), SNAPSHOTS_KEPT);
+        let newest = format!("v{}", SNAPSHOTS_KEPT + 3).into_bytes();
+        assert_eq!(read_snapshot(&s[0]).unwrap(), newest);
+        assert_eq!(read_snapshot(&s[SNAPSHOTS_KEPT - 1]).unwrap(), b"v4");
+        assert!(
+            s.windows(2).all(|w| w[0].taken > w[1].taken),
+            "newest first"
+        );
+        let files = std::fs::read_dir(snapshot_dir(&p).unwrap())
+            .unwrap()
+            .count();
+        assert_eq!(files, SNAPSHOTS_KEPT, "the older ones are deleted");
+    }
+
+    #[test]
+    fn a_damaged_snapshot_is_left_out_and_never_read() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        std::fs::write(&p, b"good").unwrap();
+        snapshot_at(&p, day(1)).unwrap().expect("first");
+        std::fs::write(&p, b"newer").unwrap();
+        let newer = snapshot_at(&p, day(2)).unwrap().expect("second");
+        let listed = snapshots(&p).unwrap();
+        assert_eq!(listed.len(), 2);
+        std::fs::write(newer, b"newer, then edited").unwrap();
+        let s = snapshots(&p).unwrap();
+        assert_eq!(s.len(), 1, "the damaged one is left out");
+        assert_eq!(read_snapshot(&s[0]).unwrap(), b"good");
+        assert!(
+            read_snapshot(&listed[0]).is_err(),
+            "it changed after it was listed"
+        );
+        // Anything else in the folder is not a snapshot either.
+        let dir = snapshot_dir(&p).unwrap();
+        std::fs::write(dir.join("notes.txt"), b"x").unwrap();
+        std::fs::write(dir.join("20261301T000000Z-00.toml"), b"x").unwrap();
+        assert_eq!(snapshots(&p).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn checked_saves_with_a_backup_keep_snapshots_and_others_do_not() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        let fp = save_checked::<io::Error>(&p, Fingerprint::MISSING, true, |_| Ok(b"one".to_vec()))
+            .unwrap();
+        assert!(
+            snapshots(&p).unwrap().is_empty(),
+            "nothing before the first save"
+        );
+        save_checked::<io::Error>(&p, fp, true, |_| Ok(b"two".to_vec())).unwrap();
+        let s = snapshots(&p).unwrap();
+        assert_eq!(s.len(), 1);
+        assert_eq!(
+            read_snapshot(&s[0]).unwrap(),
+            b"one",
+            "the file before the save"
+        );
+        let q = d.path().join("last.toml");
+        write_atomic(&q, b"a", true).unwrap();
+        write_atomic(&q, b"b", true).unwrap();
+        assert!(
+            snapshots(&q).unwrap().is_empty(),
+            "write_atomic files keep no history"
+        );
+        let r = d.path().join("nobak.toml");
+        let fp = save_checked::<io::Error>(&r, Fingerprint::MISSING, false, |_| Ok(b"a".to_vec()))
+            .unwrap();
+        save_checked::<io::Error>(&r, fp, false, |_| Ok(b"b".to_vec())).unwrap();
+        assert!(snapshots(&r).unwrap().is_empty(), "no backup, no snapshot");
+    }
+
+    #[test]
+    fn a_failed_snapshot_never_stops_the_save() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        let fp = save_checked::<io::Error>(&p, Fingerprint::MISSING, true, |_| Ok(b"one".to_vec()))
+            .unwrap();
+        // A file where the snapshot folder should be.
+        std::fs::write(d.path().join(SNAPSHOTS_DIR), b"in the way").unwrap();
+        save_checked::<io::Error>(&p, fp, true, |_| Ok(b"two".to_vec())).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"two");
+        assert_eq!(std::fs::read(d.path().join("s.toml.bak")).unwrap(), b"one");
+    }
+
+    #[test]
+    fn a_crashed_snapshot_leaves_nothing_that_counts() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        std::fs::write(&p, b"one").unwrap();
+        let dir = snapshot_dir(&p).unwrap();
+        ensure_private_dir(&dir).unwrap();
+        let (tmp, f) = create_temp(&dir, "s.toml").unwrap();
+        f.set_modified(SystemTime::now() - STALE_UNLOCKED - Duration::from_secs(60))
+            .unwrap();
+        drop(f);
+        assert!(
+            snapshots(&p).unwrap().is_empty(),
+            "a leftover temp file is not a snapshot"
+        );
+        snapshot_at(&p, day(1)).unwrap().expect("snapshot");
+        assert!(!tmp.exists(), "an old leftover goes at the next snapshot");
+        assert_eq!(snapshots(&p).unwrap().len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn snapshots_are_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        std::fs::write(&p, b"one").unwrap();
+        let s = snapshot_at(&p, day(1)).unwrap().expect("snapshot");
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&s), 0o600);
+        assert_eq!(mode(&d.path().join(SNAPSHOTS_DIR)), 0o700);
+        assert_eq!(mode(s.parent().unwrap()), 0o700);
     }
 }

@@ -9,6 +9,7 @@ MyXterm never writes a password to a file. Everything else lives in one folder p
 | What | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings, saved sessions, tunnels, credential list, workspaces (`settings.toml`, `sessions.toml`, `tunnels.toml`, `credentials.toml`, `workspaces.toml`, and `last-session.toml` only while "Restore last session on start" is on) | `~/Library/Application Support/MyXterm` | `%APPDATA%\MyXterm` | `$XDG_CONFIG_HOME/myxterm` (`~/.config/myxterm`) |
+| Daily snapshots of the files above except `last-session.toml` (the newest 16 per file, no passwords) | `…/MyXterm/backups` | `%APPDATA%\MyXterm\backups` | `~/.config/myxterm/backups` |
 | Session logs (default folder) | `…/MyXterm/logs` | `%APPDATA%\MyXterm\logs` | `~/.config/myxterm/logs` |
 | Temporary files (RDP launch files; files copied in an RDP tab, in `rdp-clipboard`) | `~/Library/Caches/MyXterm` | `%LOCALAPPDATA%\MyXterm` | `$XDG_CACHE_HOME/myxterm` (`~/.cache/myxterm`) |
 | Known SSH hosts | `~/.ssh/known_hosts` | `%USERPROFILE%\.ssh\known_hosts` | `~/.ssh/known_hosts` |
@@ -50,6 +51,7 @@ MyXterm\
   MyXterm.portable       the switch; its contents don't matter
   data\
     config\              settings.toml, sessions.toml, tunnels.toml, credentials.toml, workspaces.toml
+    config\backups\      daily snapshots of those files (the newest 16 per file)
     logs\                session logs (default folder)
     cache\               temporary RDP launch files
     ssh\known_hosts      hosts trusted by MyXterm's own SSH engine
