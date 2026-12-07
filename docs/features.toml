@@ -1814,7 +1814,6 @@ area = "app"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "2026-12-07, step 1 of 3 (engine, no UI): myxterm-paths store. Every save_checked with a backup (sessions, tunnels, settings, workspaces, credential list) first copies the file as it is to backups/<name>/<UTC time>-<sha256>.<ext>, at most once per UTC day and not when the bytes equal the newest snapshot; the copy is read back and checked against that SHA-256 before it gets its name; the newest 16 are kept. snapshots() lists only copies whose bytes match their name; read_snapshot() checks again. A failed snapshot never stops the save. write_atomic files (last-session.toml, environments.toml) keep none. Met: 1 (N = 16, trigger = first save of a UTC day), 2, 4 (byte-identical copies of files that hold no secrets; the remembered-password scan in apps/desktop now walks backups/ too). Open: 3 (restore with confirmation, offer the newest valid snapshot when sessions.toml can't be read: steps 2 and 3). Unit tests in crates/paths/src/store.rs, run on Windows (scripts/gate.sh); not run on macOS or Linux (CI is off in this fork)."
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 acceptance = '''
@@ -1825,7 +1824,7 @@ acceptance = '''
 Regression requirements: REG-013, REG-032
 '''
 wave = 2
-notes = "MobaXterm keeps the last 16 INI versions in a backup zip and verifies writes (changelog 7.1, 9.2, 10.7). Data-integrity priority."
+notes = "MobaXterm keeps the last 16 INI versions in a backup zip and verifies writes (changelog 7.1, 9.2, 10.7). Data-integrity priority. 2026-12-07, step 1 of 3 (engine, no UI): myxterm-paths store. Every save_checked with a backup (sessions, tunnels, settings, workspaces, credential list) first copies the file as it is to backups/<name>/<UTC time>-<sha256>.<ext>, at most once per UTC day and not when the bytes equal the newest snapshot; the copy is read back and checked against that SHA-256 before it gets its name; the newest 16 are kept. snapshots() lists only copies whose bytes match their name; read_snapshot() checks again. A failed snapshot never stops the save. write_atomic files (last-session.toml, environments.toml) keep none. Met: 1 (N = 16, trigger = first save of a UTC day), 2, 4 (byte-identical copies of files that hold no secrets; the remembered-password scan in apps/desktop now walks backups/ too). Open: 3 (restore with confirmation, offer the newest valid snapshot when sessions.toml can't be read: steps 2 and 3). Unit tests in crates/paths/src/store.rs, run on Windows (scripts/gate.sh); not run on macOS or Linux (CI is off in this fork)."
 
 [[feature]]
 id = "APP-105"
