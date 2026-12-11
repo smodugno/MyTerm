@@ -495,6 +495,8 @@ pub struct Workspace {
     data_notice: Option<String>,
     /// The last run ended with a panic: where its report is. Its own quiet bar, shown once, until dismissed.
     crash_notice: Option<std::path::PathBuf>,
+    /// APP-104: `sessions.toml` couldn't be read at start and a copy that reads exists. Its own bar, with Restore.
+    sessions_restore: Option<SessionsRestore>,
     /// A confirmation ("Moved to …"): shown as a toast, never as a banner.
     info: Option<String>,
     toasts: Vec<toasts::Toast>,
@@ -555,6 +557,73 @@ pub struct Workspace {
 }
 
 /// The local shell command for a new local tab, starting in `dir` (home when `None`).
+/// What the sessions restore bar offers (APP-104): the unreadable file, why it couldn't be read, and the copy.
+struct SessionsRestore {
+    path: std::path::PathBuf,
+    why: String,
+    copy: myxterm_sessions::Restore,
+    /// "Restore…" was pressed once: the next press replaces the file.
+    armed: bool,
+}
+
+/// At start: the restore offer when `sessions.toml` doesn't parse, a copy of it does and the data folder can be
+/// written. Other failures (no permission, a file missing beside its `.bak`) keep the plain banner.
+fn sessions_restore_offer() -> Option<SessionsRestore> {
+    myxterm_sessions::data_writable().ok()?;
+    let path = myxterm_sessions::data_dir()?.join("sessions.toml");
+    let why = match Store::load(&path) {
+        Err(e @ myxterm_sessions::Error::Parse(..)) => e.to_string(),
+        _ => return None,
+    };
+    let copy = myxterm_sessions::restore_candidate(&path)?;
+    Some(SessionsRestore {
+        path,
+        why,
+        copy,
+        armed: false,
+    })
+}
+
+/// `t` in local time, to the minute.
+fn local_minute(t: std::time::SystemTime) -> Option<String> {
+    let secs = t.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let ts = jiff::Timestamp::from_second(i64::try_from(secs).ok()?).ok()?;
+    Some(
+        ts.to_zoned_datetime(jiff::tz::TimeZone::system())
+            .strftime("%Y-%m-%d %H:%M")
+            .to_string(),
+    )
+}
+
+/// The restore bar's text (APP-104). `when`: the copy's local time, if known.
+fn sessions_restore_text(
+    why: &str,
+    from: &myxterm_sessions::RestoreFrom,
+    sessions: usize,
+    when: Option<&str>,
+    armed: bool,
+) -> String {
+    let (what, what_lower) = match from {
+        myxterm_sessions::RestoreFrom::Backup(_) => {
+            ("The previous version", "the previous version")
+        }
+        myxterm_sessions::RestoreFrom::Snapshot(_) => ("A daily snapshot", "a daily snapshot"),
+    };
+    let when = when.map(|w| format!(" from {w}")).unwrap_or_default();
+    let n = if sessions == 1 {
+        "1 session".to_string()
+    } else {
+        format!("{sessions} sessions")
+    };
+    if armed {
+        format!(
+            "Replace sessions.toml with {what_lower}{when} ({n})? The damaged file is kept beside it as sessions.toml.damaged-…, not deleted."
+        )
+    } else {
+        format!("Saved sessions couldn't be read ({why}). {what}{when} with {n} can be restored.")
+    }
+}
+
 /// The crash bar's text: what happened, where the report is, and that nothing left this computer.
 fn crash_text(report: &std::path::Path) -> String {
     format!(
@@ -758,6 +827,18 @@ impl Workspace {
         } else {
             (store, banner)
         };
+        // APP-104: a sessions file that doesn't parse, with a copy that does (the `.bak`, else a daily snapshot), gets
+        // the restore bar instead of the plain banner (the bar says why the file couldn't be read).
+        let sessions_restore = if demo || store.is_some() {
+            None
+        } else {
+            sessions_restore_offer()
+        };
+        let banner = if sessions_restore.is_some() {
+            None
+        } else {
+            banner
+        };
         // Custom environment labels (discussion #86), before anything is drawn or gated.
         let banner = match (load_env_labels(), banner) {
             (Some(l), Some(b)) => Some(format!("{l} {b}")),
@@ -827,6 +908,7 @@ impl Workspace {
             banner,
             data_notice: settings_notice,
             crash_notice: crate::CRASH_NOTICE.lock().ok().and_then(|mut n| n.take()),
+            sessions_restore,
             info: None,
             toasts: Vec::new(),
             toast_seq: 0,
@@ -4625,6 +4707,7 @@ impl Render for Workspace {
                             .when_some(self.crash_notice.clone(), |d, p| {
                                 d.child(self.crash_bar(p, cx))
                             })
+                            .children(self.sessions_restore_bar(cx))
                             .children(self.restore_bar(cx))
                             .children(self.updates_strip(cx))
                             .child(
@@ -6328,6 +6411,107 @@ impl Workspace {
                     }))
                     .child(icon("close", 12.0, color::TEXT_TERTIARY)),
             )
+    }
+
+    /// APP-104: `sessions.toml` couldn't be read at start and a copy of it reads. "Restore…" arms; the second press
+    /// ("Replace sessions.toml") puts the copy in place, keeping the damaged file beside it. Dismiss changes nothing.
+    fn sessions_restore_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        let o = self.sessions_restore.as_ref()?;
+        let when = o.copy.taken.and_then(local_minute);
+        let text = sessions_restore_text(
+            &o.why,
+            &o.copy.from,
+            o.copy.sessions,
+            when.as_deref(),
+            o.armed,
+        );
+        let (label, kind) = if o.armed {
+            ("Replace sessions.toml", ButtonKind::Danger)
+        } else {
+            ("Restore\u{2026}", ButtonKind::Secondary)
+        };
+        Some(
+            div()
+                .min_h(px(30.0))
+                .py_1()
+                .flex_none()
+                .px_3()
+                .flex()
+                .items_center()
+                .gap_2()
+                .text_size(px(size::UI_SECONDARY))
+                .border_b_1()
+                .border_color(c(color::SEPARATOR))
+                .bg(theme::tint(color::WARN))
+                .text_color(c(color::TEXT))
+                .child(icon("warning", 14.0, color::WARN))
+                .child(div().flex_1().min_w_0().child(text))
+                .child(
+                    Self::button_kind("sessions-restore", "", label, kind)
+                        .h(px(22.0))
+                        .on_click(
+                            cx.listener(|ws, _, window, cx| ws.press_sessions_restore(window, cx)),
+                        ),
+                )
+                .child(
+                    focusable(div().id("sessions-restore-close"))
+                        .size(px(22.0))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(size::R_SM))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(c(color::HOVER)))
+                        .tooltip(crate::files_panel::tip("Dismiss", &[]))
+                        .on_click(cx.listener(|ws, _, window, cx| {
+                            ws.sessions_restore = None;
+                            ws.refocus_active(window, cx);
+                            cx.notify();
+                        }))
+                        .child(icon("close", 12.0, color::TEXT_TERTIARY)),
+                ),
+        )
+    }
+
+    /// The restore bar's button (APP-104): the first press arms it, the second restores.
+    fn press_sessions_restore(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.sessions_restore.as_mut() {
+            None => return,
+            Some(o) if !o.armed => {
+                o.armed = true;
+                cx.notify();
+                return;
+            }
+            Some(_) => {}
+        }
+        let Some(o) = self.sessions_restore.take() else {
+            return;
+        };
+        match Store::restore(&o.path, &o.copy) {
+            Ok((store, kept)) => {
+                let n = store.entries().len();
+                if store.read_only() {
+                    self.banner = Some(
+                        "Saved by a newer MyXterm. Read-only here: changes to sessions and folders are off."
+                            .into(),
+                    );
+                }
+                self.store = Some(store);
+                let what = if n == 1 {
+                    "1 saved session".to_string()
+                } else {
+                    format!("{n} saved sessions")
+                };
+                self.info = Some(format!(
+                    "Restored {what}. The damaged file was kept as {}.",
+                    kept.display()
+                ));
+            }
+            Err(e) => self.banner = Some(format!("Couldn't restore saved sessions: {e}")),
+        }
+        self.refocus_active(window, cx);
+        cx.notify();
     }
 
     /// Asks before quitting when sessions are live (same guard as closing tabs), or when tunnels, transfers or file
@@ -9427,5 +9611,51 @@ mod close_guard_ui_tests {
         gone_by_itself(&ws, cx, p2);
         assert!(sheet(&ws, cx).is_some());
         assert!(ws.read_with(cx, |ws, _| ws.pending_quit));
+    }
+}
+
+/// APP-104 step 2: what the sessions restore bar says.
+#[cfg(test)]
+mod sessions_restore_tests {
+    use super::*;
+    use myxterm_sessions::RestoreFrom;
+
+    #[test]
+    fn the_restore_bar_names_the_copy_and_keeps_the_damaged_file() {
+        let bak = RestoreFrom::Backup("sessions.toml.bak".into());
+        let t = sessions_restore_text(
+            "line 3: expected `]`",
+            &bak,
+            1,
+            Some("2026-12-07 19:21"),
+            false,
+        );
+        assert!(
+            t.contains("couldn't be read (line 3: expected `]`)")
+                && t.contains(
+                    "The previous version from 2026-12-07 19:21 with 1 session can be restored"
+                ),
+            "{t}"
+        );
+        let snap = RestoreFrom::Snapshot("20261207T182134Z-00.toml".into());
+        let armed = sessions_restore_text("x", &snap, 3, None, true);
+        assert!(
+            armed.contains("with a daily snapshot (3 sessions)?")
+                && armed.contains("sessions.toml.damaged-")
+                && armed.contains("not deleted"),
+            "{armed}"
+        );
+    }
+
+    #[test]
+    fn local_minute_is_a_minute_or_nothing() {
+        let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_796_662_923);
+        let s = local_minute(t).expect("a time");
+        // The date and hour depend on this machine's time zone; the shape doesn't.
+        let b = s.as_bytes();
+        assert!(
+            s.len() == 16 && b[4] == b'-' && b[7] == b'-' && b[10] == b' ' && b[13] == b':',
+            "{s}"
+        );
     }
 }
