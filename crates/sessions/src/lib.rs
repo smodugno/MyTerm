@@ -943,6 +943,72 @@ impl std::fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// Where a copy offered for restore comes from (APP-104).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RestoreFrom {
+    /// `sessions.toml.bak`: the file as it was before its last save.
+    Backup(PathBuf),
+    /// A daily snapshot in `backups/sessions.toml/`.
+    Snapshot(PathBuf),
+}
+
+/// A copy of an unreadable sessions file that [`Store::load`] reads (APP-104, REG-013), offered for restore. It holds
+/// the bytes that were checked, so what is restored is exactly what was offered.
+#[derive(Clone)]
+pub struct Restore {
+    pub from: RestoreFrom,
+    /// When the copy was written: the snapshot's time, or the `.bak`'s modification time.
+    pub taken: Option<std::time::SystemTime>,
+    /// How many saved sessions it holds.
+    pub sessions: usize,
+    bytes: Vec<u8>,
+}
+
+impl std::fmt::Debug for Restore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Restore")
+            .field("from", &self.from)
+            .field("taken", &self.taken)
+            .field("sessions", &self.sessions)
+            .field("bytes", &self.bytes.len())
+            .finish()
+    }
+}
+
+/// The copy to offer when the sessions file `path` can't be read (APP-104): the `.bak` beside it when it reads (the
+/// newest copy: the file before its last save), else the newest daily snapshot whose checksum matches and that reads
+/// as a sessions file (a snapshot of a file that was already damaged has a good checksum). `None`: nothing to offer.
+/// Reads the copies, so only for a file that failed to load.
+pub fn restore_candidate(path: &Path) -> Option<Restore> {
+    let reads = |p: &Path, b: &[u8]| parse_file(p, b).ok().map(|f| f.sessions.len());
+    let bak = myxterm_paths::store::backup_path(path);
+    if let Ok(Some(bytes)) = myxterm_paths::store::read(&bak)
+        && let Some(sessions) = reads(&bak, &bytes)
+    {
+        let taken = std::fs::metadata(&bak).and_then(|m| m.modified()).ok();
+        return Some(Restore {
+            from: RestoreFrom::Backup(bak),
+            taken,
+            sessions,
+            bytes,
+        });
+    }
+    for s in myxterm_paths::store::snapshots(path).ok()? {
+        let Ok(bytes) = myxterm_paths::store::read_snapshot(&s) else {
+            continue;
+        };
+        if let Some(sessions) = reads(&s.path, &bytes) {
+            return Some(Restore {
+                from: RestoreFrom::Snapshot(s.path),
+                taken: Some(s.taken),
+                sessions,
+                bytes,
+            });
+        }
+    }
+    None
+}
+
 /// The directory of `sessions.toml`, `settings.toml`, `tunnels.toml`, `credentials.toml` and certificate pins:
 /// macOS `~/Library/Application Support/MyXterm`, Windows `%APPDATA%\MyXterm`, Linux `$XDG_CONFIG_HOME/myxterm`,
 /// or `<exe dir>/data/config` in portable mode. Resolved by `myxterm-paths` (APP-101), the only place that knows.
@@ -988,6 +1054,18 @@ impl Store {
             disk: myxterm_paths::store::Fingerprint::of(bytes.as_deref()),
             on_disk: None,
         })
+    }
+
+    /// Puts `r` in place of the sessions file at `path` and loads it (APP-104): only while that file still doesn't
+    /// parse (checked again under the writers' lock); the damaged file is kept beside it as `<name>.damaged-<UTC
+    /// time>`, never deleted. Returns the loaded store and where the damaged file is.
+    pub fn restore(path: impl Into<PathBuf>, r: &Restore) -> Result<(Store, PathBuf), Error> {
+        let path = path.into();
+        let kept = myxterm_paths::store::replace_damaged(&path, &r.bytes, |b| {
+            parse_file(&path, b).is_err()
+        })
+        .map_err(|e| Error::Io(path.clone(), e))?;
+        Ok((Store::load(&path)?, kept))
     }
 
     /// Refuses every later change with `why` ([`Error::Invalid`]); nothing is written. For a data folder that
@@ -2801,5 +2879,112 @@ mod tests {
             times[times.len() / 2],
             times[times.len() - 1]
         );
+    }
+
+    fn sha256_hex(b: &[u8]) -> String {
+        use sha2::Digest;
+        sha2::Sha256::digest(b)
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect()
+    }
+
+    /// A daily snapshot of `p` with these bytes, named as the store names them.
+    fn plant(p: &Path, stamp: &str, bytes: &[u8]) {
+        let dir = myxterm_paths::store::snapshot_dir(p).expect("snapshot dir");
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let name = format!("{stamp}-{}.toml", sha256_hex(bytes));
+        std::fs::write(dir.join(name), bytes).expect("plant");
+    }
+
+    /// A sessions file cut in the middle.
+    const DAMAGED: &[u8] = b"[[session]]\nname = \"cut";
+
+    /// The bytes of a sessions file with one session.
+    fn one_session(name: &str) -> Vec<u8> {
+        let mut s = Store::load(tmp(name)).expect("load");
+        s.add(entry("a", "192.0.2.1", None, None)).expect("add");
+        std::fs::read(s.path()).expect("read")
+    }
+
+    /// APP-104 step 2: a damaged file is offered its `.bak` first; restoring keeps the damaged file and loads a file
+    /// byte-identical to the copy.
+    #[test]
+    fn a_damaged_file_is_offered_the_bak_and_restored_from_it() {
+        let s = store_with("restore-bak", &[("one", &[], None), ("two", &[], None)]);
+        let p = s.path().to_path_buf();
+        let bak = myxterm_paths::store::backup_path(&p);
+        std::fs::write(&p, DAMAGED).expect("damage");
+        assert!(matches!(Store::load(&p), Err(Error::Parse(..))));
+        let r = restore_candidate(&p).expect("an offer");
+        assert_eq!(r.from, RestoreFrom::Backup(bak.clone()));
+        assert_eq!(r.sessions, 1, "the file before the last save");
+        assert!(r.taken.is_some());
+        let (restored, kept) = Store::restore(&p, &r).expect("restore");
+        assert_eq!(restored.entries().len(), 1);
+        assert_eq!(restored.entries()[0].name, "one");
+        assert_eq!(
+            std::fs::read(p).expect("read"),
+            std::fs::read(bak).expect("bak")
+        );
+        assert_eq!(std::fs::read(kept).expect("kept"), DAMAGED, "never deleted");
+    }
+
+    #[test]
+    fn an_unreadable_bak_falls_back_to_the_newest_snapshot_that_reads() {
+        let p = tmp("restore-snapshot");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        std::fs::write(&p, DAMAGED).expect("damaged");
+        std::fs::write(myxterm_paths::store::backup_path(&p), DAMAGED).expect("bak");
+        let good = one_session("restore-snapshot-source");
+        plant(&p, "20261205T080000Z", &good);
+        // Newer, with a good checksum, but a copy of a file that was already damaged.
+        plant(&p, "20261206T080000Z", DAMAGED);
+        let r = restore_candidate(&p).expect("an offer");
+        match &r.from {
+            RestoreFrom::Snapshot(s) => assert!(
+                s.file_name()
+                    .expect("name")
+                    .to_string_lossy()
+                    .starts_with("20261205T"),
+                "{s:?}"
+            ),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(r.sessions, 1);
+        let (restored, _) = Store::restore(&p, &r).expect("restore");
+        assert_eq!(restored.entries().len(), 1);
+        assert_eq!(std::fs::read(p).expect("read"), good);
+    }
+
+    #[test]
+    fn nothing_that_reads_offers_nothing() {
+        let p = tmp("restore-none");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        std::fs::write(&p, DAMAGED).expect("damaged");
+        assert!(restore_candidate(&p).is_none(), "no copy at all");
+        std::fs::write(myxterm_paths::store::backup_path(&p), DAMAGED).expect("bak");
+        plant(&p, "20261206T080000Z", DAMAGED);
+        assert!(restore_candidate(&p).is_none(), "only damaged copies");
+    }
+
+    /// A file that reads again by the time Restore is pressed (fixed by hand, or by another MyXterm) is left alone.
+    #[test]
+    fn a_file_that_reads_again_is_not_restored_over() {
+        let s = store_with("restore-fixed", &[("one", &[], None), ("two", &[], None)]);
+        let p = s.path().to_path_buf();
+        let fixed = std::fs::read(&p).expect("read");
+        std::fs::write(&p, DAMAGED).expect("damage");
+        let r = restore_candidate(&p).expect("an offer");
+        std::fs::write(&p, &fixed).expect("fixed meanwhile");
+        assert!(Store::restore(&p, &r).is_err());
+        assert_eq!(std::fs::read(&p).expect("read"), fixed);
+        let dir = p.parent().expect("dir");
+        let kept = std::fs::read_dir(dir)
+            .expect("ls")
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().contains("damaged"))
+            .count();
+        assert_eq!(kept, 0);
     }
 }

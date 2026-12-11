@@ -24,6 +24,10 @@
 //! snapshot that fails (a full disk, a file where the folder should be) never stops the save: the `.bak` still
 //! guards it. [`write_atomic`] files (the last session, environment labels) keep no snapshots.
 //!
+//! [`replace_damaged`] puts a good copy in place of a file that can't be read (APP-104 restore): under the writers'
+//! lock, and only while the file is still damaged, the file is first kept as `<name>.damaged-<time>` beside it, then
+//! replaced like any save.
+//!
 //! Limits: the `.bak` is one generation deep (it protects against a torn write, not a bad change two saves ago: the
 //! snapshots are for that);
 //! right after a backup, until the rename, `<name>` and `<name>.bak` are one file (a hard link), harmless since
@@ -329,7 +333,12 @@ fn make_backup(path: &Path, dir: &Path, name: &str) -> io::Result<()> {
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e),
     }
-    let bak = backup_path(path);
+    keep_copy(path, dir, name, &backup_path(path))
+}
+
+/// `dest` = the file `path` as it is now (a hard link, else a synced copy), private, made durable before `path` is
+/// replaced. `dir` and `name` are `path`'s folder and file name (for the temp file).
+fn keep_copy(path: &Path, dir: &Path, name: &str, dest: &Path) -> io::Result<()> {
     let (tmp, f) = create_temp(dir, name)?;
     drop(f);
     // A hard link shares the old file's data: no second full write. The temp name is ours, so remove and link.
@@ -351,18 +360,70 @@ fn make_backup(path: &Path, dir: &Path, name: &str) -> io::Result<()> {
             out.sync_all()
         })(),
     }
-    .and_then(|()| rename_replacing(&tmp, &bak));
-    // Also on success: when `<name>.bak` already is a link to the same file (a crash right after an earlier backup),
+    .and_then(|()| rename_replacing(&tmp, dest));
+    // Also on success: when `dest` already is a link to the same file (a crash right after an earlier backup),
     // POSIX rename does nothing and leaves the temp name in place.
     let _ = std::fs::remove_file(&tmp);
     made?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        // The link carries the old file's mode (0644 from before F-SEC-1); it is about to be the backup only.
-        let _ = std::fs::set_permissions(&bak, std::fs::Permissions::from_mode(0o600));
+        // The link carries the old file's mode (0644 from before F-SEC-1); it is about to be the copy only.
+        let _ = std::fs::set_permissions(dest, std::fs::Permissions::from_mode(0o600));
     }
     Ok(())
+}
+
+/// Puts `bytes` in place of `path` while `damaged` says the file there can't be used (APP-104 restore): under the
+/// writers' lock, the file is read and checked again, kept as `<name>.damaged-<UTC time>` beside it (never deleted;
+/// `-2`, `-3`… when that name is taken), then replaced as every save is (temp file, sync, rename; the `.bak` and the
+/// snapshots stay as they were). A missing file, or one `damaged` accepts by now, is refused and nothing changes.
+/// Returns where the damaged file was kept.
+pub fn replace_damaged(
+    path: &Path,
+    bytes: &[u8],
+    damaged: impl FnOnce(&[u8]) -> bool,
+) -> io::Result<PathBuf> {
+    let path = resolve(path)?;
+    let _lock = WriteLock::acquire(&path)?;
+    let refused = |why: &str| {
+        io::Error::new(
+            ErrorKind::InvalidInput,
+            format!("{} {why}; nothing was changed", path.display()),
+        )
+    };
+    match std::fs::symlink_metadata(&path) {
+        Ok(m) if m.is_file() => {}
+        Ok(_) => return Err(refused("is not a file")),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Err(refused("is missing")),
+        Err(e) => return Err(e),
+    }
+    let current = read(&path)?.ok_or_else(|| refused("is missing"))?;
+    if !damaged(&current) {
+        return Err(refused("can be read now"));
+    }
+    let dir = parent(&path);
+    let name = file_name(&path)?;
+    let aside = free_aside(&path, "damaged", SystemTime::now());
+    keep_copy(&path, dir, &name, &aside)?;
+    write_locked(&path, bytes, false, false, &mut |_| {})?;
+    Ok(aside)
+}
+
+/// `<name>.<what>-<UTC time>` beside `path`, with `-2`, `-3`… when that name is taken.
+fn free_aside(path: &Path, what: &str, now: SystemTime) -> PathBuf {
+    let stem = format!(
+        "{}.{what}-{}",
+        path.file_name().unwrap_or_default().to_string_lossy(),
+        utc_stamp(now)
+    );
+    let mut p = path.with_file_name(&stem);
+    let mut n = 2;
+    while std::fs::symlink_metadata(&p).is_ok() {
+        p = path.with_file_name(format!("{stem}-{n}"));
+        n += 1;
+    }
+    p
 }
 
 /// A store file's snapshot (APP-104) whose bytes matched the SHA-256 in its name when it was listed.
@@ -1288,5 +1349,68 @@ mod tests {
         assert_eq!(mode(&s), 0o600);
         assert_eq!(mode(&d.path().join(SNAPSHOTS_DIR)), 0o700);
         assert_eq!(mode(s.parent().unwrap()), 0o700);
+    }
+
+    #[test]
+    fn a_damaged_file_is_kept_aside_and_replaced() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        write_atomic(&p, b"good", true).unwrap();
+        write_atomic(&p, b"broken [[", true).unwrap();
+        let aside = replace_damaged(&p, b"good", |b| b.ends_with(b"[[")).unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"good");
+        assert_eq!(
+            std::fs::read(&aside).unwrap(),
+            b"broken [[",
+            "never deleted"
+        );
+        let n = aside.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(n.starts_with("s.toml.damaged-") && n.ends_with('Z'), "{n}");
+        assert_eq!(
+            std::fs::read(d.path().join("s.toml.bak")).unwrap(),
+            b"good",
+            "the .bak as it was"
+        );
+        assert!(temps(d.path(), "s.toml").is_empty());
+        // The same second again: a free name, the first copy stays.
+        std::fs::write(&p, b"broken again [[").unwrap();
+        let second = replace_damaged(&p, b"good", |b| b.ends_with(b"[[")).unwrap();
+        assert_ne!(second, aside);
+        assert_eq!(std::fs::read(aside).unwrap(), b"broken [[");
+        assert_eq!(std::fs::read(second).unwrap(), b"broken again [[");
+    }
+
+    #[test]
+    fn a_file_that_reads_now_or_is_missing_is_never_replaced() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        let e = replace_damaged(&p, b"copy", |_| true).unwrap_err();
+        assert!(e.to_string().contains("missing"), "{e}");
+        assert!(!p.exists());
+        std::fs::write(&p, b"fixed meanwhile").unwrap();
+        let e = replace_damaged(&p, b"copy", |_| false).unwrap_err();
+        assert!(e.to_string().contains("nothing was changed"), "{e}");
+        assert_eq!(std::fs::read(p).unwrap(), b"fixed meanwhile");
+        let left: Vec<_> = std::fs::read_dir(d.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.contains("damaged"))
+            .collect();
+        assert!(left.is_empty(), "{left:?}");
+    }
+
+    #[test]
+    fn aside_names_count_up_when_taken() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        let t = SystemTime::UNIX_EPOCH + Duration::from_secs(1_796_662_923);
+        let first = free_aside(&p, "damaged", t);
+        assert_eq!(first, d.path().join("s.toml.damaged-20261207T170203Z"));
+        std::fs::write(first, b"x").unwrap();
+        assert_eq!(
+            free_aside(&p, "damaged", t),
+            d.path().join("s.toml.damaged-20261207T170203Z-2")
+        );
     }
 }
