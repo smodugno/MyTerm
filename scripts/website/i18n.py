@@ -139,6 +139,7 @@ TEMPLATES = {
     "articles/myxterm-on-windows": ("articles/myxterm-on-windows", "articles/myxterm-on-windows.html"),
     "articles/myxterm-on-linux": ("articles/myxterm-on-linux", "articles/myxterm-on-linux.html"),
     "articles/myxterm-on-macos": ("articles/myxterm-on-macos", "articles/myxterm-on-macos.html"),
+    "articles/ssh-jump-host-proxyjump": ("articles/ssh-jump-host-proxyjump", "articles/ssh-jump-host-proxyjump.html"),
     "404": (None, "404.html"),
 }
 # Files a language gets next to its pages, written by news.py (posts, feed): i18n.py renders news.html and news.py
@@ -442,6 +443,22 @@ def trim(run):
     return nodes, start, end
 
 
+def check_breadcrumbs(data, where):
+    """Google rejects a BreadcrumbList whose ListItem.item is neither a URL nor an object with "@id" (Search Console:
+    'Missing field "id" (in itemListElement.item)'). The 0.1.1 release once put the release list in the changelog's
+    breadcrumbs this way; a list of things is an ItemList, not a BreadcrumbList."""
+    if not isinstance(data, dict) or data.get("@type") != "BreadcrumbList":
+        return
+    for i, el in enumerate(data.get("itemListElement") or [], 1):
+        item = el.get("item") if isinstance(el, dict) else None
+        if isinstance(item, str) and item.startswith("https://"):
+            continue
+        if isinstance(item, dict) and isinstance(item.get("@id"), str):
+            continue
+        raise I18nError(f"{where}: BreadcrumbList item {i} needs a URL or an \"@id\" in \"item\" "
+                        "(a list of things is an ItemList)")
+
+
 class Template:
     """One English template page: its source, tree, segments and marker regions."""
 
@@ -503,6 +520,7 @@ class Template:
                         data = json.loads(text_node.raw)
                     except ValueError as e:
                         raise I18nError(f"{self.where}: JSON-LD does not parse: {e}") from None
+                    check_breadcrumbs(data, self.where)
                     self.jsonld.append((node, text_node, data, fact))
                 return
             self._attrs(node, fact)
