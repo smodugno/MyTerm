@@ -811,7 +811,11 @@ impl Session {
             return;
         }
         self.size = size;
-        self.term.lock().resize(size);
+        {
+            let mut t = self.term.lock();
+            t.resize(size);
+            feed::drop_blank_history(&mut t);
+        }
         // Reflow moves every cell: an active find recounts on its next step.
         self.output_since_find.store(true, Ordering::Relaxed);
         match &self.io {
@@ -838,6 +842,28 @@ impl Session {
 
     pub fn scroll_to_bottom(&self) {
         self.term.lock().scroll_display(Scroll::Bottom);
+    }
+
+    /// The view's place in the scrollback: (lines scrolled back from the live bottom, lines of history). Cheaper
+    /// than a snapshot; the offset never exceeds the history.
+    pub fn scroll_position(&self) -> (usize, usize) {
+        let mut t = self.term.lock();
+        feed::drop_blank_history(&mut t);
+        let history = t.grid().history_size();
+        (t.grid().display_offset().min(history), history)
+    }
+
+    /// Scrolls the view to `offset` lines back from the live bottom (clamped to the history).
+    pub fn scroll_to_offset(&self, offset: usize) {
+        let mut t = self.term.lock();
+        feed::clamp_display_offset(&mut t);
+        let history = t.grid().history_size();
+        let now = t.grid().display_offset();
+        let to = offset.min(history);
+        let delta = i32::try_from(to).unwrap_or(i32::MAX) - i32::try_from(now).unwrap_or(i32::MAX);
+        if delta != 0 {
+            t.scroll_display(Scroll::Delta(delta));
+        }
     }
 
     pub fn clear_scrollback(&self) {
@@ -913,6 +939,7 @@ impl Session {
     pub fn snapshot(&self, palette: &Palette) -> Snapshot {
         let mut t = self.term.lock();
         feed::clamp_display_offset(&mut t);
+        feed::drop_blank_history(&mut t);
         let mut find_slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
         let find = find_slot.as_mut().map(|f| {
             f.refresh_visible(&t);
@@ -2012,6 +2039,29 @@ mod tests {
         assert_eq!(s.match_text(&m), "HELLOWORLD");
     }
 
+    /// The scrollbar's view of the scrollback (BUG #175): position and history, and a jump to an offset, clamped.
+    #[test]
+    fn scroll_position_and_scroll_to_offset() {
+        let s = sh(
+            r"i=0; while [ $i -lt 100 ]; do echo line $i; i=$((i+1)); done; printf 'end'",
+            size(),
+        );
+        assert!(wait_for(&s, "end"));
+        let (offset, history) = s.scroll_position();
+        assert_eq!(offset, 0, "live at the bottom");
+        assert!(history > 50, "history {history}");
+        s.scroll_to_offset(10);
+        assert_eq!(s.scroll_position(), (10, history));
+        s.scroll_to_offset(usize::MAX);
+        assert_eq!(
+            s.scroll_position(),
+            (history, history),
+            "clamped to the top"
+        );
+        s.scroll_to_offset(0);
+        assert_eq!(s.scroll_position(), (0, history));
+    }
+
     #[test]
     fn search_reaches_scrollback_and_find_scrolls_to_it() {
         let s = sh(
@@ -2183,5 +2233,78 @@ mod tests {
         let t = Instant::now();
         let _ = s.snapshot(&Palette::default());
         eprintln!("snapshot without find: {:?}", t.elapsed());
+    }
+}
+
+/// QA W-S-1 on the real ConPTY: a fresh local shell, and the same shell after the pane's first resizes, has no
+/// history before anything ran (the scrollbar of issue #175 showed a full-height thumb there).
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    fn size(cols: u16, rows: u16) -> Size {
+        Size {
+            cols,
+            rows,
+            cell_width: 8,
+            cell_height: 16,
+        }
+    }
+
+    fn history_text(s: &Session) -> String {
+        let t = s.term.lock();
+        let h = t.grid().history_size();
+        (1..=h)
+            .map(|i| {
+                let row = &t.grid()[alacritty_terminal::index::Line(-(i as i32))];
+                (0..t.columns())
+                    .map(|c| row[alacritty_terminal::index::Column(c)].c)
+                    .collect::<String>()
+                    .trim_end()
+                    .to_string()
+            })
+            .collect::<Vec<_>>()
+            .join(" | ")
+    }
+
+    fn wait_for_prompt(s: &Session) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < deadline {
+            if s.snapshot(&Palette::default())
+                .lines
+                .iter()
+                .any(|l| l.text.trim_end().ends_with('>'))
+            {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
+    #[test]
+    fn a_fresh_local_shell_has_no_history_also_after_resizes() {
+        let cmd = Command {
+            program: Some("cmd.exe".into()),
+            args: vec!["/q".into(), "/k".into(), "prompt $G".into()],
+            ..Default::default()
+        };
+        let mut s = Session::spawn(&cmd, size(100, 30), |_| {}).expect("spawn");
+        assert!(wait_for_prompt(&s), "no prompt");
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(s.scroll_position().1, 0, "start: [{}]", history_text(&s));
+        for (cols, rows) in [(80, 20), (120, 40), (90, 25)] {
+            s.resize(size(cols, rows));
+            // ConPTY repaints after a resize: give it time to arrive.
+            std::thread::sleep(Duration::from_millis(800));
+            let _ = s.snapshot(&Palette::default());
+            assert_eq!(
+                s.scroll_position().1,
+                0,
+                "after {cols}x{rows}: [{}]",
+                history_text(&s)
+            );
+        }
     }
 }
