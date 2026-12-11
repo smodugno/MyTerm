@@ -447,6 +447,8 @@ pub struct Workspace {
     settings_search: Option<Entity<TextInput>>,
     /// Settings > Hosts > Environment labels (discussion #86).
     envl: env_labels_page::EnvLabelsState,
+    /// Settings → Security → Backups (APP-104).
+    backups: settings_page::BackupsState,
     close_focus: FocusHandle,
     /// Which close-dialog button the keyboard is on: false = Cancel (the default), true = Close.
     close_on_confirm: bool,
@@ -885,6 +887,7 @@ impl Workspace {
             tab_nav: false,
             settings_search: None,
             envl: Default::default(),
+            backups: Default::default(),
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
             pending_pane: None,

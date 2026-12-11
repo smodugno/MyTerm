@@ -980,33 +980,50 @@ impl std::fmt::Debug for Restore {
 /// as a sessions file (a snapshot of a file that was already damaged has a good checksum). `None`: nothing to offer.
 /// Reads the copies, so only for a file that failed to load.
 pub fn restore_candidate(path: &Path) -> Option<Restore> {
-    let reads = |p: &Path, b: &[u8]| parse_file(p, b).ok().map(|f| f.sessions.len());
+    if let Some(r) = bak_copy(path) {
+        return Some(r);
+    }
+    myxterm_paths::store::snapshots(path)
+        .ok()?
+        .iter()
+        .find_map(snapshot_copy)
+}
+
+/// Every copy of the sessions file `path` that [`Store::load`] reads (APP-104, Settings → Security): the `.bak`
+/// first, then the daily snapshots whose checksum matches and that parse, newest first. Its first item is what
+/// [`restore_candidate`] offers. Reads every copy, so call it off the UI thread.
+pub fn restore_choices(path: &Path) -> Vec<Restore> {
+    let snapshots = myxterm_paths::store::snapshots(path).unwrap_or_default();
+    bak_copy(path)
+        .into_iter()
+        .chain(snapshots.iter().filter_map(snapshot_copy))
+        .collect()
+}
+
+/// The `.bak` beside `path`, if it reads as a sessions file.
+fn bak_copy(path: &Path) -> Option<Restore> {
     let bak = myxterm_paths::store::backup_path(path);
-    if let Ok(Some(bytes)) = myxterm_paths::store::read(&bak)
-        && let Some(sessions) = reads(&bak, &bytes)
-    {
-        let taken = std::fs::metadata(&bak).and_then(|m| m.modified()).ok();
-        return Some(Restore {
-            from: RestoreFrom::Backup(bak),
-            taken,
-            sessions,
-            bytes,
-        });
-    }
-    for s in myxterm_paths::store::snapshots(path).ok()? {
-        let Ok(bytes) = myxterm_paths::store::read_snapshot(&s) else {
-            continue;
-        };
-        if let Some(sessions) = reads(&s.path, &bytes) {
-            return Some(Restore {
-                from: RestoreFrom::Snapshot(s.path),
-                taken: Some(s.taken),
-                sessions,
-                bytes,
-            });
-        }
-    }
-    None
+    let bytes = myxterm_paths::store::read(&bak).ok()??;
+    let sessions = parse_file(&bak, &bytes).ok()?.sessions.len();
+    let taken = std::fs::metadata(&bak).and_then(|m| m.modified()).ok();
+    Some(Restore {
+        from: RestoreFrom::Backup(bak),
+        taken,
+        sessions,
+        bytes,
+    })
+}
+
+/// A daily snapshot, if its checksum matches and it reads as a sessions file.
+fn snapshot_copy(s: &myxterm_paths::store::Snapshot) -> Option<Restore> {
+    let bytes = myxterm_paths::store::read_snapshot(s).ok()?;
+    let sessions = parse_file(&s.path, &bytes).ok()?.sessions.len();
+    Some(Restore {
+        from: RestoreFrom::Snapshot(s.path.clone()),
+        taken: Some(s.taken),
+        sessions,
+        bytes,
+    })
 }
 
 /// The directory of `sessions.toml`, `settings.toml`, `tunnels.toml`, `credentials.toml` and certificate pins:
@@ -1065,6 +1082,16 @@ impl Store {
             parse_file(&path, b).is_err()
         })
         .map_err(|e| Error::Io(path.clone(), e))?;
+        Ok((Store::load(&path)?, kept))
+    }
+
+    /// Puts the chosen copy `r` in place of the sessions file at `path` and loads it (APP-104, Settings → Security),
+    /// whatever the file holds now: it is kept beside it as `<name>.before-restore-<UTC time>`, never deleted. A
+    /// missing file is refused. Returns the loaded store and where the previous file is.
+    pub fn restore_over(path: impl Into<PathBuf>, r: &Restore) -> Result<(Store, PathBuf), Error> {
+        let path = path.into();
+        let kept = myxterm_paths::store::replace_keeping(&path, &r.bytes)
+            .map_err(|e| Error::Io(path.clone(), e))?;
         Ok((Store::load(&path)?, kept))
     }
 
@@ -2986,5 +3013,58 @@ mod tests {
             .filter(|e| e.file_name().to_string_lossy().contains("damaged"))
             .count();
         assert_eq!(kept, 0);
+    }
+
+    /// APP-104 step 3: every copy that reads is listed (the `.bak` first, then the snapshots newest first, a damaged
+    /// one left out); restoring one over a file that reads keeps that file beside it.
+    #[test]
+    fn every_copy_that_reads_is_listed_and_restores_over_a_good_file() {
+        let s = store_with("restore-choices", &[("one", &[], None), ("two", &[], None)]);
+        let p = s.path().to_path_buf();
+        let current = std::fs::read(&p).expect("read");
+        // The second save above took today's real snapshot (APP-104 step 1): only the planted ones below count here.
+        let _ =
+            std::fs::remove_dir_all(myxterm_paths::store::snapshot_dir(&p).expect("snapshot dir"));
+        let older = one_session("restore-choices-source");
+        plant(&p, "20261205T080000Z", &older);
+        plant(&p, "20261206T080000Z", DAMAGED);
+        plant(&p, "20261207T080000Z", &current);
+        let list = restore_choices(&p);
+        let from: Vec<String> = list
+            .iter()
+            .map(|r| match &r.from {
+                RestoreFrom::Backup(_) => "bak".to_string(),
+                RestoreFrom::Snapshot(s) => {
+                    s.file_name().expect("name").to_string_lossy()[..9].to_string()
+                }
+            })
+            .collect();
+        assert_eq!(from, ["bak", "20261207T", "20261205T"], "{list:?}");
+        assert_eq!(
+            restore_candidate(&p).map(|r| r.from),
+            Some(list[0].from.clone()),
+            "the start-up offer is the first choice"
+        );
+        let (restored, kept) = Store::restore_over(&p, &list[2]).expect("restore");
+        assert_eq!(restored.entries().len(), 1);
+        assert!(
+            kept.file_name()
+                .expect("name")
+                .to_string_lossy()
+                .starts_with("sessions.toml.before-restore-"),
+            "{kept:?}"
+        );
+        assert_eq!(std::fs::read(kept).expect("kept"), current, "never deleted");
+        assert_eq!(std::fs::read(p).expect("read"), older);
+    }
+
+    #[test]
+    fn restoring_over_a_missing_file_is_refused() {
+        let s = store_with("restore-missing", &[("one", &[], None), ("two", &[], None)]);
+        let p = s.path().to_path_buf();
+        let r = restore_choices(&p).into_iter().next().expect("the .bak");
+        std::fs::remove_file(&p).expect("rm");
+        assert!(Store::restore_over(&p, &r).is_err());
+        assert!(!p.exists());
     }
 }

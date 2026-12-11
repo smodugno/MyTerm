@@ -26,7 +26,8 @@
 //!
 //! [`replace_damaged`] puts a good copy in place of a file that can't be read (APP-104 restore): under the writers'
 //! lock, and only while the file is still damaged, the file is first kept as `<name>.damaged-<time>` beside it, then
-//! replaced like any save.
+//! replaced like any save. [`replace_keeping`] does the same for a copy chosen over a file that reads, keeping it as
+//! `<name>.before-restore-<time>`.
 //!
 //! Limits: the `.bak` is one generation deep (it protects against a torn write, not a bad change two saves ago: the
 //! snapshots are for that);
@@ -384,6 +385,25 @@ pub fn replace_damaged(
     bytes: &[u8],
     damaged: impl FnOnce(&[u8]) -> bool,
 ) -> io::Result<PathBuf> {
+    replace_aside(path, bytes, "damaged", damaged)
+}
+
+/// Puts `bytes` in place of `path` whatever the file there holds (APP-104 restore of a chosen copy): under the
+/// writers' lock, the file as it is now is kept as `<name>.before-restore-<UTC time>` beside it (never deleted), then
+/// replaced as [`replace_damaged`] does. A missing file is refused and nothing changes. Returns where the previous
+/// file was kept.
+pub fn replace_keeping(path: &Path, bytes: &[u8]) -> io::Result<PathBuf> {
+    replace_aside(path, bytes, "before-restore", |_| true)
+}
+
+/// [`replace_damaged`] and [`replace_keeping`]: the file is kept as `<name>.<what>-<UTC time>` when `allowed` accepts
+/// its bytes, then replaced.
+fn replace_aside(
+    path: &Path,
+    bytes: &[u8],
+    what: &str,
+    allowed: impl FnOnce(&[u8]) -> bool,
+) -> io::Result<PathBuf> {
     let path = resolve(path)?;
     let _lock = WriteLock::acquire(&path)?;
     let refused = |why: &str| {
@@ -399,12 +419,12 @@ pub fn replace_damaged(
         Err(e) => return Err(e),
     }
     let current = read(&path)?.ok_or_else(|| refused("is missing"))?;
-    if !damaged(&current) {
+    if !allowed(&current) {
         return Err(refused("can be read now"));
     }
     let dir = parent(&path);
     let name = file_name(&path)?;
-    let aside = free_aside(&path, "damaged", SystemTime::now());
+    let aside = free_aside(&path, what, SystemTime::now());
     keep_copy(&path, dir, &name, &aside)?;
     write_locked(&path, bytes, false, false, &mut |_| {})?;
     Ok(aside)
@@ -1412,5 +1432,30 @@ mod tests {
             free_aside(&p, "damaged", t),
             d.path().join("s.toml.damaged-20261207T170203Z-2")
         );
+    }
+
+    #[test]
+    fn a_good_file_is_kept_aside_before_a_restore() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("s.toml");
+        write_atomic(&p, b"one", true).unwrap();
+        write_atomic(&p, b"two", true).unwrap();
+        let kept = replace_keeping(&p, b"one").unwrap();
+        let n = kept.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(
+            n.starts_with("s.toml.before-restore-") && n.ends_with('Z'),
+            "{n}"
+        );
+        assert_eq!(
+            std::fs::read(d.path().join("s.toml.bak")).unwrap(),
+            b"one",
+            "the .bak as it was"
+        );
+        assert!(temps(d.path(), "s.toml").is_empty());
+        assert_eq!(std::fs::read(kept).unwrap(), b"two", "never deleted");
+        assert_eq!(std::fs::read(p).unwrap(), b"one");
+        let e = replace_keeping(&d.path().join("missing.toml"), b"x").unwrap_err();
+        assert!(e.to_string().contains("missing"), "{e}");
+        assert!(!d.path().join("missing.toml").exists());
     }
 }
