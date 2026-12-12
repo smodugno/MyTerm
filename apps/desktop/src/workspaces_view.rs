@@ -2493,7 +2493,7 @@ impl Workspace {
             );
         }
         let empty = rows.is_empty();
-        div()
+        let page = div()
             .id("workspaces-page")
             .size_full()
             .overflow_y_scroll()
@@ -2559,8 +2559,9 @@ impl Workspace {
                         )
                     })
                     .child(list),
-            )
-            .into_any_element()
+            );
+        // BUG-110: the scroll position and the scrollbar.
+        self.workspaces_scroll.wrap(page)
     }
 }
 
