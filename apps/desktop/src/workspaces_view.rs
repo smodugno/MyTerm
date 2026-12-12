@@ -174,7 +174,7 @@ pub(super) fn adhoc_target(address: &str) -> Result<SshTarget, String> {
 impl Workspace {
     // ---------------------------------------------------------------- files
 
-    fn workspaces_path() -> Option<std::path::PathBuf> {
+    pub(super) fn workspaces_path() -> Option<std::path::PathBuf> {
         myxterm_sessions::data_dir().map(|d| d.join("workspaces.toml"))
     }
 
@@ -183,6 +183,14 @@ impl Workspace {
             return None;
         }
         myxterm_sessions::data_dir().map(|d| d.join("last-session.toml"))
+    }
+
+    /// Takes over a set just restored from a backup (APP-104, Settings → Security): it replaces the one in memory, so
+    /// the next save starts from it.
+    pub(super) fn install_workspaces(&mut self, w: Workspaces) {
+        self.wsp.saved = Some(w);
+        self.wsp.load_error = None;
+        self.wsp.page_cursor = 0;
     }
 
     /// The saved workspaces, loaded on first use (lazy: nothing is read at start unless restore is on).

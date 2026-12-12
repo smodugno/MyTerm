@@ -581,6 +581,19 @@ impl Workspaces {
         })
     }
 
+    /// Puts the chosen copy `r` (from [`restore_choices`]) in place of the workspaces file at `path` and loads it
+    /// (APP-104): the file as it is now is kept beside it as `<name>.before-restore-<UTC time>`, never deleted. A
+    /// missing file is refused. Returns the loaded set and where the previous file is.
+    pub fn restore_over(
+        path: impl Into<PathBuf>,
+        r: &crate::Restore,
+    ) -> Result<(Workspaces, PathBuf), Error> {
+        let path = path.into();
+        let kept = myxterm_paths::store::replace_keeping(&path, &r.bytes)
+            .map_err(|e| Error::Io(path.clone(), e))?;
+        Ok((Workspaces::load(&path)?, kept))
+    }
+
     /// Refuses every later change with `why` (a data folder that can't be written).
     pub fn lock(&mut self, why: impl Into<String>) {
         self.read_only.get_or_insert(why.into());
@@ -890,6 +903,17 @@ impl Workspaces {
         self.disk = disk;
         Ok(())
     }
+}
+
+/// Every copy of the workspaces file `path` that [`Workspaces::load`] reads (APP-104, Settings → Security): the `.bak`
+/// first, then the daily snapshots that verify and parse, newest first; `items` counts their workspaces. Reads every
+/// copy, so call it off the UI thread.
+pub fn restore_choices(path: &Path) -> Vec<crate::Restore> {
+    crate::copies(path, |p, b| {
+        Workspaces::parse(p.to_path_buf(), b)
+            .ok()
+            .map(|w| w.workspaces.len())
+    })
 }
 
 impl From<std::io::Error> for Error {
@@ -1257,5 +1281,40 @@ mod tests {
         );
         let disk = Workspaces::load(&p).unwrap();
         assert_eq!(disk.get(&shared).unwrap().name, "Renamed in A");
+    }
+
+    /// APP-104: every copy of workspaces.toml that reads is listed, and restoring one keeps the current file beside it.
+    #[test]
+    fn a_copy_of_the_workspaces_file_restores_over_it() {
+        let d = dir();
+        let p = d.join("workspaces.toml");
+        let mut ws = Workspaces::load(&p).unwrap();
+        ws.create("A", sample(), 0).unwrap();
+        ws.create("B", sample(), 0).unwrap();
+        let current = std::fs::read(&p).unwrap();
+        let list = restore_choices(&p);
+        assert!(
+            matches!(
+                list.first().map(|r| &r.from),
+                Some(crate::RestoreFrom::Backup(_))
+            ),
+            "{list:?}"
+        );
+        assert_eq!(
+            list[0].items, 1,
+            "the .bak: the file before the second save"
+        );
+        let (back, kept) = Workspaces::restore_over(&p, &list[0]).unwrap();
+        assert_eq!(back.workspaces().len(), 1);
+        assert_eq!(back.workspaces()[0].name, "A");
+        assert!(
+            kept.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("workspaces.toml.before-restore-"),
+            "{kept:?}"
+        );
+        assert_eq!(std::fs::read(kept).unwrap(), current, "never deleted");
+        let _ = std::fs::remove_dir_all(d);
     }
 }

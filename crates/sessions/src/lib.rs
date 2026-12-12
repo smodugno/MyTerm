@@ -946,21 +946,21 @@ impl std::error::Error for Error {}
 /// Where a copy offered for restore comes from (APP-104).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RestoreFrom {
-    /// `sessions.toml.bak`: the file as it was before its last save.
+    /// `<file>.bak`: the file as it was before its last save.
     Backup(PathBuf),
-    /// A daily snapshot in `backups/sessions.toml/`.
+    /// A daily snapshot in `backups/<file>/`.
     Snapshot(PathBuf),
 }
 
-/// A copy of an unreadable sessions file that [`Store::load`] reads (APP-104, REG-013), offered for restore. It holds
-/// the bytes that were checked, so what is restored is exactly what was offered.
+/// A copy of a store file that reads (APP-104, REG-013), offered for restore. It holds the bytes that were checked, so
+/// what is restored is exactly what was offered.
 #[derive(Clone)]
 pub struct Restore {
     pub from: RestoreFrom,
     /// When the copy was written: the snapshot's time, or the `.bak`'s modification time.
     pub taken: Option<std::time::SystemTime>,
-    /// How many saved sessions it holds.
-    pub sessions: usize,
+    /// How many items it holds: saved sessions in sessions.toml, workspaces in workspaces.toml.
+    pub items: usize,
     bytes: Vec<u8>,
 }
 
@@ -969,7 +969,7 @@ impl std::fmt::Debug for Restore {
         f.debug_struct("Restore")
             .field("from", &self.from)
             .field("taken", &self.taken)
-            .field("sessions", &self.sessions)
+            .field("items", &self.items)
             .field("bytes", &self.bytes.len())
             .finish()
     }
@@ -980,48 +980,62 @@ impl std::fmt::Debug for Restore {
 /// as a sessions file (a snapshot of a file that was already damaged has a good checksum). `None`: nothing to offer.
 /// Reads the copies, so only for a file that failed to load.
 pub fn restore_candidate(path: &Path) -> Option<Restore> {
-    if let Some(r) = bak_copy(path) {
+    if let Some(r) = bak_copy(path, sessions_in) {
         return Some(r);
     }
     myxterm_paths::store::snapshots(path)
         .ok()?
         .iter()
-        .find_map(snapshot_copy)
+        .find_map(|s| snapshot_copy(s, sessions_in))
 }
 
 /// Every copy of the sessions file `path` that [`Store::load`] reads (APP-104, Settings → Security): the `.bak`
 /// first, then the daily snapshots whose checksum matches and that parse, newest first. Its first item is what
 /// [`restore_candidate`] offers. Reads every copy, so call it off the UI thread.
 pub fn restore_choices(path: &Path) -> Vec<Restore> {
+    copies(path, sessions_in)
+}
+
+/// How many items a store file's bytes hold, `None` when they don't read as that file.
+pub(crate) type Count = fn(&Path, &[u8]) -> Option<usize>;
+
+/// The saved sessions in bytes of a sessions file.
+fn sessions_in(p: &Path, b: &[u8]) -> Option<usize> {
+    parse_file(p, b).ok().map(|f| f.sessions.len())
+}
+
+/// Every copy of the store file `path` that `count` reads: the `.bak` first, then the daily snapshots whose checksum
+/// matches, newest first.
+pub(crate) fn copies(path: &Path, count: Count) -> Vec<Restore> {
     let snapshots = myxterm_paths::store::snapshots(path).unwrap_or_default();
-    bak_copy(path)
+    bak_copy(path, count)
         .into_iter()
-        .chain(snapshots.iter().filter_map(snapshot_copy))
+        .chain(snapshots.iter().filter_map(|s| snapshot_copy(s, count)))
         .collect()
 }
 
-/// The `.bak` beside `path`, if it reads as a sessions file.
-fn bak_copy(path: &Path) -> Option<Restore> {
+/// The `.bak` beside `path`, if `count` reads it.
+fn bak_copy(path: &Path, count: Count) -> Option<Restore> {
     let bak = myxterm_paths::store::backup_path(path);
     let bytes = myxterm_paths::store::read(&bak).ok()??;
-    let sessions = parse_file(&bak, &bytes).ok()?.sessions.len();
+    let items = count(&bak, &bytes)?;
     let taken = std::fs::metadata(&bak).and_then(|m| m.modified()).ok();
     Some(Restore {
         from: RestoreFrom::Backup(bak),
         taken,
-        sessions,
+        items,
         bytes,
     })
 }
 
-/// A daily snapshot, if its checksum matches and it reads as a sessions file.
-fn snapshot_copy(s: &myxterm_paths::store::Snapshot) -> Option<Restore> {
+/// A daily snapshot, if its checksum matches and `count` reads it.
+fn snapshot_copy(s: &myxterm_paths::store::Snapshot, count: Count) -> Option<Restore> {
     let bytes = myxterm_paths::store::read_snapshot(s).ok()?;
-    let sessions = parse_file(&s.path, &bytes).ok()?.sessions.len();
+    let items = count(&s.path, &bytes)?;
     Some(Restore {
         from: RestoreFrom::Snapshot(s.path.clone()),
         taken: Some(s.taken),
-        sessions,
+        items,
         bytes,
     })
 }
@@ -2945,7 +2959,7 @@ mod tests {
         assert!(matches!(Store::load(&p), Err(Error::Parse(..))));
         let r = restore_candidate(&p).expect("an offer");
         assert_eq!(r.from, RestoreFrom::Backup(bak.clone()));
-        assert_eq!(r.sessions, 1, "the file before the last save");
+        assert_eq!(r.items, 1, "the file before the last save");
         assert!(r.taken.is_some());
         let (restored, kept) = Store::restore(&p, &r).expect("restore");
         assert_eq!(restored.entries().len(), 1);
@@ -2978,7 +2992,7 @@ mod tests {
             ),
             other => panic!("{other:?}"),
         }
-        assert_eq!(r.sessions, 1);
+        assert_eq!(r.items, 1);
         let (restored, _) = Store::restore(&p, &r).expect("restore");
         assert_eq!(restored.entries().len(), 1);
         assert_eq!(std::fs::read(p).expect("read"), good);
