@@ -96,6 +96,18 @@ impl TunnelStore {
         })
     }
 
+    /// Puts the chosen copy `r` (from [`restore_choices`]) in place of the tunnels file at `path` and loads it
+    /// (APP-104): the file as it is now is kept beside it as `<name>.before-restore-<UTC time>`, never deleted. A
+    /// missing file is refused. Returns the loaded store and where the previous file is.
+    pub fn restore_over(
+        path: impl Into<PathBuf>,
+        r: &myxterm_sessions::Restore,
+    ) -> Result<(TunnelStore, PathBuf), Error> {
+        let path = path.into();
+        let kept = r.put_over(&path).map_err(|e| Error::Io(path.clone(), e))?;
+        Ok((TunnelStore::load(&path)?, kept))
+    }
+
     pub fn tunnels(&self) -> &[Tunnel] {
         &self.tunnels
     }
@@ -305,6 +317,13 @@ impl TunnelStore {
     }
 }
 
+/// Every copy of the tunnels file `path` that [`TunnelStore::load`] reads (APP-104, Settings → Security): the `.bak`
+/// first, then the daily snapshots that verify and parse, newest first; `items` counts their tunnels. Reads every
+/// copy, so call it off the UI thread.
+pub fn restore_choices(path: &Path) -> Vec<myxterm_sessions::Restore> {
+    myxterm_sessions::copies(path, |p, b| parse(p, b).ok().map(|f| f.tunnels.len()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -461,5 +480,40 @@ mod tests {
         );
         let disk = TunnelStore::load(&p).expect("reload");
         assert_eq!(disk.get(&first).unwrap().bind_port, 3001);
+    }
+
+    /// APP-104: every copy of tunnels.toml that reads is listed, and restoring one keeps the current file beside it.
+    #[test]
+    fn a_copy_of_the_tunnels_file_restores_over_it() {
+        let p = tmp("restore");
+        let mut s = TunnelStore::load(&p).expect("load");
+        let mut tunnels = sample().into_iter();
+        s.add(tunnels.next().expect("first")).expect("add");
+        s.add(tunnels.next().expect("second")).expect("add");
+        let current = std::fs::read(&p).expect("read");
+        let list = restore_choices(&p);
+        assert!(
+            matches!(
+                list.first().map(|r| &r.from),
+                Some(myxterm_sessions::RestoreFrom::Backup(_))
+            ),
+            "{list:?}"
+        );
+        assert_eq!(
+            list[0].items, 1,
+            "the .bak: the file before the second save"
+        );
+        let (back, kept) = TunnelStore::restore_over(&p, &list[0]).expect("restore");
+        assert_eq!(back.tunnels().len(), 1);
+        assert_eq!(back.tunnels()[0].name, "grafana");
+        assert!(
+            kept.file_name()
+                .expect("name")
+                .to_string_lossy()
+                .starts_with("tunnels.toml.before-restore-"),
+            "{kept:?}"
+        );
+        assert_eq!(std::fs::read(kept).expect("kept"), current, "never deleted");
+        let _ = std::fs::remove_dir_all(p.parent().expect("dir"));
     }
 }
