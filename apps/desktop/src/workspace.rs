@@ -372,6 +372,8 @@ pub(crate) enum ImportSource {
     MobaXterm,
     Putty,
     SecureCrt,
+    /// A server list as CSV or JSON (SESS-007).
+    CsvJson,
 }
 
 impl ImportSource {
@@ -380,6 +382,7 @@ impl ImportSource {
             ImportSource::MobaXterm => "MobaXterm",
             ImportSource::Putty => "PuTTY",
             ImportSource::SecureCrt => "SecureCRT",
+            ImportSource::CsvJson => "CSV/JSON",
         }
     }
 }
@@ -7571,6 +7574,13 @@ impl Workspace {
                             .on_click(cx.listener(|ws, _, window, cx| {
                                 ws.import_sessions(ImportSource::SecureCrt, window, cx)
                             })),
+                    )
+                    .child(
+                        Self::menu_item("i-csv", "", "CSV or JSON list…".into(), false).on_click(
+                            cx.listener(|ws, _, window, cx| {
+                                ws.import_sessions(ImportSource::CsvJson, window, cx)
+                            }),
+                        ),
                     )
                     .child(
                         div()
