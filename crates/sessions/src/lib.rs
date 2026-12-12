@@ -964,6 +964,15 @@ pub struct Restore {
     bytes: Vec<u8>,
 }
 
+impl Restore {
+    /// Puts this copy in place of the store file `path` (APP-104): the file as it is now is kept beside it as
+    /// `<name>.before-restore-<UTC time>`, never deleted; a missing file is refused. Returns where it was kept. The
+    /// caller loads the file again.
+    pub fn put_over(&self, path: &Path) -> std::io::Result<PathBuf> {
+        myxterm_paths::store::replace_keeping(path, &self.bytes)
+    }
+}
+
 impl std::fmt::Debug for Restore {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Restore")
@@ -997,7 +1006,7 @@ pub fn restore_choices(path: &Path) -> Vec<Restore> {
 }
 
 /// How many items a store file's bytes hold, `None` when they don't read as that file.
-pub(crate) type Count = fn(&Path, &[u8]) -> Option<usize>;
+pub type Count = fn(&Path, &[u8]) -> Option<usize>;
 
 /// The saved sessions in bytes of a sessions file.
 fn sessions_in(p: &Path, b: &[u8]) -> Option<usize> {
@@ -1006,7 +1015,7 @@ fn sessions_in(p: &Path, b: &[u8]) -> Option<usize> {
 
 /// Every copy of the store file `path` that `count` reads: the `.bak` first, then the daily snapshots whose checksum
 /// matches, newest first.
-pub(crate) fn copies(path: &Path, count: Count) -> Vec<Restore> {
+pub fn copies(path: &Path, count: Count) -> Vec<Restore> {
     let snapshots = myxterm_paths::store::snapshots(path).unwrap_or_default();
     bak_copy(path, count)
         .into_iter()

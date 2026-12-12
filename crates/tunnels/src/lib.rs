@@ -14,7 +14,7 @@ pub use args::{command_line, control_dir, control_path, ssh_args};
 pub use runner::{
     Event, Reconnect, RunOptions, StartError, State, Tunnels, backoff_delay, reap_orphans,
 };
-pub use store::{Error, TunnelStore};
+pub use store::{Error, TunnelStore, restore_choices};
 
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;

@@ -141,6 +141,16 @@ impl TunnelsView {
         self.runner.running_ids().len()
     }
 
+    /// Takes over a store just restored from a backup (APP-104, Settings → Security). Only with no tunnel running (the
+    /// caller checks): nothing is started, autostart included, until the user starts a tunnel.
+    pub fn install_store(&mut self, store: TunnelStore, cx: &mut Context<Self>) {
+        self.store = Ok(store);
+        self.form = None;
+        self.confirm_delete = None;
+        self.notice = None;
+        cx.notify();
+    }
+
     pub fn set_sessions(&mut self, sessions: Vec<Entry>, cx: &mut Context<Self>) {
         self.sessions = sessions;
         cx.notify();

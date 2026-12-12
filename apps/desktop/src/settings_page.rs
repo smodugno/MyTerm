@@ -370,8 +370,8 @@ pub(crate) const SETTINGS: [SettingDef; 32] = [
     SettingDef {
         id: "backups",
         section: "Security",
-        label: "Backups of saved sessions and workspaces",
-        help: "The previous version and up to 16 daily snapshots of sessions.toml and workspaces.toml, kept beside them. Restoring one keeps the current file beside it too.",
+        label: "Backups of saved sessions, workspaces and tunnels",
+        help: "The previous version and up to 16 daily snapshots of sessions.toml, workspaces.toml and tunnels.toml, kept beside them. Restoring one keeps the current file beside it too.",
         synonyms: &[
             "backup",
             "restore",
@@ -380,6 +380,7 @@ pub(crate) const SETTINGS: [SettingDef; 32] = [
             "history",
             "copies",
             "workspace",
+            "tunnel",
         ],
         needs: Needs::Now,
     },
@@ -444,15 +445,12 @@ impl Policy {
     }
 }
 
-/// Settings → Security → Backups (APP-104): the copies of sessions.toml and workspaces.toml, read off the UI thread
-/// each time Settings opens.
+/// Settings → Security → Backups (APP-104): the copies of sessions.toml, workspaces.toml and tunnels.toml, read off
+/// the UI thread each time Settings opens.
 #[derive(Default)]
 pub(crate) struct BackupsState {
-    /// The copies of sessions.toml, then of workspaces.toml; `None` until the first read is back.
-    list: Option<(
-        Vec<myxterm_sessions::Restore>,
-        Vec<myxterm_sessions::Restore>,
-    )>,
+    /// The copies of each file, in [`BackupFile::ALL`] order; `None` until the first read is back.
+    list: Option<Vec<(BackupFile, Vec<myxterm_sessions::Restore>)>>,
     reading: bool,
     /// The copy whose Restore… was pressed once: the next press replaces its file.
     armed: Option<(BackupFile, usize)>,
@@ -463,13 +461,22 @@ pub(crate) struct BackupsState {
 pub(crate) enum BackupFile {
     Sessions,
     Workspaces,
+    Tunnels,
 }
 
 impl BackupFile {
+    /// The files, in the card's order.
+    pub(crate) const ALL: [BackupFile; 3] = [
+        BackupFile::Sessions,
+        BackupFile::Workspaces,
+        BackupFile::Tunnels,
+    ];
+
     pub(crate) fn name(self) -> &'static str {
         match self {
             BackupFile::Sessions => "sessions.toml",
             BackupFile::Workspaces => "workspaces.toml",
+            BackupFile::Tunnels => "tunnels.toml",
         }
     }
 
@@ -477,14 +484,16 @@ impl BackupFile {
         match self {
             BackupFile::Sessions => "Saved sessions",
             BackupFile::Workspaces => "Workspaces",
+            BackupFile::Tunnels => "Tunnels",
         }
     }
 
-    /// "1 session", "3 workspaces".
+    /// "1 session", "3 workspaces", "2 tunnels".
     fn count(self, n: usize) -> String {
         let (one, many) = match self {
             BackupFile::Sessions => ("session", "sessions"),
             BackupFile::Workspaces => ("workspace", "workspaces"),
+            BackupFile::Tunnels => ("tunnel", "tunnels"),
         };
         if n == 1 {
             format!("1 {one}")
@@ -513,6 +522,16 @@ pub(crate) fn backup_row_text(
         None => n,
     };
     (title, detail)
+}
+
+/// Why tunnels.toml can't be restored now (APP-104): a running tunnel could be dropped from the list under it.
+pub(crate) fn tunnels_running_text(n: usize) -> String {
+    let what = if n == 1 {
+        "1 tunnel is running".to_string()
+    } else {
+        format!("{n} tunnels are running")
+    };
+    format!("{what}: stop it in the Tunnels tab before restoring tunnels.toml.")
 }
 
 /// The armed row's line (APP-104): what the second press does.
@@ -1364,20 +1383,33 @@ impl Workspace {
         }
         let sessions = self.sessions_path();
         let workspaces = Self::workspaces_path();
-        if sessions.is_none() && workspaces.is_none() {
+        let tunnels = myxterm_tunnels::TunnelStore::default_path();
+        if sessions.is_none() && workspaces.is_none() && tunnels.is_none() {
             return;
         }
         self.backups.reading = true;
         self.backups.armed = None;
         let task = cx.background_spawn(async move {
-            (
-                sessions
-                    .map(|p| myxterm_sessions::restore_choices(&p))
-                    .unwrap_or_default(),
-                workspaces
-                    .map(|p| myxterm_sessions::workspaces::restore_choices(&p))
-                    .unwrap_or_default(),
-            )
+            vec![
+                (
+                    BackupFile::Sessions,
+                    sessions
+                        .map(|p| myxterm_sessions::restore_choices(&p))
+                        .unwrap_or_default(),
+                ),
+                (
+                    BackupFile::Workspaces,
+                    workspaces
+                        .map(|p| myxterm_sessions::workspaces::restore_choices(&p))
+                        .unwrap_or_default(),
+                ),
+                (
+                    BackupFile::Tunnels,
+                    tunnels
+                        .map(|p| myxterm_tunnels::restore_choices(&p))
+                        .unwrap_or_default(),
+                ),
+            ]
         });
         cx.spawn(async move |this, cx| {
             let list = task.await;
@@ -1400,10 +1432,19 @@ impl Workspace {
 
     /// The copies of one file, as last read.
     fn backup_list(&self, file: BackupFile) -> Option<&[myxterm_sessions::Restore]> {
-        self.backups.list.as_ref().map(|(s, w)| match file {
-            BackupFile::Sessions => s.as_slice(),
-            BackupFile::Workspaces => w.as_slice(),
-        })
+        self.backups
+            .list
+            .as_ref()?
+            .iter()
+            .find(|(f, _)| *f == file)
+            .map(|(_, l)| l.as_slice())
+    }
+
+    /// Tunnels running now in the Tunnels tab (none when it was never opened).
+    fn tunnels_running(&self, cx: &App) -> usize {
+        self.tunnels
+            .as_ref()
+            .map_or(0, |t| t.read(cx).running_count())
     }
 
     /// The Backups row's value.
@@ -1413,7 +1454,7 @@ impl Workspace {
         }
         match &self.backups.list {
             None => "Reading\u{2026}".into(),
-            Some((s, w)) => match s.len() + w.len() {
+            Some(all) => match all.iter().map(|(_, l)| l.len()).sum::<usize>() {
                 0 => "None yet".into(),
                 1 => "1 copy".into(),
                 n => format!("{n} copies"),
@@ -1469,7 +1510,8 @@ impl Workspace {
                 "Read-only here, nothing can be restored: {why}"
             )));
         }
-        for file in [BackupFile::Sessions, BackupFile::Workspaces] {
+        let running = self.tunnels_running(cx);
+        for file in BackupFile::ALL {
             card = card.child(
                 row().child(
                     div()
@@ -1487,9 +1529,14 @@ impl Workspace {
                 )));
                 continue;
             }
+            let blocked = file == BackupFile::Tunnels && running > 0;
+            if blocked {
+                card = card.child(note(tunnels_running_text(running)));
+            }
             let id = match file {
                 BackupFile::Sessions => "backup-restore-s",
                 BackupFile::Workspaces => "backup-restore-w",
+                BackupFile::Tunnels => "backup-restore-t",
             };
             for (i, r) in list.iter().enumerate() {
                 let when = r.taken.and_then(local_minute);
@@ -1523,7 +1570,7 @@ impl Workspace {
                                 }),
                         ),
                 );
-                if writable.is_ok() {
+                if writable.is_ok() && !blocked {
                     let label = if armed {
                         format!("Replace {}", file.name())
                     } else {
@@ -1564,6 +1611,7 @@ impl Workspace {
         match file {
             BackupFile::Sessions => self.restore_sessions_copy(&copy),
             BackupFile::Workspaces => self.restore_workspaces_copy(&copy),
+            BackupFile::Tunnels => self.restore_tunnels_copy(&copy, cx),
         }
         self.backups_init(cx);
         cx.notify();
@@ -1623,6 +1671,38 @@ impl Workspace {
                 ));
             }
             Err(e) => self.banner = Some(format!("Couldn't restore workspaces: {e}")),
+        }
+    }
+
+    /// Puts `copy` in place of tunnels.toml and gives it to the Tunnels tab (if it is open). Refused while a tunnel
+    /// runs: it could vanish from the list while its ssh keeps running.
+    fn restore_tunnels_copy(&mut self, copy: &myxterm_sessions::Restore, cx: &mut Context<Self>) {
+        let running = self.tunnels_running(cx);
+        if running > 0 {
+            self.banner = Some(tunnels_running_text(running));
+            return;
+        }
+        let Some(path) = myxterm_tunnels::TunnelStore::default_path() else {
+            return;
+        };
+        match myxterm_tunnels::TunnelStore::restore_over(&path, copy) {
+            Ok((store, kept)) => {
+                let n = store.tunnels().len();
+                // Not open yet: the tab reads the restored file when it opens.
+                if let Some(view) = self.tunnels.clone() {
+                    view.update(cx, |v, cx| v.install_store(store, cx));
+                }
+                let what = if n == 1 {
+                    "1 tunnel".to_string()
+                } else {
+                    format!("{n} tunnels")
+                };
+                self.info = Some(format!(
+                    "Restored {what}. The previous file was kept as {}.",
+                    kept.display()
+                ));
+            }
+            Err(e) => self.banner = Some(format!("Couldn't restore tunnels: {e}")),
         }
     }
 
@@ -1968,6 +2048,13 @@ mod tests {
                 && armed.contains("not deleted"),
             "{armed}"
         );
+        let (_, detail) = backup_row_text(BackupFile::Tunnels, &snap, 2, None);
+        assert_eq!(detail, "2 tunnels");
+        assert_eq!(
+            tunnels_running_text(1),
+            "1 tunnel is running: stop it in the Tunnels tab before restoring tunnels.toml."
+        );
+        assert!(tunnels_running_text(3).starts_with("3 tunnels are running"));
         let armed = backup_confirm_text(BackupFile::Workspaces, 1);
         assert!(
             armed.starts_with("Replace workspaces.toml")
