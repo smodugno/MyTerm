@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 32] = [
+pub(crate) const SETTINGS: [SettingDef; 33] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -297,6 +297,22 @@ pub(crate) const SETTINGS: [SettingDef; 32] = [
             "embedded",
             "built-in",
             "mstsc",
+            "tab",
+        ],
+        needs: Needs::Reconnect,
+    },
+    SettingDef {
+        id: "vnc_client",
+        section: "Remote desktop",
+        label: "VNC client",
+        help: "Built-in (default): VNC sessions open in a MyXterm tab, with the identity strip and in-pane sign-in; no other app is needed. The tab has no clipboard or file transfer yet. System app: they open in the VNC app of this computer (Screen Sharing, TigerVNC, Remmina). Where MyXterm\u{2019}s VNC engine isn\u{2019}t installed, the system app opens. A session\u{2019}s own \u{201c}Open in\u{201d} choice wins. A session that uses an SSH tunnel opens in the system app for now.",
+        synonyms: &[
+            "vnc",
+            "remote desktop",
+            "screen sharing",
+            "tigervnc",
+            "built-in",
+            "embedded",
             "tab",
         ],
         needs: Needs::Reconnect,
@@ -728,6 +744,7 @@ impl Workspace {
             "log_lock_input" => self.log_settings.lock_input != d.logging.lock_input,
             "lock_arrangement" => self.tree.locked != d.lock_arrangement,
             "rdp_client" => self.rdp_client != d.rdp_client,
+            "vnc_client" => self.vnc_client != d.vnc_client,
             "rdp_clipboard" => self.rdp_clipboard != d.rdp_clipboard,
             "restore_last_session" => self.restore_last != d.restore_last_session,
             "option_as_meta" => self.option_as_meta != d.option_as_meta,
@@ -745,6 +762,7 @@ impl Workspace {
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
             "rdp_client" => self.rdp_client = d.rdp_client,
+            "vnc_client" => self.vnc_client = d.vnc_client,
             "copy_on_select" => {
                 self.copy_on_select = d.copy_on_select;
                 crate::terminal_view::set_copy_on_select(self.copy_on_select);
@@ -919,19 +937,20 @@ impl Workspace {
                     .child(format!("No setting matches “{}”.", query.trim())),
             );
         }
-        div()
-            .id("settings-page")
-            .size_full()
-            .overflow_y_scroll()
-            .track_scroll(&self.settings_scroll)
-            .bg(c(color::TERMINAL))
-            .flex()
-            .justify_center()
-            // BUG-098: the page keeps its own height; stretched to the window's, it left nothing to scroll.
-            .items_start()
-            .text_size(px(size::UI_TEXT))
-            .child(page)
-            .into_any_element()
+        // BUG-110: the scroll position lives in `settings_scroll`, which also draws the page's scrollbar.
+        self.settings_scroll.wrap(
+            div()
+                .id("settings-page")
+                .size_full()
+                .overflow_y_scroll()
+                .bg(c(color::TERMINAL))
+                .flex()
+                .justify_center()
+                // BUG-098: the page keeps its own height; stretched to the window's, it left nothing to scroll.
+                .items_start()
+                .text_size(px(size::UI_TEXT))
+                .child(page),
+        )
     }
 
     fn setting_row(
@@ -1097,6 +1116,30 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            // Built-in is offered only where the engine is installed (VNC-UI-R4 M7); without it the segment says
+            // why (review VNC-VIEW-R1 wording).
+            "vnc_client" => {
+                let row = vnc_client_row(
+                    self.vnc_client,
+                    myxterm_vnc::engine_path().is_some(),
+                    locked.is_none(),
+                );
+                self.segments(
+                    "set-vnc-client",
+                    row.labels,
+                    row.selected,
+                    row.enabled,
+                    cx,
+                    |ws, i| {
+                        ws.vnc_client = if i == 0 {
+                            crate::app_settings::VncClient::Builtin
+                        } else {
+                            crate::app_settings::VncClient::System
+                        };
+                    },
+                )
+                .into_any_element()
+            }
             "rdp_clipboard" => self
                 .switch(
                     "set-rdp-clipboard",
@@ -2220,7 +2263,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 32] = [
+const SETTING_RESET_IDS: [&str; 33] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -2245,6 +2288,7 @@ const SETTING_RESET_IDS: [&str; 32] = [
     "reset-recent",
     "reset-tree-lock",
     "reset-rdp-tab",
+    "reset-vnc-client",
     "reset-rdp-clipboard",
     "reset-restore-last",
     "reset-connect-restored",
@@ -2255,9 +2299,55 @@ const SETTING_RESET_IDS: [&str; 32] = [
     "reset-updates",
 ];
 
+/// What the "VNC client" row shows. Without the engine the row is disabled and shows System app (what will open),
+/// while the stored value stays the default: the row is not "modified", Reset changes nothing and nothing is written
+/// (VNC-DEFAULT B5).
+struct VncClientRow {
+    labels: &'static [&'static str],
+    selected: usize,
+    enabled: bool,
+}
+
+fn vnc_client_row(
+    value: crate::app_settings::VncClient,
+    engine: bool,
+    unlocked: bool,
+) -> VncClientRow {
+    VncClientRow {
+        labels: if engine {
+            &["Built-in", "System app"]
+        } else {
+            &["Built-in: not included in this build", "System app"]
+        },
+        selected: usize::from(value == crate::app_settings::VncClient::System || !engine),
+        enabled: unlocked && engine,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_vnc_client_row_without_the_engine_is_disabled_on_the_system_app_and_stays_default() {
+        use crate::app_settings::{Settings, VncClient};
+        let d = Settings::default();
+        assert_eq!(d.vnc_client, VncClient::Builtin);
+        let row = vnc_client_row(d.vnc_client, false, true);
+        assert_eq!(row.selected, 1, "shows System app, which is what opens");
+        assert!(!row.enabled);
+        assert_eq!(row.labels[0], "Built-in: not included in this build");
+        // The value behind the row is untouched: not modified, Reset is a no-op, nothing is written.
+        assert_eq!(d.vnc_client, Settings::default().vnc_client);
+        let written = toml::to_string(&d).expect("write");
+        assert!(!written.contains("vnc_client"), "{written}");
+        // With the engine: Built-in selected and enabled; locked by policy: disabled.
+        let row = vnc_client_row(VncClient::Builtin, true, true);
+        assert_eq!((row.selected, row.enabled), (0, true));
+        assert_eq!(row.labels, ["Built-in", "System app"]);
+        assert_eq!(vnc_client_row(VncClient::System, true, true).selected, 1);
+        assert!(!vnc_client_row(VncClient::Builtin, true, false).enabled);
+    }
 
     #[test]
     fn every_setting_is_findable_by_its_label_and_each_synonym() {
