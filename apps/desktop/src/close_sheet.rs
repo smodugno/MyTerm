@@ -79,6 +79,13 @@ pub(crate) struct Sheet {
     pub prod: bool,
 }
 
+/// #227: whether a close of live sessions goes without the question. Only when the user turned "Close sessions
+/// without asking" on, and never for a PROD session or while work would be lost (`work`: a running Run on hosts, a
+/// transfer or file operation in flight on the closing connections).
+pub(crate) fn skips_question(setting: bool, prod: bool, work: bool) -> bool {
+    setting && !prod && !work
+}
+
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
@@ -355,6 +362,51 @@ pub(crate) fn sheet(scope: &Scope, live: &[LivePane]) -> Sheet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #227: the question is skipped only with the setting on, and never for PROD or while work would be lost.
+    #[test]
+    fn close_without_asking_never_skips_prod_or_unfinished_work() {
+        // Off: it always asks.
+        for prod in [false, true] {
+            for work in [false, true] {
+                assert!(!skips_question(false, prod, work));
+            }
+        }
+        // On: only a non-PROD close with nothing in flight goes straight through.
+        assert!(skips_question(true, false, false));
+        assert!(!skips_question(true, true, false), "PROD asks");
+        assert!(!skips_question(true, false, true), "work in flight asks");
+        assert!(!skips_question(true, true, true));
+    }
+
+    /// #227: every way a live session closes goes through the same decision, so the setting can't miss one.
+    #[test]
+    fn the_close_paths_use_the_same_decision() {
+        let ws = include_str!("workspace.rs");
+        let ws = ws.split("#[cfg(test)]\nmod tests").next().unwrap_or(ws);
+        // Tabs, "close others", the window's button and Quit all ask through `close_asks`.
+        let asks = ws.split("fn close_asks(").nth(1).expect("close_asks");
+        let asks = asks.split("\n    }\n").next().unwrap_or(asks);
+        assert!(asks.contains("skips_question("));
+        // PROD is read from the live panes, never assumed away.
+        assert!(asks.contains("let (live, prod) = self.live_panes("));
+        // One pane of a split goes through the same rule.
+        let pane = include_str!("pane_split.rs");
+        assert!(pane.contains("self.pane_closes_unasked(&view, cx)"));
+        let unasked = ws
+            .split("fn pane_closes_unasked(")
+            .nth(1)
+            .expect("pane_closes_unasked");
+        let unasked = unasked.split("\n    }\n").next().unwrap_or(unasked);
+        assert!(unasked.contains("skips_question("));
+        assert!(unasked.contains("self.pane_is_prod(p)"));
+        // Quit keeps its own check of tunnels, transfers and file operations.
+        let quit = ws.split("fn request_quit(").nth(1).expect("request_quit");
+        let quit = quit.split("\n    }\n").next().unwrap_or(quit);
+        assert!(
+            quit.contains("self.close_asks(") && quit.contains("self.quit_work(cx).is_empty()")
+        );
+    }
 
     fn ssh(name: &str, address: &str, jump: Option<&str>, env: Option<&str>) -> LivePane {
         LivePane {

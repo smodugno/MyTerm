@@ -503,6 +503,8 @@ pub struct Workspace {
     restore_last: bool,
     connect_restored: bool,
     open_many_cold: bool,
+    /// Settings → Terminal → "Close sessions without asking" (#227); PROD and unfinished work still ask.
+    close_without_asking: bool,
     active: usize,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
     banner: Option<String>,
@@ -934,6 +936,7 @@ impl Workspace {
             restore_last: settings.restore_last_session,
             connect_restored: settings.connect_restored,
             open_many_cold: settings.open_many_cold,
+            close_without_asking: settings.close_without_asking,
             active: 0,
             banner,
             data_notice: settings_notice,
@@ -3006,8 +3009,17 @@ impl Workspace {
     fn close_asks(&self, tabs: &[usize], cx: &App) -> bool {
         let mut shells = Vec::new();
         for &i in tabs {
-            let (live, _) = self.live_panes(i, cx);
+            let (live, prod) = self.live_panes(i, cx);
             if live == 0 {
+                continue;
+            }
+            // #227: with "Close sessions without asking", a live session ends without a question. PROD still asks,
+            // and so does a tab with work that would be lost (a running Run on hosts, a transfer or file operation).
+            if crate::close_sheet::skips_question(
+                self.close_without_asking,
+                prod,
+                self.tab_has_work(i, cx),
+            ) {
                 continue;
             }
             let Some(Tab::Terminal(t)) = self.tabs.get(i) else {
@@ -3029,6 +3041,40 @@ impl Workspace {
         }
         let idle = crate::shell_idle::idle_of(&shells);
         shells.iter().any(|pid| !idle.contains(pid))
+    }
+
+    /// Whether pane `p` holds work a close would lose: a transfer or a file operation in flight on its connection
+    /// (#227: "Close sessions without asking" never skips the question then).
+    fn pane_has_work(&self, p: &Pane, cx: &App) -> bool {
+        p.conn.as_ref().is_some_and(|c| {
+            let c = c.read(cx);
+            !c.transfers.active.is_empty() || c.ops_in_flight() > 0
+        })
+    }
+
+    /// Whether closing tab `i` would lose work (see [`Self::pane_has_work`]); a running Run on hosts always counts.
+    fn tab_has_work(&self, i: usize, cx: &App) -> bool {
+        match self.tabs.get(i) {
+            Some(Tab::RunOn(_)) => true,
+            Some(Tab::Terminal(t)) => t.panes.iter().any(|p| self.pane_has_work(p, cx)),
+            _ => false,
+        }
+    }
+
+    /// #227: whether closing this one pane of a split goes without the close sheet: the setting is on, the pane isn't
+    /// a PROD session and nothing in flight on its connection would be lost.
+    fn pane_closes_unasked(&self, view: &Entity<TerminalView>, cx: &App) -> bool {
+        let pane = self.tabs.iter().find_map(|t| match t {
+            Tab::Terminal(tt) => tt.panes.iter().find(|p| &p.view == view),
+            _ => None,
+        });
+        pane.is_some_and(|p| {
+            crate::close_sheet::skips_question(
+                self.close_without_asking,
+                self.pane_is_prod(p),
+                self.pane_has_work(p, cx),
+            )
+        })
     }
 
     /// Closes tabs, asking first when any of them still has a live session (TERM-105 close guard).
@@ -6876,6 +6922,7 @@ impl Workspace {
             option_as_meta: self.option_as_meta,
             connect_restored: self.connect_restored,
             open_many_cold: self.open_many_cold,
+            close_without_asking: self.close_without_asking,
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));

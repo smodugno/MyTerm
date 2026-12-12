@@ -542,7 +542,7 @@ impl Workspace {
         };
         if !split {
             self.request_close(vec![ti], window, cx);
-        } else if view.read(cx).exited() || idle_shell() {
+        } else if view.read(cx).exited() || idle_shell() || self.pane_closes_unasked(&view, cx) {
             self.close_pane_of(&view, window, cx);
         } else {
             self.menu = None;

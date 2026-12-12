@@ -3560,7 +3560,8 @@ impl TerminalView {
             (
                 "Confirm paste".into(),
                 body,
-                None,
+                // #226: the text itself, bounded, hidden characters written out, `⏎` on the lines that run.
+                Some(crate::paste_guard::preview(&p.text)),
                 "Enter: paste   ·   Esc: cancel".into(),
             )
         } else {

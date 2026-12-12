@@ -97,6 +97,97 @@ fn trailing_breaks(text: &str) -> usize {
     n
 }
 
+/// Most lines [`preview`] shows.
+pub const PREVIEW_LINES: usize = 8;
+/// Most characters [`preview`] shows on one line.
+pub const PREVIEW_COLUMNS: usize = 80;
+/// Marks a line that ends in a line break: it runs as soon as it arrives.
+const BREAK_MARK: char = '\u{23CE}';
+
+/// The text a paste will carry, for the confirmation card (#226): what you are about to send, not only how much.
+///
+/// - Each line that ends in a line break is marked with `⏎`; a last line without it stays on the prompt, unrun.
+/// - Hidden and control characters are written out as `<U+200B>`, so the preview can't hide what the guard asks
+///   about (zero-width, bidi overrides and escape sequences would otherwise be invisible or change the layout).
+/// - A tab is shown as `→`.
+/// - At most [`PREVIEW_LINES`] lines of [`PREVIEW_COLUMNS`] characters; the rest is counted ("… 12 more lines",
+///   "…" at the end of a cut line). The scan allocates only for what it shows, so a huge paste stays cheap.
+pub fn preview(text: &str) -> String {
+    let mut out = String::new();
+    let mut shown = 0usize;
+    let mut total = 0usize;
+    let mut line = String::new();
+    let mut columns = 0usize;
+    let mut cut = false;
+    let mut after_cr = false;
+    let mut open = false; // a line has started and not been closed by a break
+
+    let mut close = |line: &mut String, columns: &mut usize, cut: &mut bool, terminated: bool| {
+        total += 1;
+        if shown < PREVIEW_LINES {
+            if shown > 0 {
+                out.push('\n');
+            }
+            out.push_str(line);
+            if *cut {
+                out.push('\u{2026}');
+            }
+            if terminated {
+                if !line.is_empty() {
+                    out.push(' ');
+                }
+                out.push(BREAK_MARK);
+            }
+            shown += 1;
+        }
+        line.clear();
+        *columns = 0;
+        *cut = false;
+    };
+
+    for ch in text.chars() {
+        if is_break(ch) {
+            // CR LF is one break.
+            if ch == '\n' && after_cr {
+                after_cr = false;
+                continue;
+            }
+            after_cr = ch == '\r';
+            close(&mut line, &mut columns, &mut cut, true);
+            open = false;
+            continue;
+        }
+        after_cr = false;
+        open = true;
+        if columns >= PREVIEW_COLUMNS {
+            cut = true;
+            continue;
+        }
+        if ch == '\t' {
+            line.push('\u{2192}');
+            columns += 1;
+        } else if is_hidden(ch) {
+            let shown_as = format!("<U+{:04X}>", ch as u32);
+            columns += shown_as.chars().count();
+            line.push_str(&shown_as);
+        } else {
+            line.push(ch);
+            columns += 1;
+        }
+    }
+    if open {
+        close(&mut line, &mut columns, &mut cut, false);
+    }
+    if total > shown {
+        let more = total - shown;
+        out.push_str(&format!(
+            "\n\u{2026} {more} more line{}",
+            if more == 1 { "" } else { "s" }
+        ));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,6 +242,62 @@ mod tests {
             "a bare Enter is still an Enter on PROD"
         );
         assert_eq!(check("a\r\nb").breaks, 1);
+    }
+
+    /// #226: the card shows the text, and marks which lines run on arrival.
+    #[test]
+    fn the_preview_shows_the_text_and_marks_the_lines_that_run() {
+        assert_eq!(preview("ls -l"), "ls -l");
+        assert_eq!(preview("rm -rf /tmp/x\n"), "rm -rf /tmp/x \u{23CE}");
+        assert_eq!(preview("a\nb"), "a \u{23CE}\nb");
+        assert_eq!(preview("a\r\nb\r\n"), "a \u{23CE}\nb \u{23CE}");
+        assert_eq!(preview("a\n\nb"), "a \u{23CE}\n\u{23CE}\nb");
+        assert_eq!(preview(""), "");
+        // Every kind of break splits lines, as the guard counts them.
+        for b in BREAKS {
+            assert_eq!(preview(&format!("a{b}b")), "a \u{23CE}\nb", "{b:?}");
+        }
+    }
+
+    /// The preview can't hide what the guard asks about: hidden and control characters are written out.
+    #[test]
+    fn the_preview_writes_hidden_characters_out() {
+        assert_eq!(preview("a\u{200B}b"), "a<U+200B>b");
+        assert_eq!(preview("x\u{202E}y"), "x<U+202E>y");
+        assert_eq!(preview("\u{1B}[2J"), "<U+001B>[2J");
+        assert_eq!(preview("a\tb"), "a\u{2192}b");
+        // The count on the card and the preview agree: no hidden character is left raw.
+        let t = "a\u{200B}\u{202E}\u{1B}b\u{7F}";
+        assert_eq!(check(t).hidden, 4);
+        assert!(!preview(t).chars().any(is_hidden));
+    }
+
+    #[test]
+    fn the_preview_is_bounded() {
+        let long = "x".repeat(PREVIEW_COLUMNS + 50);
+        let p = preview(&long);
+        assert_eq!(p.chars().count(), PREVIEW_COLUMNS + 1);
+        assert!(p.ends_with('\u{2026}'));
+
+        let many: String = (0..PREVIEW_LINES + 5).map(|i| format!("l{i}\n")).collect();
+        let p = preview(&many);
+        assert_eq!(p.lines().count(), PREVIEW_LINES + 1);
+        assert!(p.ends_with("\u{2026} 5 more lines"), "{p}");
+        let p = preview(&format!("{many}last"));
+        assert!(p.ends_with("\u{2026} 6 more lines"), "{p}");
+        let p = preview(&"l\n".repeat(PREVIEW_LINES + 1));
+        assert!(p.ends_with("\u{2026} 1 more line"), "{p}");
+    }
+
+    proptest! {
+        /// Whatever is pasted, the preview never panics, holds no raw hidden character and stays bounded.
+        #[test]
+        fn the_preview_is_always_safe_and_bounded(t in any::<String>()) {
+            let p = preview(&t);
+            prop_assert!(!p.chars().any(is_hidden));
+            prop_assert!(p.lines().count() <= PREVIEW_LINES + 1);
+            prop_assert!(p.chars().count() <= (PREVIEW_LINES + 1) * (PREVIEW_COLUMNS * 8 + 8));
+        }
     }
 
     /// Every way pasted text reaches a session goes through this guard: `paste_text` (keyboard, menu and the mouse
