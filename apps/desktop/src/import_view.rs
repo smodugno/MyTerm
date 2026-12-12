@@ -1,4 +1,4 @@
-//! Session > Import from MobaXterm / PuTTY / SecureCRT (REG-025, MOBA-129): read and parse the chosen file or folder,
+//! Session > Import from MobaXterm / PuTTY / SecureCRT / a CSV or JSON list (REG-025, MOBA-129, SESS-007): read and parse the chosen file or folder,
 //! show what would be saved (counts, folders, what is skipped and why), and write only after Import (RC1 S12.01: the
 //! import used to be saved as soon as the file was chosen, with the counts only in a toast afterwards). Passwords are
 //! never read from the import file; imported log settings can't point outside the app's log folder.
@@ -50,10 +50,15 @@ pub(super) fn summary_lines(
             if dup == 1 { "it is" } else { "they are" }
         ));
     }
-    if !p.skipped.is_empty() {
+    // CSV / JSON rows that can't be sessions (SESS-007): each with its line or entry number and why.
+    let (invalid, other): (Vec<&Skipped>, Vec<&Skipped>) = p
+        .skipped
+        .iter()
+        .partition(|s| s.kind == myxterm_sessions::csv_json::INVALID);
+    if !other.is_empty() {
         // "2 Serial, 1 Telnet, 1 malformed", most first, then by name.
         let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
-        for s in &p.skipped {
+        for s in &other {
             *kinds.entry(s.kind.as_str()).or_default() += 1;
         }
         let mut kinds: Vec<(&str, usize)> = kinds.into_iter().collect();
@@ -61,10 +66,11 @@ pub(super) fn summary_lines(
         let list: Vec<String> = kinds.iter().map(|(k, c)| format!("{c} {k}")).collect();
         lines.push(format!(
             "{} skipped ({}): these session types aren't imported yet.",
-            p.skipped.len(),
+            other.len(),
             list.join(", ")
         ));
     }
+    lines.extend(invalid_lines(&invalid));
     if !p.unsupported.is_empty() {
         let shown: Vec<&str> = p.unsupported.iter().take(3).map(String::as_str).collect();
         let more = p.unsupported.len().saturating_sub(3);
@@ -98,6 +104,26 @@ pub(super) fn summary_lines(
     lines
 }
 
+/// The rows of a CSV / JSON list that won't be saved, the first [`INVALID_SHOWN`] with their reasons.
+fn invalid_lines(invalid: &[&Skipped]) -> Vec<String> {
+    let n = invalid.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let mut lines = vec![format!(
+        "{n} {} not valid and won't be saved:",
+        plural(n, "row is", "rows are")
+    )];
+    lines.extend(invalid.iter().take(INVALID_SHOWN).map(|s| s.reason.clone()));
+    if n > INVALID_SHOWN {
+        lines.push(format!("and {} more.", n - INVALID_SHOWN));
+    }
+    lines
+}
+
+/// Invalid rows listed one by one in the summary.
+const INVALID_SHOWN: usize = 5;
+
 fn plural(n: usize, one: &'static str, many: &'static str) -> &'static str {
     if n == 1 { one } else { many }
 }
@@ -128,6 +154,7 @@ impl Workspace {
                 true,
                 "Import SecureCRT sessions (XML or Config folder)",
             ),
+            ImportSource::CsvJson => (true, false, "Import sessions from a CSV or JSON list"),
         };
         let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
             files,
@@ -142,8 +169,17 @@ impl Workspace {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            use myxterm_sessions::{mobaxterm, putty, securecrt};
+            use myxterm_sessions::{csv_json, mobaxterm, putty, securecrt};
             let parsed: Result<PendingImport, String> = match source {
+                ImportSource::CsvJson => csv_json::parse_file(&path)
+                    .map(|p| PendingImport {
+                        source,
+                        entries: p.entries,
+                        skipped: p.skipped,
+                        unsupported: p.unsupported_fields,
+                        passwords: p.saved_passwords,
+                    })
+                    .map_err(|e| format!("Couldn't import {}: {e}", path.display())),
                 ImportSource::MobaXterm => std::fs::read(&path)
                     .map_err(|e| format!("Couldn't read {}: {e}", path.display()))
                     .map(|bytes| {
@@ -217,6 +253,19 @@ impl Workspace {
                 preview.counts.duplicates,
                 p.skipped.len()
             );
+            // Nothing to save, but the rows that weren't valid still say why (SESS-007).
+            let invalid: Vec<&Skipped> = p
+                .skipped
+                .iter()
+                .filter(|s| s.kind == myxterm_sessions::csv_json::INVALID)
+                .collect();
+            if !invalid.is_empty() {
+                m.push(' ');
+                m.push_str(&invalid_lines(&invalid).join(" "));
+                self.banner = Some(m);
+                cx.notify();
+                return;
+            }
             if p.passwords > 0 {
                 m.push_str(" Passwords are never imported.");
             }
@@ -350,6 +399,46 @@ mod tests {
             summary_lines(&plain, &one),
             [
                 "1 new session, at the top level.",
+                "Passwords are never imported.",
+            ]
+        );
+    }
+
+    /// SESS-007 acceptance 1: before anything is saved, the rows of a CSV / JSON list that aren't valid are listed
+    /// with their line and reason (the first five, then how many more).
+    #[test]
+    fn invalid_rows_are_listed_with_their_line_before_import() {
+        let bad = |line: usize| Skipped {
+            name: "x".into(),
+            kind: myxterm_sessions::csv_json::INVALID.into(),
+            reason: format!("line {line}: host is empty"),
+        };
+        let p = PendingImport {
+            source: ImportSource::CsvJson,
+            entries: Vec::new(),
+            skipped: (2..9).map(bad).chain([skipped("Serial")]).collect(),
+            unsupported: Vec::new(),
+            passwords: 0,
+        };
+        let preview = myxterm_sessions::ImportPreview {
+            counts: myxterm_sessions::Imported {
+                added: 1,
+                ..Default::default()
+            },
+            folders: Vec::new(),
+        };
+        assert_eq!(
+            summary_lines(&p, &preview),
+            [
+                "1 new session, at the top level.",
+                "1 skipped (1 Serial): these session types aren't imported yet.",
+                "7 rows are not valid and won't be saved:",
+                "line 2: host is empty",
+                "line 3: host is empty",
+                "line 4: host is empty",
+                "line 5: host is empty",
+                "line 6: host is empty",
+                "and 2 more.",
                 "Passwords are never imported.",
             ]
         );
