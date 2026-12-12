@@ -21,6 +21,11 @@
 //! A credential whose secret a server rejected (askpass saw a second password prompt, DES-005 B3) can be marked
 //! with [`CredentialStore::mark_rejected`]; it is then not auto-released by any connection until it is rotated or
 //! the user confirms it ([`CredentialStore::confirm`]). The mark lives in memory only.
+//!
+//! Restoring a copy of the index (APP-104) changes the list only: records stay in the keychain. A credential the copy
+//! lacks leaves the list while its record stays; the keychain can't be listed, so such records are found from the
+//! copies a restore set aside ([`set_aside_ids`], [`CredentialStore::leftover_secrets`]) and deleted only on request
+//! ([`CredentialStore::delete_leftover_secrets`]).
 
 use crate::external::{
     self, BitwardenField, ExecIdentity, ExternalRef, FetchHandle, FetchOptions, FetchQueue,
@@ -1190,6 +1195,55 @@ impl<S: SecretStore> CredentialStore<S> {
         Ok(true)
     }
 
+    /// Of `ids` (from [`set_aside_ids`]), those in neither this index nor the index file as it is now whose record is
+    /// still in the secret store: records a restore left out of the list (APP-104). Reads the secret store for those
+    /// ids only (each value is wiped at once), so call it off the UI thread.
+    pub fn leftover_secrets(&self, ids: &[String]) -> Result<Vec<String>> {
+        let listed = self.listed_on_disk()?;
+        let mut out = Vec::new();
+        for id in ids {
+            if self.get(id).is_some() || listed.contains(id.as_str()) || check_id(id).is_err() {
+                continue;
+            }
+            if self.secrets.get(id)?.is_some() {
+                out.push(id.clone());
+            }
+        }
+        Ok(out)
+    }
+
+    /// Deletes the secret-store records of `ids` that are in neither this index nor the index file as it is now
+    /// (APP-104 clean-up after a restore): a listed credential is never touched. Returns how many records were
+    /// deleted. Stops at the first error; those deleted before it stay deleted.
+    pub fn delete_leftover_secrets(&mut self, ids: &[String]) -> Result<usize> {
+        self.generation += 1;
+        let listed = self.listed_on_disk()?;
+        let mut n = 0;
+        for id in ids {
+            if self.get(id).is_some() || listed.contains(id.as_str()) || check_id(id).is_err() {
+                continue;
+            }
+            if self.secrets.delete(id)? {
+                n += 1;
+            }
+            self.rejected.remove(id);
+        }
+        Ok(n)
+    }
+
+    /// The ids in the index file as it is now (another window may have changed it since it was read here).
+    fn listed_on_disk(&self) -> Result<HashSet<String>> {
+        let bytes =
+            myxterm_paths::store::read(&self.path).map_err(|e| Error::Io(self.path.clone(), e))?;
+        Ok(match bytes {
+            Some(b) => parse_index(&self.path, &b)?
+                .into_iter()
+                .map(|c| c.id)
+                .collect(),
+            None => HashSet::new(),
+        })
+    }
+
     /// Atomic, durable write (`myxterm_paths::store`: unique 0600 temp file, fsync, rename, folder fsync; the previous
     /// file is kept as `.bak`). If another MyXterm changed the index since it was read or written here, both are
     /// merged by credential id (this store then holds the merged rows); the same credential changed on both sides is
@@ -1265,6 +1319,42 @@ impl From<std::io::Error> for Error {
     fn from(e: std::io::Error) -> Error {
         Error::Io(PathBuf::new(), e)
     }
+}
+
+/// The credential ids in an index file or a copy of it (APP-104), in file order; `None` when it doesn't read as an
+/// index this build accepts. Reads no keychain.
+pub fn index_ids(bytes: &[u8]) -> Option<Vec<String>> {
+    parse_index(Path::new("credentials.toml"), bytes)
+        .ok()
+        .map(|v| v.into_iter().map(|c| c.id).collect())
+}
+
+/// The ids listed in the copies a restore set aside beside the index file `path` (`<name>.before-restore-…`,
+/// APP-104), each once, sorted. A copy that doesn't read is skipped. Reads files only, never the keychain.
+pub fn set_aside_ids(path: &Path) -> Vec<String> {
+    let Some(name) = path.file_name() else {
+        return Vec::new();
+    };
+    let prefix = format!("{}.before-restore-", name.to_string_lossy());
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut ids = std::collections::BTreeSet::new();
+    for e in entries.flatten() {
+        if !e.file_name().to_string_lossy().starts_with(&prefix) {
+            continue;
+        }
+        if let Ok(Some(b)) = myxterm_paths::store::read(&e.path())
+            && let Some(list) = index_ids(&b)
+        {
+            ids.extend(list);
+        }
+    }
+    ids.into_iter().collect()
 }
 
 /// Parses and checks an index file (size cap, version, row count, every row valid, ids unique).
@@ -2382,5 +2472,72 @@ mod tests {
         // Pathological pattern stays fast (no exponential backtracking).
         let long = "a".repeat(255);
         assert!(!host_matches(&"*a".repeat(100), &format!("{long}b")));
+    }
+
+    /// APP-104: a restored copy changes the list only; the records it left out are found from the set-aside copy and
+    /// deleted on request, and a listed credential (here, or added meanwhile in another window) is never touched.
+    #[test]
+    fn records_a_restore_left_out_are_found_and_deleted_on_request() {
+        let p = tmp("leftover");
+        let store = TestStore::default();
+        let mut s = CredentialStore::load(&p, &store).expect("load");
+        let kept = s
+            .add(sample(), &Secret::from_slice(b"kept-secret"))
+            .expect("add");
+        let old = std::fs::read(&p).expect("read");
+        let later = s
+            .add(
+                Credential::new("Later", Kind::Password),
+                &Secret::from_slice(b"later-secret"),
+            )
+            .expect("add 2");
+        assert_eq!(
+            index_ids(&std::fs::read(&p).expect("read")).expect("reads"),
+            vec![kept.clone(), later.clone()]
+        );
+        assert_eq!(index_ids(b"not = [toml"), None);
+        let aside = myxterm_paths::store::replace_keeping(&p, &old).expect("restore");
+        assert!(
+            aside
+                .file_name()
+                .expect("name")
+                .to_string_lossy()
+                .starts_with("credentials.toml.before-restore-"),
+            "{aside:?}"
+        );
+        let mut ids = vec![kept.clone(), later.clone()];
+        ids.sort();
+        assert_eq!(set_aside_ids(&p), ids);
+        let mut s = CredentialStore::load(&p, &store).expect("reload");
+        assert!(s.get(&later).is_none(), "out of the list");
+        store.gets.store(0, Ordering::SeqCst);
+        assert_eq!(s.leftover_secrets(&ids).expect("look"), vec![later.clone()]);
+        assert_eq!(
+            store.gets.load(Ordering::SeqCst),
+            1,
+            "only the record out of the list is read"
+        );
+        // Listed again in the file meanwhile (another window): not a leftover, never deleted.
+        let mut other = CredentialStore::load(&p, &store).expect("other window");
+        let added = other
+            .add(
+                Credential::new("Other window", Kind::Password),
+                &Secret::from_slice(b"other-secret"),
+            )
+            .expect("add 3");
+        let with_added = [ids.clone(), vec![added.clone()]].concat();
+        assert_eq!(
+            s.leftover_secrets(&with_added).expect("look"),
+            vec![later.clone()]
+        );
+        assert_eq!(s.delete_leftover_secrets(&with_added).expect("delete"), 1);
+        assert!(store.inner.get(&later).expect("get").is_none());
+        assert!(
+            store.inner.get(&kept).expect("get").is_some(),
+            "a listed credential is never touched"
+        );
+        assert!(store.inner.get(&added).expect("get").is_some());
+        assert!(s.leftover_secrets(&ids).expect("look again").is_empty());
+        assert_eq!(s.delete_leftover_secrets(&ids).expect("again"), 0);
     }
 }
