@@ -18,8 +18,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use myxterm_sessions::{
-    Engine, Entry, Flow, Kind, LogFormat, LogIfExists, LogMode, LogOptions, LogStamps, Parity,
-    Proxy, ProxyKind, SerialOptions,
+    Engine, Entry, Flow, Kind, LogFormat, LogIfExists, LogMode, LogOptions, LogStamps,
+    PASTE_CHUNK_MAX, PASTE_CHUNK_MIN, PASTE_DELAY_MAX_MS, Parity, PasteOptions, PastePacing, Proxy,
+    ProxyKind, SerialOptions,
 };
 
 pub enum EditorEvent {
@@ -56,6 +57,8 @@ enum Page {
     Network,
     /// Serial sessions: BREAK length and vendor presets.
     Serial,
+    /// Terminal sessions: how a paste is sent (TERM-104).
+    Paste,
     /// Terminal sessions: this session's log (TERM-014).
     Logging,
     Bookmark,
@@ -97,6 +100,8 @@ enum Field {
     ProxyPort,
     ProxyUser,
     BreakMs,
+    PasteDelay,
+    PasteChunk,
     LogFolder,
     LogTemplate,
     Folder,
@@ -122,6 +127,7 @@ enum Group {
     Presets,
     ProxyMode,
     ProxyCred,
+    PastePacing,
     LogMode,
     LogExists,
     LogFormat,
@@ -148,6 +154,7 @@ impl Group {
             Group::Presets => "g-presets",
             Group::ProxyMode => "g-proxy-mode",
             Group::ProxyCred => "g-proxy-cred",
+            Group::PastePacing => "g-paste-pacing",
             Group::LogMode => "g-log-mode",
             Group::LogExists => "g-log-exists",
             Group::LogFormat => "g-log-format",
@@ -261,6 +268,9 @@ struct Shape {
     folders: bool,
     putty: bool,
     raw_log: bool,
+    /// Paste page: pacing is on (the pause shows), and by chunks (the chunk size shows).
+    paste_on: bool,
+    paste_chunks: bool,
     /// The footer shows the command preview with its Copy button.
     copy_cmd: bool,
     /// "Custom…" is the environment: its name field shows after the chips.
@@ -387,6 +397,15 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
             }
         }
         Page::Serial => o.extend([Stop::from(G::Presets), F::BreakMs.into()]),
+        Page::Paste => {
+            o.push(G::PastePacing.into());
+            if s.paste_on {
+                o.push(F::PasteDelay.into());
+                if s.paste_chunks {
+                    o.push(F::PasteChunk.into());
+                }
+            }
+        }
         Page::Logging => {
             o.extend([
                 Stop::from(G::LogMode),
@@ -427,6 +446,7 @@ fn pages_for(kind: Kind) -> Vec<(Page, &'static str)> {
         Kind::Telnet | Kind::Rdp | Kind::Vnc | Kind::Local => {}
     }
     if logs(kind) {
+        v.push((Page::Paste, "Paste"));
         v.push((Page::Logging, "Logging"));
     }
     v.push((Page::Bookmark, "Bookmark"));
@@ -629,6 +649,10 @@ pub struct SessionEditor {
     serial_port: Entity<TextInput>,
     baud: Entity<TextInput>,
     break_ms: Entity<TextInput>,
+    /// Paste page (TERM-104).
+    paste_pacing: PastePacing,
+    paste_delay: Entity<TextInput>,
+    paste_chunk: Entity<TextInput>,
     telnet_port: Entity<TextInput>,
     rdp_port: Entity<TextInput>,
     vnc_port: Entity<TextInput>,
@@ -1091,6 +1115,8 @@ impl SessionEditor {
             cx,
         );
         let break_ms = field("250", &num(e.serial.break_ms), true, 4, cx);
+        let paste_delay = field("50", &num(e.paste.delay_ms), true, 5, cx);
+        let paste_chunk = field("64", &num(e.paste.chunk_bytes), true, 4, cx);
         let telnet_port = field(
             "23",
             &if e.kind == Kind::Telnet {
@@ -1145,6 +1171,9 @@ impl SessionEditor {
             serial_port,
             baud,
             break_ms,
+            paste_pacing: base.paste.pacing,
+            paste_delay,
+            paste_chunk,
             telnet_port,
             rdp_port,
             vnc_port,
@@ -1267,6 +1296,37 @@ impl SessionEditor {
     /// Settings → Logging, shown as the "App setting" values and used by the preview.
     pub fn set_app_log(&mut self, settings: crate::app_settings::LogSettings) {
         self.app_log = settings;
+    }
+
+    /// The Paste page's settings, validated (TERM-104). Off keeps nothing; by lines keeps no chunk size.
+    fn build_paste(&self, cx: &App) -> Result<PasteOptions, String> {
+        if self.paste_pacing == PastePacing::Off {
+            return Ok(PasteOptions::default());
+        }
+        let delay_ms = parse_num::<u32>("paste pause", &self.text(&self.paste_delay, cx))?;
+        if let Some(ms) = delay_ms
+            && ms > PASTE_DELAY_MAX_MS
+        {
+            return Err(format!("paste pause must be 0–{PASTE_DELAY_MAX_MS} ms"));
+        }
+        let chunk_bytes = if self.paste_pacing == PastePacing::Chunks {
+            let b = parse_num::<u32>("paste chunk size", &self.text(&self.paste_chunk, cx))?;
+            if let Some(b) = b
+                && !(PASTE_CHUNK_MIN..=PASTE_CHUNK_MAX).contains(&b)
+            {
+                return Err(format!(
+                    "paste chunk size must be {PASTE_CHUNK_MIN}–{PASTE_CHUNK_MAX} bytes"
+                ));
+            }
+            b
+        } else {
+            None
+        };
+        Ok(PasteOptions {
+            pacing: self.paste_pacing,
+            delay_ms,
+            chunk_bytes,
+        })
     }
 
     /// The Logging page's settings, validated (the template at Save, not at connect: R1 S4).
@@ -1431,6 +1491,11 @@ impl SessionEditor {
             self.build_log(cx)?
         } else {
             LogOptions::default()
+        };
+        e.paste = if logs(self.kind) {
+            self.build_paste(cx)?
+        } else {
+            PasteOptions::default()
         };
         match self.kind {
             Kind::Local => {
@@ -1715,6 +1780,8 @@ impl SessionEditor {
             folders: !self.folders.is_empty(),
             putty: myxterm_sessionlog::has_putty_codes(&self.text(&self.log_template, cx)),
             raw_log,
+            paste_on: self.paste_pacing != PastePacing::Off,
+            paste_chunks: self.paste_pacing == PastePacing::Chunks,
             copy_cmd: self.error.is_none() && self.confirm.is_none() && self.preview(cx).is_some(),
             env_custom: self.env_custom,
             vnc_tls: self.vnc_security_shown(),
@@ -1896,6 +1963,8 @@ impl SessionEditor {
             Field::ProxyPort => &self.proxy_port,
             Field::ProxyUser => &self.proxy_user,
             Field::BreakMs => &self.break_ms,
+            Field::PasteDelay => &self.paste_delay,
+            Field::PasteChunk => &self.paste_chunk,
             Field::LogFolder => &self.log_folder,
             Field::LogTemplate => &self.log_template,
             Field::Folder => &self.folder,
@@ -2241,7 +2310,7 @@ impl SessionEditor {
         self.kind = kind;
         self.error = None;
         // Switching type while on the Logging page stays there when the new type logs too.
-        let keep = self.page == Page::Logging && logs(kind);
+        let keep = matches!(self.page, Page::Logging | Page::Paste) && logs(kind);
         match kind {
             Kind::Local => {
                 if !keep {
@@ -2495,6 +2564,7 @@ impl SessionEditor {
                     )
                     .into_any_element()
             }
+            Page::Paste => self.paste_page(cx),
             Page::Logging => self.logging_page(cx),
             Page::Bookmark => {
                 let folder = self.text(&self.folder, cx);
@@ -3332,6 +3402,41 @@ impl SessionEditor {
 
     /// The Logging page (TERM-014): PuTTY's Session › Logging and SecureCRT's Log File page, per session. Every
     /// control has an "App setting" state; the preview is the real file name the next connection would get.
+    /// The Paste page (TERM-104): pacing, then the pause and the chunk size when they apply.
+    fn paste_page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let pacing = self.chip_row(
+            Group::PastePacing,
+            &[
+                (PastePacing::Off, "All at once"),
+                (PastePacing::Lines, "Line by line"),
+                (PastePacing::Chunks, "In chunks"),
+            ],
+            self.paste_pacing,
+            |t, v| t.paste_pacing = v,
+            cx,
+        );
+        let mut body = div().flex().flex_col().gap_1().pt_3().child(Self::row(
+            "Pacing",
+            pacing,
+            Some("For serial consoles and network devices that lose fast input. A paste is still confirmed first; Esc stops it while it is sent."),
+        ));
+        if self.paste_pacing != PastePacing::Off {
+            body = body.child(Self::row(
+                "Pause (ms)",
+                div().w(px(96.0)).child(self.input(Field::PasteDelay)),
+                Some("Before each line or chunk after the first; 50 ms default, at most 10000"),
+            ));
+        }
+        if self.paste_pacing == PastePacing::Chunks {
+            body = body.child(Self::row(
+                "Chunk size (bytes)",
+                div().w(px(96.0)).child(self.input(Field::PasteChunk)),
+                Some("4–4096 bytes; 64 default"),
+            ));
+        }
+        body.into_any_element()
+    }
+
     fn logging_page(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let app = &self.app_log;
         let app_fmt_raw = app.format == crate::app_settings::LogFormat::Raw;
@@ -4840,6 +4945,8 @@ mod tests {
             folders: false,
             putty: false,
             raw_log: false,
+            paste_on: false,
+            paste_chunks: false,
             copy_cmd: false,
             env_custom: false,
             vnc_tls: kind == Kind::Vnc,
@@ -5058,6 +5165,24 @@ mod tests {
         s.raw_log = true;
         assert!(!tab_order(&s).contains(&Stop::Group(G::LogStamps)));
 
+        // TERM-104: the Paste page shows the pause once pacing is on, the chunk size only for chunks.
+        s.page = Page::Paste;
+        assert_eq!(after(&s, pages), vec![Stop::Group(G::PastePacing)]);
+        s.paste_on = true;
+        assert_eq!(
+            after(&s, pages),
+            vec![Stop::Group(G::PastePacing), Stop::Field(F::PasteDelay)]
+        );
+        s.paste_chunks = true;
+        assert_eq!(
+            after(&s, pages),
+            vec![
+                Stop::Group(G::PastePacing),
+                Stop::Field(F::PasteDelay),
+                Stop::Field(F::PasteChunk),
+            ]
+        );
+
         // Sign-in: a stored credential's buttons, then the Change password fields in place of Change.
         let mut s = new_shape(Kind::Ssh);
         s.pw_listed = true;
@@ -5137,6 +5262,9 @@ mod tests {
                             folders: bit(7),
                             putty: bit(8),
                             raw_log: bit(9),
+                            // Only the Paste page reads these.
+                            paste_on: bit(5),
+                            paste_chunks: bit(7),
                             copy_cmd: bit(10),
                             env_custom: bit(11),
                             // Only VNC reads these; the bits of controls VNC doesn't have are reused.
@@ -5192,6 +5320,8 @@ mod tests {
             F::ProxyPort,
             F::ProxyUser,
             F::BreakMs,
+            F::PasteDelay,
+            F::PasteChunk,
             F::LogFolder,
             F::LogTemplate,
             F::Folder,
@@ -5217,6 +5347,7 @@ mod tests {
                 G::Presets,
                 G::ProxyMode,
                 G::ProxyCred,
+                G::PastePacing,
                 G::LogMode,
                 G::LogExists,
                 G::LogFormat,

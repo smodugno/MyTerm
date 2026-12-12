@@ -154,7 +154,8 @@ mod tests {
     }
 
     /// Every way pasted text reaches a session goes through this guard: `paste_text` (keyboard, menu and the mouse
-    /// paste) and `send_paste` (multi-input) check first; `pasted` and the card's Enter are the only other writers. A new paste path (a mouse
+    /// paste) and `send_paste` (multi-input) check first; `pasted` and the card's Enter are the only other writers,
+    /// and all three write through `paste_out` (at once, or paced: TERM-104). A new paste path (a mouse
     /// button, drag and drop) must call `paste_guard::check` too, or this count changes.
     #[test]
     fn every_paste_path_in_the_terminal_goes_through_the_guard() {
@@ -166,9 +167,14 @@ mod tests {
             "paste + send_paste"
         );
         assert_eq!(
-            code.matches("session.paste(").count(),
+            code.matches("self.paste_out(").count(),
             3,
             "send_paste, pasted, mirrored Enter"
+        );
+        assert_eq!(
+            code.matches("session.paste(").count(),
+            1,
+            "paste_out, when the paste isn't paced"
         );
         assert_eq!(
             code.matches("self.pasted(").count(),

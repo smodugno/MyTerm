@@ -19,6 +19,7 @@ pub mod mouse;
 mod notice;
 mod osc7;
 pub mod osc_filter;
+pub mod paced;
 mod palette;
 mod search;
 mod stream;
@@ -799,18 +800,20 @@ impl Session {
     pub fn paste(&self, text: &str) {
         let bracketed = self.term.lock().mode().contains(TermMode::BRACKETED_PASTE);
         // Normalise newlines to CR like a typed Enter; strip ESC so pasted text can't close the bracket early.
-        let clean: String = text
-            .replace("\r\n", "\r")
-            .replace('\n', "\r")
-            .chars()
-            .filter(|c| *c != '\x1b')
-            .collect();
+        let clean = paced::clean(text);
         let bytes = if bracketed {
             format!("\x1b[200~{clean}\x1b[201~")
         } else {
             clean
         };
         self.write(bytes.into_bytes());
+    }
+
+    /// A paste cut for pacing (TERM-104), framed by this session's bracketed-paste mode as it is now. The caller
+    /// writes the pieces with [`Session::write`], pausing between them; the paste guard runs before.
+    pub fn paste_plan(&self, text: &str, pace: paced::Pace) -> paced::Paced {
+        let bracketed = self.term.lock().mode().contains(TermMode::BRACKETED_PASTE);
+        paced::plan(text, bracketed, pace)
     }
 
     pub fn resize(&mut self, size: Size) {
