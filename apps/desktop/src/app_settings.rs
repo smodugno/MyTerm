@@ -166,6 +166,11 @@ pub struct Settings {
     /// "Open all" / "Open selected" (SESS-102) open cold tabs instead of connecting. Off by default.
     #[serde(default)]
     pub open_many_cold: bool,
+    /// "Close sessions without asking" (#227): closing a tab, a pane or the app doesn't ask while sessions are live.
+    /// A PROD session always asks, and so does work that would be lost (a running Run on hosts, a transfer or file
+    /// operation in progress, tunnels at quit). Off by default.
+    #[serde(default)]
+    pub close_without_asking: bool,
 }
 
 /// Session log format (see `myxterm_sessionlog::Format`).
@@ -372,6 +377,7 @@ impl Default for Settings {
             option_as_meta: OptionAsMeta::Off,
             connect_restored: false,
             open_many_cold: false,
+            close_without_asking: false,
         }
     }
 }
@@ -770,6 +776,18 @@ mod tests {
         let back = toml::to_string(&s).expect("ser");
         assert!(back.contains("rdp_client = \"system\""), "{back}");
         assert!(!back.contains("rdp_in_tab"));
+    }
+
+    /// #227: closing without asking is opt-in, absent from old files, and round-trips.
+    #[test]
+    fn close_without_asking_is_off_by_default_and_round_trips() {
+        assert!(!Settings::default().close_without_asking);
+        let old: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert!(!old.close_without_asking);
+        let on: Settings = toml::from_str("close_without_asking = true").expect("on");
+        assert!(on.close_without_asking);
+        let back: Settings = toml::from_str(&toml::to_string(&on).expect("ser")).expect("de");
+        assert_eq!(back, on);
     }
 
     /// Discussion #90: copy on select and mouse paste are opt-in on every OS and round-trip.

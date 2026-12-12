@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 33] = [
+pub(crate) const SETTINGS: [SettingDef; 34] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -230,6 +230,24 @@ pub(crate) const SETTINGS: [SettingDef; 33] = [
         ),
         synonyms: &[
             "option", "alt", "meta", "escape", "esc", "emacs", "readline", "word", "modifier",
+        ],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "close_without_asking",
+        section: "Terminal",
+        label: "Close sessions without asking",
+        help: "Closing a tab, a pane or the app doesn't ask while sessions are live. PROD sessions always ask, and so does anything that would lose work: a running Run on hosts, a transfer or file operation in progress, and tunnels when you quit. Off by default.",
+        synonyms: &[
+            "close",
+            "quit",
+            "exit",
+            "confirm",
+            "ask",
+            "prompt",
+            "disconnect",
+            "live",
+            "warning",
         ],
         needs: Needs::Now,
     },
@@ -750,6 +768,7 @@ impl Workspace {
             "option_as_meta" => self.option_as_meta != d.option_as_meta,
             "connect_restored" => self.connect_restored != d.connect_restored,
             "open_many_cold" => self.open_many_cold != d.open_many_cold,
+            "close_without_asking" => self.close_without_asking != d.close_without_asking,
             _ => false,
         }
     }
@@ -782,6 +801,7 @@ impl Workspace {
             }
             "connect_restored" => self.connect_restored = d.connect_restored,
             "open_many_cold" => self.open_many_cold = d.open_many_cold,
+            "close_without_asking" => self.close_without_asking = d.close_without_asking,
             "highlight_output" => {
                 self.highlight = d.highlight_output;
                 crate::terminal_view::set_highlight(self.highlight);
@@ -1189,6 +1209,19 @@ impl Workspace {
                     cx,
                     |ws, _, cx| {
                         ws.open_many_cold = !ws.open_many_cold;
+                        ws.save_settings();
+                        cx.notify();
+                    },
+                )
+                .into_any_element(),
+            "close_without_asking" => self
+                .switch(
+                    "set-close-without-asking",
+                    self.close_without_asking,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        ws.close_without_asking = !ws.close_without_asking;
                         ws.save_settings();
                         cx.notify();
                     },
@@ -2263,7 +2296,7 @@ impl Workspace {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 33] = [
+const SETTING_RESET_IDS: [&str; 34] = [
     "reset-theme",
     "reset-pin",
     "reset-labels",
@@ -2283,6 +2316,7 @@ const SETTING_RESET_IDS: [&str; 33] = [
     "reset-copy-on-select",
     "reset-mouse-paste",
     "reset-option-meta",
+    "reset-close-without-asking",
     "reset-files",
     "reset-env-labels",
     "reset-recent",
