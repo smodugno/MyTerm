@@ -701,6 +701,22 @@ pub(crate) fn kind_icon(k: Kind) -> &'static str {
 
 /// Saved sessions per credential id, every kind (SSH, Telnet, serial, RDP, …): a session counts once for each
 /// credential it names, as its sign-in or as its proxy's password.
+/// A saved session's paste pacing (TERM-104) as the terminal pane runs it; `None`: pastes go at once.
+pub(crate) fn paste_pace(entry: Option<&Entry>) -> Option<myxterm_terminal::paced::Pace> {
+    use myxterm_sessions::PastePacing;
+    use myxterm_terminal::paced::Pace;
+    let (pacing, delay_ms, chunk) = entry?.paste.effective()?;
+    let delay = std::time::Duration::from_millis(u64::from(delay_ms));
+    Some(match pacing {
+        PastePacing::Lines => Pace::Lines { delay },
+        PastePacing::Chunks => Pace::Chunks {
+            bytes: chunk as usize,
+            delay,
+        },
+        PastePacing::Off => return None,
+    })
+}
+
 pub(crate) fn credential_usage_of<'a>(
     entries: impl IntoIterator<Item = &'a Entry>,
 ) -> std::collections::HashMap<String, usize> {
@@ -1833,6 +1849,9 @@ impl Workspace {
         let prod = self.session_is_prod(session.as_deref());
         let env = self.session_env(session.as_deref());
         view.update(cx, |v, _| v.bind_session(session.clone(), prod, env));
+        // TERM-104: the saved session's paste pacing (none for a pane without a saved session).
+        let pace = paste_pace(session.as_deref().and_then(|id| self.entry_by_id(id)));
+        view.update(cx, |v, _| v.set_paste_pacing(pace));
         // Telnet / serial: "Send saved password" for a credential the user marked "may be sent unencrypted" (index
         // hint; the vault re-checks the keychain record, the host and PROD at every press). Never on PROD.
         let saved = self.saved_password_for(session.as_deref(), prod);
@@ -8355,6 +8374,20 @@ impl Workspace {
     /// Re-derives the PROD state and environment of every open terminal pane (with its Files dock and Commander)
     /// and every RDP tab from their saved sessions as they are now; a VNC tab gets its whole edited session.
     fn rebind_open(&mut self, cx: &mut Context<Self>) {
+        // TERM-104: every open pane follows its saved session's paste pacing as it is now.
+        let mut paces = Vec::new();
+        for tab in &self.tabs {
+            if let Tab::Terminal(t) = tab {
+                for p in &t.panes {
+                    if let Some(id) = p.session.as_deref() {
+                        paces.push((p.view.clone(), paste_pace(self.entry_by_id(id))));
+                    }
+                }
+            }
+        }
+        for (view, pace) in paces {
+            view.update(cx, |v, _| v.set_paste_pacing(pace));
+        }
         let mut panes = Vec::new();
         let mut desktops = Vec::new();
         let mut vnc_desktops = Vec::new();

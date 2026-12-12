@@ -329,6 +329,10 @@ pub struct TerminalView {
     /// Where the link plate was drawn this frame: the pointer over it is not over the grid (no report).
     plate_bounds: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
     pending_paste: Option<PendingPaste>,
+    /// The bound session's paste pacing (TERM-104): `None` sends a paste at once.
+    paste_pacing: Option<myxterm_terminal::paced::Pace>,
+    /// A paced paste being sent; dropping it stops it (nothing more is written).
+    paced: Option<PacedRun>,
     /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
     break_note: Option<StripNote>,
     /// The OSC 8 link under the pointer (TERM-008): underlined; its real target is shown in the link status line.
@@ -584,6 +588,37 @@ struct PaneLog {
     _events: Task<()>,
 }
 
+/// A paste being sent piece by piece (TERM-104). Its task writes the next piece after each pause; dropping this
+/// drops the task, so nothing more is sent.
+struct PacedRun {
+    pieces: std::collections::VecDeque<Vec<u8>>,
+    /// The bracketed-paste end marker, written right after the last piece.
+    suffix: Vec<u8>,
+    delay: std::time::Duration,
+    lines: bool,
+    sent: usize,
+    total: usize,
+    _task: Task<()>,
+}
+
+/// The paste card's text while a paced paste runs: (title, body, hint).
+pub(crate) fn paced_card_text(
+    sent: usize,
+    total: usize,
+    lines: bool,
+    delay: std::time::Duration,
+) -> (String, String, String) {
+    let unit = if lines { "line" } else { "chunk" };
+    (
+        "Pasting slowly".into(),
+        format!(
+            "{sent} of {total} {unit}s sent, {} ms between {unit}s. Typing waits until it ends.",
+            delay.as_millis()
+        ),
+        "Esc: stop (nothing more is sent)".into(),
+    )
+}
+
 struct PendingPaste {
     text: String,
     check: crate::paste_guard::PasteCheck,
@@ -742,6 +777,8 @@ impl TerminalView {
             cwd: None,
             link: Link::default(),
             environment: None,
+            paste_pacing: None,
+            paced: None,
             bar_key_taken: false,
             bar_focus: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
             log: None,
@@ -861,6 +898,108 @@ impl TerminalView {
     /// The bound session's environment, as last bound.
     pub fn environment(&self) -> Option<&str> {
         self.environment.as_deref()
+    }
+
+    /// The bound session's paste pacing (TERM-104), set when the pane opens and whenever saved sessions change. A
+    /// paced paste already running keeps the pacing it started with.
+    pub fn set_paste_pacing(&mut self, pace: Option<myxterm_terminal::paced::Pace>) {
+        self.paste_pacing = pace;
+    }
+
+    /// Sends a confirmed paste (after the paste guard): at once, or paced as the bound session says (TERM-104).
+    /// While a paced paste runs, another one is refused with a note.
+    fn paste_out(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.paced.is_some() {
+            self.break_note = Some(StripNote::new(
+                "A paste is still being sent: Esc stops it",
+                true,
+            ));
+            cx.notify();
+            return;
+        }
+        let Some(pace) = self.paste_pacing else {
+            self.session.paste(text);
+            return;
+        };
+        let plan = self.session.paste_plan(text, pace);
+        let mut pieces: std::collections::VecDeque<Vec<u8>> = plan.pieces.into();
+        let Some(first) = pieces.pop_front() else {
+            return;
+        };
+        let total = pieces.len() + 1;
+        if !plan.prefix.is_empty() {
+            self.session.write(plan.prefix);
+        }
+        self.session.write(first);
+        if pieces.is_empty() {
+            if !plan.suffix.is_empty() {
+                self.session.write(plan.suffix);
+            }
+            return;
+        }
+        let delay = plan.delay;
+        let task = cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(delay).await;
+                let more = this.update(cx, |v, cx| v.paced_step(cx)).unwrap_or(false);
+                if !more {
+                    break;
+                }
+            }
+        });
+        self.paced = Some(PacedRun {
+            pieces,
+            suffix: plan.suffix,
+            delay,
+            lines: plan.lines,
+            sent: 1,
+            total,
+            _task: task,
+        });
+        cx.notify();
+    }
+
+    /// Writes the next piece of the paced paste; `false` once it is done or stopped. A pane that exited or whose
+    /// input is held stops the paste: nothing more is sent.
+    fn paced_step(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.exited || self.input_blocked(cx) {
+            self.paced = None;
+            cx.notify();
+            return false;
+        }
+        let Some(run) = self.paced.as_mut() else {
+            return false;
+        };
+        let Some(piece) = run.pieces.pop_front() else {
+            self.paced = None;
+            cx.notify();
+            return false;
+        };
+        self.session.write(piece);
+        run.sent += 1;
+        if run.pieces.is_empty() {
+            let suffix = std::mem::take(&mut run.suffix);
+            if !suffix.is_empty() {
+                self.session.write(suffix);
+            }
+            self.paced = None;
+            cx.notify();
+            return false;
+        }
+        cx.notify();
+        true
+    }
+
+    /// Stops a paced paste (Esc): nothing more is sent, not even the bracketed-paste end marker.
+    fn stop_paced(&mut self, cx: &mut Context<Self>) {
+        if let Some(run) = self.paced.take() {
+            let unit = if run.lines { "lines" } else { "chunks" };
+            self.break_note = Some(StripNote::new(
+                format!("Paste stopped: {} of {} {unit} sent", run.sent, run.total),
+                false,
+            ));
+            cx.notify();
+        }
     }
 
     /// A note in the pane's note bar (e.g. why this tab can't use stored passwords).
@@ -1021,6 +1160,8 @@ impl TerminalView {
         identity: Identity,
         cx: &mut Context<Self>,
     ) -> std::io::Result<()> {
+        // A paced paste never continues into the new connection (TERM-104).
+        self.paced = None;
         let hhmm = crate::reconnect::clock_hhmm();
         let marker = crate::reconnect::marker(&identity, &hhmm);
         let prelude = myxterm_terminal::reconnect_prelude(&self.session.transcript(), &marker);
@@ -1381,7 +1522,7 @@ impl TerminalView {
             return;
         }
         self.session.scroll_to_bottom();
-        self.session.paste(text);
+        self.paste_out(text, cx);
         cx.notify();
     }
 
@@ -1391,6 +1532,15 @@ impl TerminalView {
             if !self.hold_type_ahead(&bytes, cx) {
                 self.input_held_back(cx);
             }
+            return;
+        }
+        // A paced paste is being sent (TERM-104): keys typed now would land in the middle of it.
+        if self.paced.is_some() {
+            self.break_note = Some(StripNote::new(
+                "A paste is being sent: typing waits until it ends (Esc stops it)",
+                true,
+            ));
+            cx.notify();
             return;
         }
         // Kept type-ahead always goes first (the shell just opened and its event may not have been handled yet).
@@ -1418,7 +1568,7 @@ impl TerminalView {
         if self.broadcast {
             cx.emit(TerminalEvent::Pasted(text.to_string()));
         }
-        self.session.paste(text);
+        self.paste_out(text, cx);
     }
 
     /// The frames painted since the last call: (grid size of the screen drawn, session grid size then).
@@ -1702,6 +1852,12 @@ impl TerminalView {
             cx.notify();
             return;
         }
+        // TERM-104: Esc stops a paced paste; nothing more of it is sent.
+        if self.paced.is_some() && k.key == "escape" && self.pending_paste.is_none() {
+            self.stop_paced(cx);
+            cx.stop_propagation();
+            return;
+        }
         if let Some(p) = &self.pending_paste {
             match k.key.as_str() {
                 "enter" => {
@@ -1711,7 +1867,7 @@ impl TerminalView {
                         // Already sent to the other panes by the one it came from: this pane only.
                         if !self.exited && !self.input_blocked(cx) {
                             self.session.scroll_to_bottom();
-                            self.session.paste(&text);
+                            self.paste_out(&text, cx);
                         }
                     } else {
                         self.pasted(&text, cx);
@@ -3563,6 +3719,9 @@ impl TerminalView {
                 None,
                 "Enter: paste   ·   Esc: cancel".into(),
             )
+        } else if let Some(r) = &self.paced {
+            let (title, body, hint) = paced_card_text(r.sent, r.total, r.lines, r.delay);
+            (title, body, None, hint)
         } else {
             return None;
         };
@@ -7380,5 +7539,90 @@ mod mouse_report_tests {
         wheel(cx, p, 1.0, Modifiers::none());
         settle(cx);
         assert_eq!(sent(&wire), "\x1b[<64;2;2M");
+    }
+}
+
+/// TERM-104: a paced paste goes out one piece per pause, after the paste guard, and Esc stops it for good.
+#[cfg(test)]
+mod paced_paste_tests {
+    use super::scrollbar_tests::{Wire, pane, settle};
+    use super::*;
+    use gpui::TestAppContext;
+    use myxterm_terminal::paced::Pace;
+    use std::time::Duration;
+
+    fn sent(wire: &Wire) -> String {
+        String::from_utf8_lossy(&std::mem::take(&mut *wire.0.lock().expect("wire"))).into_owned()
+    }
+
+    #[gpui::test]
+    fn lines_go_one_per_pause_and_esc_stops_the_rest(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx, b"");
+        term.update(cx, |t, _| {
+            t.set_paste_pacing(Some(Pace::Lines {
+                delay: Duration::from_millis(200),
+            }))
+        });
+        term.update(cx, |t, cx| {
+            t.paste_text(Some("one\ntwo\nthree\nfour\n".into()), cx)
+        });
+        settle(cx);
+        assert_eq!(sent(&wire), "", "the paste guard asks first");
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+        assert_eq!(sent(&wire), "one\r", "the first line at once");
+        cx.executor().advance_clock(Duration::from_millis(199));
+        settle(cx);
+        assert_eq!(sent(&wire), "", "nothing before the pause is over");
+        cx.executor().advance_clock(Duration::from_millis(1));
+        settle(cx);
+        assert_eq!(sent(&wire), "two\r");
+        assert!(
+            cx.debug_bounds("pane-card").is_some(),
+            "the card shows the progress"
+        );
+        // Typing waits; Esc stops the paste and nothing more goes, ever.
+        cx.simulate_keystrokes("x");
+        settle(cx);
+        assert_eq!(sent(&wire), "");
+        cx.simulate_keystrokes("escape");
+        cx.executor().advance_clock(Duration::from_secs(5));
+        settle(cx);
+        assert_eq!(sent(&wire), "", "nothing after Esc");
+        assert!(term.read_with(cx, |t, _| t.paced.is_none()));
+    }
+
+    #[gpui::test]
+    fn chunks_keep_their_size_and_the_paste_ends_by_itself(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx, b"");
+        term.update(cx, |t, _| {
+            t.set_paste_pacing(Some(Pace::Chunks {
+                bytes: 4,
+                delay: Duration::from_millis(30),
+            }))
+        });
+        term.update(cx, |t, cx| t.paste_text(Some("abcdefghij".into()), cx));
+        settle(cx);
+        assert_eq!(sent(&wire), "abcd");
+        cx.executor().advance_clock(Duration::from_millis(30));
+        settle(cx);
+        assert_eq!(sent(&wire), "efgh");
+        cx.executor().advance_clock(Duration::from_millis(30));
+        settle(cx);
+        assert_eq!(sent(&wire), "ij");
+        assert!(term.read_with(cx, |t, _| t.paced.is_none()), "done");
+    }
+
+    #[test]
+    fn the_card_says_how_far_the_paste_is() {
+        let (title, body, hint) = paced_card_text(120, 1000, true, Duration::from_millis(50));
+        assert_eq!(title, "Pasting slowly");
+        assert!(
+            body.starts_with("120 of 1000 lines sent, 50 ms between lines."),
+            "{body}"
+        );
+        assert!(hint.starts_with("Esc: stop"));
+        let (_, body, _) = paced_card_text(1, 3, false, Duration::from_millis(5));
+        assert!(body.contains("chunks"), "{body}");
     }
 }

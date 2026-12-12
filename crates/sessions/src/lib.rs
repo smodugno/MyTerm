@@ -597,6 +597,64 @@ impl LogOptions {
     }
 }
 
+/// How a session sends a paste (TERM-104, MobaXterm's "Paste delay"): all at once, or line by line or in chunks with
+/// a pause between them, for serial consoles and network gear that lose input arriving faster than they read it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum PastePacing {
+    #[default]
+    Off,
+    Lines,
+    Chunks,
+}
+
+/// Pause between lines or chunks when the session doesn't set one, in ms.
+pub const PASTE_DELAY_MS: u32 = 50;
+/// Chunk size when the session doesn't set one, in bytes.
+pub const PASTE_CHUNK_BYTES: u32 = 64;
+/// The longest pause between lines or chunks, in ms.
+pub const PASTE_DELAY_MAX_MS: u32 = 10_000;
+/// The smallest and largest chunk, in bytes.
+pub const PASTE_CHUNK_MIN: u32 = 4;
+pub const PASTE_CHUNK_MAX: u32 = 4096;
+
+/// A session's paste pacing, the `[session.paste]` table (TERM-104). Left out = pastes go at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct PasteOptions {
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub pacing: PastePacing,
+    /// Pause between lines or chunks in ms; `None` = [`PASTE_DELAY_MS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delay_ms: Option<u32>,
+    /// Chunks: bytes per chunk; `None` = [`PASTE_CHUNK_BYTES`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chunk_bytes: Option<u32>,
+}
+
+impl PasteOptions {
+    pub fn is_default(&self) -> bool {
+        *self == PasteOptions::default()
+    }
+
+    /// The pacing in effect: `None` when pastes go at once, else the pacing, the pause in ms and the chunk size,
+    /// held to their limits (a hand-edited file can't make a paste wait for hours, nor go a byte at a time).
+    pub fn effective(&self) -> Option<(PastePacing, u32, u32)> {
+        if self.pacing == PastePacing::Off {
+            return None;
+        }
+        let delay = self
+            .delay_ms
+            .unwrap_or(PASTE_DELAY_MS)
+            .min(PASTE_DELAY_MAX_MS);
+        let chunk = self
+            .chunk_bytes
+            .unwrap_or(PASTE_CHUNK_BYTES)
+            .clamp(PASTE_CHUNK_MIN, PASTE_CHUNK_MAX);
+        Some((self.pacing, delay, chunk))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
@@ -649,6 +707,9 @@ pub struct Entry {
     /// Terminal sessions: this session's logging (TERM-014). Default = follow Settings → Logging.
     #[serde(default, skip_serializing_if = "LogOptions::is_default")]
     pub log: LogOptions,
+    /// Terminal sessions: how a paste is sent (TERM-104). Default = all at once.
+    #[serde(default, skip_serializing_if = "PasteOptions::is_default")]
+    pub paste: PasteOptions,
     #[serde(skip)]
     pub origin: Origin,
 }
@@ -3126,5 +3187,64 @@ mod tests {
         std::fs::remove_file(&p).expect("rm");
         assert!(Store::restore_over(&p, &r).is_err());
         assert!(!p.exists());
+    }
+}
+
+/// TERM-104: the `[session.paste]` table.
+#[cfg(test)]
+mod paste_options_tests {
+    use super::*;
+
+    #[test]
+    fn off_is_left_out_of_the_file_and_pacing_round_trips() {
+        let e = Entry {
+            id: "s-1".into(),
+            name: "core-sw".into(),
+            host: "192.0.2.1".into(),
+            ..Default::default()
+        };
+        let text = toml::to_string(&e).expect("write");
+        assert!(!text.contains("paste"), "{text}");
+        let mut e = e;
+        e.paste = PasteOptions {
+            pacing: PastePacing::Chunks,
+            delay_ms: Some(20),
+            chunk_bytes: Some(128),
+        };
+        let text = toml::to_string(&e).expect("write");
+        assert!(text.contains("pacing = \"chunks\""), "{text}");
+        let back: Entry = toml::from_str(&text).expect("read");
+        assert_eq!(back.paste, e.paste);
+    }
+
+    #[test]
+    fn the_pacing_in_effect_keeps_to_its_limits() {
+        assert_eq!(PasteOptions::default().effective(), None);
+        let lines = PasteOptions {
+            pacing: PastePacing::Lines,
+            ..Default::default()
+        };
+        assert_eq!(
+            lines.effective(),
+            Some((PastePacing::Lines, PASTE_DELAY_MS, PASTE_CHUNK_BYTES))
+        );
+        let wild = PasteOptions {
+            pacing: PastePacing::Chunks,
+            delay_ms: Some(u32::MAX),
+            chunk_bytes: Some(1),
+        };
+        assert_eq!(
+            wild.effective(),
+            Some((PastePacing::Chunks, PASTE_DELAY_MAX_MS, PASTE_CHUNK_MIN))
+        );
+        let big = PasteOptions {
+            pacing: PastePacing::Chunks,
+            delay_ms: Some(0),
+            chunk_bytes: Some(u32::MAX),
+        };
+        assert_eq!(
+            big.effective(),
+            Some((PastePacing::Chunks, 0, PASTE_CHUNK_MAX))
+        );
     }
 }

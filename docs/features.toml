@@ -1950,7 +1950,7 @@ acceptance = '''
 Regression requirements: REG-036
 '''
 wave = 2
-notes = "MobaXterm 'Paste delay' per session (docs §4.9, changelog 9.2). Critical for serial consoles and network gear."
+notes = "MobaXterm 'Paste delay' per session (docs §4.9, changelog 9.2). Critical for serial consoles and network gear. 2026-12-12, step 1 (acceptance 1, 3, 4): Entry.paste ([session.paste]: pacing off|lines|chunks, delay_ms, chunk_bytes; PasteOptions::effective holds them to 0-10000 ms and 4-4096 bytes, defaults 50 ms and 64 bytes); the session editor's Paste page (terminal kinds). A confirmed paste (after the paste guard, also one mirrored by multi-input) is cut by myxterm_terminal::paced::plan (lines after each CR, or chunks of whole characters <= the size; bracketed-paste markers around the whole paste, never inside a piece); TerminalView::paste_out writes the first piece at once and each next one from a gpui timer task, so the UI thread never waits; Esc, a reconnect, the pane exiting or its input being held stop it and nothing more is written (the end marker neither); typing and another paste wait meanwhile (strip note); a card shows the progress. Tests: crates/terminal paced, crates/sessions paste_options_tests, apps/desktop paced_paste_tests (gaps on the fake clock, Esc), session_editor tab order. Not yet tried by hand. Open: acceptance 2 (wait for echo; decided 2026-12-12: any output received counts as the echo, a line whose echo never comes stops the paste after a timeout, bracketed paste stays on around the paced lines), and the 1000-line REG-036 timing test."
 
 [[feature]]
 id = "TERM-105"
