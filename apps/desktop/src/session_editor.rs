@@ -19,8 +19,8 @@ use std::rc::Rc;
 
 use myxterm_sessions::{
     Engine, Entry, Flow, Kind, LogFormat, LogIfExists, LogMode, LogOptions, LogStamps,
-    PASTE_CHUNK_MAX, PASTE_CHUNK_MIN, PASTE_DELAY_MAX_MS, Parity, PasteOptions, PastePacing, Proxy,
-    ProxyKind, SerialOptions,
+    PASTE_CHUNK_MAX, PASTE_CHUNK_MIN, PASTE_DELAY_MAX_MS, PASTE_ECHO_TIMEOUT_MAX_MS, Parity,
+    PasteOptions, PastePacing, Proxy, ProxyKind, SerialOptions,
 };
 
 pub enum EditorEvent {
@@ -102,6 +102,7 @@ enum Field {
     BreakMs,
     PasteDelay,
     PasteChunk,
+    EchoTimeout,
     LogFolder,
     LogTemplate,
     Folder,
@@ -268,9 +269,11 @@ struct Shape {
     folders: bool,
     putty: bool,
     raw_log: bool,
-    /// Paste page: pacing is on (the pause shows), and by chunks (the chunk size shows).
+    /// Paste page: pacing is on (the pause shows), and by chunks (the chunk size shows), or waiting for the echo
+    /// (only the echo timeout shows).
     paste_on: bool,
     paste_chunks: bool,
+    paste_echo: bool,
     /// The footer shows the command preview with its Copy button.
     copy_cmd: bool,
     /// "Custom…" is the environment: its name field shows after the chips.
@@ -399,7 +402,9 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
         Page::Serial => o.extend([Stop::from(G::Presets), F::BreakMs.into()]),
         Page::Paste => {
             o.push(G::PastePacing.into());
-            if s.paste_on {
+            if s.paste_on && s.paste_echo {
+                o.push(F::EchoTimeout.into());
+            } else if s.paste_on {
                 o.push(F::PasteDelay.into());
                 if s.paste_chunks {
                     o.push(F::PasteChunk.into());
@@ -653,6 +658,7 @@ pub struct SessionEditor {
     paste_pacing: PastePacing,
     paste_delay: Entity<TextInput>,
     paste_chunk: Entity<TextInput>,
+    echo_timeout: Entity<TextInput>,
     telnet_port: Entity<TextInput>,
     rdp_port: Entity<TextInput>,
     vnc_port: Entity<TextInput>,
@@ -1117,6 +1123,7 @@ impl SessionEditor {
         let break_ms = field("250", &num(e.serial.break_ms), true, 4, cx);
         let paste_delay = field("50", &num(e.paste.delay_ms), true, 5, cx);
         let paste_chunk = field("64", &num(e.paste.chunk_bytes), true, 4, cx);
+        let echo_timeout = field("2000", &num(e.paste.echo_timeout_ms), true, 5, cx);
         let telnet_port = field(
             "23",
             &if e.kind == Kind::Telnet {
@@ -1174,6 +1181,7 @@ impl SessionEditor {
             paste_pacing: base.paste.pacing,
             paste_delay,
             paste_chunk,
+            echo_timeout,
             telnet_port,
             rdp_port,
             vnc_port,
@@ -1303,6 +1311,22 @@ impl SessionEditor {
         if self.paste_pacing == PastePacing::Off {
             return Ok(PasteOptions::default());
         }
+        // Waiting for the echo: the timeout only (the next line goes as soon as the echo arrives).
+        if self.paste_pacing == PastePacing::Echo {
+            let ms = parse_num::<u32>("echo timeout", &self.text(&self.echo_timeout, cx))?;
+            if let Some(ms) = ms
+                && !(1..=PASTE_ECHO_TIMEOUT_MAX_MS).contains(&ms)
+            {
+                return Err(format!(
+                    "echo timeout must be 1–{PASTE_ECHO_TIMEOUT_MAX_MS} ms"
+                ));
+            }
+            return Ok(PasteOptions {
+                pacing: PastePacing::Echo,
+                echo_timeout_ms: ms,
+                ..Default::default()
+            });
+        }
         let delay_ms = parse_num::<u32>("paste pause", &self.text(&self.paste_delay, cx))?;
         if let Some(ms) = delay_ms
             && ms > PASTE_DELAY_MAX_MS
@@ -1326,6 +1350,7 @@ impl SessionEditor {
             pacing: self.paste_pacing,
             delay_ms,
             chunk_bytes,
+            echo_timeout_ms: None,
         })
     }
 
@@ -1782,6 +1807,7 @@ impl SessionEditor {
             raw_log,
             paste_on: self.paste_pacing != PastePacing::Off,
             paste_chunks: self.paste_pacing == PastePacing::Chunks,
+            paste_echo: self.paste_pacing == PastePacing::Echo,
             copy_cmd: self.error.is_none() && self.confirm.is_none() && self.preview(cx).is_some(),
             env_custom: self.env_custom,
             vnc_tls: self.vnc_security_shown(),
@@ -1965,6 +1991,7 @@ impl SessionEditor {
             Field::BreakMs => &self.break_ms,
             Field::PasteDelay => &self.paste_delay,
             Field::PasteChunk => &self.paste_chunk,
+            Field::EchoTimeout => &self.echo_timeout,
             Field::LogFolder => &self.log_folder,
             Field::LogTemplate => &self.log_template,
             Field::Folder => &self.folder,
@@ -3410,6 +3437,7 @@ impl SessionEditor {
                 (PastePacing::Off, "All at once"),
                 (PastePacing::Lines, "Line by line"),
                 (PastePacing::Chunks, "In chunks"),
+                (PastePacing::Echo, "Line by line, waiting for the echo"),
             ],
             self.paste_pacing,
             |t, v| t.paste_pacing = v,
@@ -3420,7 +3448,13 @@ impl SessionEditor {
             pacing,
             Some("For serial consoles and network devices that lose fast input. A paste is still confirmed first; Esc stops it while it is sent."),
         ));
-        if self.paste_pacing != PastePacing::Off {
+        if self.paste_pacing == PastePacing::Echo {
+            body = body.child(Self::row(
+                "Echo timeout (ms)",
+                div().w(px(96.0)).child(self.input(Field::EchoTimeout)),
+                Some("Each line goes once output arrived after the previous one; none by then stops the paste. 2000 ms default, at most 30000"),
+            ));
+        } else if self.paste_pacing != PastePacing::Off {
             body = body.child(Self::row(
                 "Pause (ms)",
                 div().w(px(96.0)).child(self.input(Field::PasteDelay)),
@@ -4947,6 +4981,7 @@ mod tests {
             raw_log: false,
             paste_on: false,
             paste_chunks: false,
+            paste_echo: false,
             copy_cmd: false,
             env_custom: false,
             vnc_tls: kind == Kind::Vnc,
@@ -5182,6 +5217,13 @@ mod tests {
                 Stop::Field(F::PasteChunk),
             ]
         );
+        // Waiting for the echo: only its timeout.
+        s.paste_chunks = false;
+        s.paste_echo = true;
+        assert_eq!(
+            after(&s, pages),
+            vec![Stop::Group(G::PastePacing), Stop::Field(F::EchoTimeout)]
+        );
 
         // Sign-in: a stored credential's buttons, then the Change password fields in place of Change.
         let mut s = new_shape(Kind::Ssh);
@@ -5265,6 +5307,7 @@ mod tests {
                             // Only the Paste page reads these.
                             paste_on: bit(5),
                             paste_chunks: bit(7),
+                            paste_echo: bit(8),
                             copy_cmd: bit(10),
                             env_custom: bit(11),
                             // Only VNC reads these; the bits of controls VNC doesn't have are reused.
@@ -5322,6 +5365,7 @@ mod tests {
             F::BreakMs,
             F::PasteDelay,
             F::PasteChunk,
+            F::EchoTimeout,
             F::LogFolder,
             F::LogTemplate,
             F::Folder,

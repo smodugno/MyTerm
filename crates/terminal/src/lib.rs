@@ -55,7 +55,7 @@ use notice::{Pending, clip_title};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -117,6 +117,8 @@ struct Listener {
     pending: Arc<Pending>,
     /// Set on every output wakeup; tells an active find that its match count may be stale.
     output: Arc<AtomicBool>,
+    /// Counts output wakeups ([`Session::output_seq`]).
+    seq: Arc<AtomicU64>,
     /// How the child exited (PTY sessions): "exit code 255", "killed by signal 9".
     exit: Arc<Mutex<Option<String>>>,
     /// While set, the terminal's own replies are dropped too ([`Session::input_lock`]).
@@ -155,6 +157,7 @@ impl EventListener for Listener {
         match event {
             Event::Wakeup => {
                 self.output.store(true, Ordering::Relaxed);
+                self.seq.fetch_add(1, Ordering::Relaxed);
                 // Edge-triggered: one notice until the UI takes the damage, however many chunks arrive.
                 if Pending::raise(&self.pending.damage) {
                     (self.notify)(Notice::Damage)
@@ -399,6 +402,8 @@ pub struct Session {
     /// Find-bar search state (TERM-006). Lock order: `term`, then `find`.
     find: Mutex<Option<search::Find>>,
     output_since_find: Arc<AtomicBool>,
+    /// Bumped whenever output arrives (or a status line is drawn): a paste waiting for its echo watches it (TERM-104).
+    output_seq: Arc<AtomicU64>,
     /// Latest OSC 7 report (TERM-011); stays empty for stream sessions and on Windows.
     cwd: Arc<CwdSlot>,
     /// The child's exit status, once it exited (PTY sessions).
@@ -446,6 +451,7 @@ impl Session {
         let sender_cell = Arc::new(OnceLock::new());
         let pending = Arc::new(Pending::default());
         let output_since_find = Arc::new(AtomicBool::new(false));
+        let output_seq = Arc::new(AtomicU64::new(0));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
         let gate = Arc::new(filter::WireGate::default());
@@ -454,6 +460,7 @@ impl Session {
             sender: sender_cell.clone(),
             pending: pending.clone(),
             output: output_since_find.clone(),
+            seq: output_seq.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
             gate: gate.clone(),
@@ -549,6 +556,7 @@ impl Session {
             pending,
             find: Mutex::new(None),
             output_since_find,
+            output_seq,
             cwd,
             exit,
             tee,
@@ -584,6 +592,7 @@ impl Session {
         let sender_cell = Arc::new(OnceLock::new());
         let pending = Arc::new(Pending::default());
         let output_since_find = Arc::new(AtomicBool::new(false));
+        let output_seq = Arc::new(AtomicU64::new(0));
         let exit = Arc::new(Mutex::new(None));
         let input_lock = InputLock::default();
         let gate = Arc::new(filter::WireGate::default());
@@ -592,6 +601,7 @@ impl Session {
             sender: sender_cell.clone(),
             pending: pending.clone(),
             output: output_since_find.clone(),
+            seq: output_seq.clone(),
             exit: exit.clone(),
             input_lock: input_lock.clone(),
             gate: gate.clone(),
@@ -630,6 +640,7 @@ impl Session {
             pending,
             find: Mutex::new(None),
             output_since_find,
+            output_seq,
             cwd: CwdSlot::new(),
             exit,
             tee: Some(tee),
@@ -807,6 +818,12 @@ impl Session {
             clean
         };
         self.write(bytes.into_bytes());
+    }
+
+    /// Grows each time output arrives (TERM-104: a paste waiting for its echo sends the next line once it grew).
+    /// Locally drawn status lines count too; never touches the terminal lock.
+    pub fn output_seq(&self) -> u64 {
+        self.output_seq.load(Ordering::Relaxed)
     }
 
     /// A paste cut for pacing (TERM-104), framed by this session's bracketed-paste mode as it is now. The caller

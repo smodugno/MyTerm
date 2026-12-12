@@ -606,6 +606,8 @@ pub enum PastePacing {
     Off,
     Lines,
     Chunks,
+    /// Line by line, each after the previous line's echo (any output) arrived.
+    Echo,
 }
 
 /// Pause between lines or chunks when the session doesn't set one, in ms.
@@ -617,6 +619,10 @@ pub const PASTE_DELAY_MAX_MS: u32 = 10_000;
 /// The smallest and largest chunk, in bytes.
 pub const PASTE_CHUNK_MIN: u32 = 4;
 pub const PASTE_CHUNK_MAX: u32 = 4096;
+/// How long a line waits for its echo when the session doesn't set it, in ms; no echo by then stops the paste.
+pub const PASTE_ECHO_TIMEOUT_MS: u32 = 2000;
+/// The longest wait for an echo, in ms.
+pub const PASTE_ECHO_TIMEOUT_MAX_MS: u32 = 30_000;
 
 /// A session's paste pacing, the `[session.paste]` table (TERM-104). Left out = pastes go at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -630,6 +636,9 @@ pub struct PasteOptions {
     /// Chunks: bytes per chunk; `None` = [`PASTE_CHUNK_BYTES`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chunk_bytes: Option<u32>,
+    /// Echo: how long a line waits for its echo in ms; `None` = [`PASTE_ECHO_TIMEOUT_MS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub echo_timeout_ms: Option<u32>,
 }
 
 impl PasteOptions {
@@ -652,6 +661,13 @@ impl PasteOptions {
             .unwrap_or(PASTE_CHUNK_BYTES)
             .clamp(PASTE_CHUNK_MIN, PASTE_CHUNK_MAX);
         Some((self.pacing, delay, chunk))
+    }
+
+    /// The wait for an echo in effect, in ms, held to 1–[`PASTE_ECHO_TIMEOUT_MAX_MS`].
+    pub fn echo_timeout(&self) -> u32 {
+        self.echo_timeout_ms
+            .unwrap_or(PASTE_ECHO_TIMEOUT_MS)
+            .clamp(1, PASTE_ECHO_TIMEOUT_MAX_MS)
     }
 }
 
@@ -3210,6 +3226,7 @@ mod paste_options_tests {
             pacing: PastePacing::Chunks,
             delay_ms: Some(20),
             chunk_bytes: Some(128),
+            echo_timeout_ms: None,
         };
         let text = toml::to_string(&e).expect("write");
         assert!(text.contains("pacing = \"chunks\""), "{text}");
@@ -3232,6 +3249,7 @@ mod paste_options_tests {
             pacing: PastePacing::Chunks,
             delay_ms: Some(u32::MAX),
             chunk_bytes: Some(1),
+            echo_timeout_ms: None,
         };
         assert_eq!(
             wild.effective(),
@@ -3241,10 +3259,39 @@ mod paste_options_tests {
             pacing: PastePacing::Chunks,
             delay_ms: Some(0),
             chunk_bytes: Some(u32::MAX),
+            echo_timeout_ms: None,
         };
         assert_eq!(
             big.effective(),
             Some((PastePacing::Chunks, 0, PASTE_CHUNK_MAX))
         );
+    }
+
+    #[test]
+    fn the_echo_wait_round_trips_and_keeps_to_its_limits() {
+        let mut o = PasteOptions {
+            pacing: PastePacing::Echo,
+            ..Default::default()
+        };
+        assert_eq!(o.echo_timeout(), PASTE_ECHO_TIMEOUT_MS);
+        o.echo_timeout_ms = Some(u32::MAX);
+        assert_eq!(o.echo_timeout(), PASTE_ECHO_TIMEOUT_MAX_MS);
+        o.echo_timeout_ms = Some(0);
+        assert_eq!(o.echo_timeout(), 1);
+        o.echo_timeout_ms = Some(1500);
+        let e = Entry {
+            id: "s-1".into(),
+            name: "sw".into(),
+            host: "192.0.2.1".into(),
+            paste: o,
+            ..Default::default()
+        };
+        let text = toml::to_string(&e).expect("write");
+        assert!(
+            text.contains("pacing = \"echo\"") && text.contains("echo_timeout_ms = 1500"),
+            "{text}"
+        );
+        let back: Entry = toml::from_str(&text).expect("read");
+        assert_eq!(back.paste, o);
     }
 }

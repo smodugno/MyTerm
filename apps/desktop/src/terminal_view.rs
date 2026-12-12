@@ -598,8 +598,20 @@ struct PacedRun {
     lines: bool,
     sent: usize,
     total: usize,
+    /// Waiting for each line's echo (TERM-104): how long at most, the output count when the last line was sent, and
+    /// when that wait ends.
+    echo: Option<EchoWait>,
     _task: Task<()>,
 }
+
+struct EchoWait {
+    timeout: std::time::Duration,
+    seq: u64,
+    deadline: std::time::Instant,
+}
+
+/// How often a paste waiting for its echo looks for output.
+const ECHO_POLL: std::time::Duration = std::time::Duration::from_millis(10);
 
 /// The paste card's text while a paced paste runs: (title, body, hint).
 pub(crate) fn paced_card_text(
@@ -607,15 +619,28 @@ pub(crate) fn paced_card_text(
     total: usize,
     lines: bool,
     delay: std::time::Duration,
+    echo: Option<std::time::Duration>,
 ) -> (String, String, String) {
     let unit = if lines { "line" } else { "chunk" };
+    let how = match echo {
+        Some(t) => format!(
+            "each after the previous line's echo (up to {} ms)",
+            t.as_millis()
+        ),
+        None => format!("{} ms between {unit}s", delay.as_millis()),
+    };
     (
         "Pasting slowly".into(),
-        format!(
-            "{sent} of {total} {unit}s sent, {} ms between {unit}s. Typing waits until it ends.",
-            delay.as_millis()
-        ),
+        format!("{sent} of {total} {unit}s sent, {how}. Typing waits until it ends."),
         "Esc: stop (nothing more is sent)".into(),
+    )
+}
+
+/// The strip note when a line's echo never came (TERM-104): the paste stopped there.
+pub(crate) fn no_echo_text(timeout: std::time::Duration, sent: usize, total: usize) -> String {
+    format!(
+        "No echo after {} ms: paste stopped, {sent} of {total} lines sent",
+        timeout.as_millis()
     )
 }
 
@@ -927,6 +952,8 @@ impl TerminalView {
             return;
         };
         let total = pieces.len() + 1;
+        // The echo of the first line is output that arrives after this point.
+        let seq = self.session.output_seq();
         if !plan.prefix.is_empty() {
             self.session.write(plan.prefix);
         }
@@ -938,9 +965,15 @@ impl TerminalView {
             return;
         }
         let delay = plan.delay;
+        let echo = plan.echo.map(|timeout| EchoWait {
+            timeout,
+            seq,
+            deadline: cx.background_executor().now() + timeout,
+        });
+        let tick = if echo.is_some() { ECHO_POLL } else { delay };
         let task = cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(delay).await;
+                cx.background_executor().timer(tick).await;
                 let more = this.update(cx, |v, cx| v.paced_step(cx)).unwrap_or(false);
                 if !more {
                     break;
@@ -954,6 +987,7 @@ impl TerminalView {
             lines: plan.lines,
             sent: 1,
             total,
+            echo,
             _task: task,
         });
         cx.notify();
@@ -970,6 +1004,22 @@ impl TerminalView {
         let Some(run) = self.paced.as_mut() else {
             return false;
         };
+        // Waiting for the echo: the next line goes once output arrived; none by the deadline stops the paste.
+        if let Some(e) = run.echo.as_mut() {
+            let now = cx.background_executor().now();
+            if self.session.output_seq() == e.seq {
+                if now < e.deadline {
+                    return true;
+                }
+                let note = no_echo_text(e.timeout, run.sent, run.total);
+                self.paced = None;
+                self.break_note = Some(StripNote::new(note, true));
+                cx.notify();
+                return false;
+            }
+            e.seq = self.session.output_seq();
+            e.deadline = now + e.timeout;
+        }
         let Some(piece) = run.pieces.pop_front() else {
             self.paced = None;
             cx.notify();
@@ -3720,7 +3770,13 @@ impl TerminalView {
                 "Enter: paste   ·   Esc: cancel".into(),
             )
         } else if let Some(r) = &self.paced {
-            let (title, body, hint) = paced_card_text(r.sent, r.total, r.lines, r.delay);
+            let (title, body, hint) = paced_card_text(
+                r.sent,
+                r.total,
+                r.lines,
+                r.delay,
+                r.echo.as_ref().map(|e| e.timeout),
+            );
             (title, body, None, hint)
         } else {
             return None;
@@ -7545,7 +7601,7 @@ mod mouse_report_tests {
 /// TERM-104: a paced paste goes out one piece per pause, after the paste guard, and Esc stops it for good.
 #[cfg(test)]
 mod paced_paste_tests {
-    use super::scrollbar_tests::{Wire, pane, settle};
+    use super::scrollbar_tests::{Wire, pane, pane_fed, settle};
     use super::*;
     use gpui::TestAppContext;
     use myxterm_terminal::paced::Pace;
@@ -7615,14 +7671,77 @@ mod paced_paste_tests {
 
     #[test]
     fn the_card_says_how_far_the_paste_is() {
-        let (title, body, hint) = paced_card_text(120, 1000, true, Duration::from_millis(50));
+        let (title, body, hint) = paced_card_text(120, 1000, true, Duration::from_millis(50), None);
         assert_eq!(title, "Pasting slowly");
         assert!(
             body.starts_with("120 of 1000 lines sent, 50 ms between lines."),
             "{body}"
         );
         assert!(hint.starts_with("Esc: stop"));
-        let (_, body, _) = paced_card_text(1, 3, false, Duration::from_millis(5));
+        let (_, body, _) = paced_card_text(1, 3, false, Duration::from_millis(5), None);
         assert!(body.contains("chunks"), "{body}");
+        let (_, body, _) = paced_card_text(
+            2,
+            10,
+            true,
+            Duration::ZERO,
+            Some(Duration::from_millis(2000)),
+        );
+        assert!(
+            body.starts_with(
+                "2 of 10 lines sent, each after the previous line's echo (up to 2000 ms)."
+            ),
+            "{body}"
+        );
+        assert_eq!(
+            no_echo_text(Duration::from_millis(2000), 3, 10),
+            "No echo after 2000 ms: paste stopped, 3 of 10 lines sent"
+        );
+    }
+
+    /// TERM-104 acceptance 2: the next line goes only after output arrived since the previous one; a line whose echo
+    /// never comes stops the paste at its timeout, and nothing more is sent.
+    #[gpui::test]
+    fn each_line_waits_for_its_echo_and_no_echo_stops_the_paste(cx: &mut TestAppContext) {
+        let (term, wire, mut feed, cx) = pane_fed(cx, b"");
+        cx.executor().allow_parking();
+        term.update(cx, |t, _| {
+            t.set_paste_pacing(Some(Pace::Echo {
+                timeout: Duration::from_millis(500),
+            }))
+        });
+        term.update(cx, |t, cx| {
+            t.paste_text(Some("one\ntwo\nthree\n".into()), cx)
+        });
+        settle(cx);
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+        assert_eq!(sent(&wire), "one\r");
+        // No output yet: nothing more, however often it looks (short of the timeout).
+        for _ in 0..20 {
+            cx.executor().advance_clock(Duration::from_millis(10));
+            cx.run_until_parked();
+        }
+        settle(cx);
+        assert_eq!(sent(&wire), "", "waits for the echo");
+        // The echo arrives: the next line goes.
+        std::io::Write::write_all(&mut feed, b"one\r\n").expect("feed");
+        settle(cx);
+        cx.executor().advance_clock(Duration::from_millis(10));
+        settle(cx);
+        assert_eq!(sent(&wire), "two\r");
+        // No echo for "two": at 500 ms the paste stops, "three" never goes.
+        for _ in 0..60 {
+            cx.executor().advance_clock(Duration::from_millis(10));
+            cx.run_until_parked();
+        }
+        settle(cx);
+        assert_eq!(sent(&wire), "", "nothing after the timeout");
+        assert!(term.read_with(cx, |t, _| t.paced.is_none()), "stopped");
+        let note = term.read_with(cx, |t, _| t.break_note.as_ref().map(|n| n.text.clone()));
+        assert_eq!(
+            note.as_deref(),
+            Some("No echo after 500 ms: paste stopped, 2 of 3 lines sent")
+        );
     }
 }
