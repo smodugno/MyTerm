@@ -370,8 +370,8 @@ pub(crate) const SETTINGS: [SettingDef; 32] = [
     SettingDef {
         id: "backups",
         section: "Security",
-        label: "Backups of saved sessions, workspaces, tunnels and preferences",
-        help: "The previous version and up to 16 daily snapshots of sessions.toml, workspaces.toml, tunnels.toml and settings.toml, kept beside them. Restoring one keeps the current file beside it too.",
+        label: "Backups of sessions, workspaces, tunnels, preferences and credentials",
+        help: "The previous version and up to 16 daily snapshots of sessions.toml, workspaces.toml, tunnels.toml, settings.toml and credentials.toml, kept beside them. Restoring one keeps the current file beside it too. credentials.toml holds the list only: secrets stay in the system's credential store.",
         synonyms: &[
             "backup",
             "restore",
@@ -382,6 +382,7 @@ pub(crate) const SETTINGS: [SettingDef; 32] = [
             "workspace",
             "tunnel",
             "preferences",
+            "credentials",
         ],
         needs: Needs::Now,
     },
@@ -446,8 +447,8 @@ impl Policy {
     }
 }
 
-/// Settings → Security → Backups (APP-104): the copies of sessions.toml, workspaces.toml and tunnels.toml, read off
-/// the UI thread each time Settings opens.
+/// Settings → Security → Backups (APP-104): the copies of each restorable file, read off the UI thread each time
+/// Settings opens.
 #[derive(Default)]
 pub(crate) struct BackupsState {
     /// The copies of each file, in [`BackupFile::ALL`] order; `None` until the first read is back.
@@ -455,6 +456,26 @@ pub(crate) struct BackupsState {
     reading: bool,
     /// The copy whose Restore… was pressed once: the next press replaces its file.
     armed: Option<(BackupFile, usize)>,
+    /// For each copy of credentials.toml (in its list's order): how many credentials of the current list it lacks.
+    cred_leaving: Vec<usize>,
+    /// Credentials in the copies earlier restores set aside that are in no list now: their keychain records may
+    /// still be there.
+    cred_aside: Vec<String>,
+    leftover: Leftover,
+}
+
+/// Looking for, and deleting, the keychain records of credentials a restore left out of the list (APP-104).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) enum Leftover {
+    /// Not looked yet (looking reads the keychain, so only on request).
+    #[default]
+    Unchecked,
+    Checking,
+    /// These ids still have a record.
+    Found(Vec<String>),
+    /// Delete… was pressed once: the next press deletes these.
+    Armed(Vec<String>),
+    Deleting,
 }
 
 /// A file Settings → Security → Backups restores (APP-104).
@@ -464,15 +485,17 @@ pub(crate) enum BackupFile {
     Workspaces,
     Tunnels,
     Settings,
+    Credentials,
 }
 
 impl BackupFile {
     /// The files, in the card's order.
-    pub(crate) const ALL: [BackupFile; 4] = [
+    pub(crate) const ALL: [BackupFile; 5] = [
         BackupFile::Sessions,
         BackupFile::Workspaces,
         BackupFile::Tunnels,
         BackupFile::Settings,
+        BackupFile::Credentials,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -481,6 +504,7 @@ impl BackupFile {
             BackupFile::Workspaces => "workspaces.toml",
             BackupFile::Tunnels => "tunnels.toml",
             BackupFile::Settings => "settings.toml",
+            BackupFile::Credentials => "credentials.toml",
         }
     }
 
@@ -490,6 +514,7 @@ impl BackupFile {
             BackupFile::Workspaces => "Workspaces",
             BackupFile::Tunnels => "Tunnels",
             BackupFile::Settings => "Preferences",
+            BackupFile::Credentials => "Credentials",
         }
     }
 
@@ -500,6 +525,7 @@ impl BackupFile {
             BackupFile::Workspaces => ("workspace", "workspaces"),
             BackupFile::Tunnels => ("tunnel", "tunnels"),
             BackupFile::Settings => ("setting", "settings"),
+            BackupFile::Credentials => ("credential", "credentials"),
         };
         if n == 1 {
             format!("1 {one}")
@@ -552,6 +578,58 @@ pub(crate) fn backup_confirm_text(file: BackupFile, items: usize) -> String {
         "Replace {name} with this copy ({})? The current file is kept beside it as {name}.before-restore-\u{2026}, not deleted.{restart}",
         file.count(items)
     )
+}
+
+/// What the armed line of a credentials.toml copy adds (APP-104): the current credentials the copy lacks leave the
+/// list, but their records stay in the keychain. Empty when it lacks none.
+pub(crate) fn credentials_leaving_text(n: usize, store: &str) -> String {
+    match n {
+        0 => String::new(),
+        1 => format!(
+            " 1 credential in the current list is not in this copy: it leaves the list, its secret stays in the {store}."
+        ),
+        n => format!(
+            " {n} credentials in the current list are not in this copy: they leave the list, their secrets stay in the {store}."
+        ),
+    }
+}
+
+/// "1 secret", "3 secrets".
+fn secrets_count(n: usize) -> String {
+    if n == 1 {
+        "1 secret".into()
+    } else {
+        format!("{n} secrets")
+    }
+}
+
+/// The Credentials group's clean-up line (APP-104) for credentials earlier restores left out of the list.
+pub(crate) fn leftover_text(aside: usize, state: &Leftover, store: &str) -> String {
+    match state {
+        Leftover::Unchecked => {
+            let what = if aside == 1 {
+                "1 credential".to_string()
+            } else {
+                format!("{aside} credentials")
+            };
+            format!(
+                "Earlier restores left {what} out of the list (see credentials.toml.before-restore-\u{2026}). Their secrets may still be in the {store}."
+            )
+        }
+        Leftover::Checking => format!("Looking in the {store}\u{2026}"),
+        Leftover::Deleting => format!("Deleting from the {store}\u{2026}"),
+        Leftover::Found(ids) if ids.is_empty() => format!(
+            "None of the credentials earlier restores left out of the list has a secret in the {store} any more."
+        ),
+        Leftover::Found(ids) => format!(
+            "{} of credentials in no list are still in the {store}.",
+            secrets_count(ids.len())
+        ),
+        Leftover::Armed(ids) => format!(
+            "Delete {} from the {store}? The credentials.toml.before-restore-\u{2026} files and older copies that list them can't use them any more. This can't be undone.",
+            secrets_count(ids.len())
+        ),
+    }
 }
 
 /// The Preferences group's line once a copy of settings.toml was restored in this run (APP-104).
@@ -1399,13 +1477,53 @@ impl Workspace {
         let workspaces = Self::workspaces_path();
         let tunnels = myxterm_tunnels::TunnelStore::default_path();
         let settings = crate::app_settings::settings_path();
-        if sessions.is_none() && workspaces.is_none() && tunnels.is_none() && settings.is_none() {
+        let credentials = Self::credentials_path();
+        if sessions.is_none()
+            && workspaces.is_none()
+            && tunnels.is_none()
+            && settings.is_none()
+            && credentials.is_none()
+        {
             return;
         }
         self.backups.reading = true;
         self.backups.armed = None;
+        if !matches!(
+            self.backups.leftover,
+            Leftover::Checking | Leftover::Deleting
+        ) {
+            self.backups.leftover = Leftover::Unchecked;
+        }
         let task = cx.background_spawn(async move {
-            vec![
+            let cred_copies = credentials
+                .as_deref()
+                .map(|p| {
+                    myxterm_sessions::copies(p, |_, b| {
+                        myxterm_vault::credentials::index_ids(b).map(|v| v.len())
+                    })
+                })
+                .unwrap_or_default();
+            // The current list (no keychain): what each copy lacks, and which set-aside credentials are in no list.
+            let now: Vec<String> = credentials
+                .as_deref()
+                .and_then(|p| myxterm_paths::store::read(p).ok().flatten())
+                .and_then(|b| myxterm_vault::credentials::index_ids(&b))
+                .unwrap_or_default();
+            let leaving = cred_copies
+                .iter()
+                .map(|r| {
+                    let copy = myxterm_vault::credentials::index_ids(r.bytes()).unwrap_or_default();
+                    now.iter().filter(|id| !copy.contains(*id)).count()
+                })
+                .collect::<Vec<_>>();
+            let aside = credentials
+                .as_deref()
+                .map(myxterm_vault::credentials::set_aside_ids)
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|id| !now.contains(id))
+                .collect::<Vec<_>>();
+            let list = vec![
                 (
                     BackupFile::Sessions,
                     sessions
@@ -1430,17 +1548,29 @@ impl Workspace {
                         .map(|p| crate::app_settings::restore_choices(&p))
                         .unwrap_or_default(),
                 ),
-            ]
+                (BackupFile::Credentials, cred_copies),
+            ];
+            (list, leaving, aside)
         });
         cx.spawn(async move |this, cx| {
-            let list = task.await;
+            let (list, leaving, aside) = task.await;
             let _ = this.update(cx, |ws, cx| {
                 ws.backups.list = Some(list);
+                ws.backups.cred_leaving = leaving;
+                ws.backups.cred_aside = aside;
                 ws.backups.reading = false;
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// `credentials.toml` in the data folder (`None` in demo mode, whose credentials live in a throw-away folder).
+    fn credentials_path() -> Option<std::path::PathBuf> {
+        if std::env::var_os("MYXTERM_DEMO").is_some() {
+            return None;
+        }
+        myxterm_sessions::data_dir().map(|d| d.join("credentials.toml"))
     }
 
     /// Where the saved sessions are: the loaded store's file, else `sessions.toml` in the data folder.
@@ -1562,6 +1692,7 @@ impl Workspace {
                 BackupFile::Workspaces => "backup-restore-w",
                 BackupFile::Tunnels => "backup-restore-t",
                 BackupFile::Settings => "backup-restore-p",
+                BackupFile::Credentials => "backup-restore-c",
             };
             for (i, r) in list.iter().enumerate() {
                 let when = r.taken.and_then(local_minute);
@@ -1588,7 +1719,18 @@ impl Workspace {
                                 } else {
                                     color::TEXT_SECONDARY
                                 }))
-                                .child(if armed {
+                                .child(if armed && file == BackupFile::Credentials {
+                                    let leaving =
+                                        self.backups.cred_leaving.get(i).copied().unwrap_or(0);
+                                    format!(
+                                        "{}{}",
+                                        backup_confirm_text(file, r.items),
+                                        credentials_leaving_text(
+                                            leaving,
+                                            crate::credentials_view::store_name()
+                                        )
+                                    )
+                                } else if armed {
                                     backup_confirm_text(file, r.items)
                                 } else {
                                     detail
@@ -1617,7 +1759,136 @@ impl Workspace {
                 card = card.child(line);
             }
         }
+        if !self.backups.cred_aside.is_empty() {
+            card = card.child(self.leftover_row(writable.is_ok(), cx));
+        }
         card.into_any_element()
+    }
+
+    /// The Credentials group's clean-up row (APP-104): looks in the keychain only when asked, then deletes on a
+    /// second press.
+    fn leftover_row(&self, writable: bool, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let state = &self.backups.leftover;
+        let text = leftover_text(
+            self.backups.cred_aside.len(),
+            state,
+            crate::credentials_view::store_name(),
+        );
+        let armed = matches!(state, Leftover::Armed(_));
+        let mut line = div()
+            .px_4()
+            .py_3()
+            .flex()
+            .items_center()
+            .gap_3()
+            .border_b_1()
+            .border_color(c(color::SEPARATOR))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_color(c(if armed {
+                        color::WARN
+                    } else {
+                        color::TEXT_SECONDARY
+                    }))
+                    .child(text),
+            );
+        let button = match state {
+            Leftover::Unchecked => Some(("Look for them".to_string(), ButtonKind::Secondary)),
+            Leftover::Found(ids) if !ids.is_empty() => {
+                Some(("Delete them\u{2026}".to_string(), ButtonKind::Secondary))
+            }
+            Leftover::Armed(ids) => Some((
+                format!("Delete {}", secrets_count(ids.len())),
+                ButtonKind::Danger,
+            )),
+            _ => None,
+        };
+        if let Some((label, kind)) = button
+            && writable
+        {
+            line = line.child(
+                Self::button_kind(("backup-leftover", 0usize), "", label, kind)
+                    .h(px(22.0))
+                    .on_click(cx.listener(|ws, _, _, cx| ws.press_leftover(cx))),
+            );
+        }
+        line.into_any_element()
+    }
+
+    /// The clean-up row's button: look (reads the keychain off the UI thread), arm, then delete.
+    fn press_leftover(&mut self, cx: &mut Context<Self>) {
+        match self.backups.leftover.clone() {
+            Leftover::Unchecked => {
+                let ids = self.backups.cred_aside.clone();
+                self.backups.leftover = Leftover::Checking;
+                let rx = crate::vault_io::spawn(move || {
+                    let store = crate::credentials_view::open_store()?;
+                    store.leftover_secrets(&ids).map_err(|e| e.to_string())
+                });
+                cx.spawn(async move |this, cx| {
+                    let r = rx
+                        .await
+                        .unwrap_or_else(|_| Err(crate::vault_io::LOST.to_string()));
+                    let _ = this.update(cx, |ws, cx| {
+                        match r {
+                            Ok(found) => ws.backups.leftover = Leftover::Found(found),
+                            Err(e) => {
+                                ws.backups.leftover = Leftover::Unchecked;
+                                ws.banner = Some(format!(
+                                    "Couldn't look in the {}: {e}",
+                                    crate::credentials_view::store_name()
+                                ));
+                            }
+                        }
+                        cx.notify();
+                    });
+                })
+                .detach();
+            }
+            Leftover::Found(ids) if !ids.is_empty() => {
+                self.backups.leftover = Leftover::Armed(ids);
+            }
+            Leftover::Armed(ids) => {
+                self.backups.leftover = Leftover::Deleting;
+                let rx = crate::vault_io::spawn(move || {
+                    let _one_at_a_time = crate::vault_io::write_lock();
+                    let mut store = crate::credentials_view::open_store()?;
+                    let n = store
+                        .delete_leftover_secrets(&ids)
+                        .map_err(|e| e.to_string())?;
+                    for id in &ids {
+                        crate::vault_io::forget_details(id);
+                    }
+                    let left = store.leftover_secrets(&ids).map_err(|e| e.to_string())?;
+                    Ok::<_, String>((n, left))
+                });
+                cx.spawn(async move |this, cx| {
+                    let r = rx
+                        .await
+                        .unwrap_or_else(|_| Err(crate::vault_io::LOST.to_string()));
+                    let _ = this.update(cx, |ws, cx| {
+                        let store = crate::credentials_view::store_name();
+                        match r {
+                            Ok((n, left)) => {
+                                ws.info =
+                                    Some(format!("Deleted {} from the {store}.", secrets_count(n)));
+                                ws.backups.leftover = Leftover::Found(left);
+                            }
+                            Err(e) => {
+                                ws.backups.leftover = Leftover::Unchecked;
+                                ws.banner = Some(format!("Couldn't delete from the {store}: {e}"));
+                            }
+                        }
+                        cx.notify();
+                    });
+                })
+                .detach();
+            }
+            Leftover::Found(_) | Leftover::Checking | Leftover::Deleting => {}
+        }
+        cx.notify();
     }
 
     /// A backup row's button (APP-104): the first press arms it, the second puts that copy in place of its file (the
@@ -1638,6 +1909,12 @@ impl Workspace {
             BackupFile::Workspaces => self.restore_workspaces_copy(&copy),
             BackupFile::Tunnels => self.restore_tunnels_copy(&copy, cx),
             BackupFile::Settings => self.restore_settings_copy(&copy),
+            BackupFile::Credentials => {
+                // On the vault thread, after any running keychain job; the list is read again when it is done.
+                self.restore_credentials_copy(copy, cx);
+                cx.notify();
+                return;
+            }
         }
         self.backups_init(cx);
         cx.notify();
@@ -1744,6 +2021,45 @@ impl Workspace {
             }
             Err(e) => self.banner = Some(format!("Couldn't restore preferences: {e}")),
         }
+    }
+
+    /// Puts `copy` in place of credentials.toml, serialized with every other write to the index, then has an open
+    /// Credentials tab read it again. Only the list changes: secrets, user names and allowed hosts stay in the
+    /// keychain records, which still decide every release.
+    fn restore_credentials_copy(
+        &mut self,
+        copy: myxterm_sessions::Restore,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(path) = Self::credentials_path() else {
+            return;
+        };
+        let rx = crate::vault_io::spawn(move || {
+            let _one_at_a_time = crate::vault_io::write_lock();
+            copy.put_over(&path).map_err(|e| e.to_string())
+        });
+        cx.spawn(async move |this, cx| {
+            let r = rx
+                .await
+                .unwrap_or_else(|_| Err(crate::vault_io::LOST.to_string()));
+            let _ = this.update(cx, |ws, cx| {
+                match r {
+                    Ok(kept) => {
+                        crate::vault_io::forget_all_details();
+                        ws.credentials_changed(cx);
+                        ws.info = Some(format!(
+                            "Restored the credentials list. The previous file was kept as {}. Secrets stay in the {}.",
+                            kept.display(),
+                            crate::credentials_view::store_name()
+                        ));
+                    }
+                    Err(e) => ws.banner = Some(format!("Couldn't restore credentials: {e}")),
+                }
+                ws.backups_init(cx);
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn theme_segments(&self, enabled: bool, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2100,6 +2416,33 @@ mod tests {
             "{armed}"
         );
         assert!(!backup_confirm_text(BackupFile::Tunnels, 1).contains("restart"));
+        let (_, detail) = backup_row_text(BackupFile::Credentials, &snap, 1, None);
+        assert_eq!(detail, "1 credential");
+        assert_eq!(
+            credentials_leaving_text(0, "Windows Credential Manager"),
+            ""
+        );
+        assert!(
+            credentials_leaving_text(2, "Windows Credential Manager").contains(
+                "2 credentials in the current list are not in this copy: they leave the list, their secrets stay in the Windows Credential Manager."
+            )
+        );
+        let store = "Windows Credential Manager";
+        assert!(
+            leftover_text(1, &Leftover::Unchecked, store)
+                .starts_with("Earlier restores left 1 credential out")
+        );
+        assert!(
+            leftover_text(3, &Leftover::Found(vec!["c-1".into()]), store)
+                .starts_with("1 secret of credentials in no list")
+        );
+        assert!(leftover_text(3, &Leftover::Found(Vec::new()), store).starts_with("None of"));
+        let armed = leftover_text(3, &Leftover::Armed(vec!["c-1".into(), "c-2".into()]), store);
+        assert!(
+            armed.starts_with("Delete 2 secrets from the Windows Credential Manager?")
+                && armed.ends_with("This can't be undone."),
+            "{armed}"
+        );
         assert_eq!(
             tunnels_running_text(1),
             "1 tunnel is running: stop it in the Tunnels tab before restoring tunnels.toml."

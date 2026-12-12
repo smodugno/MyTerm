@@ -971,6 +971,11 @@ impl Restore {
     pub fn put_over(&self, path: &Path) -> std::io::Result<PathBuf> {
         myxterm_paths::store::replace_keeping(path, &self.bytes)
     }
+
+    /// The bytes that were checked: what [`Restore::put_over`] writes.
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
 }
 
 impl std::fmt::Debug for Restore {

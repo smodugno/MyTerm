@@ -140,6 +140,11 @@ pub(crate) fn forget_details(id: &str) {
     cache().lock().unwrap_or_else(|p| p.into_inner()).remove(id);
 }
 
+/// The credential index was replaced (APP-104 restore): every record is read again when it is next needed.
+pub(crate) fn forget_all_details() {
+    cache().lock().unwrap_or_else(|p| p.into_inner()).clear();
+}
+
 /// Reads the records of `ids` from the OS store into the cache. Blocking: call it inside [`spawn`]. The first
 /// error is returned (with the credential's label); a credential that no longer exists is skipped.
 pub(crate) fn read_details_blocking(ids: &[String]) -> Result<(), String> {
