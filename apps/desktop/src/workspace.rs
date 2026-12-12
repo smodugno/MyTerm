@@ -707,9 +707,13 @@ pub(crate) fn kind_icon(k: Kind) -> &'static str {
 pub(crate) fn paste_pace(entry: Option<&Entry>) -> Option<myxterm_terminal::paced::Pace> {
     use myxterm_sessions::PastePacing;
     use myxterm_terminal::paced::Pace;
-    let (pacing, delay_ms, chunk) = entry?.paste.effective()?;
+    let paste = &entry?.paste;
+    let (pacing, delay_ms, chunk) = paste.effective()?;
     let delay = std::time::Duration::from_millis(u64::from(delay_ms));
     Some(match pacing {
+        PastePacing::Echo => Pace::Echo {
+            timeout: std::time::Duration::from_millis(u64::from(paste.echo_timeout())),
+        },
         PastePacing::Lines => Pace::Lines { delay },
         PastePacing::Chunks => Pace::Chunks {
             bytes: chunk as usize,

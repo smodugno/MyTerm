@@ -13,6 +13,9 @@ pub enum Pace {
     Lines { delay: Duration },
     /// At most `bytes` bytes at a time (whole characters only), `delay` before each chunk but the first.
     Chunks { bytes: usize, delay: Duration },
+    /// One line at a time, each after output arrived since the previous one was sent (its echo); no output within
+    /// `timeout` stops the paste.
+    Echo { timeout: Duration },
 }
 
 /// The smallest chunk: a chunk holds whole characters, and one character is up to 4 bytes of UTF-8.
@@ -31,6 +34,8 @@ pub struct Paced {
     pub delay: Duration,
     /// Cut by lines (else by chunks).
     pub lines: bool,
+    /// Wait for output before each line but the first, at most this long (else pause `delay`).
+    pub echo: Option<Duration>,
 }
 
 /// Pasted text as it goes to the session: newlines become CR like a typed Enter, and ESC is dropped so the text
@@ -47,9 +52,12 @@ pub fn clean(text: &str) -> String {
 /// markers go around the whole paste (never inside a piece).
 pub fn plan(text: &str, bracketed: bool, pace: Pace) -> Paced {
     let clean = clean(text);
-    let (pieces, delay, lines) = match pace {
-        Pace::Lines { delay } => (by_lines(&clean), delay, true),
-        Pace::Chunks { bytes, delay } => (by_chunks(&clean, bytes.max(MIN_CHUNK)), delay, false),
+    let (pieces, delay, lines, echo) = match pace {
+        Pace::Lines { delay } => (by_lines(&clean), delay, true, None),
+        Pace::Chunks { bytes, delay } => {
+            (by_chunks(&clean, bytes.max(MIN_CHUNK)), delay, false, None)
+        }
+        Pace::Echo { timeout } => (by_lines(&clean), Duration::ZERO, true, Some(timeout)),
     };
     let (prefix, suffix) = if bracketed && !pieces.is_empty() {
         (BRACKET_OPEN.to_vec(), BRACKET_CLOSE.to_vec())
@@ -62,6 +70,7 @@ pub fn plan(text: &str, bracketed: bool, pace: Pace) -> Paced {
         suffix,
         delay,
         lines,
+        echo,
     }
 }
 
@@ -147,6 +156,19 @@ mod tests {
         assert_eq!(p.suffix, BRACKET_CLOSE);
         assert_eq!(p.pieces, vec![b"a\r".to_vec(), b"b\r".to_vec()]);
         assert!(p.pieces.iter().all(|c| !c.contains(&0x1b)));
+    }
+
+    #[test]
+    fn echo_mode_cuts_by_lines_and_carries_its_timeout() {
+        let p = plan("a\nb", true, Pace::Echo { timeout: MS50 });
+        assert_eq!(p.pieces, vec![b"a\r".to_vec(), b"b".to_vec()]);
+        assert!(p.lines);
+        assert_eq!(p.echo, Some(MS50));
+        assert_eq!(
+            p.prefix, BRACKET_OPEN,
+            "bracketed paste stays on around the lines"
+        );
+        assert_eq!(plan("a", false, Pace::Lines { delay: MS50 }).echo, None);
     }
 
     #[test]
