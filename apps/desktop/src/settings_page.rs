@@ -370,8 +370,8 @@ pub(crate) const SETTINGS: [SettingDef; 32] = [
     SettingDef {
         id: "backups",
         section: "Security",
-        label: "Backups of saved sessions, workspaces and tunnels",
-        help: "The previous version and up to 16 daily snapshots of sessions.toml, workspaces.toml and tunnels.toml, kept beside them. Restoring one keeps the current file beside it too.",
+        label: "Backups of saved sessions, workspaces, tunnels and preferences",
+        help: "The previous version and up to 16 daily snapshots of sessions.toml, workspaces.toml, tunnels.toml and settings.toml, kept beside them. Restoring one keeps the current file beside it too.",
         synonyms: &[
             "backup",
             "restore",
@@ -381,6 +381,7 @@ pub(crate) const SETTINGS: [SettingDef; 32] = [
             "copies",
             "workspace",
             "tunnel",
+            "preferences",
         ],
         needs: Needs::Now,
     },
@@ -462,14 +463,16 @@ pub(crate) enum BackupFile {
     Sessions,
     Workspaces,
     Tunnels,
+    Settings,
 }
 
 impl BackupFile {
     /// The files, in the card's order.
-    pub(crate) const ALL: [BackupFile; 3] = [
+    pub(crate) const ALL: [BackupFile; 4] = [
         BackupFile::Sessions,
         BackupFile::Workspaces,
         BackupFile::Tunnels,
+        BackupFile::Settings,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -477,6 +480,7 @@ impl BackupFile {
             BackupFile::Sessions => "sessions.toml",
             BackupFile::Workspaces => "workspaces.toml",
             BackupFile::Tunnels => "tunnels.toml",
+            BackupFile::Settings => "settings.toml",
         }
     }
 
@@ -485,15 +489,17 @@ impl BackupFile {
             BackupFile::Sessions => "Saved sessions",
             BackupFile::Workspaces => "Workspaces",
             BackupFile::Tunnels => "Tunnels",
+            BackupFile::Settings => "Preferences",
         }
     }
 
-    /// "1 session", "3 workspaces", "2 tunnels".
+    /// "1 session", "3 workspaces", "2 tunnels", "12 settings".
     fn count(self, n: usize) -> String {
         let (one, many) = match self {
             BackupFile::Sessions => ("session", "sessions"),
             BackupFile::Workspaces => ("workspace", "workspaces"),
             BackupFile::Tunnels => ("tunnel", "tunnels"),
+            BackupFile::Settings => ("setting", "settings"),
         };
         if n == 1 {
             format!("1 {one}")
@@ -537,11 +543,19 @@ pub(crate) fn tunnels_running_text(n: usize) -> String {
 /// The armed row's line (APP-104): what the second press does.
 pub(crate) fn backup_confirm_text(file: BackupFile, items: usize) -> String {
     let name = file.name();
+    let restart = if file == BackupFile::Settings {
+        " MyXterm uses it after a restart."
+    } else {
+        ""
+    };
     format!(
-        "Replace {name} with this copy ({})? The current file is kept beside it as {name}.before-restore-\u{2026}, not deleted.",
+        "Replace {name} with this copy ({})? The current file is kept beside it as {name}.before-restore-\u{2026}, not deleted.{restart}",
         file.count(items)
     )
 }
+
+/// The Preferences group's line once a copy of settings.toml was restored in this run (APP-104).
+pub(crate) const SETTINGS_RESTORED: &str = "A copy was restored: restart MyXterm to use it. Until then, changes to preferences are not saved.";
 
 impl Workspace {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1384,7 +1398,8 @@ impl Workspace {
         let sessions = self.sessions_path();
         let workspaces = Self::workspaces_path();
         let tunnels = myxterm_tunnels::TunnelStore::default_path();
-        if sessions.is_none() && workspaces.is_none() && tunnels.is_none() {
+        let settings = crate::app_settings::settings_path();
+        if sessions.is_none() && workspaces.is_none() && tunnels.is_none() && settings.is_none() {
             return;
         }
         self.backups.reading = true;
@@ -1407,6 +1422,12 @@ impl Workspace {
                     BackupFile::Tunnels,
                     tunnels
                         .map(|p| myxterm_tunnels::restore_choices(&p))
+                        .unwrap_or_default(),
+                ),
+                (
+                    BackupFile::Settings,
+                    settings
+                        .map(|p| crate::app_settings::restore_choices(&p))
                         .unwrap_or_default(),
                 ),
             ]
@@ -1533,10 +1554,14 @@ impl Workspace {
             if blocked {
                 card = card.child(note(tunnels_running_text(running)));
             }
+            if file == BackupFile::Settings && crate::app_settings::restored() {
+                card = card.child(note(SETTINGS_RESTORED.into()));
+            }
             let id = match file {
                 BackupFile::Sessions => "backup-restore-s",
                 BackupFile::Workspaces => "backup-restore-w",
                 BackupFile::Tunnels => "backup-restore-t",
+                BackupFile::Settings => "backup-restore-p",
             };
             for (i, r) in list.iter().enumerate() {
                 let when = r.taken.and_then(local_minute);
@@ -1612,6 +1637,7 @@ impl Workspace {
             BackupFile::Sessions => self.restore_sessions_copy(&copy),
             BackupFile::Workspaces => self.restore_workspaces_copy(&copy),
             BackupFile::Tunnels => self.restore_tunnels_copy(&copy, cx),
+            BackupFile::Settings => self.restore_settings_copy(&copy),
         }
         self.backups_init(cx);
         cx.notify();
@@ -1703,6 +1729,20 @@ impl Workspace {
                 ));
             }
             Err(e) => self.banner = Some(format!("Couldn't restore tunnels: {e}")),
+        }
+    }
+
+    /// Puts `copy` in place of settings.toml. The preferences on screen stay as they are until a restart, and none are
+    /// saved meanwhile (a save would write them over the copy).
+    fn restore_settings_copy(&mut self, copy: &myxterm_sessions::Restore) {
+        match crate::app_settings::restore_over(copy) {
+            Ok(kept) => {
+                self.banner = Some(format!(
+                    "Preferences restored; the previous file was kept as {}. Restart MyXterm to use them: until then, changes to preferences are not saved.",
+                    kept.display()
+                ));
+            }
+            Err(e) => self.banner = Some(format!("Couldn't restore preferences: {e}")),
         }
     }
 
@@ -2050,6 +2090,16 @@ mod tests {
         );
         let (_, detail) = backup_row_text(BackupFile::Tunnels, &snap, 2, None);
         assert_eq!(detail, "2 tunnels");
+        let (_, detail) = backup_row_text(BackupFile::Settings, &snap, 12, None);
+        assert_eq!(detail, "12 settings");
+        let armed = backup_confirm_text(BackupFile::Settings, 12);
+        assert!(
+            armed.starts_with("Replace settings.toml")
+                && armed.contains("settings.toml.before-restore-")
+                && armed.ends_with("MyXterm uses it after a restart."),
+            "{armed}"
+        );
+        assert!(!backup_confirm_text(BackupFile::Tunnels, 1).contains("restart"));
         assert_eq!(
             tunnels_running_text(1),
             "1 tunnel is running: stop it in the Tunnels tab before restoring tunnels.toml."

@@ -8,6 +8,8 @@
 //!   previous version (`settings.toml.bak`) is loaded if it reads, else the defaults, and a banner that stays until
 //!   dismissed says so, naming session logging (which a reset turns off). A missing file beside a backup loads the
 //!   backup. A file that is TOML but holds a value this build can't read keeps every key it can read.
+//! - A copy restored from a backup (APP-104, Settings → Security) is used from the next start: until then this run
+//!   saves no preferences, so it can't write its own over the restored file.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -353,6 +355,11 @@ impl Default for Settings {
     }
 }
 
+/// `settings.toml` in the data folder (`None` in demo mode, which never persists preferences).
+pub fn settings_path() -> Option<PathBuf> {
+    path()
+}
+
 fn path() -> Option<PathBuf> {
     if std::env::var_os("MYXTERM_DEMO").is_some() {
         return None; // demo mode never persists preferences
@@ -568,6 +575,15 @@ impl SettingsFile {
         }
     }
 
+    /// Puts the chosen copy in place of this file (APP-104): the file as it is now is kept beside it as
+    /// `settings.toml.before-restore-<UTC time>`, never deleted. From then on this file saves nothing: the preferences
+    /// in memory are the old ones, and the restored file is read at the next start. Returns where the old file is.
+    pub fn restore(&mut self, copy: &myxterm_sessions::Restore) -> std::io::Result<PathBuf> {
+        let kept = copy.put_over(&self.path)?;
+        self.blocked = true;
+        Ok(kept)
+    }
+
     /// The preferences in the backup, if it reads; the main file is treated as missing (its keys come from there).
     fn load_backup(&mut self, bak: &std::path::Path) -> Option<(Settings, String)> {
         let t = parse_table(&std::fs::read(bak).ok()?).ok()?;
@@ -626,6 +642,38 @@ impl SettingsFile {
 }
 
 static FILE: std::sync::Mutex<Option<SettingsFile>> = std::sync::Mutex::new(None);
+
+/// A copy was restored in this run (APP-104): preferences take effect, and are saved again, after a restart.
+static RESTORED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Every copy of `path` (settings.toml) that reads as TOML (APP-104, Settings → Security): the `.bak` first, then
+/// the daily snapshots that verify, newest first; `items` counts their top-level keys. A copy that holds a value this
+/// build can't read is listed too (it loads like the file would, key by key). Reads every copy, so call it off the UI
+/// thread.
+pub fn restore_choices(path: &std::path::Path) -> Vec<myxterm_sessions::Restore> {
+    myxterm_sessions::copies(path, |_, b| parse_table(b).ok().map(|t| t.len()))
+}
+
+/// Puts `copy` in place of settings.toml (APP-104), under the same lock as every save, and stops saving preferences
+/// until the next start. Returns where the previous file was kept.
+pub fn restore_over(copy: &myxterm_sessions::Restore) -> std::io::Result<PathBuf> {
+    let mut g = FILE.lock().unwrap_or_else(|e| e.into_inner());
+    if g.is_none() {
+        let p = path().ok_or_else(|| std::io::Error::other("preferences aren't saved here"))?;
+        *g = Some(SettingsFile::open(p).0);
+    }
+    let f = g
+        .as_mut()
+        .ok_or_else(|| std::io::Error::other("preferences aren't saved here"))?;
+    let kept = f.restore(copy)?;
+    RESTORED.store(true, std::sync::atomic::Ordering::Relaxed);
+    Ok(kept)
+}
+
+/// Whether a copy of settings.toml was restored in this run (a restart is needed).
+pub fn restored() -> bool {
+    RESTORED.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 /// Loads the preferences at start-up (once). The notice, if any, goes into a banner that stays until dismissed.
 pub fn load() -> (Settings, Option<String>) {
@@ -1043,5 +1091,52 @@ mod tests {
         let (_, disk, _) = SettingsFile::open(p);
         assert!(disk.logging.enabled && disk.logging.lock_input);
         assert_eq!(disk.logging.rotate_mb, 100);
+    }
+
+    /// APP-104: every copy that reads as TOML is listed; restoring one keeps the current file beside it, and this run
+    /// writes nothing over the restored file afterwards.
+    #[test]
+    fn a_restored_copy_is_kept_until_the_next_start() {
+        let d = dir("restore");
+        let p = d.join("settings.toml");
+        let (mut f, mut s, _) = SettingsFile::open(p.clone());
+        s.theme = ThemeChoice::Dark;
+        f.save(&s).expect("first");
+        s.theme = ThemeChoice::Light;
+        s.highlight_rich = true;
+        f.save(&s).expect("second: the first is now the backup");
+        let current = std::fs::read(&p).expect("read");
+        let list = restore_choices(&p);
+        assert!(
+            matches!(
+                list.first().map(|r| &r.from),
+                Some(myxterm_sessions::RestoreFrom::Backup(_))
+            ),
+            "{list:?}"
+        );
+        let kept = f.restore(&list[0]).expect("restore");
+        assert!(
+            kept.file_name()
+                .expect("name")
+                .to_string_lossy()
+                .starts_with("settings.toml.before-restore-"),
+            "{kept:?}"
+        );
+        assert_eq!(std::fs::read(kept).expect("kept"), current, "never deleted");
+        let restored = std::fs::read(&p).expect("read");
+        s.theme = ThemeChoice::HighContrast;
+        f.save(&s).expect("a save after the restore");
+        assert_eq!(
+            std::fs::read(&p).expect("read"),
+            restored,
+            "nothing written over it"
+        );
+        let (_, loaded, _) = SettingsFile::open(p);
+        assert_eq!(
+            loaded.theme,
+            ThemeChoice::Dark,
+            "the next start reads the copy"
+        );
+        assert!(!loaded.highlight_rich);
     }
 }
