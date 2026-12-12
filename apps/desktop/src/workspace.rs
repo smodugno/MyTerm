@@ -6424,13 +6424,8 @@ impl Workspace {
     fn sessions_restore_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let o = self.sessions_restore.as_ref()?;
         let when = o.copy.taken.and_then(local_minute);
-        let text = sessions_restore_text(
-            &o.why,
-            &o.copy.from,
-            o.copy.sessions,
-            when.as_deref(),
-            o.armed,
-        );
+        let text =
+            sessions_restore_text(&o.why, &o.copy.from, o.copy.items, when.as_deref(), o.armed);
         let (label, kind) = if o.armed {
             ("Replace sessions.toml", ButtonKind::Danger)
         } else {

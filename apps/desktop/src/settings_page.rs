@@ -370,9 +370,17 @@ pub(crate) const SETTINGS: [SettingDef; 32] = [
     SettingDef {
         id: "backups",
         section: "Security",
-        label: "Backups of saved sessions",
-        help: "The previous version of sessions.toml and up to 16 daily snapshots, kept beside it. Restoring one keeps the current file beside it too.",
-        synonyms: &["backup", "restore", "snapshot", "undo", "history", "copies"],
+        label: "Backups of saved sessions and workspaces",
+        help: "The previous version and up to 16 daily snapshots of sessions.toml and workspaces.toml, kept beside them. Restoring one keeps the current file beside it too.",
+        synonyms: &[
+            "backup",
+            "restore",
+            "snapshot",
+            "undo",
+            "history",
+            "copies",
+            "workspace",
+        ],
         needs: Needs::Now,
     },
     // UPD-001: the full page is Tools → Updates; this row is how Settings finds it.
@@ -436,49 +444,83 @@ impl Policy {
     }
 }
 
-/// Settings → Security → Backups (APP-104): the copies of sessions.toml, read off the UI thread each time Settings
-/// opens.
+/// Settings → Security → Backups (APP-104): the copies of sessions.toml and workspaces.toml, read off the UI thread
+/// each time Settings opens.
 #[derive(Default)]
 pub(crate) struct BackupsState {
-    /// `None` until the first read is back.
-    list: Option<Vec<myxterm_sessions::Restore>>,
+    /// The copies of sessions.toml, then of workspaces.toml; `None` until the first read is back.
+    list: Option<(
+        Vec<myxterm_sessions::Restore>,
+        Vec<myxterm_sessions::Restore>,
+    )>,
     reading: bool,
-    /// The copy whose Restore… was pressed once: the next press replaces the file.
-    armed: Option<usize>,
+    /// The copy whose Restore… was pressed once: the next press replaces its file.
+    armed: Option<(BackupFile, usize)>,
 }
 
-/// "1 session", "3 sessions".
-fn sessions_count(n: usize) -> String {
-    if n == 1 {
-        "1 session".to_string()
-    } else {
-        format!("{n} sessions")
+/// A file Settings → Security → Backups restores (APP-104).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BackupFile {
+    Sessions,
+    Workspaces,
+}
+
+impl BackupFile {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            BackupFile::Sessions => "sessions.toml",
+            BackupFile::Workspaces => "workspaces.toml",
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            BackupFile::Sessions => "Saved sessions",
+            BackupFile::Workspaces => "Workspaces",
+        }
+    }
+
+    /// "1 session", "3 workspaces".
+    fn count(self, n: usize) -> String {
+        let (one, many) = match self {
+            BackupFile::Sessions => ("session", "sessions"),
+            BackupFile::Workspaces => ("workspace", "workspaces"),
+        };
+        if n == 1 {
+            format!("1 {one}")
+        } else {
+            format!("{n} {many}")
+        }
     }
 }
 
-/// The two lines of a backup row (APP-104): what the copy is, then when it was written and how many sessions it holds.
+/// The two lines of a backup row (APP-104): what the copy is, then when it was written and how much it holds.
 pub(crate) fn backup_row_text(
+    file: BackupFile,
     from: &myxterm_sessions::RestoreFrom,
-    sessions: usize,
+    items: usize,
     when: Option<&str>,
 ) -> (String, String) {
     let title = match from {
-        myxterm_sessions::RestoreFrom::Backup(_) => "Previous version (sessions.toml.bak)",
-        myxterm_sessions::RestoreFrom::Snapshot(_) => "Daily snapshot",
+        myxterm_sessions::RestoreFrom::Backup(_) => {
+            format!("Previous version ({}.bak)", file.name())
+        }
+        myxterm_sessions::RestoreFrom::Snapshot(_) => "Daily snapshot".to_string(),
     };
-    let n = sessions_count(sessions);
+    let n = file.count(items);
     let detail = match when {
         Some(w) => format!("{w} \u{b7} {n}"),
         None => n,
     };
-    (title.to_string(), detail)
+    (title, detail)
 }
 
 /// The armed row's line (APP-104): what the second press does.
-pub(crate) fn backup_confirm_text(sessions: usize) -> String {
+pub(crate) fn backup_confirm_text(file: BackupFile, items: usize) -> String {
+    let name = file.name();
     format!(
-        "Replace sessions.toml with this copy ({})? The current file is kept beside it as sessions.toml.before-restore-\u{2026}, not deleted.",
-        sessions_count(sessions)
+        "Replace {name} with this copy ({})? The current file is kept beside it as {name}.before-restore-\u{2026}, not deleted.",
+        file.count(items)
     )
 }
 
@@ -750,7 +792,7 @@ impl Workspace {
                                 .text_size(px(size::UI_TEXT))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(color::TEXT))
-                                .child("Restore saved sessions"),
+                                .child("Restore from backups"),
                         )
                         .child(self.backups_card(cx))
                     }),
@@ -1314,18 +1356,29 @@ impl Workspace {
             .child(div().flex_none().child(control))
     }
 
-    /// Lists the copies of sessions.toml off the UI thread (each one is read and checked); the card shows them when
-    /// done. Demo mode has none (its sessions are invented and never saved).
+    /// Lists the copies of sessions.toml and workspaces.toml off the UI thread (each one is read and checked); the card
+    /// shows them when done. Demo mode has none (its sessions are invented and never saved).
     fn backups_init(&mut self, cx: &mut Context<Self>) {
         if self.demo || self.backups.reading {
             return;
         }
-        let Some(path) = self.sessions_path() else {
+        let sessions = self.sessions_path();
+        let workspaces = Self::workspaces_path();
+        if sessions.is_none() && workspaces.is_none() {
             return;
-        };
+        }
         self.backups.reading = true;
         self.backups.armed = None;
-        let task = cx.background_spawn(async move { myxterm_sessions::restore_choices(&path) });
+        let task = cx.background_spawn(async move {
+            (
+                sessions
+                    .map(|p| myxterm_sessions::restore_choices(&p))
+                    .unwrap_or_default(),
+                workspaces
+                    .map(|p| myxterm_sessions::workspaces::restore_choices(&p))
+                    .unwrap_or_default(),
+            )
+        });
         cx.spawn(async move |this, cx| {
             let list = task.await;
             let _ = this.update(cx, |ws, cx| {
@@ -1345,6 +1398,14 @@ impl Workspace {
         }
     }
 
+    /// The copies of one file, as last read.
+    fn backup_list(&self, file: BackupFile) -> Option<&[myxterm_sessions::Restore]> {
+        self.backups.list.as_ref().map(|(s, w)| match file {
+            BackupFile::Sessions => s.as_slice(),
+            BackupFile::Workspaces => w.as_slice(),
+        })
+    }
+
     /// The Backups row's value.
     fn backups_summary(&self) -> String {
         if self.demo {
@@ -1352,14 +1413,16 @@ impl Workspace {
         }
         match &self.backups.list {
             None => "Reading\u{2026}".into(),
-            Some(l) if l.is_empty() => "None yet".into(),
-            Some(l) if l.len() == 1 => "1 copy".into(),
-            Some(l) => format!("{} copies", l.len()),
+            Some((s, w)) => match s.len() + w.len() {
+                0 => "None yet".into(),
+                1 => "1 copy".into(),
+                n => format!("{n} copies"),
+            },
         }
     }
 
-    /// The card under the Security settings (APP-104): every copy of sessions.toml that reads, newest first, each with
-    /// Restore… (a second press replaces the file).
+    /// The card under the Security settings (APP-104): for sessions.toml and workspaces.toml, every copy that reads,
+    /// newest first, each with Restore… (a second press replaces the file).
     fn backups_card(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let mut card = div()
             .rounded(px(size::R_LG))
@@ -1395,16 +1458,9 @@ impl Workspace {
                 ))
                 .into_any_element();
         }
-        let Some(list) = self.backups.list.as_ref() else {
+        if self.backups.list.is_none() {
             return card
                 .child(note("Reading the copies\u{2026}".into()))
-                .into_any_element();
-        };
-        if list.is_empty() {
-            return card
-                .child(note(
-                    "No copy yet: copies are made when saved sessions change.".into(),
-                ))
                 .into_any_element();
         }
         let writable = myxterm_sessions::data_writable();
@@ -1413,69 +1469,112 @@ impl Workspace {
                 "Read-only here, nothing can be restored: {why}"
             )));
         }
-        for (i, r) in list.iter().enumerate() {
-            let when = r.taken.and_then(local_minute);
-            let (title, detail) = backup_row_text(&r.from, r.sessions, when.as_deref());
-            let armed = self.backups.armed == Some(i);
-            let mut line = row().child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(c(color::TEXT))
-                            .child(title),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(size::UI_SECONDARY))
-                            .text_color(c(if armed {
-                                color::WARN
-                            } else {
-                                color::TEXT_SECONDARY
-                            }))
-                            .child(if armed {
-                                backup_confirm_text(r.sessions)
-                            } else {
-                                detail
-                            }),
-                    ),
+        for file in [BackupFile::Sessions, BackupFile::Workspaces] {
+            card = card.child(
+                row().child(
+                    div()
+                        .flex_1()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(color::TEXT))
+                        .child(format!("{} ({})", file.title(), file.name())),
+                ),
             );
-            if writable.is_ok() {
-                let (label, kind) = if armed {
-                    ("Replace sessions.toml", ButtonKind::Danger)
-                } else {
-                    ("Restore\u{2026}", ButtonKind::Secondary)
-                };
-                line = line.child(
-                    Self::button_kind(("backup-restore", i), "", label, kind)
-                        .h(px(22.0))
-                        .on_click(cx.listener(move |ws, _, _, cx| ws.press_backup_restore(i, cx))),
-                );
+            let list = self.backup_list(file).unwrap_or_default();
+            if list.is_empty() {
+                card = card.child(note(format!(
+                    "No copy yet: copies are made when {} changes.",
+                    file.name()
+                )));
+                continue;
             }
-            card = card.child(line);
+            let id = match file {
+                BackupFile::Sessions => "backup-restore-s",
+                BackupFile::Workspaces => "backup-restore-w",
+            };
+            for (i, r) in list.iter().enumerate() {
+                let when = r.taken.and_then(local_minute);
+                let (title, detail) = backup_row_text(file, &r.from, r.items, when.as_deref());
+                let armed = self.backups.armed == Some((file, i));
+                let mut line = row().child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(c(color::TEXT))
+                                .child(title),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(if armed {
+                                    color::WARN
+                                } else {
+                                    color::TEXT_SECONDARY
+                                }))
+                                .child(if armed {
+                                    backup_confirm_text(file, r.items)
+                                } else {
+                                    detail
+                                }),
+                        ),
+                );
+                if writable.is_ok() {
+                    let label = if armed {
+                        format!("Replace {}", file.name())
+                    } else {
+                        "Restore\u{2026}".to_string()
+                    };
+                    let kind = if armed {
+                        ButtonKind::Danger
+                    } else {
+                        ButtonKind::Secondary
+                    };
+                    line = line.child(
+                        Self::button_kind((id, i), "", label, kind)
+                            .h(px(22.0))
+                            .on_click(cx.listener(move |ws, _, _, cx| {
+                                ws.press_backup_restore(file, i, cx)
+                            })),
+                    );
+                }
+                card = card.child(line);
+            }
         }
         card.into_any_element()
     }
 
-    /// A backup row's button (APP-104): the first press arms it, the second puts that copy in place of sessions.toml
-    /// (the current file is kept beside it) and loads it.
-    fn press_backup_restore(&mut self, i: usize, cx: &mut Context<Self>) {
-        if self.backups.armed != Some(i) {
-            self.backups.armed = Some(i);
+    /// A backup row's button (APP-104): the first press arms it, the second puts that copy in place of its file (the
+    /// current file is kept beside it) and loads it.
+    fn press_backup_restore(&mut self, file: BackupFile, i: usize, cx: &mut Context<Self>) {
+        if self.backups.armed != Some((file, i)) {
+            self.backups.armed = Some((file, i));
             cx.notify();
             return;
         }
         self.backups.armed = None;
-        let copy = self.backups.list.as_ref().and_then(|l| l.get(i)).cloned();
-        let (Some(copy), Some(path)) = (copy, self.sessions_path()) else {
+        let copy = self.backup_list(file).and_then(|l| l.get(i)).cloned();
+        let Some(copy) = copy else {
             return;
         };
-        match Store::restore_over(&path, &copy) {
+        match file {
+            BackupFile::Sessions => self.restore_sessions_copy(&copy),
+            BackupFile::Workspaces => self.restore_workspaces_copy(&copy),
+        }
+        self.backups_init(cx);
+        cx.notify();
+    }
+
+    /// Puts `copy` in place of sessions.toml and loads it.
+    fn restore_sessions_copy(&mut self, copy: &myxterm_sessions::Restore) {
+        let Some(path) = self.sessions_path() else {
+            return;
+        };
+        match Store::restore_over(&path, copy) {
             Ok((store, kept)) => {
                 let n = store.entries().len();
                 if store.read_only() {
@@ -1499,8 +1598,32 @@ impl Workspace {
             }
             Err(e) => self.banner = Some(format!("Couldn't restore saved sessions: {e}")),
         }
-        self.backups_init(cx);
-        cx.notify();
+    }
+
+    /// Puts `copy` in place of workspaces.toml and takes it over as the saved workspaces.
+    fn restore_workspaces_copy(&mut self, copy: &myxterm_sessions::Restore) {
+        let Some(path) = Self::workspaces_path() else {
+            return;
+        };
+        match myxterm_sessions::workspaces::Workspaces::restore_over(&path, copy) {
+            Ok((mut w, kept)) => {
+                if let Err(why) = myxterm_sessions::data_writable() {
+                    w.lock(why);
+                }
+                let n = w.workspaces().len();
+                self.install_workspaces(w);
+                let what = if n == 1 {
+                    "1 workspace".to_string()
+                } else {
+                    format!("{n} workspaces")
+                };
+                self.info = Some(format!(
+                    "Restored {what}. The previous file was kept as {}.",
+                    kept.display()
+                ));
+            }
+            Err(e) => self.banner = Some(format!("Couldn't restore workspaces: {e}")),
+        }
     }
 
     fn theme_segments(&self, enabled: bool, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1821,24 +1944,35 @@ mod tests {
         assert!(hits("keychain").contains(&"saved_passwords"));
     }
 
-    /// APP-104 step 3: what a backup row says, and what its armed line warns about.
+    /// APP-104: what a backup row says for each file, and what its armed line warns about.
     #[test]
     fn backup_rows_name_the_copy_and_the_confirmation_keeps_the_current_file() {
         let bak = myxterm_sessions::RestoreFrom::Backup("sessions.toml.bak".into());
-        let (title, detail) = backup_row_text(&bak, 1, Some("2026-12-11 18:00"));
+        let (title, detail) =
+            backup_row_text(BackupFile::Sessions, &bak, 1, Some("2026-12-11 18:00"));
         assert_eq!(title, "Previous version (sessions.toml.bak)");
         assert_eq!(detail, "2026-12-11 18:00 \u{b7} 1 session");
         let snap = myxterm_sessions::RestoreFrom::Snapshot("20261207T182134Z-00.toml".into());
-        let (title, detail) = backup_row_text(&snap, 3, None);
+        let (title, detail) = backup_row_text(BackupFile::Workspaces, &snap, 3, None);
         assert_eq!(
             (title.as_str(), detail.as_str()),
-            ("Daily snapshot", "3 sessions")
+            ("Daily snapshot", "3 workspaces")
         );
-        let armed = backup_confirm_text(2);
+        let bak = myxterm_sessions::RestoreFrom::Backup("workspaces.toml.bak".into());
+        let (title, _) = backup_row_text(BackupFile::Workspaces, &bak, 1, None);
+        assert_eq!(title, "Previous version (workspaces.toml.bak)");
+        let armed = backup_confirm_text(BackupFile::Sessions, 2);
         assert!(
             armed.contains("(2 sessions)?")
                 && armed.contains("sessions.toml.before-restore-")
                 && armed.contains("not deleted"),
+            "{armed}"
+        );
+        let armed = backup_confirm_text(BackupFile::Workspaces, 1);
+        assert!(
+            armed.starts_with("Replace workspaces.toml")
+                && armed.contains("(1 workspace)?")
+                && armed.contains("workspaces.toml.before-restore-"),
             "{armed}"
         );
     }
