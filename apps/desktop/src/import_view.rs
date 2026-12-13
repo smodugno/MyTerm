@@ -16,6 +16,44 @@ pub(super) struct PendingImport {
     pub passwords: usize,
 }
 
+/// A MyXterm backup waiting for its confirmation (SESS-007). Nothing is written until then.
+#[derive(Clone)]
+pub(super) struct PendingBackup {
+    pub path: std::path::PathBuf,
+    pub backup: myxterm_sessions::backup::Backup,
+}
+
+/// The confirmation's lines for restoring `b` over `now_sessions` saved sessions and `now_labels` labels.
+pub(super) fn backup_lines(
+    b: &myxterm_sessions::backup::Backup,
+    now_sessions: usize,
+    now_labels: usize,
+) -> Vec<String> {
+    let n = b.entries.len();
+    let folders = b.folders.len();
+    let labels = b.labels.labels().len();
+    let mut lines = vec![format!(
+        "The backup holds {n} {}, {folders} {} and {labels} environment {}.",
+        plural(n, "session", "sessions"),
+        plural(folders, "folder", "folders"),
+        plural(labels, "label", "labels")
+    )];
+    lines.push(format!(
+        "It replaces your {now_sessions} saved {} and {now_labels} {}: the current files are kept beside them as sessions.toml.before-restore-\u{2026} and environments.toml.before-restore-\u{2026}, not deleted.",
+        plural(now_sessions, "session", "sessions"),
+        plural(now_labels, "label", "labels")
+    ));
+    let creds = b.entries.iter().filter(|e| e.credential.is_some()).count();
+    if creds > 0 {
+        lines.push(format!(
+            "{creds} {} a saved credential: passwords aren't in a backup, so on another computer {} for the password until the credential is added there.",
+            plural(creds, "session uses", "sessions use"),
+            plural(creds, "it asks", "they ask")
+        ));
+    }
+    lines
+}
+
 /// The summary's lines, before anything is saved. `preview`: what the store would do with the entries.
 pub(super) fn summary_lines(
     p: &PendingImport,
@@ -291,6 +329,156 @@ impl Workspace {
         );
     }
 
+    /// "Export a backup of all sessions…" (SESS-007): the sessions, folders and labels as one TOML file.
+    pub(super) fn export_backup(&mut self, cx: &mut Context<Self>) {
+        self.menu = None;
+        let Some(store) = self.store.as_ref() else {
+            self.banner = Some("Saved sessions are unavailable.".into());
+            cx.notify();
+            return;
+        };
+        let labels = myxterm_sessions::env_labels::installed();
+        let text = match myxterm_sessions::backup::export_text(store, &labels) {
+            Ok(t) => t,
+            Err(e) => {
+                self.banner = Some(format!("Couldn't make the backup: {e}"));
+                cx.notify();
+                return;
+            }
+        };
+        let n = store.entries().len();
+        let dir = crate::platform::home_dir().unwrap_or_else(std::env::temp_dir);
+        let name = format!(
+            "myxterm-backup-{}.toml",
+            jiff::ZonedDateTime::now().strftime("%Y-%m-%d")
+        );
+        let rx = cx.prompt_for_new_path(&dir, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(path))) = rx.await else { return };
+            let result = myxterm_paths::store::write_atomic(&path, text.as_bytes(), false);
+            let _ = this.update(cx, |ws, cx| {
+                match result {
+                    Ok(()) => {
+                        ws.info = Some(format!(
+                            "Backup of {n} {} written to {}. No passwords are in it: credentials stay in the {}.",
+                            plural(n, "session", "sessions"),
+                            path.display(),
+                            crate::credentials_view::store_name()
+                        ))
+                    }
+                    Err(e) => {
+                        ws.banner =
+                            Some(format!("Couldn't write the backup to {}: {e}", path.display()))
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// "Restore a MyXterm backup…" (SESS-007): read and checked, then a confirmation; nothing is written before it.
+    pub(super) fn import_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Restore a MyXterm backup".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            let read = myxterm_sessions::backup::parse_file(&path);
+            let _ = this.update_in(cx, |ws, window, cx| match read {
+                Ok(backup) => ws.ask_backup_restore(PendingBackup { path, backup }, window, cx),
+                Err(e) => {
+                    ws.banner = Some(format!("Not restored from {}: {e}.", path.display()));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn ask_backup_restore(
+        &mut self,
+        p: PendingBackup,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let now_sessions = self.store.as_ref().map_or(0, |s| s.entries().len());
+        let now_labels = myxterm_sessions::env_labels::installed().labels().len();
+        let n = p.backup.entries.len();
+        self.ask(
+            sidebar_tree::Confirm {
+                title: format!(
+                    "Replace your saved sessions with this backup ({n} {})?",
+                    plural(n, "session", "sessions")
+                ),
+                lines: backup_lines(&p.backup, now_sessions, now_labels),
+                prod: 0,
+                button: "Replace sessions".into(),
+                action: sidebar_tree::ConfirmAction::RestoreBackup(Box::new(p)),
+                on_confirm: false,
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Replace pressed: both files replaced (each kept beside it), then loaded again; every open pane follows.
+    pub(super) fn finish_backup_restore(&mut self, p: PendingBackup, cx: &mut Context<Self>) {
+        if let Err(why) = myxterm_sessions::data_writable() {
+            self.banner = Some(format!("Not restored: {why}"));
+            cx.notify();
+            return;
+        }
+        let sessions = match self.store.as_ref() {
+            Some(s) => Some(s.path().to_path_buf()),
+            None => myxterm_sessions::data_dir().map(|d| d.join("sessions.toml")),
+        };
+        let (Some(sessions), Some(labels)) = (sessions, myxterm_sessions::env_labels::path())
+        else {
+            self.banner = Some("Not restored: no data folder.".into());
+            cx.notify();
+            return;
+        };
+        match myxterm_sessions::backup::restore(&sessions, &labels, &p.backup) {
+            Ok(_) => {
+                let label_notice = load_env_labels();
+                match Store::load(&sessions) {
+                    Ok(store) => {
+                        let n = store.entries().len();
+                        self.store = Some(store);
+                        // A start-up restore offer is answered by this one.
+                        self.sessions_restore = None;
+                        self.info = Some(format!(
+                            "Restored {n} {} from {}. The previous files are kept beside them (before-restore).",
+                            plural(n, "session", "sessions"),
+                            p.path.display()
+                        ));
+                    }
+                    Err(e) => {
+                        self.banner =
+                            Some(format!("Restored, but the sessions couldn't be read: {e}"))
+                    }
+                }
+                if let Some(n) = label_notice {
+                    self.banner = Some(n);
+                }
+                self.sync_safety(cx);
+                cx.refresh_windows();
+            }
+            Err(e) => self.banner = Some(format!("Not restored: {e}")),
+        }
+        cx.notify();
+    }
+
     /// Import pressed: one write, then the counts as a toast (or the error as a banner).
     pub(super) fn finish_import(&mut self, p: PendingImport, cx: &mut Context<Self>) {
         let PendingImport {
@@ -441,6 +629,37 @@ mod tests {
                 "and 2 more.",
                 "Passwords are never imported.",
             ]
+        );
+    }
+
+    /// SESS-007: the restore confirmation says what is in the backup, that it replaces everything (keeping the
+    /// current files) and that credentials' passwords aren't in it.
+    #[test]
+    fn the_backup_confirmation_says_what_is_replaced_and_kept() {
+        let mut e = myxterm_sessions::entry("a", "192.0.2.1", None, None);
+        e.id = "s-1".into();
+        e.credential = Some("c-1".into());
+        let b = myxterm_sessions::backup::Backup {
+            entries: vec![e],
+            folders: vec![vec!["DC".into()], vec!["Lab".into()]],
+            labels: Default::default(),
+        };
+        let lines = backup_lines(&b, 3, 1);
+        assert_eq!(
+            lines[0],
+            "The backup holds 1 session, 2 folders and 0 environment labels."
+        );
+        assert!(
+            lines[1].starts_with("It replaces your 3 saved sessions and 1 label:")
+                && lines[1].contains("sessions.toml.before-restore-")
+                && lines[1].ends_with("not deleted."),
+            "{}",
+            lines[1]
+        );
+        assert!(
+            lines[2].starts_with("1 session uses a saved credential"),
+            "{}",
+            lines[2]
         );
     }
 

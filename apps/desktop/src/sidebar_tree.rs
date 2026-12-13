@@ -65,6 +65,8 @@ pub(super) enum ConfirmAction {
     },
     /// Save a parsed import (RC1 S12.01: the summary comes first, nothing is written before Import).
     Import(Box<import_view::PendingImport>),
+    /// Restore a MyXterm backup in place of the saved sessions and labels (SESS-007).
+    RestoreBackup(Box<import_view::PendingBackup>),
 }
 
 /// A tree confirmation (R1 §1.5 / F7): default focus on Cancel; Enter on Cancel never acts.
@@ -801,6 +803,7 @@ impl Workspace {
                 ConfirmAction::DeleteWorkspace(id) => self.delete_workspace(&id, window, cx),
                 a @ ConfirmAction::Delete { .. } => self.run_delete(a, cx),
                 ConfirmAction::Import(p) => self.finish_import(*p, cx),
+                ConfirmAction::RestoreBackup(b) => self.finish_backup_restore(*b, cx),
             }
         }
         cx.notify();
