@@ -374,6 +374,8 @@ pub(crate) enum ImportSource {
     SecureCrt,
     /// A server list as CSV or JSON (SESS-007).
     CsvJson,
+    /// mRemoteNG's confCons.xml (SESS-107).
+    MRemoteNg,
 }
 
 impl ImportSource {
@@ -383,6 +385,7 @@ impl ImportSource {
             ImportSource::Putty => "PuTTY",
             ImportSource::SecureCrt => "SecureCRT",
             ImportSource::CsvJson => "CSV/JSON",
+            ImportSource::MRemoteNg => "mRemoteNG",
         }
     }
 }
@@ -7573,6 +7576,12 @@ impl Workspace {
                         Self::menu_item("i-crt", "", "SecureCRT (XML or folder)…".into(), false)
                             .on_click(cx.listener(|ws, _, window, cx| {
                                 ws.import_sessions(ImportSource::SecureCrt, window, cx)
+                            })),
+                    )
+                    .child(
+                        Self::menu_item("i-mrng", "", "mRemoteNG (confCons.xml)…".into(), false)
+                            .on_click(cx.listener(|ws, _, window, cx| {
+                                ws.import_sessions(ImportSource::MRemoteNg, window, cx)
                             })),
                     )
                     .child(
