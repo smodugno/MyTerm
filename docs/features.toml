@@ -2282,7 +2282,7 @@ status = "planned"
 test_status = "none"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "MobaXterm 7.4 (mRemoteNG), 7.7 (PuttyCM, folder structure), 8.5 (Exceed), 10.4 (SuperPuTTY), 26.0 (RDM). mRemoteNG and RDM matter most; Exceed is P2-level."
+notes = "MobaXterm 7.4 (mRemoteNG), 7.7 (PuttyCM, folder structure), 8.5 (Exceed), 10.4 (SuperPuTTY), 26.0 (RDM). mRemoteNG and RDM matter most; Exceed is P2-level. 2026-12-13, step 1 (mRemoteNG only): crates/sessions mremoteng (parse_file, parse_xml), quick-xml with the SecureCRT importer's limits (no DOCTYPE, predefined entities only, depth 64, size, field and session caps). Node Type=Container is a folder, Type=Connection a session; Protocol names from mRemoteNG's ProtocolType enum (RDP, VNC, SSH1, SSH2, Telnet, Rlogin, RAW, HTTP, HTTPS, PowerShell, IntApp, Winbox; SSH2, Telnet, RDP, VNC imported); InheritUsername/InheritPort/InheritProtocol=true take the folder's value (chained), unset at the top level (default connection properties aren't in the file). Passwords counted only; FullFileEncryption=true refused; ids from the node's Id GUID (else folder path and name); Domain and PuttySession reported, not applied. Menu: Import > mRemoteNG (confCons.xml). Tests: crates/sessions mremoteng (invented file). Not yet tried by hand with a real confCons.xml. Open: SuperPuTTY, PuTTY Connection Manager, Devolutions RDM, Exceed."
 
 [[feature]]
 id = "SESS-108"

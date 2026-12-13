@@ -193,6 +193,7 @@ impl Workspace {
                 "Import SecureCRT sessions (XML or Config folder)",
             ),
             ImportSource::CsvJson => (true, false, "Import sessions from a CSV or JSON list"),
+            ImportSource::MRemoteNg => (true, false, "Import mRemoteNG connections (confCons.xml)"),
         };
         let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
             files,
@@ -207,8 +208,17 @@ impl Workspace {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            use myxterm_sessions::{csv_json, mobaxterm, putty, securecrt};
+            use myxterm_sessions::{csv_json, mobaxterm, mremoteng, putty, securecrt};
             let parsed: Result<PendingImport, String> = match source {
+                ImportSource::MRemoteNg => mremoteng::parse_file(&path)
+                    .map(|p| PendingImport {
+                        source,
+                        entries: p.entries,
+                        skipped: p.skipped,
+                        unsupported: p.unsupported_fields,
+                        passwords: p.saved_passwords,
+                    })
+                    .map_err(|e| format!("Couldn't import {}: {e}", path.display())),
                 ImportSource::CsvJson => csv_json::parse_file(&path)
                     .map(|p| PendingImport {
                         source,
