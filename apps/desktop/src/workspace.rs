@@ -7583,6 +7583,21 @@ impl Workspace {
                         ),
                     )
                     .child(
+                        Self::menu_item("i-backup", "", "Restore a MyXterm backup…".into(), false)
+                            .on_click(
+                                cx.listener(|ws, _, window, cx| ws.import_backup(window, cx)),
+                            ),
+                    )
+                    .child(
+                        Self::menu_item(
+                            "i-export",
+                            "",
+                            "Export a backup of all sessions…".into(),
+                            false,
+                        )
+                        .on_click(cx.listener(|ws, _, _, cx| ws.export_backup(cx))),
+                    )
+                    .child(
                         div()
                             .px_3()
                             .py_1()
