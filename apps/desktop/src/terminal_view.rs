@@ -14,9 +14,9 @@ use futures::StreamExt;
 use gpui::{
     App, Bounds, ClipboardItem, Context, ElementInputHandler, Entity, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, FontStyle, FontWeight, KeyDownEvent, Modifiers,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent,
-    SharedString, Subscription, Task, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window,
-    canvas, div, fill, point, prelude::*, px, size as gsize,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollDelta,
+    ScrollEvent, SharedString, Subscription, Task, TextAlign, TextRun, UTF16Selection,
+    UnderlineStyle, Window, canvas, div, fill, point, prelude::*, px, size as gsize,
 };
 use myxterm_sshterm::{Note, NoteAction, NoteLevel};
 use myxterm_terminal::mouse::{self, MouseMode};
@@ -40,6 +40,128 @@ const PAD_Y: f32 = 6.0;
 fn snap(v: f32, scale: f32) -> f32 {
     let scale = if scale > 0.0 { scale } else { 1.0 };
     (v * scale).round() / scale
+}
+
+/// The row height for `font_size`: the usual 1.2 lines, or the face's own ascent + descent when that is taller, rounded
+/// up to whole logical px and snapped to device pixels.
+fn line_height(font_size: f32, glyph_h: f32, scale: f32) -> f32 {
+    let usual = (font_size * size::LINE_HEIGHT).round();
+    let need = if glyph_h.is_finite() {
+        glyph_h.ceil()
+    } else {
+        0.0
+    };
+    snap(usual.max(need), scale)
+}
+
+/// A cell's width on whole device pixels (issue #277): the font's advance (7.8 px for JetBrains Mono at 13 px)
+/// rounded to the nearest device pixel, at least one. Every glyph is drawn at a multiple of it from a device-aligned
+/// origin ([`aligned_pad`]), so no glyph lands between pixels and every copy of a letter is rasterized alike.
+fn cell_width(advance: f32, scale: f32) -> f32 {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    let advance = if advance.is_finite() && advance > 0.0 {
+        advance
+    } else {
+        8.0
+    };
+    (advance * scale).round().max(1.0) / scale
+}
+
+/// The padding that puts the grid's first cell at `origin + pad` on a device pixel (issue #277): `pad`, or up to one
+/// device pixel more. Layout positions are whole logical px, which fall between device pixels at 125 % or 150 %.
+fn aligned_pad(origin: f32, pad: f32, scale: f32) -> f32 {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    // The tolerance keeps an edge that is already on a pixel (up to float error) where it is.
+    ((origin + pad) * scale - 1e-3).ceil() / scale - origin
+}
+
+/// Ctrl + wheel zooms the pane under the pointer (issue #278), on every platform: ⌘ + wheel is not used on macOS,
+/// where pinch stays the system's. Any other modifier with it leaves the wheel as it was (Shift: scrollback).
+fn wheel_zooms(m: &Modifiers) -> bool {
+    m.control && !m.alt && !m.shift && !m.platform && !m.function
+}
+
+/// Lines GPUI reports for one wheel notch: Windows multiplies by "lines to scroll" (3 by default; another setting
+/// changes the notches per step), GPUI's Linux backends by 3. `None`: macOS hands over AppKit's accelerated line
+/// delta (a slow notch can be a tenth of a line, a fast one several), so each line event there is one step.
+const WHEEL_LINES_PER_NOTCH: Option<f32> = if cfg!(target_os = "macos") {
+    None
+} else {
+    Some(3.0)
+};
+/// Trackpad (pixel) scrolling per zoom step.
+const ZOOM_PX_PER_STEP: f32 = 48.0;
+
+/// The zoom steps one wheel event is worth, at most one either way: a mouse notch is a step, a high-resolution wheel
+/// or a trackpad adds its parts up ([`take_zoom_steps`]). Positive is away from the user: larger text.
+fn wheel_zoom_steps(delta: &ScrollDelta, lines_per_notch: Option<f32>) -> f32 {
+    let steps = match (delta, lines_per_notch) {
+        (ScrollDelta::Lines(l), Some(per)) => l.y / per.max(1.0),
+        (ScrollDelta::Lines(l), None) if l.y != 0.0 => l.y.signum(),
+        (ScrollDelta::Lines(_), None) => 0.0,
+        (ScrollDelta::Pixels(p), _) => f32::from(p.y) / ZOOM_PX_PER_STEP,
+    };
+    if steps.is_finite() {
+        steps.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// Adds `steps` to the pane's zoom accumulator and returns the whole steps to take now (-1, 0 or 1). Turning the
+/// other way starts over, so a leftover fraction never swallows the first notch back.
+fn take_zoom_steps(acc: &mut f32, steps: f32) -> f32 {
+    if steps == 0.0 {
+        return 0.0;
+    }
+    if *acc != 0.0 && acc.signum() != steps.signum() {
+        *acc = 0.0;
+    }
+    *acc += steps;
+    // A hair of tolerance: three thirds of a notch are one notch, not 0.99999994.
+    let whole = (*acc + acc.signum() * 1e-4).trunc();
+    *acc -= whole;
+    if acc.abs() < 1e-3 {
+        *acc = 0.0;
+    }
+    whole
+}
+
+/// A pane's zoom after `delta` (0 = back to the base size), so that base + zoom stays in the terminal range.
+fn zoomed(base: f32, zoom: f32, delta: f32) -> f32 {
+    if delta == 0.0 {
+        return 0.0;
+    }
+    crate::theme::TerminalLook::clamp_size(base + zoom + delta) - base
+}
+
+/// How long a font or base-size change from Settings holds the grid before panes resize (trailing; review M3).
+const METRICS_HOLD: std::time::Duration = std::time::Duration::from_millis(150);
+
+/// Selection autoscroll (issue #275, BUG-131): while a selection drag is above or below the grid, the view scrolls one
+/// step per tick, so a selection can reach into the scrollback and past one screen. The timer runs only then.
+const AUTOSCROLL_TICK: std::time::Duration = std::time::Duration::from_millis(50);
+/// The largest autoscroll step, in lines (300 lines a second at [`AUTOSCROLL_TICK`]).
+const AUTOSCROLL_MAX_LINES: i32 = 15;
+
+/// The autoscroll step for a selection drag at `y` px below the grid's top edge, with the grid `grid_h` px tall and
+/// rows `cell_h` px tall: 0 over the grid, else lines to scroll (positive = up into the scrollback, as
+/// [`myxterm_terminal::Session::scroll`]). One line just past the edge, one more for every two rows farther, at most
+/// [`AUTOSCROLL_MAX_LINES`].
+fn autoscroll_lines(y: f32, grid_h: f32, cell_h: f32) -> i32 {
+    let past = if y < 0.0 {
+        -y
+    } else if y > grid_h {
+        y - grid_h
+    } else {
+        return 0;
+    };
+    if !past.is_finite() || !cell_h.is_finite() || cell_h <= 0.0 {
+        return 0;
+    }
+    let extra = (past / (2.0 * cell_h)).min(AUTOSCROLL_MAX_LINES as f32) as i32;
+    let n = (1 + extra).min(AUTOSCROLL_MAX_LINES);
+    if y < 0.0 { n } else { -n }
 }
 
 /// Padding (x, y) in logical px, snapped to device pixels.
@@ -272,6 +394,8 @@ pub enum TerminalEvent {
     },
     /// A pane action from the identity strip (APP_REVIEW_R1 #5), acting on this pane.
     Pane(PaneAction),
+    /// TERM-125: the user ran this command line here (echo-checked; see `cmd_history`). The workspace records it.
+    Command(String),
 }
 
 /// The identity strip's pane buttons (APP_REVIEW_R1 #5). The workspace runs them through the same split and close
@@ -308,15 +432,38 @@ pub struct TerminalView {
     /// (OSC 52) is applied only right after (TERM-020).
     typed_at: Option<std::time::Instant>,
     palette: Palette,
-    palette_theme: crate::theme::Theme,
+    /// The theme and the chosen scheme `palette` was built for (TERM-126): rebuilt only when either changes.
+    palette_key: (
+        crate::theme::Theme,
+        Option<myxterm_terminal::Scheme>,
+        Option<myxterm_terminal::ColorOverrides>,
+    ),
     identity: Identity,
     title: String,
+    /// TERM-125: the line being typed, followed for the command history.
+    line_buf: crate::cmd_history::LineBuffer,
     exited: bool,
+    /// The size this pane draws at: Settings → Terminal's base size plus this pane's own `zoom`, clamped (TERM-103).
     font_size: f32,
+    /// This pane's zoom, in points over or under the base size; ⌘0 / Ctrl+0 sets it back to 0.
+    zoom: f32,
+    /// The font this pane draws with and the [`crate::theme::TerminalLook`] generation it came from.
+    font: gpui::Font,
+    look_generation: Option<u32>,
+    /// A font or base-size change from Settings holds the grid for a moment (review M3): a run of stepper clicks
+    /// resizes every program once, not once per click. Dropping the task cancels the release.
+    metrics_hold: Option<Task<()>>,
     cell: (Pixels, Pixels),
     bounds: Option<Bounds<Pixels>>,
     scroll_acc: f32,
+    /// Ctrl + wheel parts of a zoom step not taken yet (issue #278).
+    zoom_acc: f32,
     selecting: bool,
+    /// Where the pointer was at the last move of the selection drag (window px), for autoscroll ticks.
+    sel_pointer: Option<Point<Pixels>>,
+    /// The selection autoscroll timer (issue #275): runs only while a selection drag is past the grid's top or
+    /// bottom edge; dropped on the release, on blur and when the window goes to the background.
+    autoscroll: Option<Task<()>>,
     /// The button whose press went to the program as a mouse report (TERM-102): its motion and release go there too.
     mouse_held: Option<mouse::Button>,
     /// The cell of the last reported mouse event: motion is reported only when the pointer reaches another cell.
@@ -359,8 +506,11 @@ pub struct TerminalView {
     drawn_frames: Vec<((u16, u16), (u16, u16))>,
     /// Multi-input: report typed bytes and pastes as events so the workspace can mirror them.
     broadcast: bool,
-    /// Device-pixel-snapped padding from the last layout.
+    /// Padding from the last layout, grown by up to a device pixel so the grid starts on one (issue #277).
     pad: (Pixels, Pixels),
+    /// The plain device-pixel-snapped padding the grid fit uses ([`grid_dims`], [`Self::cols_at`]). The grid may then
+    /// end up to one device pixel further right and down than the fit assumed: inside the far padding.
+    fit_pad: (Pixels, Pixels),
     find: Option<Entity<FindBar>>,
     _find_events: Option<Subscription>,
     /// Built-in-engine SSH: progress, sign-in cards and notes for this pane's connection (auth_card.rs).
@@ -455,6 +605,10 @@ fn chars(bytes: &[u8]) -> usize {
     String::from_utf8_lossy(bytes).chars().count()
 }
 
+/// The pane's note for keys typed while a session with a remote command connects (shown once: notes are unique).
+const REMOTE_COMMAND_TYPE_AHEAD: &str = "Keys typed while connecting were not sent: this session runs its remote \
+     command instead of the login shell, and it may ask for a password first.";
+
 /// The pane's note for type-ahead that was dropped.
 fn type_ahead_note(n: usize) -> String {
     format!(
@@ -526,6 +680,31 @@ pub(crate) fn prod_paste_note(mac: bool) -> StripNote {
     }
 }
 
+/// Ctrl+C or Ctrl+V in a PROD pane with "Ctrl+C copies the selection" / "Ctrl+V pastes" on (TERM-127, UI_SPEC §5):
+/// the key went to the program as always (^C interrupts), and this says which key copies or pastes there. Built like
+/// [`prod_paste_note`], so the key is never cut.
+pub(crate) fn prod_ctrl_note(paste: bool) -> StripNote {
+    let (what, tail, short) = if paste {
+        (
+            "Ctrl+V pastes",
+            "use Ctrl+Shift+V",
+            "Ctrl+V paste off in PROD:",
+        )
+    } else {
+        (
+            "Ctrl+C copies",
+            "use Ctrl+Shift+C",
+            "Ctrl+C copy off in PROD:",
+        )
+    };
+    StripNote {
+        text: format!("{what} only outside PROD sessions: {tail}"),
+        err: true,
+        keep: tail.len(),
+        short: Some(short),
+    }
+}
+
 /// Pane notes kept at most.
 const MAX_NOTES: usize = 4;
 
@@ -543,10 +722,44 @@ fn push_note(notes: &mut Vec<Note>, n: Note) {
 /// The notes a pane starts with: for a system-ssh tab whose X11 can't work because XQuartz isn't running, an offer to
 /// start it (the X11 status itself is the dim line in the terminal). The built-in engine sends its own.
 fn initial_notes(identity: &Identity) -> Vec<Note> {
-    match identity {
+    let mut notes = match identity {
         Identity::Ssh(t) if !t.is_builtin() && t.system_x11().start_xquartz => vec![xquartz_note()],
         _ => Vec::new(),
+    };
+    notes.extend(remote_command_note(identity, false));
+    notes
+}
+
+/// The session's remote command, when it has one: it runs instead of the login shell (issue #292).
+fn remote_command(identity: &Identity) -> Option<&str> {
+    match identity {
+        Identity::Ssh(t) => t.remote_command(),
+        _ => None,
     }
+}
+
+/// Names the command that runs instead of the login shell, on both engines, so a session from an import or a shared
+/// file never starts one unseen (BUILTIN_REMOTE_CMD_R1 M2). A warning on PROD (UI_SPEC §5).
+fn remote_command_note(identity: &Identity, prod: bool) -> Option<Note> {
+    const SHOWN: usize = 120;
+    let cmd = remote_command(identity)?;
+    let mut shown: String = cmd
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(SHOWN)
+        .collect();
+    if cmd.chars().count() > SHOWN {
+        shown.push('…');
+    }
+    Some(Note {
+        level: if prod {
+            NoteLevel::Warn
+        } else {
+            NoteLevel::Info
+        },
+        text: format!("This session runs its remote command instead of the login shell: {shown}"),
+        action: None,
+    })
 }
 
 fn xquartz_note() -> Note {
@@ -647,6 +860,8 @@ pub(crate) fn no_echo_text(timeout: std::time::Duration, sent: usize, total: usi
 struct PendingPaste {
     text: String,
     check: crate::paste_guard::PasteCheck,
+    /// What the card shows of the text (issue #226), built once when the card opens.
+    preview: crate::paste_guard::Preview,
     /// Asked because the pane is PROD (a line break in any paste).
     prod: bool,
     /// Mirrored here by multi-input from another pane.
@@ -764,15 +979,23 @@ impl TerminalView {
             focus: cx.focus_handle(),
             typed_at: None,
             palette: crate::theme::terminal_palette(),
-            palette_theme: crate::theme::theme(),
+            palette_key: (crate::theme::theme(), None, None),
             identity,
             title,
+            line_buf: Default::default(),
             exited: false,
             font_size: size::TERMINAL_FONT,
+            zoom: 0.0,
+            font: theme::mono_font(),
+            look_generation: None,
+            metrics_hold: None,
             cell: (px(8.0), px(16.0)),
             bounds: None,
             scroll_acc: 0.0,
+            zoom_acc: 0.0,
             selecting: false,
+            sel_pointer: None,
+            autoscroll: None,
             mouse_held: None,
             mouse_cell: None,
             mouse_swallowed: None,
@@ -793,6 +1016,7 @@ impl TerminalView {
             drawn_frames: Vec::new(),
             broadcast: false,
             pad: (px(PAD_X), px(PAD_Y)),
+            fit_pad: (px(PAD_X), px(PAD_Y)),
             find: None,
             _find_events: None,
             auth: None,
@@ -897,6 +1121,16 @@ impl TerminalView {
     ) {
         self.link.bind(session, prod);
         self.environment = environment;
+        self.relevel_command_note();
+    }
+
+    /// The remote-command note follows the pane's PROD state (a warning on PROD).
+    fn relevel_command_note(&mut self) {
+        if let Some(n) = remote_command_note(&self.identity, self.link.prod()) {
+            for note in self.notes.iter_mut().filter(|o| o.text == n.text) {
+                note.level = n.level;
+            }
+        }
     }
 
     /// The bound session's PROD state and environment as they are now (BUG-072): the workspace calls this for every
@@ -914,6 +1148,7 @@ impl TerminalView {
         }
         self.link.set_prod(prod);
         self.environment = environment;
+        self.relevel_command_note();
         if prod {
             self.saved_password = None;
         }
@@ -1118,6 +1353,7 @@ impl TerminalView {
                     match result {
                         Ok(secret) if !v.exited => {
                             v.session.scroll_to_bottom();
+                            v.line_buf.poison();
                             v.session.write(saved_password_bytes(secret.expose()));
                             (
                                 format!("Sent the saved password of \u{201c}{label}\u{201d}"),
@@ -1261,6 +1497,7 @@ impl TerminalView {
         self.title = identity.default_title();
         self.notes = initial_notes(&identity);
         self.identity = identity;
+        self.relevel_command_note();
         self.exited = false;
         self.cwd = None;
         self.break_note = None;
@@ -1451,9 +1688,19 @@ impl TerminalView {
     }
 
     /// Keys typed while [`Self::input_blocked`]: kept for the shell while the engine connects without a card
-    /// (BUG-083); otherwise dropped. Returns whether they were kept.
+    /// (BUG-083); otherwise dropped. Returns whether they were kept. Never kept when the session runs a remote command:
+    /// its first reader is that command (for `sudo -i` / `su -`, a password prompt), not a shell
+    /// (BUILTIN_REMOTE_CMD_R1 M1).
     fn hold_type_ahead(&mut self, bytes: &[u8], cx: &mut Context<Self>) -> bool {
         let fate = self.auth.as_ref().map(|a| a.read(cx).type_ahead());
+        if !self.exited
+            && fate == Some(TypeAheadFate::Hold)
+            && remote_command(&self.identity).is_some()
+        {
+            self.drop_type_ahead(cx);
+            self.add_note(NoteLevel::Info, REMOTE_COMMAND_TYPE_AHEAD.into(), cx);
+            return false;
+        }
         if self.exited || fate != Some(TypeAheadFate::Hold) {
             self.drop_type_ahead(cx);
             return false;
@@ -1474,6 +1721,7 @@ impl TerminalView {
                 let (bytes, over) = self.type_ahead.take();
                 if !bytes.is_empty() {
                     self.session.scroll_to_bottom();
+                    self.line_buf.poison();
                     self.session.write(bytes);
                 }
                 if over > 0 {
@@ -1548,6 +1796,7 @@ impl TerminalView {
             return;
         }
         self.session.scroll_to_bottom();
+        self.line_buf.poison();
         self.session.write(bytes.to_vec());
         cx.notify();
     }
@@ -1563,6 +1812,7 @@ impl TerminalView {
         if prod && check.needs_confirm(true) {
             self.pending_paste = Some(PendingPaste {
                 text: text.to_string(),
+                preview: crate::paste_guard::preview(text),
                 check,
                 prod,
                 mirrored: true,
@@ -1572,6 +1822,7 @@ impl TerminalView {
             return;
         }
         self.session.scroll_to_bottom();
+        self.line_buf.poison();
         self.paste_out(text, cx);
         cx.notify();
     }
@@ -1600,7 +1851,20 @@ impl TerminalView {
         }
         self.typed_at = Some(std::time::Instant::now());
         let submitted = bytes.contains(&b'\r');
+        // TERM-125: follow the line; at Enter, record it only if the terminal shows it (the echo check), read before
+        // the write so the Enter itself can't change the row.
+        let session = &self.session;
+        let finished = self.line_buf.feed(&bytes, || session.cursor_point());
+        let command = finished.and_then(|f| {
+            let screen = self
+                .session
+                .line_before_cursor(crate::cmd_history::MAX_LINE)?;
+            crate::cmd_history::decide(&f, &screen)
+        });
         self.session.write(bytes);
+        if let Some(command) = command {
+            cx.emit(TerminalEvent::Command(command));
+        }
         if submitted {
             cx.emit(TerminalEvent::Submitted);
         }
@@ -1618,6 +1882,8 @@ impl TerminalView {
         if self.broadcast {
             cx.emit(TerminalEvent::Pasted(text.to_string()));
         }
+        let session = &self.session;
+        self.line_buf.paste(text, || session.cursor_point());
         self.paste_out(text, cx);
     }
 
@@ -1789,7 +2055,12 @@ impl TerminalView {
         self.bounds = Some(bounds);
         self.cell = (cell_w, line_h);
         let (pad_x, pad_y) = padding(scale);
-        self.pad = (px(pad_x), px(pad_y));
+        self.fit_pad = (px(pad_x), px(pad_y));
+        // The grid starts on a device pixel (issue #277); the fit keeps the plain padding.
+        self.pad = (
+            px(aligned_pad(f32::from(bounds.origin.x), pad_x, scale)),
+            px(aligned_pad(f32::from(bounds.origin.y), pad_y, scale)),
+        );
         let (cols, rows) = grid_dims(
             f32::from(bounds.size.width),
             f32::from(bounds.size.height),
@@ -1803,6 +2074,9 @@ impl TerminalView {
             cell_width: f32::from(cell_w) as u16,
             cell_height: f32::from(line_h) as u16,
         };
+        if self.metrics_hold.is_some() {
+            return None;
+        }
         if new == self.session.size() || self.resize_held {
             return None;
         }
@@ -1839,7 +2113,7 @@ impl TerminalView {
         if cell <= 0.0 {
             return None;
         }
-        let w = (width - 2.0 * f32::from(self.pad.0)).max(0.0);
+        let w = (width - 2.0 * f32::from(self.fit_pad.0)).max(0.0);
         Some(((w / cell) + 1e-3).floor().clamp(2.0, 1000.0) as u16)
     }
 
@@ -1884,7 +2158,7 @@ impl TerminalView {
             k.modifiers.control,
             k.modifiers.shift,
             k.modifiers.alt,
-            cfg!(target_os = "macos"),
+            mac_keys(),
         ) {
             match chord {
                 ClipChord::Copy => self.copy(&Copy, window, cx),
@@ -1917,6 +2191,7 @@ impl TerminalView {
                         // Already sent to the other panes by the one it came from: this pane only.
                         if !self.exited && !self.input_blocked(cx) {
                             self.session.scroll_to_bottom();
+                            self.line_buf.poison();
                             self.paste_out(&text, cx);
                         }
                     } else {
@@ -1978,6 +2253,54 @@ impl TerminalView {
         }
         if self.marked.is_some() {
             return; // An IME composition is in progress: every key belongs to the input method.
+        }
+        // "Ctrl+C copies the selection" / "Ctrl+V pastes" (TERM-127), Windows and Linux, both opt-in.
+        let selection = (k.key.eq_ignore_ascii_case("c") && ctrl_c_copies())
+            .then(|| self.session.selection_text())
+            .flatten();
+        match ctrl_clip(
+            &k.key,
+            k.modifiers.control,
+            k.modifiers.shift,
+            k.modifiers.alt,
+            mac_keys(),
+            ClipSettings {
+                copies: ctrl_c_copies(),
+                pastes: ctrl_v_pastes(),
+            },
+            selection.is_some(),
+            self.link.prod(),
+        ) {
+            None => {}
+            Some(CtrlClip::Copy) => {
+                // Copied and deselected, nothing sent: the next Ctrl+C has no selection and interrupts.
+                if let Some(text) = selection {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                }
+                self.session.selection_clear();
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            Some(CtrlClip::Paste) => {
+                self.paste(&Paste, window, cx);
+                cx.stop_propagation();
+                return;
+            }
+            Some(CtrlClip::ProdCopy) => {
+                // PROD (UI_SPEC §5): ^C goes to the program as always and the selection stays, to copy with the
+                // key the note names.
+                self.break_note = Some(prod_ctrl_note(false));
+                self.session.scroll_to_bottom();
+                self.typed(vec![0x03], cx);
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            Some(CtrlClip::ProdPaste) => {
+                // ^V goes to the program below, as with the setting off.
+                self.break_note = Some(prod_ctrl_note(true));
+            }
         }
         let mods = Mods {
             ctrl: k.modifiers.control,
@@ -2069,6 +2392,17 @@ impl TerminalView {
                 return;
             }
         }
+        self.stop_autoscroll();
+        self.sel_pointer = Some(ev.position);
+        // Shift+click extends the selection there is to the click (keeping where it started), as in xterm and
+        // most terminals; dragging on from it goes on extending (issue #275). With none, it starts one.
+        if ev.click_count == 1 && ev.modifiers.shift && self.session.has_selection() {
+            let (col, row) = self.grid_cell_clamped(ev.position);
+            self.session.selection_update(col, row);
+            self.selecting = true;
+            cx.notify();
+            return;
+        }
         let kind = match ev.click_count {
             2 => SelectKind::Word,
             n if n >= 3 => SelectKind::Line,
@@ -2080,11 +2414,75 @@ impl TerminalView {
         cx.notify();
     }
 
+    /// The selection drag reached `pos` (window px, also outside the pane): the selection follows to the nearest
+    /// grid cell, and past the grid's top or bottom edge the view starts scrolling (issue #275).
+    fn drag_selection(&mut self, pos: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        if !self.selecting || cx.has_active_drag() {
+            return;
+        }
+        self.sel_pointer = Some(pos);
+        let (col, row) = self.grid_cell_clamped(pos);
+        self.session.selection_update(col, row);
+        cx.notify();
+        if self.autoscroll.is_none()
+            && self.autoscroll_step(pos) != 0
+            && self.mouse_focused(window, cx)
+        {
+            self.autoscroll = Some(cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(AUTOSCROLL_TICK).await;
+                    let go = this
+                        .update(cx, |v, cx| v.autoscroll_tick(cx))
+                        .unwrap_or(false);
+                    if !go {
+                        break;
+                    }
+                }
+            }));
+        }
+    }
+
+    /// The autoscroll step for a selection drag at `pos` (see [`autoscroll_lines`]).
+    fn autoscroll_step(&self, pos: Point<Pixels>) -> i32 {
+        let Some(b) = self.bounds else { return 0 };
+        let rows = f32::from(self.session.size().rows);
+        let cell_h = f32::from(self.cell.1);
+        autoscroll_lines(
+            f32::from(pos.y - b.origin.y - self.pad.1),
+            rows * cell_h,
+            cell_h,
+        )
+    }
+
+    /// One autoscroll tick: scrolls the view one step toward the pointer and extends the selection to the row now at
+    /// that edge. Whether to go on: the timer ends once the drag is over or the pointer is back over the grid.
+    fn autoscroll_tick(&mut self, cx: &mut Context<Self>) -> bool {
+        let step = match self.sel_pointer {
+            Some(pos) if self.selecting && !cx.has_active_drag() => self.autoscroll_step(pos),
+            _ => 0,
+        };
+        let Some(pos) = self.sel_pointer.filter(|_| step != 0) else {
+            self.autoscroll = None;
+            return false;
+        };
+        self.session.scroll(step);
+        let (col, row) = self.grid_cell_clamped(pos);
+        self.session.selection_update(col, row);
+        self.sb_poke(cx);
+        cx.notify();
+        true
+    }
+
+    fn stop_autoscroll(&mut self) {
+        self.autoscroll = None;
+    }
+
     fn mouse_move(&mut self, ev: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
         // A selection only follows the button that started it: a move without it (the release was missed) ends
         // it, and a drag of something else (a split divider, files) never extends it.
         if self.selecting && ev.pressed_button != Some(MouseButton::Left) {
             self.selecting = false;
+            self.stop_autoscroll();
         }
         if self.sb.drag.is_some() {
             // The thumb drag follows the pointer through a window listener (see `render`), also outside the pane.
@@ -2097,9 +2495,7 @@ impl TerminalView {
             self.sb_set_hover(self.sb_near(ev.position), cx);
         }
         if self.selecting && !cx.has_active_drag() {
-            let (col, row) = self.cell_at(ev.position);
-            self.session.selection_update(col, row);
-            cx.notify();
+            self.drag_selection(ev.position, window, cx);
         } else if ev.pressed_button.is_none() {
             let hit = self.link_under(ev.position);
             self.hover_cell = hit.as_ref().map(|_| self.cell_at(ev.position));
@@ -2203,6 +2599,7 @@ impl TerminalView {
         }
         if let Some(r) = mouse::encode(&ev, mode.encoding) {
             self.settle_type_ahead(cx);
+            self.line_buf.poison();
             self.session.write(r.as_bytes().to_vec());
         }
     }
@@ -2352,6 +2749,8 @@ impl TerminalView {
     /// switch, a card), or the window went to the background. The program gets the release at the last reported
     /// cell if it still tracks the mouse, so a later move is never taken for a drag.
     fn end_mouse_press(&mut self, cx: &mut Context<Self>) {
+        // A selection drag scrolls no more once the pane or the window lost focus (issue #275).
+        self.stop_autoscroll();
         self.mouse_swallowed = None;
         let Some(button) = self.mouse_held.take() else {
             return;
@@ -2557,6 +2956,8 @@ impl TerminalView {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
         self.selecting = false;
+        self.sel_pointer = None;
+        self.stop_autoscroll();
         cx.notify();
     }
 
@@ -2602,6 +3003,17 @@ impl TerminalView {
     }
 
     fn scroll_wheel(&mut self, ev: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // Ctrl + wheel zooms this pane (issue #278), the same step and range as Ctrl+= / Ctrl+-, and goes to no
+        // program, also one that asked for the mouse.
+        if wheel_zooms(&ev.modifiers) {
+            let steps = wheel_zoom_steps(&ev.delta, WHEEL_LINES_PER_NOTCH);
+            let whole = take_zoom_steps(&mut self.zoom_acc, steps);
+            if whole != 0.0 {
+                self.zoom(whole, cx);
+            }
+            return;
+        }
+        self.zoom_acc = 0.0;
         let line_h = self.cell.1;
         let d = ev.delta.pixel_delta(line_h);
         // Windows, X11 and macOS turn Shift+wheel into a horizontal turn: with Shift held and no vertical part, the
@@ -2648,6 +3060,7 @@ impl TerminalView {
             self.mouse_cell = Some((col, row));
             if let Some(r) = mouse::encode(&report, mode.encoding) {
                 self.settle_type_ahead(cx);
+                self.line_buf.poison();
                 self.session.write(r.as_bytes().repeat(n));
             }
             return;
@@ -2659,9 +3072,15 @@ impl TerminalView {
             }
             // Alternate screen (vim, less) with 1007 on, as xterm and alacritty do: the wheel becomes cursor keys.
             let key = mouse::alternate_scroll_key(up, mode.app_cursor);
+            self.line_buf.poison();
             self.session.write(key.repeat(n));
         } else {
             self.session.scroll(lines as i32);
+            if self.selecting {
+                // The wheel during a selection drag scrolls it on, as autoscroll does.
+                let (col, row) = self.grid_cell_clamped(ev.position);
+                self.session.selection_update(col, row);
+            }
             self.sb_poke(cx);
         }
         cx.notify();
@@ -2996,6 +3415,23 @@ impl TerminalView {
     }
 
     /// The one way clipboard text reaches the session, whatever asked for it (the Paste action or a mouse button).
+    /// TERM-125: a command from the history sheet, through the paste path (paste guard, PROD rules), never with
+    /// Enter. Refused, with the reason, when this pane can't take input now.
+    pub(crate) fn insert_command(
+        &mut self,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) -> Result<(), &'static str> {
+        if self.exited {
+            return Err("That terminal has ended: nothing was inserted.");
+        }
+        if self.input_blocked(cx) || self.link_card.is_some() || self.link_focus.is_some() {
+            return Err("That terminal can't take input right now: nothing was inserted.");
+        }
+        self.paste_text(Some(text.to_string()), cx);
+        Ok(())
+    }
+
     fn paste_text(&mut self, text: Option<String>, cx: &mut Context<Self>) {
         let Some(text) = text else {
             return;
@@ -3010,6 +3446,7 @@ impl TerminalView {
         let prod = self.link.prod();
         if check.needs_confirm(prod) {
             self.pending_paste = Some(PendingPaste {
+                preview: crate::paste_guard::preview(&text),
                 text,
                 check,
                 prod,
@@ -3173,13 +3610,22 @@ impl TerminalView {
         cx.notify();
     }
 
+    /// Zooms this pane only (TERM-103), relative to Settings → Terminal → Font size; `0.0` returns it to that size.
     fn zoom(&mut self, delta: f32, cx: &mut Context<Self>) {
-        self.font_size = if delta == 0.0 {
-            size::TERMINAL_FONT
-        } else {
-            (self.font_size + delta).clamp(size::TERMINAL_FONT_MIN, size::TERMINAL_FONT_MAX)
-        };
+        let base = crate::theme::terminal_look(cx).size;
+        self.zoom = zoomed(base, self.zoom, delta);
         cx.notify();
+    }
+
+    /// Holds the grid for [`METRICS_HOLD`] after a font or size change from Settings; another change restarts it.
+    fn hold_for_metrics(&mut self, cx: &mut Context<Self>) {
+        self.metrics_hold = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(METRICS_HOLD).await;
+            let _ = this.update(cx, |v, cx| {
+                v.metrics_hold = None;
+                cx.notify();
+            });
+        }));
     }
 
     fn identity_strip(&self, focused: bool, cx: &mut Context<Self>) -> impl IntoElement {
@@ -3766,8 +4212,7 @@ impl TerminalView {
             (
                 "Confirm paste".into(),
                 body,
-                // #226: the text itself, bounded, hidden characters written out, `⏎` on the lines that run.
-                Some(crate::paste_guard::preview(&p.text)),
+                None,
                 "Enter: paste   ·   Esc: cancel".into(),
             )
         } else if let Some(r) = &self.paced {
@@ -3782,6 +4227,13 @@ impl TerminalView {
         } else {
             return None;
         };
+        // The paste's own text (issue #226), under a link card never.
+        let preview = self
+            .link_card
+            .is_none()
+            .then_some(self.pending_paste.as_ref())
+            .flatten()
+            .map(|p| crate::paste_guard::preview_element(&p.preview));
         Some(
             div()
                 .absolute()
@@ -3819,6 +4271,7 @@ impl TerminalView {
                                     .child(t),
                             )
                         })
+                        .when_some(preview, |d, p| d.child(p))
                         .child(
                             div()
                                 .pt_1()
@@ -3934,21 +4387,39 @@ fn split_host(shown: &str) -> (String, String, String) {
 
 impl Render for TerminalView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // Follow the app theme (cheap: compares a byte; rebuilds the palette only after a switch).
-        if self.palette_theme != crate::theme::theme() {
-            self.palette_theme = crate::theme::theme();
-            self.palette = crate::theme::terminal_palette();
+        // Follow the app theme and Settings → Terminal (cheap: compares two bytes and a counter; rebuilds the palette,
+        // or takes the new font, only after a change).
+        let look = crate::theme::terminal_look(cx);
+        let key = (crate::theme::theme(), look.scheme, look.colors);
+        let (look_generation, base) = (look.generation, look.size);
+        let new_font = (self.look_generation != Some(look_generation)).then(|| look.font.clone());
+        if self.palette_key != key {
+            self.palette_key = key;
+            self.palette = look.palette_for(key.0);
         }
-        let mono = theme::mono_font();
+        if let Some(font) = new_font {
+            self.font = font;
+            // Not on the first frame: a new pane fits its grid at once.
+            if self.look_generation.is_some() {
+                self.hold_for_metrics(cx);
+            }
+            self.look_generation = Some(look_generation);
+        }
+        self.font_size = crate::theme::TerminalLook::clamp_size(base + self.zoom);
+        let mono = self.font.clone();
         let font_size = px(self.font_size);
         let font_id = window.text_system().resolve_font(&mono);
-        let cell_w = window
+        let scale = window.scale_factor();
+        let advance = window
             .text_system()
             .advance(font_id, font_size, 'm')
-            .map(|s| s.width)
-            .unwrap_or(px(8.0));
-        let scale = window.scale_factor();
-        let line_h = px(snap((self.font_size * size::LINE_HEIGHT).round(), scale));
+            .map(|s| f32::from(s.width))
+            .unwrap_or(8.0);
+        let cell_w = px(cell_width(advance, scale));
+        // A face taller than the usual 1.2 line (review M4) gets the rows it needs instead of clipping.
+        let glyph_h = f32::from(window.text_system().ascent(font_id, font_size))
+            + f32::from(window.text_system().descent(font_id, font_size)).abs();
+        let line_h = px(line_height(self.font_size, glyph_h, scale));
         self.take_frame_damage(cx);
         if self.mouse_subs.is_empty() {
             // A held press must end even when its release never reaches this pane (review F2): on blur (another
@@ -3982,6 +4453,7 @@ impl Render for TerminalView {
         );
         let sb_wide = self.sb.hover || self.sb.drag.is_some();
         let sb_dragging = self.sb.drag.is_some();
+        let sel_dragging = self.selecting;
         let sb_entity = cx.entity();
         let marked = self.marked.clone();
         // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane: the card is
@@ -4008,7 +4480,7 @@ impl Render for TerminalView {
                     .overflow_hidden()
                     .bg(lit(palette.background))
                     .track_focus(&self.focus)
-                    .key_context("Terminal")
+                    .key_context(terminal_key_context(ctrl_page_tabs()))
                     .on_key_down(cx.listener(Self::key_down))
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
                     .on_mouse_move(cx.listener(Self::mouse_move))
@@ -4093,7 +4565,30 @@ impl Render for TerminalView {
                                     );
                                 }
                                 if sb_on {
-                                    paint_scrollbar(snapshot, bounds, sb_wide, window);
+                                    paint_scrollbar(snapshot, &palette, bounds, sb_wide, window);
+                                }
+                                if sel_dragging {
+                                    // Only while a selection is dragged: it follows the pointer outside the pane
+                                    // too (above or below it, it scrolls: issue #275). Over the pane the pane's
+                                    // own move handler does it.
+                                    let e = sb_entity.clone();
+                                    window.on_mouse_event(
+                                        move |ev: &MouseMoveEvent, phase, window, cx| {
+                                            if phase != gpui::DispatchPhase::Bubble
+                                                || bounds.contains(&ev.position)
+                                            {
+                                                return;
+                                            }
+                                            e.update(cx, |v, cx| {
+                                                if ev.pressed_button != Some(MouseButton::Left) {
+                                                    v.selecting = false;
+                                                    v.stop_autoscroll();
+                                                    return;
+                                                }
+                                                v.drag_selection(ev.position, window, cx)
+                                            });
+                                        },
+                                    );
                                 }
                                 if sb_dragging {
                                     // Only while the thumb is held: follow the pointer anywhere in the window.
@@ -4288,7 +4783,13 @@ impl TerminalView {
 
 /// The overlay scrollbar's thumb (issue #175), over the grid's right edge: never part of the layout, so the grid
 /// keeps its columns and rows. Theme roles, so it reads in dark, light and high contrast.
-fn paint_scrollbar(snapshot: &Snapshot, bounds: Bounds<Pixels>, wide: bool, window: &mut Window) {
+fn paint_scrollbar(
+    snapshot: &Snapshot,
+    palette: &Palette,
+    bounds: Bounds<Pixels>,
+    wide: bool,
+    window: &mut Window,
+) {
     let track = f32::from(bounds.size.height) - 2.0 * SB_INSET;
     let Some((top, h)) = thumb_geometry(
         snapshot.history,
@@ -4307,12 +4808,13 @@ fn paint_scrollbar(snapshot: &Snapshot, bounds: Bounds<Pixels>, wide: bool, wind
         ),
         gsize(px(w), px(h)),
     );
-    let role = if wide {
-        color::TEXT_SECONDARY
+    // The scheme's own colours: the bar sits on the terminal background, whatever the UI theme (TERM-126).
+    let colour = if wide {
+        palette.scrollbar_active
     } else {
-        color::SEPARATOR_STRONG
+        palette.scrollbar
     };
-    window.paint_quad(fill(rect, c(role)).corner_radii(px(w / 2.0)));
+    window.paint_quad(fill(rect, lit(colour)).corner_radii(px(w / 2.0)));
 }
 
 /// Keyword highlighting (TERM-015) is app-wide: the Settings switches flip these and windows repaint.
@@ -4347,6 +4849,117 @@ fn option_as_meta() -> OptionAsMeta {
 /// "Copy on select" and "Paste with the mouse" (TERM-124) are app-wide: Settings flips these.
 static COPY_ON_SELECT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static MOUSE_PASTE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// "Ctrl+PgUp / Ctrl+PgDn switch tabs" (issue #201), app-wide, on by default. Off: a focused terminal's key context
+/// carries [`CTRL_PAGE_TO_PROGRAM`], whose `NoAction` bindings (main.rs) hide the tab keys there, so the keys reach
+/// `key_down` and the program gets ESC [5;5~ / ESC [6;5~.
+static CTRL_PAGE_TABS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// The key-context flag a terminal sets while Ctrl+PgUp / Ctrl+PgDn belong to its program.
+pub(crate) const CTRL_PAGE_TO_PROGRAM: &str = "ctrl_page_to_program";
+
+pub(crate) fn set_ctrl_page_tabs(on: bool) {
+    CTRL_PAGE_TABS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn ctrl_page_tabs() -> bool {
+    CTRL_PAGE_TABS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The terminal's key context: `Terminal`, plus [`CTRL_PAGE_TO_PROGRAM`] while the tab keys are turned off.
+fn terminal_key_context(ctrl_page_tabs: bool) -> gpui::KeyContext {
+    let mut kc = gpui::KeyContext::default();
+    kc.add("Terminal");
+    if !ctrl_page_tabs {
+        kc.add(CTRL_PAGE_TO_PROGRAM);
+    }
+    kc
+}
+
+/// "Ctrl+C copies the selection" and "Ctrl+V pastes" (TERM-127), app-wide, both off by default.
+static CTRL_C_COPIES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static CTRL_V_PASTES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn set_ctrl_c_copies(on: bool) {
+    CTRL_C_COPIES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn ctrl_c_copies() -> bool {
+    CTRL_C_COPIES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn set_ctrl_v_pastes(on: bool) {
+    CTRL_V_PASTES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn ctrl_v_pastes() -> bool {
+    CTRL_V_PASTES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests on a Mac drive the Windows and Linux key handling (TERM-127) with this.
+    static PC_KEYS_IN_TEST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the keys follow macOS (⌘C / ⌘V; plain Ctrl+C and Ctrl+V always go to the program).
+fn mac_keys() -> bool {
+    #[cfg(test)]
+    if PC_KEYS_IN_TEST.with(|c| c.get()) {
+        return false;
+    }
+    cfg!(target_os = "macos")
+}
+
+#[derive(Debug, Clone, Copy)]
+struct ClipSettings {
+    copies: bool,
+    pastes: bool,
+}
+
+/// What a plain Ctrl+C or Ctrl+V does with the TERM-127 settings, when not just its usual ^C / ^V.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CtrlClip {
+    /// Copy the selection, clear it, send nothing.
+    Copy,
+    /// Paste through the paste guard, as Ctrl+Shift+V does.
+    Paste,
+    /// PROD pane with a selection: ^C goes to the program, the selection stays, a note names Ctrl+Shift+C.
+    ProdCopy,
+    /// PROD pane: ^V goes to the program, a note names Ctrl+Shift+V.
+    ProdPaste,
+}
+
+/// Plain Ctrl+C / Ctrl+V on Windows and Linux (TERM-127). `None`: the key goes to the program as usual (^C / ^V), which
+/// is always the case on macOS, with the settings off, and for Ctrl+C with nothing selected.
+#[allow(clippy::too_many_arguments)]
+fn ctrl_clip(
+    key: &str,
+    ctrl: bool,
+    shift: bool,
+    alt: bool,
+    mac: bool,
+    on: ClipSettings,
+    selected: bool,
+    prod: bool,
+) -> Option<CtrlClip> {
+    if mac || !ctrl || shift || alt {
+        return None;
+    }
+    match key.to_ascii_lowercase().as_str() {
+        "c" if on.copies && selected => Some(if prod {
+            CtrlClip::ProdCopy
+        } else {
+            CtrlClip::Copy
+        }),
+        "v" if on.pastes => Some(if prod {
+            CtrlClip::ProdPaste
+        } else {
+            CtrlClip::Paste
+        }),
+        _ => None,
+    }
+}
 
 pub(crate) fn set_copy_on_select(on: bool) {
     COPY_ON_SELECT.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -4528,7 +5141,7 @@ fn paint_grid(
     let roles = role_colours(palette);
     let mut spans = Vec::new();
     let default_fg = lit(palette.foreground);
-    let link_colour = c(color::ACCENT);
+    let link_colour = lit(palette.link);
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
@@ -4541,7 +5154,11 @@ fn paint_grid(
             let x = bounds.origin.x + (pad.0 - d) * 0.5;
             let cy = y + (line_h - d) * 0.5;
             window.paint_quad(
-                fill(Bounds::new(point(x, cy), gsize(d, d)), c(color::ERROR)).corner_radii(d * 0.2),
+                fill(
+                    Bounds::new(point(x, cy), gsize(d, d)),
+                    lit(palette.mark_error),
+                )
+                .corner_radii(d * 0.2),
             );
         }
         // Backgrounds and selection: walk runs in cell units (wide characters take two cells).
@@ -4690,7 +5307,7 @@ fn paint_marked(
         .sum();
     window.paint_quad(fill(
         Bounds::new(point(x, y), gsize(cell_w * cells.max(1) as f32, line_h)),
-        c(color::RAISED),
+        lit(palette.preedit_bg),
     ));
     let run = TextRun {
         len: text.len(),
@@ -4894,7 +5511,9 @@ fn paint_text(
         if center_cells > 0 {
             let slot = cell_w * center_cells as f32;
             if shaped.width < slot {
-                x += (slot - shaped.width) / 2.0;
+                // Centred, but still on a device pixel (issue #277).
+                let scale = window.scale_factor();
+                x = px(snap(f32::from(x + (slot - shaped.width) / 2.0), scale));
             }
         }
         let _ = shaped.paint(point(x, y), line_h, TextAlign::Left, None, window, cx);
@@ -5197,6 +5816,158 @@ pub(crate) fn saved_name(chosen: std::path::PathBuf, html: bool) -> std::path::P
 
 #[cfg(test)]
 mod tests {
+    /// TERM-126: a pane's zoom is an offset from the Settings size, kept so base + zoom stays within 8–32; reset is 0.
+    #[test]
+    fn pane_zoom_is_an_offset_from_the_settings_size_within_range() {
+        use super::zoomed;
+        assert_eq!(zoomed(13.0, 0.0, 1.0), 1.0);
+        assert_eq!(zoomed(13.0, 2.0, -1.0), 1.0);
+        assert_eq!(zoomed(13.0, 5.0, 0.0), 0.0, "reset goes back to the base");
+        assert_eq!(zoomed(31.0, 0.0, 1.0), 1.0);
+        assert_eq!(zoomed(32.0, 0.0, 1.0), 0.0, "never past 32");
+        assert_eq!(zoomed(8.0, 0.0, -1.0), 0.0, "never under 8");
+        // A larger base later (Settings) keeps the pane's offset; the sum is clamped when drawn.
+        assert_eq!(crate::theme::TerminalLook::clamp_size(30.0 + 4.0), 32.0);
+    }
+
+    /// Issue #277: the cell width lands on whole device pixels at 100, 125, 150 and 200 % (JetBrains Mono 13 px
+    /// advances 7.8 px: 8 device px at 100 %, 10 at 125 %, 12 at 150 %), so every column starts on a pixel.
+    #[test]
+    fn cell_width_is_whole_device_pixels_at_every_scale() {
+        use super::cell_width;
+        assert_eq!(cell_width(7.8, 1.0), 8.0);
+        assert_eq!(cell_width(7.8, 1.25), 8.0, "9.75 device px -> 10");
+        assert_eq!(cell_width(7.8, 1.5), 8.0, "11.7 device px -> 12");
+        assert_eq!(cell_width(7.2, 1.0), 7.0);
+        assert_eq!(cell_width(7.2, 1.25) * 1.25, 9.0);
+        assert_eq!(cell_width(7.2, 1.5) * 1.5, 11.0);
+        assert_eq!(cell_width(0.3, 1.0), 1.0, "never zero");
+        assert_eq!(cell_width(f32::NAN, 1.0), 8.0);
+        assert_eq!(cell_width(7.8, 0.0), 8.0, "a zero scale counts as 100 %");
+        for scale in [1.0f32, 1.25, 1.5, 1.75, 2.0] {
+            for tenth in 40..=200 {
+                let advance = tenth as f32 / 10.0;
+                let w = cell_width(advance, scale);
+                // Column 200 still starts on a device pixel: no drift across a wide grid.
+                let edge = w * 200.0 * scale;
+                assert!(
+                    (edge - edge.round()).abs() < 1e-2,
+                    "{advance} at {scale}: {w}"
+                );
+                assert!(
+                    (w - advance).abs() <= 0.5 / scale + 1e-4,
+                    "{advance} at {scale}: {w}"
+                );
+            }
+        }
+    }
+
+    /// Issue #277: the grid's first cell starts on a device pixel wherever the layout put the pane (whole logical px
+    /// fall between device pixels at 125 % and 150 %), with at least the plain padding and less than a pixel more.
+    #[test]
+    fn the_grid_origin_is_on_a_device_pixel_at_every_scale() {
+        use super::{aligned_pad, padding};
+        assert_eq!(aligned_pad(0.0, 8.0, 1.0), 8.0);
+        assert_eq!(aligned_pad(101.0, 8.0, 1.0), 8.0);
+        // 101 + 8 = 109 logical = 136.25 device px at 125 %: the grid starts at 137 (109.6 logical).
+        assert!((aligned_pad(101.0, 8.0, 1.25) - 8.6).abs() < 1e-4);
+        for scale in [1.0f32, 1.25, 1.5, 1.75, 2.0] {
+            let (pad_x, pad_y) = padding(scale);
+            for quarter in 0..4000 {
+                let origin = quarter as f32 / 4.0;
+                for pad in [pad_x, pad_y] {
+                    let aligned = aligned_pad(origin, pad, scale);
+                    let edge = (origin + aligned) * scale;
+                    assert!(
+                        (edge - edge.round()).abs() < 1e-2,
+                        "{origin} at {scale}: {aligned}"
+                    );
+                    assert!(aligned >= pad - 1e-4, "{origin} at {scale}: {aligned}");
+                    assert!(
+                        aligned < pad + 1.0 / scale + 1e-4,
+                        "{origin} at {scale}: {aligned}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Issue #278: a mouse notch is one zoom step on every platform; high-resolution wheels and trackpads add up
+    /// to one; a turn back starts over; garbage from the platform does nothing.
+    #[test]
+    fn wheel_zoom_steps_add_up_to_one_per_notch() {
+        use super::{ZOOM_PX_PER_STEP, take_zoom_steps, wheel_zoom_steps};
+        use gpui::{ScrollDelta, point, px};
+        let lines = |y: f32| ScrollDelta::Lines(point(0.0, y));
+        // Windows and Linux: one notch is 3 lines, one step, never more.
+        let notch = Some(3.0);
+        assert_eq!(wheel_zoom_steps(&lines(3.0), notch), 1.0);
+        assert_eq!(wheel_zoom_steps(&lines(-3.0), notch), -1.0);
+        assert_eq!(
+            wheel_zoom_steps(&lines(9.0), notch),
+            1.0,
+            "a page-scroll notch"
+        );
+        assert_eq!(wheel_zoom_steps(&lines(f32::NAN), notch), 0.0);
+        assert_eq!(
+            wheel_zoom_steps(&ScrollDelta::Lines(point(3.0, 0.0)), notch),
+            0.0
+        );
+        // macOS: AppKit's accelerated line deltas, a tenth of a line or several, are one step per event.
+        assert_eq!(wheel_zoom_steps(&lines(0.1), None), 1.0);
+        assert_eq!(wheel_zoom_steps(&lines(-4.5), None), -1.0);
+        assert_eq!(wheel_zoom_steps(&lines(0.0), None), 0.0);
+        assert_eq!(wheel_zoom_steps(&lines(f32::NAN), None), 0.0);
+        let pixels = |y: f32| ScrollDelta::Pixels(point(px(0.0), px(y)));
+        assert_eq!(wheel_zoom_steps(&pixels(ZOOM_PX_PER_STEP), None), 1.0);
+        assert_eq!(wheel_zoom_steps(&pixels(ZOOM_PX_PER_STEP), notch), 1.0);
+
+        let mut acc = 0.0;
+        assert_eq!(take_zoom_steps(&mut acc, 1.0), 1.0);
+        assert_eq!(acc, 0.0);
+        // A high-resolution wheel: three thirds of a notch are one step.
+        let third = wheel_zoom_steps(&lines(1.0), notch);
+        assert_eq!(take_zoom_steps(&mut acc, third), 0.0);
+        assert_eq!(take_zoom_steps(&mut acc, third), 0.0);
+        assert_eq!(take_zoom_steps(&mut acc, third), 1.0);
+        assert_eq!(acc, 0.0);
+        // A trackpad: small pixel deltas add up.
+        let mut taken = 0.0;
+        for _ in 0..12 {
+            taken += take_zoom_steps(&mut acc, wheel_zoom_steps(&pixels(8.0), None));
+        }
+        assert_eq!(taken, 2.0, "96 px is two steps");
+        // Half a notch up, then a notch down: one step down, not zero.
+        let mut acc = 0.0;
+        assert_eq!(take_zoom_steps(&mut acc, 0.5), 0.0);
+        assert_eq!(take_zoom_steps(&mut acc, -1.0), -1.0);
+        assert_eq!(take_zoom_steps(&mut acc, 0.0), 0.0);
+    }
+
+    /// The row height covers the face's ascent + descent (a chosen font may be taller than 1.2 lines) and lands on
+    /// device pixels at 100, 125, 150 and 200 %.
+    #[test]
+    fn row_height_fits_the_face_and_is_pixel_aligned() {
+        use super::line_height;
+        assert_eq!(line_height(13.0, 15.0, 1.0), 16.0, "1.2 lines");
+        assert_eq!(line_height(13.0, 17.3, 1.0), 18.0, "a taller face");
+        assert_eq!(line_height(13.0, f32::NAN, 1.0), 16.0);
+        for scale in [1.0f32, 1.25, 1.5, 2.0] {
+            for size in 8..=32 {
+                let h = line_height(size as f32, size as f32 * 1.3, scale);
+                let device = h * scale;
+                assert!(
+                    (device - device.round()).abs() < 1e-3,
+                    "{size} at {scale}: {h}"
+                );
+                assert!(
+                    h + 0.5 / scale >= (size as f32 * 1.3).ceil(),
+                    "{size} at {scale}: {h}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn web_addresses_under_the_pointer_are_found_and_nothing_else_opens() {
         use super::url_at;
@@ -5882,7 +6653,9 @@ mod pane_tests {
         ));
         let at = src.find("pub fn cols_at(").expect("cols_at");
         let body = &src[at..at + 600];
-        assert!(body.contains("self.pad.0") && body.contains("+ 1e-3).floor().clamp(2.0, 1000.0)"));
+        assert!(
+            body.contains("self.fit_pad.0") && body.contains("+ 1e-3).floor().clamp(2.0, 1000.0)")
+        );
         let fit = src.find("fn grid_dims(").expect("grid_dims");
         assert!(src[fit..fit + 600].contains("+ 1e-3).floor().clamp(2.0, 1000.0)"));
     }
@@ -6054,6 +6827,49 @@ mod strip_ui_tests {
     /// 67 columns), saw the note cut after "Ctrl+Shift" on Windows and without the final "V" on macOS: the note never
     /// gave way, so its end went past the strip. Now the strip's engine detail goes first, then the note's text
     /// (with an ellipsis); the note's end, the key to use, and who and where are never cut.
+    /// TERM-126 (review M3): a font or base-size change from Settings holds the grid briefly, then the pane resizes
+    /// once to the new cell size; a colour-scheme change never resizes.
+    #[gpui::test]
+    fn a_settings_font_change_resizes_the_pane_once_after_a_short_hold(cx: &mut TestAppContext) {
+        let (term, cx) = prod_ssh_pane(cx, "ops@core1.example.test", 1280.0);
+        let draw = |cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(point(px(400.0), px(301.0)), None, Modifiers::none());
+        };
+        let grid = |cx: &mut VisualTestContext| term.read_with(cx, |t, _| t.session.size());
+        draw(cx);
+        let before = grid(cx);
+        assert!(before.cols > 20 && before.rows > 5, "{before:?}");
+        // A scheme only: same metrics, no hold, no resize.
+        cx.update(|_, cx| {
+            let mut look = crate::theme::terminal_look(cx).clone();
+            look.scheme = Some(myxterm_terminal::Scheme::Sand);
+            cx.set_global(look);
+            cx.refresh_windows();
+        });
+        draw(cx);
+        assert_eq!(grid(cx), before);
+        assert!(term.read_with(cx, |t, _| t.metrics_hold.is_none()));
+        // A larger base size: held at first.
+        cx.update(|_, cx| {
+            let mut look = crate::theme::terminal_look(cx).clone();
+            look.size = 20.0;
+            look.generation = look.generation.wrapping_add(1);
+            cx.set_global(look);
+            cx.refresh_windows();
+        });
+        draw(cx);
+        assert_eq!(grid(cx), before, "held while the change settles");
+        cx.executor().advance_clock(METRICS_HOLD * 2);
+        cx.run_until_parked();
+        draw(cx);
+        let after = grid(cx);
+        assert!(
+            after.cols < before.cols && after.rows < before.rows,
+            "{before:?} -> {after:?}"
+        );
+        assert!(term.read_with(cx, |t, _| t.metrics_hold.is_none()));
+    }
+
     #[gpui::test]
     fn the_prod_mouse_paste_note_is_inside_a_narrow_pane(cx: &mut TestAppContext) {
         set_mouse_paste(crate::app_settings::MousePaste::Both);
@@ -6186,7 +7002,7 @@ mod type_ahead_tests {
 
     /// What the remote shell received.
     #[derive(Clone, Default)]
-    struct Wire(Arc<Mutex<Vec<u8>>>);
+    pub(super) struct Wire(Arc<Mutex<Vec<u8>>>);
     impl std::io::Write for Wire {
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
             self.0.lock().expect("wire").extend_from_slice(buf);
@@ -6197,7 +7013,7 @@ mod type_ahead_tests {
         }
     }
     impl Wire {
-        fn text(&self) -> String {
+        pub(super) fn text(&self) -> String {
             String::from_utf8_lossy(&self.0.lock().expect("wire")).into_owned()
         }
     }
@@ -6241,7 +7057,7 @@ mod type_ahead_tests {
     }
 
     /// A focused built-in-engine pane whose stream is open at once; the sign-in pane says when the shell is.
-    fn pane(
+    pub(super) fn pane(
         cx: &mut TestAppContext,
     ) -> (
         Entity<TerminalView>,
@@ -6278,14 +7094,14 @@ mod type_ahead_tests {
     }
 
     /// The session's writer thread is a real thread: give it time (to write, or to show nothing comes).
-    fn settle(cx: &mut VisualTestContext) {
+    pub(super) fn settle(cx: &mut VisualTestContext) {
         for _ in 0..20 {
             std::thread::sleep(Duration::from_millis(10));
             cx.run_until_parked();
         }
     }
 
-    fn connected() -> Request {
+    pub(super) fn connected() -> Request {
         Request::Connected(Connected { hops: Vec::new() })
     }
 
@@ -6439,6 +7255,88 @@ mod type_ahead_tests {
                 .any(|t| t.starts_with("6 typed characters were not sent")),
             "{n:?}"
         );
+    }
+
+    fn sudo_target() -> crate::connect::SshTarget {
+        let mut t = crate::connect::parse("ops@127.0.0.1").expect("target");
+        t.options.remote_command = Some("sudo -i".into());
+        t
+    }
+
+    /// BUILTIN_REMOTE_CMD_R1 M1: with a remote command, the first reader is that command (for `sudo -i`, a password
+    /// prompt), so keys typed while connecting are never sent, even without a card.
+    #[gpui::test]
+    fn a_remote_command_never_gets_type_ahead(cx: &mut TestAppContext) {
+        let (term, wire, tx, cx) = pane(cx);
+        term.update(cx, |t, _| t.identity = Identity::Ssh(sudo_target()));
+        type_line(&term, cx, "hunter2", true);
+        settle(cx);
+        tx.try_send(connected()).expect("queue");
+        settle(cx);
+        assert_eq!(wire.text(), "", "nothing typed early reaches the command");
+        assert!(term.read_with(cx, |t, _| t.type_ahead.is_empty()));
+        let n = notes(&term, cx);
+        assert_eq!(
+            n.iter()
+                .filter(|t| **t == REMOTE_COMMAND_TYPE_AHEAD)
+                .count(),
+            1,
+            "said once: {n:?}"
+        );
+        // Once open, typing goes to the command as usual.
+        type_line(&term, cx, "x", false);
+        settle(cx);
+        assert_eq!(wire.text(), "x");
+    }
+
+    /// BUILTIN_REMOTE_CMD_R1 M2: the pane names the command that runs instead of the login shell, and the note is a
+    /// warning while the pane is PROD.
+    #[test]
+    fn the_pane_names_the_remote_command() {
+        let id = Identity::Ssh(sudo_target());
+        let n = initial_notes(&id);
+        let note = n
+            .iter()
+            .find(|n| n.text.contains("instead of the login shell: sudo -i"))
+            .expect("named");
+        assert_eq!(note.level, NoteLevel::Info);
+        assert_eq!(
+            remote_command_note(&id, true).expect("note").level,
+            NoteLevel::Warn
+        );
+        let plain = Identity::Ssh(crate::connect::parse("ops@127.0.0.1").expect("target"));
+        assert!(remote_command_note(&plain, true).is_none());
+        let mut blank = sudo_target();
+        blank.options.remote_command = Some("  ".into());
+        assert!(remote_command_note(&Identity::Ssh(blank), false).is_none());
+        let mut long = sudo_target();
+        long.options.remote_command = Some("y".repeat(300));
+        let text = remote_command_note(&Identity::Ssh(long), false)
+            .expect("note")
+            .text;
+        assert!(
+            text.ends_with('…') && text.matches('y').count() == 120,
+            "{text}"
+        );
+    }
+
+    #[gpui::test]
+    fn the_command_note_follows_prod(cx: &mut TestAppContext) {
+        let (term, _wire, _tx, cx) = pane(cx);
+        term.update(cx, |t, cx| {
+            t.identity = Identity::Ssh(sudo_target());
+            t.notes = initial_notes(&t.identity);
+            t.bind_session(Some("s1".into()), true, None);
+            let level = |t: &TerminalView| {
+                t.notes
+                    .iter()
+                    .find(|n| n.text.contains("remote command"))
+                    .map(|n| n.level)
+            };
+            assert_eq!(level(t), Some(NoteLevel::Warn));
+            t.rebind_safety(false, None, cx);
+            assert_eq!(level(t), Some(NoteLevel::Info));
+        });
     }
 }
 
@@ -6968,6 +7866,237 @@ mod mouse_report_tests {
         });
     }
 
+    fn scrolled(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> usize {
+        term.read_with(cx, |t, _| t.session.scroll_position().0)
+    }
+
+    fn tick(cx: &mut VisualTestContext, n: usize) {
+        for _ in 0..n {
+            cx.executor().advance_clock(AUTOSCROLL_TICK);
+            cx.run_until_parked();
+        }
+    }
+
+    /// REG-188 (BUG-131, issue #275): the autoscroll step is 0 over the grid, one line just past either edge, one
+    /// more for every two rows farther, never more than AUTOSCROLL_MAX_LINES; up is positive (into the scrollback).
+    #[test]
+    fn autoscroll_steps_grow_with_the_distance_past_the_edge() {
+        let (grid_h, cell) = (24.0 * 16.0, 16.0);
+        assert_eq!(autoscroll_lines(0.0, grid_h, cell), 0);
+        assert_eq!(autoscroll_lines(grid_h / 2.0, grid_h, cell), 0);
+        assert_eq!(autoscroll_lines(grid_h, grid_h, cell), 0);
+        assert_eq!(autoscroll_lines(-1.0, grid_h, cell), 1);
+        assert_eq!(autoscroll_lines(-31.0, grid_h, cell), 1);
+        assert_eq!(autoscroll_lines(-33.0, grid_h, cell), 2);
+        assert_eq!(autoscroll_lines(-6.5 * cell, grid_h, cell), 4);
+        assert_eq!(autoscroll_lines(grid_h + 1.0, grid_h, cell), -1);
+        assert_eq!(autoscroll_lines(grid_h + 6.5 * cell, grid_h, cell), -4);
+        assert_eq!(
+            autoscroll_lines(-10_000.0, grid_h, cell),
+            AUTOSCROLL_MAX_LINES
+        );
+        assert_eq!(
+            autoscroll_lines(grid_h + 10_000.0, grid_h, cell),
+            -AUTOSCROLL_MAX_LINES
+        );
+        assert_eq!(autoscroll_lines(f32::NEG_INFINITY, grid_h, cell), 0);
+        assert_eq!(autoscroll_lines(-5.0, grid_h, 0.0), 0);
+    }
+
+    /// REG-188 (BUG-131, issue #275): a selection dragged above the grid (over the strip, then outside the window)
+    /// scrolls the view into the scrollback once per tick and extends past one screen; back over the grid it stops,
+    /// and the release ends the timer. Nothing reaches the program.
+    #[gpui::test]
+    fn a_selection_dragged_above_the_grid_scrolls_into_the_scrollback(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx, &lines(200));
+        settle(cx);
+        let rows = term.read_with(cx, |t, _| t.grid_size().1);
+        let (top, cell_h) = term.read_with(cx, |t, _| {
+            (t.bounds.expect("laid out").origin.y + t.pad.1, t.cell.1)
+        });
+        let p = at(&term, cx, 1.0, f32::from(rows) - 2.0);
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        cx.simulate_mouse_down(p, MouseButton::Left, Modifiers::none());
+        assert!(
+            term.read_with(cx, |t, _| t.autoscroll.is_none()),
+            "over the grid: no timer"
+        );
+        cx.simulate_mouse_move(
+            point(p.x, top - px(1.0)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        assert!(
+            term.read_with(cx, |t, _| t.autoscroll.is_some()),
+            "past the top edge: the timer runs"
+        );
+        assert_eq!(
+            scrolled(&term, cx),
+            0,
+            "nothing scrolls before the first tick"
+        );
+        tick(cx, 4);
+        assert_eq!(
+            scrolled(&term, cx),
+            4,
+            "one line per tick just past the edge"
+        );
+        // Farther away (outside the window): bigger steps.
+        cx.simulate_mouse_move(
+            point(p.x, top - cell_h * 6.5),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        tick(cx, 2);
+        assert_eq!(
+            scrolled(&term, cx),
+            12,
+            "four lines per tick 6.5 rows past the edge"
+        );
+        let text = term
+            .read_with(cx, |t, _| t.session.selection_text())
+            .expect("a selection");
+        assert!(
+            text.lines().count() > usize::from(rows),
+            "the selection reaches past one screen: {} lines",
+            text.lines().count()
+        );
+        let first_visible = term.read_with(cx, |t, _| {
+            t.session.snapshot(&t.palette).lines[0]
+                .text
+                .trim_end()
+                .to_owned()
+        });
+        // It starts on the top visible row (at the pointer's column: an upward drag begins after that cell).
+        let first = text.lines().next().map(str::trim_end).unwrap_or_default();
+        assert!(
+            !first.is_empty() && first_visible.ends_with(first),
+            "{first:?} is on the top row {first_visible:?}"
+        );
+        // Back over the grid: the next tick scrolls nothing and ends the timer.
+        let inside = at(&term, cx, 1.0, 3.0);
+        cx.simulate_mouse_move(inside, MouseButton::Left, Modifiers::none());
+        tick(cx, 3);
+        assert_eq!(scrolled(&term, cx), 12);
+        assert!(
+            term.read_with(cx, |t, _| t.autoscroll.is_none()),
+            "back inside: timer ended"
+        );
+        // Out again, then released: the release ends the timer at once.
+        cx.simulate_mouse_move(
+            point(p.x, top - px(1.0)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        assert!(term.read_with(cx, |t, _| t.autoscroll.is_some()));
+        cx.simulate_mouse_up(
+            point(p.x, top - px(1.0)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        assert!(term.read_with(cx, |t, _| t.autoscroll.is_none() && !t.is_selecting()));
+        let at_release = scrolled(&term, cx);
+        tick(cx, 3);
+        assert_eq!(
+            scrolled(&term, cx),
+            at_release,
+            "nothing scrolls after the release"
+        );
+        assert_eq!(sent(&wire), "", "nothing reached the program");
+    }
+
+    /// REG-188 (BUG-131, issue #275): scrolled back, a selection dragged below the grid scrolls toward the live
+    /// bottom; losing focus mid-drag stops the timer.
+    #[gpui::test]
+    fn a_selection_dragged_below_the_grid_scrolls_down_and_stops_on_blur(cx: &mut TestAppContext) {
+        let (term, _wire, cx) = pane(cx, &lines(200));
+        settle(cx);
+        let p = at(&term, cx, 1.0, 1.0);
+        wheel(cx, p, 30.0, Modifiers::none());
+        assert_eq!(scrolled(&term, cx), 30);
+        let rows = term.read_with(cx, |t, _| t.grid_size().1);
+        let bottom = term.read_with(cx, |t, _| {
+            t.bounds.expect("laid out").origin.y + t.pad.1 + t.cell.1 * f32::from(rows)
+        });
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        cx.simulate_mouse_down(p, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_move(
+            point(p.x, bottom + px(1.0)),
+            MouseButton::Left,
+            Modifiers::none(),
+        );
+        tick(cx, 5);
+        assert_eq!(
+            scrolled(&term, cx),
+            25,
+            "one line per tick toward the live bottom"
+        );
+        cx.update(|window, cx| window.blur(cx));
+        cx.run_until_parked();
+        assert!(
+            term.read_with(cx, |t, _| t.autoscroll.is_none()),
+            "blur ends the timer"
+        );
+        tick(cx, 5);
+        assert_eq!(scrolled(&term, cx), 25, "nothing scrolls after blur");
+    }
+
+    /// REG-189 (BUG-131, issue #275): Shift+click extends the selection there is (also one started by a plain
+    /// click and scrolled away from), while a program has the mouse: Shift keeps the mouse local, nothing is sent.
+    #[gpui::test]
+    fn shift_click_extends_the_selection(cx: &mut TestAppContext) {
+        let mut out = lines(200);
+        out.extend_from_slice(b"\x1b[?1002h\x1b[?1006h");
+        let (term, wire, cx) = pane(cx, &out);
+        settle(cx);
+        let rows = term.read_with(cx, |t, _| t.grid_size().1);
+        let p = at(&term, cx, 0.0, 0.0);
+        // Scrolled back 50 lines (Shift+wheel: the program has the mouse), click the first visible line.
+        wheel(cx, p, 50.0, shift());
+        let first = term.read_with(cx, |t, _| {
+            t.session.snapshot(&t.palette).lines[0]
+                .text
+                .trim_end()
+                .to_owned()
+        });
+        cx.simulate_mouse_move(p, None, shift());
+        cx.simulate_mouse_down(p, MouseButton::Left, shift());
+        cx.simulate_mouse_up(p, MouseButton::Left, shift());
+        assert!(term.read_with(cx, |t, _| t.session.has_selection()));
+        // Back down to the live bottom, then Shift+click the last row's line.
+        wheel(cx, p, -50.0, shift());
+        assert_eq!(scrolled(&term, cx), 0);
+        let q = at(&term, cx, 2.0, f32::from(rows) - 2.0);
+        cx.simulate_mouse_move(q, None, shift());
+        cx.simulate_mouse_down(q, MouseButton::Left, shift());
+        cx.simulate_mouse_up(q, MouseButton::Left, shift());
+        settle(cx);
+        let text = term
+            .read_with(cx, |t, _| t.session.selection_text())
+            .expect("extended");
+        assert_eq!(text.lines().next().map(str::trim_end), Some(first.as_str()));
+        assert!(
+            text.lines().count() > usize::from(rows) + 40,
+            "{} lines",
+            text.lines().count()
+        );
+        assert_eq!(sent(&wire), "", "nothing reached the program");
+        // Shift with a double-click still selects a word instead of extending.
+        cx.simulate_event(MouseDownEvent {
+            position: q,
+            button: MouseButton::Left,
+            modifiers: shift(),
+            click_count: 2,
+            first_mouse: false,
+        });
+        cx.simulate_mouse_up(q, MouseButton::Left, shift());
+        let word = term.read_with(cx, |t, _| t.session.selection_text());
+        assert!(
+            word.as_deref().is_some_and(|w| w.lines().count() == 1),
+            "a double-click selects a word: {word:?}"
+        );
+    }
+
     /// mc over SSH (issue #220): 1002 + 1006 on the alternate screen. A click, a drag across cells and the release
     /// arrive as SGR reports, 1-based; the click starts no local selection; the wheel sends 64/65 per line.
     #[gpui::test]
@@ -7414,6 +8543,49 @@ mod mouse_report_tests {
         settle(cx);
     }
 
+    /// Issue #226: the paste card shows the text it is about to send, in a scrolling box of bounded height, and the
+    /// terminal keeps its size (an overlay never resizes it). A 500-line paste draws no taller a card than a short one
+    /// and sends nothing before Enter.
+    #[gpui::test]
+    fn the_paste_card_previews_the_text_in_a_bounded_box(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx, b"");
+        let grid = term.read_with(cx, |t, _| t.grid_size());
+        let text: String = (1..=500).map(|i| format!("echo line {i}\n")).collect();
+        term.update(cx, |t, cx| t.paste_text(Some(text), cx));
+        settle(cx);
+        let card = cx.debug_bounds("pane-card").expect("paste card drawn");
+        let preview = cx
+            .debug_bounds("paste-preview")
+            .expect("the preview is on the card");
+        assert!(card.contains(&preview.center()), "{card:?} {preview:?}");
+        assert!(
+            preview.size.height <= px(202.0),
+            "bounded: {:?}",
+            preview.size
+        );
+        assert_eq!(term.read_with(cx, |t, _| t.grid_size()), grid, "no resize");
+        let shown = term.read_with(cx, |t, _| {
+            t.pending_paste
+                .as_ref()
+                .map(|p| (p.preview.lines.len(), p.preview.more_lines))
+        });
+        assert_eq!(
+            shown,
+            Some((
+                crate::paste_guard::PREVIEW_LINES,
+                500 - crate::paste_guard::PREVIEW_LINES
+            ))
+        );
+        assert_eq!(sent(&wire), "", "nothing before Enter");
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert!(
+            cx.debug_bounds("paste-preview").is_none(),
+            "gone with the card"
+        );
+        assert_eq!(sent(&wire), "", "and nothing after Esc");
+    }
+
     /// Review F6: a press, a right press and a wheel turn on an overlay drawn over the grid are never reported to
     /// the program under it: the find bar, the link plate (which can cover the link it describes) and the paste
     /// card. (The link card shares the paste card's element; the sign-in card and ZMODEM card occlude too.)
@@ -7581,6 +8753,78 @@ mod mouse_report_tests {
         assert_eq!(sent(&wire), "");
     }
 
+    /// Issue #278: Ctrl + wheel zooms the pane under the pointer, one step per notch, with the keyboard zoom's step,
+    /// range and reset, and sends nothing to a program that asked for the mouse (mc here); a trackpad adds up.
+    #[gpui::test]
+    fn ctrl_wheel_zooms_the_pane_and_reaches_no_program(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx, TRACK);
+        let p = at(&term, cx, 3.0, 2.0);
+        let ctrl = Modifiers {
+            control: true,
+            ..Modifiers::none()
+        };
+        cx.simulate_mouse_move(p, None, ctrl);
+        let zoom = |cx: &mut VisualTestContext| term.read_with(cx, |t, _| t.zoom);
+        let cell = |cx: &mut VisualTestContext| term.read_with(cx, |t, _| t.cell);
+        // One notch as this platform reports it (macOS: any line delta).
+        let notch = WHEEL_LINES_PER_NOTCH.unwrap_or(1.0);
+        let before = cell(cx);
+        wheel(cx, p, notch, ctrl);
+        settle(cx);
+        assert_eq!(zoom(cx), 1.0, "one notch, one step");
+        assert_eq!(sent(&wire), "", "the program gets no wheel report");
+        // Drawn larger: the row follows the font size at any scale (the width can round to the same pixels).
+        cx.simulate_mouse_move(p, None, ctrl);
+        let after = cell(cx);
+        assert!(
+            after.0 >= before.0 && after.1 > before.1,
+            "{before:?} -> {after:?}"
+        );
+        if let Some(per) = WHEEL_LINES_PER_NOTCH {
+            // A high-resolution wheel: thirds of a notch add up to one step.
+            for _ in 0..3 {
+                wheel(cx, p, per / 3.0, ctrl);
+            }
+        } else {
+            wheel(cx, p, 0.1, ctrl);
+        }
+        settle(cx);
+        assert_eq!(zoom(cx), 2.0);
+        // A trackpad's pixels add up too.
+        for _ in 0..3 {
+            cx.simulate_event(ScrollEvent {
+                position: p,
+                delta: ScrollDelta::Pixels(point(px(0.0), px(-ZOOM_PX_PER_STEP / 3.0))),
+                modifiers: ctrl,
+                ..Default::default()
+            });
+        }
+        settle(cx);
+        assert_eq!(zoom(cx), 1.0);
+        // The keyboard zoom's range: far past the largest size stops there, like Ctrl+=.
+        for _ in 0..100 {
+            wheel(cx, p, notch, ctrl);
+        }
+        settle(cx);
+        let base = term.update(cx, |_, cx| crate::theme::terminal_look(cx).size);
+        assert_eq!(
+            crate::theme::TerminalLook::clamp_size(base + zoom(cx)),
+            crate::theme::TerminalLook::clamp_size(f32::MAX),
+            "stops at the largest size"
+        );
+        // Ctrl+0 (the same zoom path) brings it back; the wheel without Ctrl still goes to the program.
+        term.update(cx, |t, cx| t.zoom(0.0, cx));
+        assert_eq!(zoom(cx), 0.0);
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        wheel(cx, p, 1.0, Modifiers::none());
+        settle(cx);
+        assert_eq!(zoom(cx), 0.0);
+        assert!(
+            sent(&wire).starts_with("\x1b[<64;"),
+            "the plain wheel still reports"
+        );
+    }
+
     /// A platform delta that is not a finite number (an X11 smooth-scroll axis with a zero increment divides by
     /// zero) is dropped: it must not poison the wheel accumulator, after which every turn would send nothing.
     #[gpui::test]
@@ -7744,5 +8988,525 @@ mod paced_paste_tests {
             note.as_deref(),
             Some("No echo after 500 ms: paste stopped, 2 of 3 lines sent")
         );
+    }
+}
+
+/// Issue #201: "Ctrl+PgUp / Ctrl+PgDn switch tabs" (Windows and Linux keymap).
+#[cfg(test)]
+mod ctrl_page_tests {
+    use super::scrollbar_tests::{Wire, settle, test_stream};
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+
+    /// A terminal inside a host that counts the tab actions, as the workspace handles them.
+    struct TabHost {
+        term: Entity<TerminalView>,
+        prev: usize,
+        next: usize,
+    }
+    impl Render for TabHost {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .key_context("Workspace")
+                .on_action(cx.listener(|h, _: &crate::PrevTab, _, _| h.prev += 1))
+                .on_action(cx.listener(|h, _: &crate::NextTab, _, _| h.next += 1))
+                .child(self.term.clone())
+        }
+    }
+
+    fn host(cx: &mut TestAppContext) -> (Entity<TabHost>, Wire, &mut VisualTestContext) {
+        cx.update(|cx| cx.bind_keys(crate::key_bindings_for(false)));
+        let (spec, wire, _feed) = test_stream();
+        let (host, cx) = cx.add_window_view(|window, cx| {
+            let term = TerminalView::open_stream_seeded(
+                spec,
+                Identity::Telnet {
+                    host: "127.0.0.1".into(),
+                    port: 23,
+                },
+                b"",
+                cx,
+            )
+            .expect("view");
+            window.focus(&term.focus_handle(cx), cx);
+            TabHost {
+                term,
+                prev: 0,
+                next: 0,
+            }
+        });
+        cx.simulate_resize(gpui::size(px(800.0), px(600.0)));
+        cx.run_until_parked();
+        (host, wire, cx)
+    }
+
+    fn take(wire: &Wire) -> String {
+        String::from_utf8_lossy(&std::mem::take(&mut *wire.0.lock().expect("wire"))).into_owned()
+    }
+
+    /// On (the default): Ctrl+PgUp / Ctrl+PgDn switch tabs and send nothing. Off: the program gets ESC [5;5~ /
+    /// ESC [6;5~ and no tab moves, while Ctrl+Tab / Ctrl+Shift+Tab still switch tabs.
+    #[gpui::test]
+    fn ctrl_page_keys_switch_tabs_or_reach_the_program(cx: &mut TestAppContext) {
+        let (host, wire, cx) = host(cx);
+        set_ctrl_page_tabs(true);
+        cx.update(|window, _| window.refresh());
+        cx.simulate_keystrokes("ctrl-pageup ctrl-pagedown");
+        settle(cx);
+        assert_eq!(host.read_with(cx, |h, _| (h.prev, h.next)), (1, 1));
+        assert_eq!(take(&wire), "", "the tab keys send nothing");
+
+        set_ctrl_page_tabs(false);
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        cx.simulate_keystrokes("ctrl-pageup ctrl-pagedown");
+        settle(cx);
+        let off = (host.read_with(cx, |h, _| (h.prev, h.next)), take(&wire));
+        cx.simulate_keystrokes("ctrl-shift-tab ctrl-tab");
+        settle(cx);
+        let tab_keys = host.read_with(cx, |h, _| (h.prev, h.next));
+        set_ctrl_page_tabs(true);
+        assert_eq!(off.0, (1, 1), "no tab moved");
+        assert_eq!(off.1, "\x1b[5;5~\x1b[6;5~", "the program got the keys");
+        assert_eq!(
+            tab_keys,
+            (2, 2),
+            "Ctrl+Tab / Ctrl+Shift+Tab still switch tabs"
+        );
+    }
+
+    #[test]
+    fn the_flag_joins_the_terminal_context_only_when_turned_off() {
+        let on = terminal_key_context(true);
+        let off = terminal_key_context(false);
+        assert!(on.contains("Terminal") && !on.contains(CTRL_PAGE_TO_PROGRAM));
+        assert!(off.contains("Terminal") && off.contains(CTRL_PAGE_TO_PROGRAM));
+    }
+}
+
+/// TERM-125 (issue #202): what the command history may record from a pane, and the sheet putting one back.
+#[cfg(test)]
+mod command_history_tests {
+    use super::type_ahead_tests::{connected, pane, settle};
+    use super::*;
+    use gpui::TestAppContext;
+
+    /// Review CMD_HISTORY_R1 B3: every write that bypasses `typed()` / `pasted()` marks the line unsure first, so a
+    /// new raw write without it fails here.
+    #[test]
+    fn every_raw_write_poisons_the_line_buffer() {
+        let src = include_str!("terminal_view.rs");
+        let code = src.split("#[cfg(test)]\nmod ").next().unwrap_or(src);
+        let lines: Vec<&str> = code.lines().collect();
+        let mut fn_name = "";
+        let mut seen = 0;
+        for (i, l) in lines.iter().enumerate() {
+            let t = l.trim_start();
+            if let Some(rest) = ["fn ", "pub fn ", "pub(crate) fn ", "pub(super) fn "]
+                .iter()
+                .find_map(|p| t.strip_prefix(p))
+            {
+                fn_name = rest.split(['(', '<']).next().unwrap_or("");
+            }
+            if !(t.contains("session.write(") || t.contains("session.paste(")) {
+                continue;
+            }
+            seen += 1;
+            // `paste_out` and `paced_step` (TERM-104) write a paste for `pasted`, `send_paste` and the card's Enter,
+            // which update the line buffer right before calling them.
+            if matches!(fn_name, "typed" | "pasted" | "paste_out" | "paced_step") {
+                continue;
+            }
+            let before = lines[i.saturating_sub(3)..i].join("\n");
+            assert!(
+                before.contains("line_buf.poison()"),
+                "line {}: a raw write in fn {fn_name} without line_buf.poison()",
+                i + 1
+            );
+        }
+        assert!(seen >= 10, "the scan found the writes ({seen})");
+    }
+
+    /// Typed keys reach the line buffer; a line the terminal never showed (no echo) is not recorded.
+    #[gpui::test]
+    fn a_line_without_its_echo_is_not_recorded(cx: &mut TestAppContext) {
+        let (term, wire, tx, cx) = pane(cx);
+        tx.try_send(connected()).expect("queue");
+        settle(cx);
+        let got = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+        let sink = got.clone();
+        cx.update(|_, cx| {
+            cx.subscribe(&term, move |_, ev: &TerminalEvent, _| {
+                if let TerminalEvent::Command(c) = ev {
+                    sink.borrow_mut().push(c.clone());
+                }
+            })
+            .detach()
+        });
+        term.update(cx, |t, cx| t.typed(b"hunter2".to_vec(), cx));
+        term.read_with(cx, |t, _| {
+            assert!(t.session.cursor_point().is_some(), "the main screen");
+        });
+        term.update(cx, |t, cx| t.typed(b"\r".to_vec(), cx));
+        settle(cx);
+        assert_eq!(wire.text(), "hunter2\r");
+        assert!(got.borrow().is_empty(), "{:?}", got.borrow());
+    }
+
+    /// The sheet: the filter narrows the list, Enter puts the command into the pane it was opened from, without
+    /// Enter; a closed pane gets nothing and says so.
+    #[gpui::test]
+    fn the_sheet_inserts_the_chosen_command_without_running_it(cx: &mut TestAppContext) {
+        let (term, wire, tx, cx) = pane(cx);
+        tx.try_send(connected()).expect("queue");
+        settle(cx);
+        cx.update(|_, cx| {
+            cx.bind_keys(crate::text_input::key_bindings());
+            for t in ["ls -la", "git status", "uptime"] {
+                crate::cmd_history::record(t, "s1".into(), "web1".into(), false, cx);
+            }
+            crate::cmd_history::record("whoami", "s2".into(), "db".into(), true, cx);
+        });
+        let target = term.downgrade();
+        let sheet = cx.update(|window, cx| {
+            cx.new(|cx| {
+                crate::cmd_history::HistorySheet::new(target, "s1".into(), false, window, cx)
+            })
+        });
+        let closed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let c2 = closed.clone();
+        cx.update(|_, cx| {
+            cx.subscribe(&sheet, move |_, _: &crate::cmd_history::SheetEvent, _| {
+                c2.set(true)
+            })
+            .detach()
+        });
+        cx.update(|window, cx| {
+            window.replace_root(cx, |_, _| SheetHost(term.clone(), sheet.clone()));
+        });
+        cx.run_until_parked();
+        cx.simulate_input("GIT");
+        cx.run_until_parked();
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+        assert_eq!(wire.text(), "git status", "inserted, not run");
+        assert!(closed.get());
+    }
+
+    /// A pane that has ended takes nothing from the sheet.
+    #[gpui::test]
+    fn an_ended_pane_takes_nothing(cx: &mut TestAppContext) {
+        let (term, wire, tx, cx) = pane(cx);
+        tx.try_send(connected()).expect("queue");
+        settle(cx);
+        let r = term.update(cx, |t, cx| {
+            t.exited = true;
+            t.insert_command("ls", cx)
+        });
+        assert!(r.is_err());
+        assert_eq!(wire.text(), "");
+    }
+
+    /// The pane with the sheet over it, as the workspace draws them.
+    struct SheetHost(
+        Entity<TerminalView>,
+        Entity<crate::cmd_history::HistorySheet>,
+    );
+    impl Render for SheetHost {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(self.0.clone())
+                .child(self.1.clone())
+        }
+    }
+}
+
+#[cfg(test)]
+mod ctrl_clip_tests {
+    use super::scrollbar_tests::{Wire, settle, test_stream};
+    use super::*;
+    use gpui::{TestAppContext, VisualTestContext};
+
+    const OFF: ClipSettings = ClipSettings {
+        copies: false,
+        pastes: false,
+    };
+    const ON: ClipSettings = ClipSettings {
+        copies: true,
+        pastes: true,
+    };
+
+    /// The four Ctrl+C cases (with and without a selection, PROD or not) and the Ctrl+V ones: only the settings, never
+    /// macOS, and never a chord with Shift or Alt (Ctrl+Shift+C / V stay the clipboard keys, Ctrl+Alt is AltGr).
+    #[test]
+    fn ctrl_c_and_ctrl_v_follow_the_settings_the_selection_and_prod() {
+        use CtrlClip::*;
+        let pc =
+            |key, on, selected, prod| ctrl_clip(key, true, false, false, false, on, selected, prod);
+        // Off (the default): the keys go to the program, selection or not.
+        for selected in [false, true] {
+            for prod in [false, true] {
+                assert_eq!(pc("c", OFF, selected, prod), None);
+                assert_eq!(pc("v", OFF, selected, prod), None);
+            }
+        }
+        // On, Ctrl+C.
+        assert_eq!(
+            pc("c", ON, true, false),
+            Some(Copy),
+            "selection, not PROD: copy"
+        );
+        assert_eq!(pc("c", ON, false, false), None, "no selection: ^C");
+        assert_eq!(
+            pc("c", ON, true, true),
+            Some(ProdCopy),
+            "PROD: ^C, with a note"
+        );
+        assert_eq!(pc("c", ON, false, true), None, "PROD, no selection: ^C");
+        assert_eq!(pc("C", ON, true, false), Some(Copy), "Caps Lock");
+        // On, Ctrl+V.
+        assert_eq!(pc("v", ON, false, false), Some(Paste));
+        assert_eq!(pc("v", ON, true, false), Some(Paste));
+        assert_eq!(pc("v", ON, false, true), Some(ProdPaste));
+        // Each setting on its own.
+        let copies = ClipSettings {
+            copies: true,
+            pastes: false,
+        };
+        assert_eq!(pc("c", copies, true, false), Some(Copy));
+        assert_eq!(pc("v", copies, false, false), None);
+        // Other chords and macOS: untouched.
+        for (shift, alt) in [(true, false), (false, true)] {
+            assert_eq!(
+                ctrl_clip("c", true, shift, alt, false, ON, true, false),
+                None
+            );
+            assert_eq!(
+                ctrl_clip("v", true, shift, alt, false, ON, true, false),
+                None
+            );
+        }
+        assert_eq!(
+            ctrl_clip("c", false, false, false, false, ON, true, false),
+            None
+        );
+        assert_eq!(
+            ctrl_clip("c", true, false, false, true, ON, true, false),
+            None
+        );
+        assert_eq!(
+            ctrl_clip("v", true, false, false, true, ON, false, false),
+            None
+        );
+        assert_eq!(pc("x", ON, true, false), None);
+    }
+
+    #[test]
+    fn the_prod_note_keeps_the_key() {
+        for paste in [false, true] {
+            let n = prod_ctrl_note(paste);
+            let key = if paste {
+                "Ctrl+Shift+V"
+            } else {
+                "Ctrl+Shift+C"
+            };
+            assert_eq!(n.parts().1, format!("use {key}"), "{}", n.text);
+            assert!(n.text.contains("only outside PROD"), "{}", n.text);
+        }
+    }
+
+    /// Both settings on and the Windows / Linux keys for one test; everything back to the defaults afterwards, also when
+    /// the test fails.
+    /// The settings are app-wide: one test at a time holds them.
+    struct PcKeys(#[allow(dead_code)] std::sync::MutexGuard<'static, ()>);
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    impl PcKeys {
+        fn on(copies: bool, pastes: bool) -> PcKeys {
+            let held = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+            PC_KEYS_IN_TEST.with(|c| c.set(true));
+            set_ctrl_c_copies(copies);
+            set_ctrl_v_pastes(pastes);
+            PcKeys(held)
+        }
+    }
+    impl Drop for PcKeys {
+        fn drop(&mut self) {
+            PC_KEYS_IN_TEST.with(|c| c.set(false));
+            set_ctrl_c_copies(false);
+            set_ctrl_v_pastes(false);
+        }
+    }
+
+    struct Host(Entity<TerminalView>);
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(self.0.clone())
+        }
+    }
+
+    fn pane(cx: &mut TestAppContext) -> (Entity<TerminalView>, Wire, &mut VisualTestContext) {
+        cx.update(|cx| cx.bind_keys(crate::key_bindings_for(false)));
+        let (spec, wire, _feed) = test_stream();
+        let (host, cx) = cx.add_window_view(|window, cx| {
+            let term = TerminalView::open_stream_seeded(
+                spec,
+                Identity::Telnet {
+                    host: "127.0.0.1".into(),
+                    port: 23,
+                },
+                b"hello world\r\n",
+                cx,
+            )
+            .expect("view");
+            window.focus(&term.focus_handle(cx), cx);
+            Host(term)
+        });
+        cx.simulate_resize(gpui::size(px(800.0), px(600.0)));
+        cx.run_until_parked();
+        let term = host.read_with(cx, |h, _| h.0.clone());
+        (term, wire, cx)
+    }
+
+    fn take(wire: &Wire) -> String {
+        String::from_utf8_lossy(&std::mem::take(&mut *wire.0.lock().expect("wire"))).into_owned()
+    }
+
+    /// Selects the first word on screen and returns its text.
+    fn select(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> String {
+        term.update(cx, |t, _| {
+            t.session.selection_start(0, 0, SelectKind::Simple);
+            t.session.selection_update(3, 0);
+            t.session.selection_text().expect("selected text")
+        })
+    }
+
+    fn clipboard(cx: &mut VisualTestContext) -> Option<String> {
+        cx.update(|_, cx| cx.read_from_clipboard().and_then(|i| i.text()))
+    }
+
+    fn set_clipboard(cx: &mut VisualTestContext, text: &str) {
+        cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.into())));
+    }
+
+    fn selected(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> bool {
+        term.read_with(cx, |t, _| t.session.has_selection())
+    }
+
+    fn note(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> Option<StripNote> {
+        term.read_with(cx, |t, _| t.break_note.clone())
+    }
+
+    /// Issue #302: with the setting on, Ctrl+C with a selection copies it, clears it and sends nothing, so the second
+    /// Ctrl+C interrupts. Off: Ctrl+C is ^C even with a selection, and the clipboard is left alone.
+    #[gpui::test]
+    fn ctrl_c_copies_the_selection_and_the_second_press_interrupts(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx);
+        let _keys = PcKeys::on(true, false);
+        settle(cx);
+        take(&wire);
+        let text = select(&term, cx);
+        cx.simulate_keystrokes("ctrl-c");
+        settle(cx);
+        assert_eq!(clipboard(cx).as_deref(), Some(text.as_str()), "copied");
+        assert_eq!(take(&wire), "", "nothing sent");
+        assert!(!selected(&term, cx), "the selection is cleared");
+        cx.simulate_keystrokes("ctrl-c");
+        settle(cx);
+        assert_eq!(take(&wire), "\x03", "the second press interrupts");
+
+        set_ctrl_c_copies(false);
+        set_clipboard(cx, "kept");
+        select(&term, cx);
+        cx.simulate_keystrokes("ctrl-c");
+        settle(cx);
+        assert_eq!(take(&wire), "\x03", "off: ^C");
+        assert_eq!(
+            clipboard(cx).as_deref(),
+            Some("kept"),
+            "off: nothing copied"
+        );
+    }
+
+    /// UI_SPEC §5: in a PROD pane Ctrl+C is always ^C. The selection stays and a note names Ctrl+Shift+C; without a
+    /// selection there is no note.
+    #[gpui::test]
+    fn ctrl_c_always_interrupts_in_prod(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx);
+        let _keys = PcKeys::on(true, true);
+        term.update(cx, |t, _| t.link.set_prod(true));
+        settle(cx);
+        take(&wire);
+        set_clipboard(cx, "kept");
+        select(&term, cx);
+        cx.simulate_keystrokes("ctrl-c");
+        settle(cx);
+        assert_eq!(take(&wire), "\x03");
+        assert!(selected(&term, cx), "the selection stays");
+        assert_eq!(clipboard(cx).as_deref(), Some("kept"), "nothing copied");
+        assert_eq!(note(&term, cx), Some(prod_ctrl_note(false)));
+
+        term.update(cx, |t, _| {
+            t.session.selection_clear();
+            t.break_note = None;
+        });
+        cx.simulate_keystrokes("ctrl-c");
+        settle(cx);
+        assert_eq!(take(&wire), "\x03");
+        assert_eq!(note(&term, cx), None, "no selection: no note");
+    }
+
+    /// "Ctrl+V pastes": on, through the paste path; off, ^V for vim and the shell; PROD, ^V and a note.
+    #[gpui::test]
+    fn ctrl_v_pastes_only_when_turned_on_and_never_in_prod(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx);
+        let _keys = PcKeys::on(false, false);
+        settle(cx);
+        take(&wire);
+        set_clipboard(cx, "echo hi");
+        cx.simulate_keystrokes("ctrl-v");
+        settle(cx);
+        assert_eq!(take(&wire), "\x16", "off: ^V");
+
+        set_ctrl_v_pastes(true);
+        cx.simulate_keystrokes("ctrl-v");
+        settle(cx);
+        assert_eq!(take(&wire), "echo hi", "on: pasted");
+
+        set_clipboard(cx, "one\ntwo");
+        cx.simulate_keystrokes("ctrl-v");
+        settle(cx);
+        assert_eq!(take(&wire), "", "several lines wait for Enter");
+        assert!(term.read_with(cx, |t, _| t.pending_paste.is_some()));
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+
+        term.update(cx, |t, _| t.link.set_prod(true));
+        set_clipboard(cx, "echo hi");
+        cx.simulate_keystrokes("ctrl-v");
+        settle(cx);
+        assert_eq!(take(&wire), "\x16", "PROD: ^V");
+        assert_eq!(note(&term, cx), Some(prod_ctrl_note(true)));
+    }
+
+    /// Ctrl+Shift+C and Ctrl+Shift+V do what they always did with both settings on: copy (the selection stays) and
+    /// paste.
+    #[gpui::test]
+    fn ctrl_shift_c_and_v_are_unchanged(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx);
+        let _keys = PcKeys::on(true, true);
+        settle(cx);
+        take(&wire);
+        let text = select(&term, cx);
+        cx.simulate_keystrokes("ctrl-shift-c");
+        settle(cx);
+        assert_eq!(clipboard(cx).as_deref(), Some(text.as_str()));
+        assert_eq!(take(&wire), "");
+        assert!(selected(&term, cx), "Ctrl+Shift+C keeps the selection");
+        set_clipboard(cx, "echo hi");
+        cx.simulate_keystrokes("ctrl-shift-v");
+        settle(cx);
+        assert_eq!(take(&wire), "echo hi");
     }
 }

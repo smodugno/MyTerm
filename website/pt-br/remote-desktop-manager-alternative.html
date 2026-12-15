@@ -74,8 +74,8 @@
       <p data-i18n="fact" class="breadcrumbs"><a href="/pt-br/">Início</a> / <a href="/pt-br/alternatives">Alternativas</a> / Alternativa ao Remote Desktop Manager</p>
       <h1>Uma alternativa ao Remote Desktop Manager para trabalho com SSH, SFTP e console</h1>
 
-      <p data-i18n="fact" class="lede">O MyXterm é um cliente SSH e gerenciador de conexões grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows, hoje na <data class="rel" value="v0.1.2">v0.1.2</data>, seu release estável mais recente. O Remote Desktop Manager (RDM) é o aplicativo da Devolutions para centralizar conexões remotas e compartilhá-las com uma equipe, e lista mais de 150 protocolos e mais de 200 integrações <a class="src" href="#s-rdm">[1]</a>. O MyXterm faz bem menos, de propósito: é uma estação de trabalho para quem passa o dia em terminais.</p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.2">0.1.2</data> <span><strong><data class="rel" value="v0.1.2">v0.1.2</data> é o release estável atual. Os builds para macOS são assinados e notarizados; os builds para Windows e Linux ainda não têm assinatura de código.</strong></span> <span>Os releases são testados no macOS (Apple silicon), no Windows 11 e no Ubuntu Linux; os pacotes Linux também têm a instalação testada em 10 distribuições</span> <span><a href="/pt-br/docs/changelog#v0.1.0-limitations">Limitações conhecidas</a></span></p>
+      <p data-i18n="fact" class="lede">O MyXterm é um cliente SSH e gerenciador de conexões grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows, hoje na <data class="rel" value="v0.1.3">v0.1.3</data>, seu release estável mais recente. O Remote Desktop Manager (RDM) é o aplicativo da Devolutions para centralizar conexões remotas e compartilhá-las com uma equipe, e lista mais de 150 protocolos e mais de 200 integrações <a class="src" href="#s-rdm">[1]</a>. O MyXterm faz bem menos, de propósito: é uma estação de trabalho para quem passa o dia em terminais.</p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.3">0.1.3</data> <span><strong><data class="rel" value="v0.1.3">v0.1.3</data> é o release estável atual. Os builds para macOS são assinados e notarizados; os builds para Windows e Linux ainda não têm assinatura de código.</strong></span> <span>Os releases são testados no macOS (Apple silicon), no Windows 11 e no Ubuntu Linux; os pacotes Linux também têm a instalação testada em 10 distribuições</span> <span><a href="/pt-br/docs/changelog#v0.1.0-limitations">Limitações conhecidas</a></span></p>
 
       <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#glance">Visão geral</a></li><li><a href="#stay">Quem deve continuar com o RDM</a></li><li><a href="#differs">Onde o MyXterm é diferente</a></li><li><a href="#behind">Onde ele está atrás</a></li><li><a href="#move">Como trazer suas entradas</a></li><li><a href="#faq">Perguntas frequentes</a></li><li><a href="#sources">Fontes</a></li></ul></nav>
 
@@ -99,7 +99,7 @@
       <ul data-i18n="fact">
         <li><strong>Você compartilha conexões e senhas privilegiadas com uma equipe</strong>, com controles de acesso. O MyXterm não tem compartilhamento.</li>
         <li><strong>Você precisa de abrangência</strong>: muitos protocolos, integrações com ferramentas de chamados ou provedores de identidade, recursos de acesso privilegiado.</li>
-        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>A área de trabalho remota é central.</strong> O MyXterm ainda não embute VNC, e a aba RDP integrada dele, que é o padrão, ainda é parcial.</li>
+        <li data-status-of="PROTO-003=partial PROTO-004=in_progress"><strong>A área de trabalho remota é central.</strong> Nenhuma versão lançada do MyXterm embute VNC ainda (uma aba VNC integrada está em andamento), e a aba RDP integrada dele, que é o padrão, ainda é parcial.</li>
         <li><strong>Você usa os apps para celular.</strong> O MyXterm é só desktop.</li>
       </ul>
 
@@ -115,7 +115,7 @@
       <h2 id="behind">Onde o MyXterm está atrás hoje</h2>
       <ul data-i18n="fact">
         <li><strong>Equipes:</strong> sem repositório compartilhado, sem permissões, sem trilha de auditoria para a equipe. Um log de auditoria local, somente de acréscimo, das ações do app está <span class="st st-planned">planejado</span> <span class="id">SAFE-102</span>.</li>
-        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>.</li>
+        <li data-status-of="PROTO-003=partial PROTO-004=in_progress"><strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>; VNC embutido <span class="st st-in_progress">em andamento</span> <span class="id">PROTO-004</span>.</li>
         <li><strong>Abrangência:</strong> poucos protocolos diante da lista do RDM; sem integrações com ferramentas de chamados ou provedores de identidade.</li>
         <li><strong>Implantação gerenciada:</strong> configuração gerenciada nativa do sistema <span class="st st-planned">planejado</span> <span class="id">ENT-001</span>; arquivo de políticas <span class="st st-planned">planejado</span> <span class="id">POL-001</span>.</li>
         <li><strong>Maturidade:</strong> primeiro release estável, builds para Windows e Linux ainda sem assinatura de código, sem auditoria de segurança de terceiros.</li>

@@ -4204,7 +4204,7 @@ test = "myxterm-desktop: terminal_view::scrollbar_tests::the_thumb_follows_moves
 id = "BUG-095"
 title = "System OpenSSH could exit with 'too long for Unix domain socket' when the control-socket directory had a mid-length path"
 source = "GitHub issue #196 (external report with a patch and tests)"
-report_date = "2026-12-08"
+report_date = "2026-12-10"
 affected_version = "0.1.1 and earlier"
 verification = "confirmed"
 severity = "medium"
@@ -4254,7 +4254,7 @@ test = "myxterm-sessions: mobaxterm::tests::a_stored_credential_reference_become
 id = "BUG-101"
 title = "The mouse did nothing in Midnight Commander, htop, vim or tmux: the terminal never sent mouse reports"
 source = "GitHub issue #220 (mc over SSH to Ubuntu 26.04, TERM=xterm-256color)"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.1.1 and earlier"
 verification = "confirmed"
 severity = "medium"
@@ -4350,7 +4350,7 @@ test = "myxterm-sessions: ssh_config::tests::a_proxy_command_is_imported_as_argv
 id = "BUG-102"
 title = "The main window forgot its size, position and maximized state: every start opened a centred 1180x760 window"
 source = "GitHub issue #212 item 1 (user report)"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.1.1 and earlier"
 verification = "confirmed"
 severity = "low"
@@ -4380,7 +4380,7 @@ test = "myxterm-desktop: window_geometry::tests::the_file_round_trips_and_damage
 id = "BUG-104"
 title = "Tunnels page: the type chips and the autostart caption were drawn in black, invisible in Dark and High contrast"
 source = "GitHub issue #219 (user report, Linux, 0.1.1)"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.1.1 and earlier"
 verification = "confirmed"
 severity = "medium"
@@ -4407,7 +4407,7 @@ test = "myxterm-desktop: workspace::tests::text_without_its_own_colour_follows_t
 id = "BUG-105"
 title = "On a small or scaled screen the first window was as large as the screen and its Windows title bar sat above the top edge: it could not be moved, resized, minimized or closed with the mouse"
 source = "GitHub issue #221 (user report, Windows 10, 0.1.1)"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.1.1 and earlier"
 verification = "unverified"
 severity = "high"
@@ -4502,7 +4502,7 @@ test = "myxterm-desktop: workspace::settings_scroll_ui_tests::the_settings_page_
 id = "BUG-109"
 title = "The window's size, place and maximized state were not remembered after closing it with the title-bar X"
 source = "Hand QA B27 (build 0.0.0-dev+cf18a9a, portable): Windows 11 and Linux (Xfce over xrdp); GitHub issue #212"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "release/batch-2026-12-11 before this fix (BUG-102's fix, not yet released)"
 verification = "confirmed"
 severity = "medium"
@@ -4531,7 +4531,7 @@ test = "myxterm-desktop: workspace::window_geometry_ui_tests::the_window_size_is
 id = "BUG-110"
 title = "The Updates page did not scroll in a small window, and no tool page had a scrollbar to see or drag"
 source = "Hand QA B27 (build 0.0.0-dev+cf18a9a, portable, ~800x500 window): Windows 11 and Linux; follow-up to BUG-098, GitHub issues #175 and #203"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "release/batch-2026-12-11 before this fix, and 0.1.1 and earlier"
 verification = "confirmed"
 severity = "medium"
@@ -4560,7 +4560,7 @@ test = "myxterm-desktop: workspace::settings_scroll_ui_tests::every_tool_page_sc
 id = "BUG-111"
 title = "Closing the last window with its own close button skipped the work done at quit: session logs lost their end, a staged update was not installed"
 source = "Found while fixing BUG-109 (QA B27): the same quit-ordering gap, confirmed by an automated test"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "release/batch-2026-12-11 before this fix, and 0.1.1 and earlier"
 verification = "confirmed"
 severity = "high"
@@ -4593,7 +4593,7 @@ test = "myxterm-desktop: workspace::quit_tests::closing_the_last_window_with_its
 id = "BUG-106"
 title = "Serial on Windows: typing stalled in command prompts while the port waited for data"
 source = "GitHub issue #217 (user report, Windows, 0.1.1: USB converter and motherboard COM port, 115200 and 1.5 Mbaud, Linux board)"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.1.1 and earlier"
 verification = "unverified"
 severity = "high"
@@ -4624,7 +4624,7 @@ platforms = ["windows"]
 id = "BUG-115"
 title = "QA B27: the wheel did not put tmux (mouse on) into copy mode, and did not move mc's panel over SSH"
 source = "QA batch B27 (W-8, W-11 on Windows 11 over SSH; L-5 on Linux Xfce, local tab), build 0.0.0-dev+cf18a9a, both through an RDP session"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.0.0-dev+cf18a9a (PR #232)"
 verification = "unverified"
 severity = "medium"
@@ -4663,7 +4663,7 @@ test = "myxterm-desktop: terminal_view::mouse_report_tests::tmux_with_mouse_on_g
 id = "BUG-116"
 title = "Shift+wheel did nothing in a terminal on Windows, Linux (X11) and with macOS mice, also over mc or tmux"
 source = "Found while tracing QA B27 (W-14 left Shift+wheel unverified)"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.1.1 and earlier"
 verification = "confirmed"
 severity = "medium"
@@ -4686,7 +4686,7 @@ test = "myxterm-desktop: terminal_view::mouse_report_tests::shift_wheel_turned_h
 id = "BUG-117"
 title = "A wheel delta that is not a number would stop the wheel in that pane for good"
 source = "Found while tracing QA B27"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.1.1 and earlier"
 verification = "confirmed"
 severity = "low"
@@ -4707,7 +4707,7 @@ test = "myxterm-desktop: terminal_view::mouse_report_tests::a_wheel_delta_that_i
 id = "BUG-121"
 title = "RDP tab: a synthesized shifted character, a Caps Lock capital or a synthesized chord left Shift, Ctrl, Alt or Win held on the remote"
 source = "Found while tracing QA B27 (the QA desktops are driven through MyXterm's own RDP tab)"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "0.1.1 and earlier"
 verification = "confirmed"
 severity = "medium"
@@ -4736,7 +4736,7 @@ test = "myxterm-rdp: input::tests::synthesized_chords_and_shifted_text_leave_no_
 id = "BUG-123"
 title = "The mouse wheel did not move some tool pages over parts of them (Updates body, Credentials empty state, Run on hosts header)"
 source = "Hand QA B28 (build 0.0.0-dev+b64fdf7, Windows 11, ~795x526 window, driven through an RDP session): follow-up to BUG-110"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "release/batch-2026-12-11 with BUG-110, and earlier"
 verification = "unverified"
 severity = "medium"
@@ -4771,7 +4771,7 @@ test = "myxterm-desktop: workspace::settings_scroll_ui_tests::the_wheel_anywhere
 id = "BUG-125"
 title = "Linux X11: a window maximized, closed and opened again restored to nearly full screen instead of its size before maximizing"
 source = "Hand QA B28 (build 0.0.0-dev+b64fdf7, Linux Xfce over xrdp): ~1220x860, maximize, close with the title-bar X, launch again: maximized (good), Restore gave ~1355x1000 (1/1); Windows passed the same steps"
-report_date = "2026-12-11"
+report_date = "2026-12-12"
 affected_version = "release/batch-2026-12-11 with BUG-109, and 0.1.1 and earlier"
 verification = "unverified"
 severity = "medium"
@@ -4830,3 +4830,321 @@ title = "macOS: a zoomed window comes back zoomed and un-zooms to its size befor
 expected = "Normal 900x600 held, then zoom animation steps, then zoomed 3420x1390 (reported windowed, is_maximized true, handed on as maximized): the record is maximized with 900x600 to return to (the old record() gave normal 3420x1390). Placed from that record: maximized at 900x600 (GPUI opens it there, then zooms). Opened again, with or without a short normal report and the steps before the zoom, the record is the same; un-zoomed, normal 900x600. Full screen keeps the restore bounds macOS reports. A normal record exactly the visible frame's size (written before the fix) opens zoomed with the default size to return to; a larger one from a display that got smaller is only shrunk."
 status = "passing"
 test = "myxterm-desktop: window_geometry::tests::on_macos_a_zoomed_window_returns_to_its_size_before_zooming"
+
+[[bug]]
+id = "BUG-128"
+title = "Windows: terminal text is grayscale-antialiased (soft) when Windows font smoothing is off; glyphs between pixels"
+source = "User report (Pikabu, comment thread under the 0.1.2 post; GitHub issue #277): Windows 10, 100 %, smoothing fully off; text soft next to Xshell and the browser"
+report_date = "2026-12-12"
+affected_version = "0.1.2 and earlier"
+verification = "unverified"
+severity = "medium"
+status = "fixed"
+regression = "REG-184"
+# Root cause 1 (code reading of GPUI's Windows backend at the pinned revision): gpui_windows direct_write.rs
+# `get_system_subpixel_rendering()` reads only SPI_GETFONTSMOOTHINGTYPE (ClearType or not) and never
+# SPI_GETFONTSMOOTHING, so with smoothing off every glyph was rasterized with DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE
+# and a natural/symmetric rendering mode: soft edges where GDI, conhost and Xshell draw 1-bit glyphs.
+# Fix: GPUI's gpui_windows vendored at the same revision (third_party/gpui_windows, `[patch]` on the Zed git source,
+# drift-checked in CI by scripts/vendor/gpui_windows.sh) with a patch that also reads SPI_GETFONTSMOOTHING and, when it
+# is off, rasterizes monochrome glyphs with DWRITE_RENDERING_MODE1_ALIASED + grid fitting. Colour glyphs unchanged.
+# Root cause 2 (apps/desktop/src/terminal_view.rs): the cell width was the font's advance (7.8 px for JetBrains Mono
+# 13 px; 9.75 device px at 125 %) and the grid origin was the layout's whole logical px (between device pixels at
+# 125 / 150 %), so glyphs were drawn at quarter-pixel offsets (GPUI's subpixel variants) and copies of one letter
+# differed. Fix: `cell_width` rounds the advance to whole device pixels and `aligned_pad` grows the padding by under a
+# device pixel so the first cell starts on one; the grid fit keeps the plain padding (`fit_pad`). The row height was
+# already snapped (TERM-126). Design review: Fable, 2026-12-13 (docs/reviews/terminal/FABLE_2026-12-13_text_zoom.md,
+# local). Open, for hand QA: box-drawing joints now that cells can be wider than the advance (8 vs 7.8 px), 1-bit
+# UI text at 12-14 px. Not checked by hand on Windows (rendering can only be seen there).
+
+[[regression]]
+id = "REG-184"
+title = "Windows smoothing off gives aliased glyphs; cell width and grid origin on whole device pixels at 100/125/150/200 %"
+expected = "SPI_GETFONTSMOOTHING off: aliased whatever the smoothing type; on: ClearType or grayscale by the type; failed queries keep upstream's ClearType default. JetBrains Mono 13 px (7.8 px advance) gives 8 / 10 / 12 device px at 100 / 125 / 150 %; advances 4-20 px at 100-200 % stay within half a device pixel and column 200 still starts on a pixel; for any layout origin on quarter px the first cell starts on a device pixel with at least the plain padding and less than one device pixel more."
+status = "passing"
+test = "gpui_windows (Windows CI): direct_write::myxterm_text_smoothing_tests::* (incl. aliased_glyphs_have_only_full_or_no_coverage: a Consolas glyph is 0/255 only with smoothing off); myxterm-desktop: terminal_view::tests::cell_width_is_whole_device_pixels_at_every_scale, terminal_view::tests::the_grid_origin_is_on_a_device_pixel_at_every_scale"
+
+[[regression]]
+id = "REG-185"
+title = "Ctrl + wheel zooms the pane under the pointer, one step per notch, and never reaches a program that asked for the mouse"
+expected = "One notch (3 lines on Windows/Linux; on macOS any line event, whose size AppKit accelerates) is one zoom step; thirds of a notch and trackpad pixels (48 px per step) add up; a turn back starts over; the range stops at the largest size like Ctrl+=; Ctrl+0 resets; mc (1002 + 1006) receives nothing for Ctrl + wheel and still gets 64/65 for the plain wheel."
+status = "passing"
+test = "myxterm-desktop: terminal_view::tests::wheel_zoom_steps_add_up_to_one_per_notch, terminal_view::mouse_report_tests::ctrl_wheel_zooms_the_pane_and_reaches_no_program, term_settings::tests::the_size_help_names_the_bound_zoom_chords"
+
+[[bug]]
+id = "BUG-129"
+title = "With the command bar unpinned, the window could not be moved on macOS (and Linux with client-side decorations)"
+source = "Habr comment by bankinobi on the 'week after release' article, 2026-12-13: 'is it by design that the window can only be moved with Menus and commands on?'"
+report_date = "2026-12-13"
+affected_version = "0.1.2 and earlier"
+verification = "unverified"
+severity = "medium"
+status = "fixed"
+regression = "REG-186"
+# Root cause: on macOS the title bar is transparent and on GNOME Wayland the app draws its own decorations, so the
+# only place that called `start_window_move()` was the command bar's empty space (`cb-drag`). Unpinning the bar
+# (the "Menus and commands" toggle) removed it, and the tab bar's empty end had no drag handler. Windows and X11
+# keep the OS title bar, so they were not affected. Fix: the drag/double-click behaviour moved into
+# `Workspace::window_drag_area` and is also used by a spacer at the tab bar's empty end (`tb-drag`), kept at least
+# MIN_DRAG (48 px) wide while the bar is unpinned; ☰ and drawn window controls sit outside it, so pressing them
+# never arms a window drag. Not checked by hand.
+
+[[regression]]
+id = "REG-186"
+title = "With the command bar unpinned, the tab bar's empty end is a window drag area of at least 48 px"
+expected = "Pinned: the command bar's drag space is present and at least 48 px wide. Unpinned, at 1024x700 and 720x450: the command bar's drag space is gone and the tab bar's drag space is present, at least 48 px wide and of non-zero height."
+status = "passing"
+test = "myxterm-desktop: workspace::window_drag_ui_tests::the_window_can_be_grabbed_with_the_command_bar_unpinned"
+
+
+[[bug]]
+id = "BUG-130"
+title = "Windows: the window could not be moved by MyXterm's own top row (command bar, tab bar end)"
+source = "GitHub issue #287 (Windows 10 1809, portable 0.1.2): 'impossible to drag/move the MyXterm window using the mouse; clicking the custom title bar makes the window lose focus'"
+report_date = "2026-12-13"
+affected_version = "0.1.2 and earlier"
+verification = "unverified"
+severity = "medium"
+status = "fixed"
+regression = "REG-187"
+# Root cause: the command bar's empty space (and, since BUG-129, the tab bar's empty end) moved the window by calling
+# GPUI's `Window::start_window_move()` after a press and a move. GPUI's Windows backend does not implement it (the
+# `PlatformWindow` default does nothing; only macOS, X11 and Wayland do), so on Windows those areas never moved the
+# window, on any Windows version. GPUI's Windows way is to mark an element as `WindowControlArea::Drag`: the backend
+# answers `HTCAPTION` to `WM_NCHITTEST` there (also with the OS title bar kept, `hide_title_bar` false), and Windows
+# runs its own move loop, Aero Snap, double-click maximize and the right-click system menu (Zed's title bar does the
+# same). Fix: `Workspace::window_drag_area` marks the areas as Drag on Windows and keeps its own press/move/
+# double-click handlers only on macOS and Linux (`DragAreaBehaviour`); on Windows a second double-click handler
+# would maximize and restore at once. The vendored gpui_windows needed no change. The OS title bar itself is present
+# on Windows (the window is created as an overlapped window, which always gets a caption; `appears_transparent` is
+# false there, so the backend leaves WM_NCCALCSIZE to Windows). The reported focus loss was not reproduced and is not
+# explained by the code; it is asked about on the issue. Not checked by hand on Windows 10 1809 or any Windows.
+
+[[regression]]
+id = "REG-187"
+title = "On Windows the window drag areas are the OS caption; elsewhere the app's handlers move the window"
+expected = "Windows: the command bar's empty space and the tab bar's empty end are marked WindowControlArea::Drag (HTCAPTION) and have no start_window_move or double-click handler of their own. macOS/Linux: the press/move handlers and the double-click zoom stay, and the marking is not used."
+status = "passing"
+test = "myxterm-desktop: workspace::command_bar::drag_area_tests::windows_moves_the_window_by_the_native_caption"
+
+[[bug]]
+id = "BUG-131"
+title = "A selection could not reach past one screen: dragging above or below the terminal did not scroll"
+source = "GitHub issue #275 (Windows, 0.1.1): 'I can't select text if its length exceeds one screen; I move the cursor above or below the screen, but the text does not scroll'"
+report_date = "2026-12-13"
+affected_version = "0.1.2 and earlier"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-188"
+# Root cause: the selection drag was handled only by the pane's own mouse-move handler, which GPUI calls only while
+# the pointer is over the pane, and nothing scrolled the view during a drag. Fix: while a selection is dragged the
+# pane registers a window-level move listener (as the scrollbar thumb drag does), so the selection follows the
+# pointer outside the pane, clamped to the grid; past the grid's top or bottom edge a timer (50 ms) scrolls the view
+# one step per tick and extends the selection to the row at that edge. The step is 1 line just past the edge, one
+# more per two rows farther, at most 15. The timer exists only while the pointer is past the edge during a drag;
+# it ends on the release, when the pointer is back over the grid, on blur and when the window goes to the
+# background (idle stays at 0 %). The wheel during a drag extends the selection too. Shift+click now extends an
+# existing selection (REG-189); before, it started a new one. Mouse reporting is unchanged: a program that asked for
+# the mouse gets presses and drags (no local selection), and Shift keeps the mouse local (REG-041).
+
+[[regression]]
+id = "REG-188"
+title = "A selection drag past the grid's top or bottom edge scrolls the view and extends the selection; the timer runs only then"
+expected = "Step: 0 over the grid, 1 line just past either edge, +1 per two rows farther, at most 15, up positive. 200 lines of output, press near the bottom, drag 1 px above the grid: timer on, 0 lines before the first tick, 4 after four ticks; 6.5 rows above (outside the window): 4 lines per tick; the selection spans more than one screen and starts at the first visible line. Back over the grid: no scrolling, timer ended. Release past the edge: timer ended at once, no more scrolling; nothing sent to the program. Scrolled back 30 lines, drag below the grid: 1 line per tick toward the bottom; blur ends the timer."
+status = "passing"
+test = "myxterm-desktop: terminal_view::mouse_report_tests::autoscroll_steps_grow_with_the_distance_past_the_edge, terminal_view::mouse_report_tests::a_selection_dragged_above_the_grid_scrolls_into_the_scrollback, terminal_view::mouse_report_tests::a_selection_dragged_below_the_grid_scrolls_down_and_stops_on_blur"
+
+[[regression]]
+id = "REG-189"
+title = "Shift+click extends the existing selection, also with a program tracking the mouse"
+expected = "With 1002 + 1006 on: Shift+wheel back 50 lines, Shift+click the first visible line, Shift+wheel to the bottom, Shift+click a line near the last row: the selection starts at the first clicked line and spans more than rows + 40 lines; nothing is sent to the program. Shift+double-click selects a word."
+status = "passing"
+test = "myxterm-desktop: terminal_view::mouse_report_tests::shift_click_extends_the_selection"
+
+[[bug]]
+id = "BUG-132"
+title = "SSH user names with '@' (a@b.com, bastion/PAM admin@target) were refused"
+source = "GitHub issue #261 (reported on Linux.org.ru): a user name like a@b.com can't be used in quick connect or the session editor"
+report_date = "2026-12-12"
+affected_version = "0.1.2 and earlier"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-190"
+# Root cause: `valid_user` (apps/desktop/src/connect.rs, copied in crates/tunnels) allowed only ASCII letters, digits,
+# `.`, `-`, `_` and `\`, so quick connect, `-l`, `ssh://`, saved sessions, jump hosts, tunnels and "Copy SSH command"
+# refused any name with `@`, though the built-in engine and OpenSSH accept it. Fix: `@` allowed (and the length limit
+# raised from 64 to 255); still no leading `-`, whitespace, control, quote or shell characters. `user@host` was
+# already split at the last `@` (`parse_destination`), which is what OpenSSH does for the destination, `-J` and sftp,
+# so the system ssh keeps getting `user@host` as one argv element after `--`. The identity strip and the session
+# log's {user}/{host} for mosh now split their label at the last `@` too. Not checked by hand against a real
+# bastion.
+
+[[regression]]
+id = "REG-190"
+title = "SSH user names with '@' work in quick connect, -l, ssh://, saved sessions, tunnels and Copy SSH command; hostile names are still refused"
+expected = "a@b.com@host, a@b.com@host:2222, ssh -p 2200 a@b.com@10.0.0.5, ssh -l admin@target bastion, ssh://a@b.com@host:2222/, a@b.com@[2001:db8::1]:22 and CORP\\ann@corp.example@gw parse with the user before the last @; the system ssh argv ends with -- and user@host; a saved session with user ann@corp.example is valid; a tunnel destination a@b.com@bastion:2222 parses; Copy SSH command gives `ssh -J admin@target@jump a@b.com@h`. Refused: @host, a leading -, ; $( ` ' in the name, whitespace and control characters, more than 255 characters."
+status = "passing"
+test = "myxterm-desktop: connect::tests::user_names_with_an_at_sign_are_accepted, tab_menu::tests::ssh_command_is_built_from_validated_fields_and_quoted; myxterm-tunnels: tests::a_user_name_with_an_at_sign_is_accepted"
+
+[[bug]]
+id = "BUG-136"
+title = "Windows 10 1809: the window could not be moved by its title bar until it was minimized and restored"
+source = "GitHub issue #287 (Windows 10 1809, portable, retest of preview-2a6c4cf with a video): each press on the Windows title bar or MyXterm's top row drew the window inactive and nothing moved; after minimizing and restoring it from the taskbar thumbnail the title bar worked"
+report_date = "2026-12-13"
+affected_version = "0.1.2 and earlier, preview-2a6c4cf"
+verification = "confirmed"
+severity = "high"
+status = "fixed"
+regression = "REG-196"
+# Not reproduced here (no Windows 10 1809 machine); the fix follows the reporter's video and Windows' own rules.
+# GPUI's Windows backend answers every WM_MOUSEACTIVATE with MA_ACTIVATE. Windows' default is MA_NOACTIVATE for a left
+# press on HTCAPTION: DefWindowProc activates the window while it handles WM_NCLBUTTONDOWN and starts the move only
+# once that worked. With the window not the system's foreground window after launch (the caption still drawn active),
+# every caption press went down that path and failed; the taskbar's restore gave the window the foreground, so it
+# worked afterwards. Fix in the vendored gpui_windows (third_party/gpui_windows, myxterm.patch part 3): a left press on
+# the caption keeps Windows' answer; before such a press reaches the app or DefWindowProc the window takes the
+# foreground (the press is its own input) and a capture left from an earlier press is released.
+# MYXTERM_DEBUG_WINDOW_LOG=<file> logs the activation messages and the foreground/active/focus/capture windows for a
+# case that still fails. BUG-130 (the top row using a move call that does nothing on Windows) stays fixed separately.
+# 2026-12-13, retest of preview-b05341c: still fails, so open again. The reporter's log shows that a press on the
+# caption of the already active window never reaches it (no WM_NCLBUTTONDOWN): the app is deactivated instead
+# (WM_NCACTIVATE 0, WM_ACTIVATE 0, WM_ACTIVATEAPP 0). After activation from the taskbar thumbnail the same press
+# arrives and the move works. He starts MyXterm from Far inside ConEmu (the foreground window at start is ConEmu's
+# VirtualConsoleClass); ConEmu injects ConEmuHk into child processes. The press is taken by another window: the log
+# now names the window under the cursor and the windows above this one when activation is lost. Not reproduced yet.
+# Cause, reproduced on a Windows 10 1809 (17763) VM with synthetic mouse input (Notepad moves, MyXterm doesn't, started
+# directly or from ConEmu, with or without ConEmuHk): the window is drawn through DirectComposition
+# (WS_EX_NOREDIRECTIONBITMAP) and a press on its title bar falls through to the desktop (Progman's thread is activated;
+# the window under the cursor is MyXterm's and nothing overlaps it). With GPUI_DISABLE_DIRECT_COMPOSITION=1 the same
+# build moved in every run. Fix: DirectComposition is off by default on builds before 19041 (Windows 10 2004); the
+# variable still decides when set (myxterm.patch part 4). REG-194 (the activation answer) stays.
+
+[[regression]]
+id = "REG-194"
+title = "Windows: a left press on the title bar keeps Windows' own WM_MOUSEACTIVATE answer; other presses are activated at once"
+expected = "mouse_activate_answer(HTCAPTION, WM_LBUTTONDOWN or WM_NCLBUTTONDOWN) = None (DefWindowProc decides, MA_NOACTIVATE); HTCLIENT, HTCLOSE, HTTOP left presses and a right press on HTCAPTION = MA_ACTIVATE. The debug log names activation, presses, capture and the move loop, never mouse moves, hit tests, paints or keys. By hand (not automated): on Windows 10 1809 the title bar moves the window right after launch."
+status = "passing"
+test = "gpui_windows (Windows CI): myxterm_caption::myxterm_caption_tests::only_a_left_press_on_the_caption_keeps_windows_own_answer, myxterm_caption::myxterm_caption_tests::only_activation_presses_and_the_move_loop_are_logged"
+
+[[regression]]
+id = "REG-196"
+title = "Windows 10 before 2004 draws without DirectComposition unless GPUI_DISABLE_DIRECT_COMPOSITION says otherwise"
+expected = "direct_composition_disabled: unset variable and build 17763 or 18363 = off; 19041, 19045, 26100 or an unknown build = on; '1'/'true' = off and '0'/'false' = on on any build; another value decides by build. On the Windows 10 1809 lab VM a synthetic drag of the title bar moves the window right after launch."
+status = "passing"
+test = "gpui_windows (Windows CI): myxterm_caption::myxterm_caption_tests::direct_composition_is_off_on_windows_10_1809_unless_asked_for"
+
+[[bug]]
+id = "BUG-133"
+title = "The Hosts page's List / Cards choice was forgotten at every start"
+source = "GitHub issue #212, item 4 (SandrKH): 'View mode (list/grid) is not saved'"
+report_date = "2026-12-10"
+affected_version = "0.1.2 and earlier"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-191"
+# Root cause: `Workspace::home_list` (Some(true) list, Some(false) cards, None automatic) lived only in memory. Fix: it
+# is saved in the app settings (`home_list`, left out of the file while unset) when the user picks a view (the
+# segmented control or "Show as list") and read at start.
+
+[[regression]]
+id = "REG-191"
+title = "The Hosts page's List / Cards choice is saved"
+expected = "3 saved sessions: cards, nothing saved. Clicking List view shows the list and saves home_list = true; clicking Card view shows cards and saves false. Settings files without the key load with nothing picked; an unset value is not written."
+status = "passing"
+test = "myxterm-desktop: workspace::hosts_ui_tests::the_hosts_view_is_remembered, app_settings::tests::hosts_view_and_files_dock_choice_round_trip"
+
+[[bug]]
+id = "BUG-134"
+title = "The Files (SFTP) dock kept opening on new SSH tabs after the user closed it"
+source = "GitHub issue #212, item 5 (SandrKH): 'It keeps opening the SFTP panel on the right; I think it has to do with how settings are remembered'"
+report_date = "2026-12-10"
+affected_version = "0.1.2 and earlier"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-192"
+# Root cause: with "Open Files automatically" on (the default), closing the dock (Ctrl+Shift+L / the command) was a
+# choice of that one pane only (`Pane::dock`); every other tab, every new tab of a server that had SFTP, and every
+# start opened it again. Fix: closing it by hand on a terminal tab also sets a saved flag (`files_dock_hidden`);
+# while it is set, panes without a choice of their own keep the dock closed (files_auto::dock_open) and the status
+# bar still says "Files ready" when SFTP is up. Opening the dock by hand clears it, and so does switching "Open Files
+# automatically" on. The dock still changes only when the user acts (BUG-075). Not checked by hand.
+
+[[regression]]
+id = "REG-192"
+title = "Closed by hand, the Files dock stays closed on other and new tabs until opened by hand"
+expected = "Auto mode, a pane whose server has SFTP: open by the rule; with the flag set: closed (also while SFTP is pending), status bar 'Files ready' when SFTP is up; a pane's own choice still opens it; with auto off the global toggle rules. The flag round-trips in the settings file and defaults to off."
+status = "passing"
+test = "myxterm-desktop: files_auto::tests::closed_by_hand_the_dock_stays_closed_on_other_tabs, app_settings::tests::hosts_view_and_files_dock_choice_round_trip"
+
+[[bug]]
+id = "BUG-135"
+title = "Ctrl+PgUp / Ctrl+PgDn always switched tabs on Windows and Linux, so programs such as vim -p never got them"
+source = "GitHub issue #201 (Windows, 0.1.1): Ctrl+PgUp / Ctrl+PgDn switch vim tabs, but MyXterm captures them and has no key binding settings"
+report_date = "2026-12-09"
+affected_version = "0.1.2 and earlier"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-193"
+# Root cause: Ctrl+PgUp / Ctrl+PgDn are app-wide tab bindings off macOS, matched before the terminal's own key
+# handler, with no way to give them to the program. Fix (minimal, for 0.1.3): Settings > Terminal > "Ctrl+PgUp /
+# Ctrl+PgDn switch tabs", on by default (the behaviour so far). Off: a terminal's key context carries
+# `ctrl_page_to_program`, where two `NoAction` bindings hide the tab bindings, so the keys reach the terminal and the
+# program gets xterm's ESC [5;5~ / ESC [6;5~. Elsewhere (Hosts page, Settings) the keys still switch tabs, and
+# Ctrl+Tab / Ctrl+Shift+Tab switch tabs everywhere. macOS is unchanged and has no such row: tabs switch with
+# ⌘⇧[ / ⌘⇧] there and Ctrl+PgUp / Ctrl+PgDn already reach the program. Full key rebinding stays a roadmap item.
+
+[[regression]]
+id = "REG-193"
+title = "With \"Ctrl+PgUp / Ctrl+PgDn switch tabs\" off, a terminal sends ESC [5;5~ / ESC [6;5~ and no tab moves; Ctrl+Tab still switches"
+expected = "Windows/Linux keymap, a terminal in a host that counts PrevTab / NextTab. Setting on (default): Ctrl+PgUp, Ctrl+PgDn give one PrevTab and one NextTab and send nothing. Setting off: the same keys send ESC [5;5~ ESC [6;5~ and no tab action; Ctrl+Shift+Tab, Ctrl+Tab still give PrevTab and NextTab. The terminal's key context has ctrl_page_to_program only when the setting is off. An older settings file keeps the setting on; off round-trips."
+status = "passing"
+test = "myxterm-desktop: terminal_view::ctrl_page_tests::ctrl_page_keys_switch_tabs_or_reach_the_program, terminal_view::ctrl_page_tests::the_flag_joins_the_terminal_context_only_when_turned_off, app_settings::tests::ctrl_page_tab_keys_are_on_by_default_and_round_trip"
+
+[[bug]]
+id = "BUG-137"
+title = "A hidden Sessions sidebar came back at every start"
+source = "GitHub issue #212, item 6 (SandrKH): 'You launch the program, a list of sessions appears on the left; you go to the top menu and disable it. Then you close the program and launch it again, and the list of sessions reappears.'"
+report_date = "2026-12-13"
+affected_version = "0.1.2 and earlier"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-195"
+# Root cause: `Workspace::sidebar_open` started as true at every launch and the View > Sessions sidebar toggle (⌘B /
+# Ctrl+Shift+B) never wrote it anywhere. Fix: the app settings keep `sidebar_hidden` (default false, so older files
+# open with the sidebar shown); the toggle saves it, and so does "New folder", which shows the sidebar again.
+
+[[regression]]
+id = "REG-195"
+title = "Hiding the Sessions sidebar is saved and the next start opens without it"
+expected = "Fresh profile, 3 sessions: sidebar shown, sidebar_hidden false. ToggleSidebar: hidden, saved true; a second workspace opened on the same profile starts without the sidebar. ToggleSidebar again: shown, saved false. A settings file without the key keeps the sidebar shown; true round-trips."
+status = "passing"
+test = "myxterm-desktop: workspace::hosts_ui_tests::a_hidden_sidebar_stays_hidden, app_settings::tests::a_hidden_sidebar_round_trips"
+
+[[bug]]
+id = "BUG-138"
+title = "Windows: every RDP or VNC tab opened a console window titled myxterm-rdp-engine (or myxterm-vnc-engine)"
+source = "GitHub issue #324 (alexey-us, 0.1.3, Windows): 'When connecting via RDP, a console window (myxterm-rdp-engine) opens.'"
+report_date = "2026-12-14"
+affected_version = "0.1.3 and earlier"
+verification = "confirmed"
+severity = "medium"
+status = "fixed"
+regression = "REG-197"
+# Root cause: each RDP and VNC tab runs its protocol in a helper (myxterm-rdp-engine / myxterm-vnc-engine), a console
+# program. The supervisor in crates/remote-display started it without CREATE_NO_WINDOW; the app itself is a GUI program
+# with no console to share, so Windows opened a new console window for every helper. Fix: the supervisor's
+# engine_command sets CREATE_NO_WINDOW (the stdin/stdout pipe doesn't need a console), and so does the self-check's
+# helper probe. The other helpers (shells, .rdp launch, nettools, tunnels) already set it.
+
+[[regression]]
+id = "REG-197"
+title = "Opening an RDP tab on Windows shows no console window and the session still works"
+expected = "Windows 11 lab VM, the app started from Explorer (no console of its own): opening an RDP tab to a test server shows the remote desktop, no window titled myxterm-rdp-engine exists, the helper process runs. Not testable from cargo test: a test run inherits cargo's console, so the helper never gets a window of its own either way."
+status = "implemented"
+test = "by hand on the Windows 11 lab VM with the preview build (no automated test)"

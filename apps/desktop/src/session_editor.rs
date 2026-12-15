@@ -45,6 +45,13 @@ pub struct TunnelHost {
     pub name: String,
     /// Its host and port (22 when unset) as a VNC identity names a tunnel (`myxterm_vnc::records::via_addr`).
     pub via: String,
+    /// It goes through a proxy: tunnels refuse it (review VNC-TUNNEL-R1 M9).
+    pub proxied: bool,
+    /// It goes through a jump host: the VNC tab refuses it on Windows and in a portable install (review
+    /// VNC-TUNNEL-R2 S4).
+    pub jump: bool,
+    /// It is PROD: a VNC tab through it is PROD too (review VNC-TUNNEL-R1 M8).
+    pub prod: bool,
 }
 
 /// A VNC identity as the record and the pin key it (review VNC-TUNNEL-R1 B2): the tunnel's SSH `host:port` (`None`
@@ -59,9 +66,67 @@ enum Page {
     Serial,
     /// Terminal sessions: how a paste is sent (TERM-104).
     Paste,
+    /// Terminal sessions: the terminal type (TERM-126).
+    Terminal,
     /// Terminal sessions: this session's log (TERM-014).
     Logging,
     Bookmark,
+}
+
+/// Session types whose terminal type can be set: what SSH and mosh send as TERM, telnet answers to TTYPE, and local
+/// shells get as TERM (not on Windows, where ConPTY programs don't read TERM).
+fn has_terminal_page(k: Kind) -> bool {
+    match k {
+        Kind::Ssh | Kind::Mosh | Kind::Telnet => true,
+        Kind::Local => !cfg!(windows),
+        Kind::Serial | Kind::Rdp | Kind::Vnc => false,
+    }
+}
+
+/// The Terminal page's choice: one of [`myxterm_sessions::TERM_CHOICES`] or a typed name.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum TermPick {
+    Preset(usize),
+    Other,
+}
+
+/// The choice for a stored terminal type, and the typed name when it is none of the listed ones.
+fn term_pick_of(term: Option<&str>) -> (TermPick, String) {
+    match term {
+        None => (TermPick::Preset(0), String::new()),
+        Some(t) => match myxterm_sessions::TERM_CHOICES.iter().position(|c| *c == t) {
+            Some(i) => (TermPick::Preset(i), String::new()),
+            None => (TermPick::Other, t.to_string()),
+        },
+    }
+}
+
+/// The terminal type to store for a choice: `None` for the default; an error for a typed name that isn't one.
+fn term_of_pick(pick: TermPick, typed: &str) -> Result<Option<String>, String> {
+    use myxterm_sessions::{DEFAULT_TERM, TERM_CHOICES, valid_term};
+    let t = match pick {
+        TermPick::Preset(i) => TERM_CHOICES
+            .get(i)
+            .copied()
+            .unwrap_or(DEFAULT_TERM)
+            .to_string(),
+        TermPick::Other => {
+            let t = typed.trim();
+            if t.is_empty() {
+                return Err(
+                    "terminal type: type a name such as xterm-256color, or pick one".into(),
+                );
+            }
+            if !valid_term(t) {
+                return Err(
+                    "terminal type: letters, digits and . _ + - only, up to 64, starting with a letter or digit"
+                        .into(),
+                );
+            }
+            t.to_string()
+        }
+    };
+    Ok((t != DEFAULT_TERM).then_some(t))
 }
 
 /// Session types with a terminal, which can log.
@@ -103,6 +168,7 @@ enum Field {
     PasteDelay,
     PasteChunk,
     EchoTimeout,
+    TermOther,
     LogFolder,
     LogTemplate,
     Folder,
@@ -122,6 +188,8 @@ enum Group {
     Flow,
     Via,
     OpenIn,
+    Become,
+    KeepAlive,
     SignIn,
     Env,
     Pages,
@@ -129,6 +197,7 @@ enum Group {
     ProxyMode,
     ProxyCred,
     PastePacing,
+    TermType,
     LogMode,
     LogExists,
     LogFormat,
@@ -149,6 +218,8 @@ impl Group {
             Group::Flow => "g-flow",
             Group::Via => "g-via",
             Group::OpenIn => "g-open-in",
+            Group::Become => "g-become",
+            Group::KeepAlive => "g-keep-alive",
             Group::SignIn => "g-sign-in",
             Group::Env => "g-env",
             Group::Pages => "g-pages",
@@ -156,6 +227,7 @@ impl Group {
             Group::ProxyMode => "g-proxy-mode",
             Group::ProxyCred => "g-proxy-cred",
             Group::PastePacing => "g-paste-pacing",
+            Group::TermType => "g-term",
             Group::LogMode => "g-log-mode",
             Group::LogExists => "g-log-exists",
             Group::LogFormat => "g-log-format",
@@ -282,10 +354,17 @@ struct Shape {
     vnc_tls: bool,
     /// VNC: something is recorded for this host and port and the session isn't PROD: "Forget TLS record…" shows.
     tls_forget: bool,
+    /// Terminal page: "Other…" is the terminal type, so its name field shows.
+    term_other: bool,
 }
 
 /// The editor's Tab order: every control of the visible form in visual order (header, type row, basic settings,
 /// sign-in, name and environment, page tabs, the page, footer). Tab wraps from the last to the first.
+/// Issue #292: the remote commands "Become root" sets.
+const BECOME_SU: &str = "su -";
+const BECOME_SUDO: &str = "sudo -i";
+const BECOME_NOTE: &str = "Runs instead of the login shell, so leaving root ends the session. su asks for the root password, sudo for yours, in the tab: type it there. MyXterm doesn't store or send that password. Works with both SSH engines.";
+
 fn tab_order(s: &Shape) -> Vec<Stop> {
     use Button as B;
     use Check as C;
@@ -313,6 +392,7 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
                     G::OpenIn.into(),
                     C::RequireNla.into(),
                     C::LegacyGraphics.into(),
+                    G::KeepAlive.into(),
                 ]);
             } else {
                 o.push(G::OpenIn.into());
@@ -371,6 +451,7 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
             if s.kind == Kind::Ssh {
                 o.extend([
                     Stop::from(F::RemoteCmd),
+                    G::Become.into(),
                     F::Keepalive.into(),
                     C::Compress.into(),
                     C::X11.into(),
@@ -411,6 +492,12 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
                 }
             }
         }
+        Page::Terminal => {
+            o.push(G::TermType.into());
+            if s.term_other {
+                o.push(F::TermOther.into());
+            }
+        }
         Page::Logging => {
             o.extend([
                 Stop::from(G::LogMode),
@@ -449,6 +536,9 @@ fn pages_for(kind: Kind) -> Vec<(Page, &'static str)> {
         Kind::Mosh => v.push((Page::Advanced, "SSH login")),
         Kind::Serial => v.push((Page::Serial, "Serial settings")),
         Kind::Telnet | Kind::Rdp | Kind::Vnc | Kind::Local => {}
+    }
+    if has_terminal_page(kind) {
+        v.push((Page::Terminal, "Terminal"));
     }
     if logs(kind) {
         v.push((Page::Paste, "Paste"));
@@ -659,6 +749,9 @@ pub struct SessionEditor {
     paste_delay: Entity<TextInput>,
     paste_chunk: Entity<TextInput>,
     echo_timeout: Entity<TextInput>,
+    /// Terminal page (TERM-126): the terminal type, and the name typed after "Other…".
+    term_pick: TermPick,
+    term_text: Entity<TextInput>,
     telnet_port: Entity<TextInput>,
     rdp_port: Entity<TextInput>,
     vnc_port: Entity<TextInput>,
@@ -671,6 +764,8 @@ pub struct SessionEditor {
     require_nla: bool,
     /// RDP in a tab: no graphics pipeline (bitmap updates only).
     legacy_graphics: bool,
+    /// RDP in a tab: keep-alive interval in minutes (issue #288), None = off.
+    keep_alive: Option<u16>,
     /// VNC in a tab: TLS only (sessions.toml `require_tls`).
     require_tls: bool,
     /// VNC: what was recorded for (via, host, port) when the editor opened, when the tunnel hosts arrived or after
@@ -764,7 +859,7 @@ const X11_HINT: &str = "Untrusted (the default) limits what remote X programs ca
 fn engine_hint(e: Engine) -> &'static str {
     match e {
         Engine::Builtin => {
-            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no agent forwarding or remote command yet."
+            "Sign-in in the tab, stored passwords, and Files over the same connection. Doesn't read ~/.ssh/config; no agent forwarding yet."
         }
         Engine::System if cfg!(windows) => {
             "Off: the system ssh in the terminal. Windows OpenSSH can't share the connection, so Files signs in again."
@@ -1124,6 +1219,8 @@ impl SessionEditor {
         let paste_delay = field("50", &num(e.paste.delay_ms), true, 5, cx);
         let paste_chunk = field("64", &num(e.paste.chunk_bytes), true, 4, cx);
         let echo_timeout = field("2000", &num(e.paste.echo_timeout_ms), true, 5, cx);
+        let (term_pick, typed_term) = term_pick_of(e.term.as_deref());
+        let term_text = field(myxterm_sessions::DEFAULT_TERM, &typed_term, true, 64, cx);
         let telnet_port = field(
             "23",
             &if e.kind == Kind::Telnet {
@@ -1182,6 +1279,8 @@ impl SessionEditor {
             paste_delay,
             paste_chunk,
             echo_timeout,
+            term_pick,
+            term_text,
             telnet_port,
             rdp_port,
             vnc_port,
@@ -1190,6 +1289,7 @@ impl SessionEditor {
             embed: base.desktop.embed,
             require_nla: base.desktop.nla == myxterm_sessions::RdpNla::Require,
             legacy_graphics: base.desktop.legacy_graphics,
+            keep_alive: base.desktop.keep_alive(),
             require_tls: base.desktop.require_tls,
             // A tunnelled identity needs the via session's host: read once the tunnel hosts arrive.
             vnc_tls_known: (base.kind == Kind::Vnc
@@ -1504,6 +1604,14 @@ impl SessionEditor {
         e.environment = self.env.clone();
         e.credential = self.credential.clone();
         e.favorite = self.favorite;
+        // A type without the Terminal page keeps nothing (a Windows local shell keeps what another computer set).
+        e.term = if has_terminal_page(self.kind) {
+            term_of_pick(self.term_pick, &self.text(&self.term_text, cx))?
+        } else if self.kind == Kind::Local {
+            e.term.take()
+        } else {
+            None
+        };
         e.notes = none_if_empty(self.text(&self.notes, cx));
         e.folder = self
             .text(&self.folder, cx)
@@ -1580,6 +1688,7 @@ impl SessionEditor {
                         myxterm_sessions::RdpNla::Prefer
                     },
                     legacy_graphics: rdp && self.legacy_graphics,
+                    keep_alive_mins: self.keep_alive.filter(|_| rdp),
                     // The user's own tick only: a lock derived from PROD or the TLS record is never written here.
                     require_tls: !rdp && self.require_tls,
                 };
@@ -1812,16 +1921,67 @@ impl SessionEditor {
             env_custom: self.env_custom,
             vnc_tls: self.vnc_security_shown(),
             tls_forget: self.tls_forget_shown(cx),
+            term_other: self.term_pick == TermPick::Other,
         }
     }
 
-    /// VNC: the security group shows where the tab can open the session (not "System app", not tunnelled).
-    /// Only there: the system VNC app decides its own encryption (review VNC-VIEW-R1 round 2, E1).
+    /// VNC: the security group shows where the tab can open the session (not "System app"), tunnelled or not
+    /// (review VNC-TUNNEL-R1 §6). Only there: the system VNC app decides its own encryption (review VNC-VIEW-R1
+    /// round 2, E1).
     fn vnc_security_shown(&self) -> bool {
-        self.kind == Kind::Vnc
-            && self.vnc_tab_possible
-            && self.embed != Some(false)
-            && self.tunnel_via.is_none()
+        self.kind == Kind::Vnc && self.vnc_tab_possible && self.embed != Some(false)
+    }
+
+    /// A tunnel in the VNC tab: what the via picker says about a session (review VNC-TUNNEL-R1 §6, VNC-TUNNEL-R2
+    /// S4), or nothing.
+    fn via_mark(&self, h: &TunnelHost) -> Option<&'static str> {
+        if self.kind != Kind::Vnc {
+            return None;
+        }
+        if h.proxied {
+            Some("uses a proxy")
+        } else if let Some(w) = self
+            .vnc_security_shown()
+            .then(|| {
+                myxterm_vnc::policy::jump_refused(
+                    cfg!(windows),
+                    myxterm_paths::is_portable(),
+                    h.jump,
+                )
+            })
+            .flatten()
+        {
+            Some(match w {
+                myxterm_vnc::policy::JumpRefused::Windows => {
+                    "uses a jump host: not in the VNC tab on Windows yet"
+                }
+                myxterm_vnc::policy::JumpRefused::Portable => {
+                    "uses a jump host: not in the VNC tab of a portable install yet"
+                }
+            })
+        } else if h.prod && !self.editor_prod() {
+            // The tab and the system-app launcher both open it as PROD (review VNC-TUNNEL-R1 M8).
+            Some("opens as PROD: its tunnel session is PROD")
+        } else {
+            None
+        }
+    }
+
+    /// The note under the host field for a tunnel in the VNC tab (review VNC-TUNNEL-R1 §6.3).
+    fn vnc_host_note(&self, cx: &App) -> Option<String> {
+        use myxterm_vnc::policy::Path;
+        if !self.vnc_security_shown() || self.tunnel_via.is_none() {
+            return None;
+        }
+        match self.vnc_path(cx) {
+            Path::Direct | Path::TunnelLoopback => None,
+            Path::TunnelSameHost => Some("Reached by name from the SSH server.".into()),
+            Path::TunnelOnward => Some(format!(
+                "From \u{201c}{}\u{201d} to this host the connection is not encrypted unless the server offers TLS.",
+                self.via_session()
+                    .map_or("the SSH server", |h| h.name.as_str())
+            )),
+        }
     }
 
     fn editor_prod(&self) -> bool {
@@ -1992,6 +2152,7 @@ impl SessionEditor {
             Field::PasteDelay => &self.paste_delay,
             Field::PasteChunk => &self.paste_chunk,
             Field::EchoTimeout => &self.echo_timeout,
+            Field::TermOther => &self.term_text,
             Field::LogFolder => &self.log_folder,
             Field::LogTemplate => &self.log_template,
             Field::Folder => &self.folder,
@@ -2367,6 +2528,14 @@ impl SessionEditor {
                 }
             }
         }
+        // The Terminal page stays only for types that have it.
+        if self.page == Page::Terminal && !has_terminal_page(kind) {
+            self.page = if kind == Kind::Serial {
+                Page::Serial
+            } else {
+                Page::Bookmark
+            };
+        }
     }
 
     /// A click on a type tile goes on to that type's first field (the arrow keys stay on the type row).
@@ -2435,6 +2604,60 @@ impl SessionEditor {
         .detach();
     }
 
+    /// Issue #292: "Become root" fills the remote command with `su -` or `sudo -i`. The prompt that follows is the
+    /// real one from su or sudo, answered in the tab; MyXterm never types that password.
+    fn become_choices(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let current = self.remote_cmd.read(cx).text();
+        let current = current.trim();
+        let mut items = Vec::new();
+        for (key, label, cmd) in [
+            ("become-none", "No", ""),
+            ("become-su", "su -", BECOME_SU),
+            ("become-sudo", "sudo -i", BECOME_SUDO),
+        ] {
+            let on = if cmd.is_empty() {
+                current != BECOME_SU && current != BECOME_SUDO
+            } else {
+                current == cmd
+            };
+            items.push((
+                Self::chip(key.into(), label.to_string(), on, cx),
+                on,
+                pick(move |this, _, cx| {
+                    let now = this.remote_cmd.read(cx).text();
+                    // "No" clears only a command it set; a custom one stays.
+                    if !cmd.is_empty() || matches!(now.trim(), BECOME_SU | BECOME_SUDO) {
+                        this.remote_cmd.update(cx, |t, cx| t.set_text(cmd, cx));
+                    }
+                }),
+            ));
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .pl(px(162.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child("Become root after sign-in"),
+                    )
+                    .child(self.choices(Group::Become, div().flex().gap_1(), items, cx)),
+            )
+            .child(
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(BECOME_NOTE),
+            )
+    }
+
     fn page_body(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let body = div().flex().flex_col().gap_1().pt_3();
         match self.page {
@@ -2464,6 +2687,7 @@ impl SessionEditor {
                 })
                 .when(self.kind == Kind::Ssh, |d| d
                 .child(Self::row("Remote command", self.input(Field::RemoteCmd), None))
+                .child(self.become_choices(cx))
                 .child(Self::row("Keepalive (s)", div().w(px(96.0)).child(self.input(Field::Keepalive)), Some("sends a probe when idle")))
                 .child(
                     div()
@@ -2592,6 +2816,51 @@ impl SessionEditor {
                     .into_any_element()
             }
             Page::Paste => self.paste_page(cx),
+            Page::Terminal => {
+                let mut values: Vec<(TermPick, &'static str)> = myxterm_sessions::TERM_CHOICES
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| (TermPick::Preset(i), *t))
+                    .collect();
+                values.push((TermPick::Other, "Other\u{2026}"));
+                let chips = self.chip_row(
+                    Group::TermType,
+                    &values,
+                    self.term_pick,
+                    |this, v| this.term_pick = v,
+                    cx,
+                );
+                let other = self.term_pick == TermPick::Other;
+                let typed = self.text(&self.term_text, cx);
+                let bad = other
+                    && !typed.trim().is_empty()
+                    && !myxterm_sessions::valid_term(typed.trim());
+                let how = match self.kind {
+                    Kind::Telnet => "Sent when the server asks for the terminal type.",
+                    Kind::Local => "Set as TERM for the shell.",
+                    _ => "Sent to the server when the session opens.",
+                };
+                body.child(Self::row("Terminal type", chips, None))
+                    .when(other, |d| {
+                        d.child(Self::row(
+                            "Type name",
+                            div().w(px(220.0)).child(self.input(Field::TermOther)),
+                            None,
+                        ))
+                    })
+                    .when(bad, |d| {
+                        d.child(
+                            Self::hint_line(
+                                "Letters, digits and . _ + - only, up to 64 characters, starting with a letter or digit.",
+                            )
+                            .text_color(c(color::ERROR)),
+                        )
+                    })
+                    .child(Self::hint_line(format!(
+                        "{how} Choose vt100 for old network gear that prints stray characters. MyXterm still behaves as xterm. Applies the next time the session opens."
+                    )))
+                    .into_any_element()
+            }
             Page::Logging => self.logging_page(cx),
             Page::Bookmark => {
                 let folder = self.text(&self.folder, cx);
@@ -3852,6 +4121,12 @@ impl SessionEditor {
         );
 
         let chip = |id: Option<String>, label: String, on: bool, cx: &mut Context<Self>| {
+            // A session with a proxy can't carry the tab's tunnel: shown, never picked (review VNC-TUNNEL-R1 M9).
+            let refused = id.as_deref().is_some_and(|id| {
+                self.tunnel_hosts
+                    .iter()
+                    .any(|h| h.id == id && self.via_mark(h) == Some("uses a proxy"))
+            });
             (
                 Self::chip(
                     SharedString::from(format!("via-{}", id.as_deref().unwrap_or("-"))),
@@ -3861,11 +4136,18 @@ impl SessionEditor {
                 ),
                 on,
                 pick(move |this, _, _| {
+                    if refused {
+                        return;
+                    }
                     this.tunnel_via = id.clone();
                     this.error = None;
                     this.confirm = None;
                 }),
             )
+        };
+        let via_label = |h: &TunnelHost| match self.via_mark(h) {
+            Some(m) => format!("via {} ({m})", h.name),
+            None => format!("via {}", h.name),
         };
         let mut items = vec![chip(None, "Direct".into(), self.tunnel_via.is_none(), cx)];
         let mut search = None;
@@ -3875,12 +4157,7 @@ impl SessionEditor {
             .and_then(|id| self.tunnel_hosts.iter().find(|h| h.id == id))
         {
             Some(h) => {
-                items.push(chip(
-                    Some(h.id.clone()),
-                    format!("via {}", h.name),
-                    true,
-                    cx,
-                ));
+                items.push(chip(Some(h.id.clone()), via_label(h), true, cx));
             }
             None => {
                 // Search instead of one chip per host: scales to thousands of sessions, never preselects. The field
@@ -3895,12 +4172,7 @@ impl SessionEditor {
                         .collect();
                     ranked.sort_by_key(|(s, _)| std::cmp::Reverse(*s));
                     for (_, h) in ranked.into_iter().take(5) {
-                        items.push(chip(
-                            Some(h.id.clone()),
-                            format!("via {}", h.name),
-                            false,
-                            cx,
-                        ));
+                        items.push(chip(Some(h.id.clone()), via_label(h), false, cx));
                     }
                 }
             }
@@ -3925,9 +4197,13 @@ impl SessionEditor {
             "This session's tunnel host no longer exists. Pick another or Direct."
         } else if self.tunnel_hosts.is_empty() {
             "Save an SSH session first to tunnel through it."
+        } else if self.vnc_security_shown() {
+            // The VNC tab runs `ssh -W` itself (review VNC-TUNNEL-R1 §6.4).
+            "The tunnel signs in with SSH keys or the agent and needs that session's host key to be saved already (open it once)."
         } else {
             "Through SSH: a local forward to this host's port, then the client connects to 127.0.0.1. Keys or agent only."
         };
+        let host_note = self.vnc_host_note(cx);
 
         let mut checks = div().flex().flex_wrap().gap_x_6();
         if rdp {
@@ -3990,6 +4266,7 @@ impl SessionEditor {
                     |t| t.legacy_graphics = !t.legacy_graphics,
                     cx,
                 ))
+                .child(self.keep_alive_choices(cx))
             } else {
                 self.vnc_security(open, cx)
             }
@@ -4029,6 +4306,14 @@ impl SessionEditor {
             .flex_col()
             .gap_2()
             .child(fields)
+            .when_some(host_note, |d, n| {
+                d.child(
+                    div()
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(n),
+                )
+            })
             .child(
                 div()
                     .flex()
@@ -4068,13 +4353,62 @@ impl SessionEditor {
             })
     }
 
-    /// Whether this VNC session, as edited, opens in the MyXterm tab (Settings and the engine allow it, Open in
-    /// doesn't say the system app, and no tunnel sends it there).
+    /// Whether this VNC session, as edited, opens in the MyXterm tab (Settings and the engine allow it, and Open in
+    /// doesn't say the system app; tunnelled sessions open in the tab too).
     fn vnc_opens_in_tab(&self) -> bool {
-        self.embed != Some(false) && self.vnc_tab_possible && self.tunnel_via.is_none()
+        self.embed != Some(false) && self.vnc_tab_possible
     }
 
     /// VNC in a tab: Require TLS (ticked and locked when PROD or a record decides it) and "Forget TLS record…".
+    /// RDP keep-alive (issue #288): off, or one of a few intervals just under the usual idle locks (5, 10, 15
+    /// and 30 minutes). Applies to the MyXterm tab only; the system app has its own settings.
+    fn keep_alive_choices(&self, cx: &mut Context<Self>) -> gpui::Div {
+        let mut items = vec![{
+            let on = self.keep_alive.is_none();
+            (
+                Self::chip("keep-alive-off".into(), "Off".to_string(), on, cx),
+                on,
+                pick(|this, _, _| this.keep_alive = None),
+            )
+        }];
+        for m in myxterm_sessions::KEEP_ALIVE_MINS {
+            let on = self.keep_alive == Some(m);
+            items.push((
+                Self::chip(format!("keep-alive-{m}").into(), format!("{m} min"), on, cx),
+                on,
+                pick(move |this, _, _| this.keep_alive = Some(m)),
+            ));
+        }
+        let note = if self.editor_prod() && self.keep_alive.is_some() {
+            (
+                color::WARN,
+                "PROD: the remote stays signed in while you are away. Lock your own computer when you leave it.",
+            )
+        } else {
+            (
+                color::TEXT_TERTIARY,
+                "While the tab is idle, moves the remote pointer one pixel and back at this interval so the remote doesn't lock or sign you out. No keys are sent. MyXterm tab only.",
+            )
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(Self::label("Keep alive"))
+            .child(self.choices(
+                Group::KeepAlive,
+                div().flex().flex_wrap().gap_1(),
+                items,
+                cx,
+            ))
+            .child(
+                div()
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(note.0))
+                    .child(note.1),
+            )
+    }
+
     fn vnc_security(&self, mut col: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         // A PROD session sent to the system app is a stated decision: MyXterm can't check its encryption there
         // (VNC-DEFAULT B1).
@@ -4119,13 +4453,6 @@ impl SessionEditor {
                 },
                 cx,
             ));
-        } else if self.kind == Kind::Vnc && self.tunnel_via.is_some() {
-            col = col.child(
-                div()
-                    .text_size(px(size::UI_SECONDARY))
-                    .text_color(c(color::TEXT_TERTIARY))
-                    .child("Through an SSH tunnel this session opens in the system VNC app: the MyXterm tab can't use tunnels yet."),
-            );
         }
         let k = self.vnc_known(cx);
         if k.unreadable {
@@ -4986,6 +5313,7 @@ mod tests {
             env_custom: false,
             vnc_tls: kind == Kind::Vnc,
             tls_forget: false,
+            term_other: false,
         }
     }
 
@@ -5028,6 +5356,7 @@ mod tests {
                     f(F::Key),
                     b(B::PickKey),
                     f(F::RemoteCmd),
+                    g(G::Become),
                     f(F::Keepalive),
                     c(C::Compress),
                     c(C::X11),
@@ -5094,6 +5423,7 @@ mod tests {
                     g(G::OpenIn),
                     c(C::RequireNla),
                     c(C::LegacyGraphics),
+                    g(G::KeepAlive),
                     g(G::SignIn),
                     f(F::Name),
                     g(G::Env),
@@ -5137,6 +5467,73 @@ mod tests {
         for (kind, want) in cases {
             assert_eq!(tab_order(&new_shape(kind)), want, "{kind:?}");
         }
+    }
+
+    /// TERM-126: the Terminal page's choices map to what is stored: nothing for the default, the listed name, or a
+    /// typed name that passes the same check the connection does; it is offered where TERM means something.
+    #[test]
+    fn the_terminal_page_stores_a_checked_terminal_type() {
+        assert_eq!(term_pick_of(None), (TermPick::Preset(0), String::new()));
+        assert_eq!(
+            term_pick_of(Some("vt100")),
+            (TermPick::Preset(3), String::new())
+        );
+        assert_eq!(
+            term_pick_of(Some("screen-256color")),
+            (TermPick::Other, "screen-256color".into())
+        );
+        assert_eq!(term_of_pick(TermPick::Preset(0), "ignored"), Ok(None));
+        assert_eq!(
+            term_of_pick(TermPick::Preset(3), ""),
+            Ok(Some("vt100".into()))
+        );
+        assert_eq!(
+            term_of_pick(TermPick::Other, " ansi "),
+            Ok(Some("ansi".into()))
+        );
+        assert_eq!(term_of_pick(TermPick::Other, "xterm-256color"), Ok(None));
+        for bad in [
+            "",
+            "   ",
+            "xterm;rm -rf",
+            "$(id)",
+            "-xterm",
+            "a b",
+            &"x".repeat(65),
+        ] {
+            assert!(term_of_pick(TermPick::Other, bad).is_err(), "{bad:?}");
+        }
+        for k in [Kind::Ssh, Kind::Mosh, Kind::Telnet] {
+            assert!(
+                pages_for(k).iter().any(|(p, _)| *p == Page::Terminal),
+                "{k:?}"
+            );
+        }
+        for k in [Kind::Serial, Kind::Rdp, Kind::Vnc] {
+            assert!(
+                !pages_for(k).iter().any(|(p, _)| *p == Page::Terminal),
+                "{k:?}"
+            );
+        }
+        assert_eq!(
+            pages_for(Kind::Local)
+                .iter()
+                .any(|(p, _)| *p == Page::Terminal),
+            !cfg!(windows)
+        );
+        // In tab order: the chips, then the typed name while "Other…" is picked.
+        let mut s = new_shape(Kind::Ssh);
+        s.page = Page::Terminal;
+        let o = tab_order(&s);
+        let at = o
+            .iter()
+            .position(|x| *x == Stop::Group(Group::Pages))
+            .unwrap();
+        assert_eq!(o[at + 1], Stop::Group(Group::TermType));
+        assert!(!o.contains(&Stop::Field(Field::TermOther)));
+        s.term_other = true;
+        let o = tab_order(&s);
+        assert_eq!(o[at + 2], Stop::Field(Field::TermOther));
     }
 
     /// The pages and the optional controls slot in where they are drawn.
@@ -5313,6 +5710,8 @@ mod tests {
                             // Only VNC reads these; the bits of controls VNC doesn't have are reused.
                             vnc_tls: bit(0),
                             tls_forget: bit(2),
+                            // Only the Terminal page reads it (RDP/VNC, which use bit 1, have no such page).
+                            term_other: bit(1),
                         };
                         let o = tab_order(&s);
                         let unique: std::collections::HashSet<_> = o.iter().collect();
@@ -5366,6 +5765,7 @@ mod tests {
             F::PasteDelay,
             F::PasteChunk,
             F::EchoTimeout,
+            F::TermOther,
             F::LogFolder,
             F::LogTemplate,
             F::Folder,
@@ -5385,6 +5785,8 @@ mod tests {
                 G::Flow,
                 G::Via,
                 G::OpenIn,
+                G::Become,
+                G::KeepAlive,
                 G::SignIn,
                 G::Env,
                 G::Pages,
@@ -5392,6 +5794,7 @@ mod tests {
                 G::ProxyMode,
                 G::ProxyCred,
                 G::PastePacing,
+                G::TermType,
                 G::LogMode,
                 G::LogExists,
                 G::LogFormat,
@@ -5808,6 +6211,85 @@ mod env_custom_ui_tests {
         );
     }
 
+    /// Issue #292: Become root sets the remote command to `su -` or `sudo -i`; "No" clears only what it set.
+    #[gpui::test]
+    fn become_root_sets_the_remote_command(cx: &mut TestAppContext) {
+        let (ed, cx) = open(cx, None);
+        ed.update(cx, |e, cx| {
+            // The platform's default engine: both run a remote command (the built-in one since issue #292's follow-up).
+            e.page = Page::Advanced;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let saved = |ed: &Entity<SessionEditor>, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| ed.read(cx).build(cx))
+                .expect("the form is valid")
+                .ssh
+                .remote_command
+        };
+        assert_eq!(saved(&ed, cx), None);
+        focus(&ed, Stop::Group(Group::Become), cx);
+        cx.simulate_keystrokes("right");
+        assert_eq!(saved(&ed, cx).as_deref(), Some("su -"));
+        cx.simulate_keystrokes("right");
+        assert_eq!(saved(&ed, cx).as_deref(), Some("sudo -i"));
+        cx.simulate_keystrokes("home");
+        assert_eq!(saved(&ed, cx), None, "No clears what Become root set");
+        let field = ed.read_with(cx, |e, _| e.remote_cmd.clone());
+        cx.update(|_, cx| field.update(cx, |t, cx| t.set_text("tmux attach", cx)));
+        cx.simulate_keystrokes("end");
+        assert_eq!(saved(&ed, cx).as_deref(), Some("sudo -i"));
+        cx.update(|_, cx| field.update(cx, |t, cx| t.set_text("tmux attach", cx)));
+        cx.run_until_parked();
+        focus(&ed, Stop::Group(Group::Become), cx);
+        cx.simulate_keystrokes("home");
+        assert_eq!(
+            saved(&ed, cx).as_deref(),
+            Some("tmux attach"),
+            "a custom command stays"
+        );
+    }
+
+    /// Issue #288: RDP keep-alive is off for a new session, a chip saves the interval, Off clears it, and a session
+    /// turned into VNC drops it.
+    #[gpui::test]
+    fn rdp_keep_alive_is_picked_in_the_editor_and_saved(cx: &mut TestAppContext) {
+        let mut e = myxterm_sessions::entry("desk", "192.0.2.10", Some("admin"), None);
+        e.kind = Kind::Rdp;
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        let saved = |ed: &Entity<SessionEditor>, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| ed.read(cx).build(cx))
+                .expect("the form is valid")
+                .desktop
+                .keep_alive()
+        };
+        assert_eq!(saved(&ed, cx), None, "off by default");
+        assert!(
+            cx.update(|_, cx| tab_order(&ed.read(cx).shape(cx)))
+                .contains(&Stop::Group(Group::KeepAlive))
+        );
+        focus(&ed, Stop::Group(Group::KeepAlive), cx);
+        cx.simulate_keystrokes("right right right");
+        assert_eq!(saved(&ed, cx), Some(9), "Off, 1, 4, 9");
+        cx.simulate_keystrokes("end");
+        assert_eq!(saved(&ed, cx), Some(29));
+        cx.simulate_keystrokes("home");
+        assert_eq!(saved(&ed, cx), None);
+        ed.update(cx, |e, _| {
+            e.keep_alive = Some(4);
+            e.kind = Kind::Vnc;
+        });
+        assert_eq!(saved(&ed, cx), None, "VNC has no keep-alive");
+        assert!(
+            !cx.update(|_, cx| tab_order(&ed.read(cx).shape(cx)))
+                .contains(&Stop::Group(Group::KeepAlive))
+        );
+    }
+
     fn vnc_editor<'a>(
         cx: &'a mut TestAppContext,
         env: Option<&str>,
@@ -5827,6 +6309,9 @@ mod env_custom_ui_tests {
             id: id.into(),
             name: format!("ssh {id}"),
             via: myxterm_vnc::records::via_addr(host, port),
+            proxied: false,
+            jump: false,
+            prod: false,
         }
     }
 
@@ -5874,6 +6359,54 @@ mod env_custom_ui_tests {
             let loopback = cx.update(|_, cx| ed.read(cx).vnc_path(cx));
             assert_eq!(loopback, myxterm_vnc::policy::Path::TunnelLoopback);
         }
+    }
+
+    /// Review VNC-TUNNEL-R1 §6 and M8/M9: through a tunnel in the VNC tab the security group shows, the note under
+    /// the host says which part is not encrypted, and the picker marks a session with a proxy (never picked) or a
+    /// PROD one.
+    #[gpui::test]
+    fn a_tunnel_in_the_vnc_tab_shows_security_and_says_what_is_encrypted(cx: &mut TestAppContext) {
+        let (ed, cx) = vnc_editor(cx, None);
+        let plain = tunnel_host("a", "198.51.100.7", 22);
+        let mut proxied = tunnel_host("px", "198.51.100.8", 22);
+        proxied.proxied = true;
+        let mut prod = tunnel_host("pr", "198.51.100.9", 22);
+        prod.prod = true;
+        ed.update(cx, |e, cx| {
+            e.vnc_tab_possible = true;
+            e.set_tunnel_hosts(vec![plain.clone(), proxied.clone(), prod.clone()], cx);
+            e.tunnel_via = Some("a".into());
+        });
+        assert!(
+            ed.read_with(cx, |e, _| e.vnc_security_shown()),
+            "Require TLS shows"
+        );
+        let note = |cx: &mut VisualTestContext| cx.update(|_, cx| ed.read(cx).vnc_host_note(cx));
+        set_host(&ed, "127.0.0.1", cx);
+        assert_eq!(note(cx), None);
+        set_host(&ed, "198.51.100.7", cx);
+        assert_eq!(
+            note(cx).as_deref(),
+            Some("Reached by name from the SSH server.")
+        );
+        set_host(&ed, "192.0.2.20", cx);
+        assert_eq!(
+            note(cx).as_deref(),
+            Some(
+                "From \u{201c}ssh a\u{201d} to this host the connection is not encrypted unless the server offers \
+                 TLS."
+            )
+        );
+        ed.read_with(cx, |e, _| {
+            assert_eq!(e.via_mark(&plain), None);
+            assert_eq!(e.via_mark(&proxied), Some("uses a proxy"));
+            assert_eq!(
+                e.via_mark(&prod),
+                Some("opens as PROD: its tunnel session is PROD")
+            );
+        });
+        ed.update(cx, |e, _| e.tunnel_via = None);
+        assert_eq!(note(cx), None, "direct");
     }
 
     /// Review VNC-TUNNEL-R1 B2: the editor's identity carries the via session's host and port (22 by default); a

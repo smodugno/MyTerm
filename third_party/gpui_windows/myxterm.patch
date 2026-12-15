@@ -1,0 +1,920 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 83e2d2d..9c3c4e1 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,12 +1,14 @@
++# Modified by the MyXterm project: Zed's workspace-inherited keys written out (values from Zed's root Cargo.toml at
++# the pinned revision, see MYXTERM_PATCH.md), so this copy builds outside Zed's workspace.
+ [package]
+ name = "gpui_windows"
+ version = "0.1.0"
+-edition.workspace = true
+-publish.workspace = true
++edition = "2024"
++publish = false
+ license = "Apache-2.0"
+ 
+-[lints]
+-workspace = true
++[lints.rust]
++unexpected_cfgs = { level = "allow" }
+ 
+ [lib]
+ path = "src/gpui_windows.rs"
+@@ -19,25 +21,42 @@ screen-capture = ["gpui/screen-capture", "scap"]
+ 
+ 
+ [target.'cfg(target_os = "windows")'.dependencies]
+-accesskit.workspace = true
+-accesskit_windows.workspace = true
+-anyhow.workspace = true
+-collections.workspace = true
+-dunce.workspace = true
+-etagere.workspace = true
+-futures.workspace = true
+-gpui.workspace = true
+-gpui_util.workspace = true
+-image.workspace = true
+-itertools.workspace = true
+-log.workspace = true
+-parking_lot.workspace = true
+-rand.workspace = true
+-raw-window-handle.workspace = true
+-scheduler.workspace = true
+-smallvec.workspace = true
+-uuid = { workspace = true, features = ["v5"] }
+-windows = { workspace = true, features = [
++accesskit = { version = "0.24.0", features = ["enumn"] }
++accesskit_windows = "0.34"
++anyhow = "1.0.86"
++collections = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377" }
++dunce = "1.0"
++etagere = "0.2"
++futures = "0.3.34"
++gpui = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", default-features = false }
++gpui_util = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377" }
++image = { version = "0.25.1", default-features = false, features = ["bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "rayon", "tga", "tiff", "webp"] }
++itertools = "0.14.0"
++log = { version = "0.4", default-features = false, features = ["std"] }
++parking_lot = "0.12.1"
++rand = { version = "0.9", default-features = false, features = ["std", "std_rng", "os_rng"] }
++raw-window-handle = "0.6"
++scheduler = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377" }
++smallvec = { version = "1.6", features = ["union", "const_new"] }
++uuid = { version = "1.1", features = ["serde", "v5"] }
++windows = { version = "0.62", features = [
++    # Zed's [workspace.dependencies.windows] features:
++    "Win32_Foundation",
++    "Win32_Graphics_Gdi",
++    "Win32_Security",
++    "Win32_Storage_FileSystem",
++    "Win32_System_Com",
++    "Win32_System_Com_StructuredStorage",
++    "Win32_System_IO",
++    "Win32_System_LibraryLoader",
++    "Win32_System_Ole",
++    "Win32_System_Threading",
++    "Win32_System_Variant",
++    "Win32_UI_Shell",
++    "Win32_UI_Shell_Common",
++    "Win32_UI_Shell_PropertiesSystem",
++    "Win32_UI_WindowsAndMessaging",
++    # this crate's own:
+     "Data_Xml_Dom",
+     "UI_Notifications",
+     "UI_ViewManagement",
+@@ -65,16 +84,20 @@ windows = { workspace = true, features = [
+     "Win32_UI_Input_Ime",
+     "Win32_UI_Input_Pointer",
+ ] }
+-windows-core.workspace = true
++windows-core = "0.62"
+ windows-numerics = "0.3"
+-windows-registry.workspace = true
++windows-registry = "0.6.0"
+ 
+ [target.'cfg(target_os = "windows")'.dependencies.scap]
+-workspace = true
++git = "https://github.com/zed-industries/scap"
++rev = "b5c86ec58dd4b6b7732bf6ac8be03d6b1f190a82"
++default-features = false
++package = "zed-scap"
++version = "0.0.8-zed"
+ optional = true
+ 
+ [target.'cfg(target_os = "windows")'.build-dependencies]
+-windows-registry.workspace = true
++windows-registry = "0.6.0"
+ 
+ [package.metadata.cargo-shear]
+ ignored = ["scap"]
+diff --git a/src/direct_write.rs b/src/direct_write.rs
+index fcefdfb..ac4ec1e 100644
+--- a/src/direct_write.rs
++++ b/src/direct_write.rs
+@@ -1,3 +1,5 @@
++// Modified by the MyXterm project: honour Windows "Smooth edges of screen fonts" = off (aliased glyphs, BUG-128), see
++// MYXTERM_PATCH.md.
+ use std::{
+     borrow::Cow,
+     ffi::{c_uint, c_void},
+@@ -46,6 +48,8 @@ struct DirectWriteComponents {
+     text_renderer: TextRendererWrapper,
+     system_ui_font_name: SharedString,
+     system_subpixel_rendering: bool,
++    /// MyXterm: false when the user turned Windows font smoothing off; glyphs are then rasterized aliased (1 bit).
++    system_font_smoothing: bool,
+ }
+ 
+ impl Drop for DirectWriteComponents {
+@@ -81,7 +85,10 @@ impl DirectWriteTextSystem {
+         let locale = HSTRING::from_wide(&locale);
+         let text_renderer = TextRendererWrapper::new(locale.clone());
+ 
+-        let system_subpixel_rendering = get_system_subpixel_rendering();
++        let system_text_smoothing = get_system_text_smoothing();
++        let system_subpixel_rendering = system_text_smoothing == SystemTextSmoothing::ClearType;
++        let system_font_smoothing = system_text_smoothing != SystemTextSmoothing::Off;
++        log::info!("Windows font smoothing: {system_text_smoothing:?}");
+         let system_ui_font_name = get_system_ui_font_name();
+         let components = DirectWriteComponents {
+             locale,
+@@ -91,6 +98,7 @@ impl DirectWriteTextSystem {
+             text_renderer,
+             system_ui_font_name,
+             system_subpixel_rendering,
++            system_font_smoothing,
+         };
+ 
+         let system_font_collection = unsafe {
+@@ -659,6 +667,19 @@ impl DirectWriteState {
+         &self,
+         params: &RenderGlyphParams,
+     ) -> Result<(DWRITE_RENDERING_MODE1, DWRITE_GRID_FIT_MODE)> {
++        self.rendering_mode_for(params, true)
++    }
++
++    /// MyXterm: `font_smoothing == false` gives aliased, grid-fitted glyphs (what GDI and other Windows terminals
++    /// draw when the user turned "Smooth edges of screen fonts" off).
++    fn rendering_mode_for(
++        &self,
++        params: &RenderGlyphParams,
++        font_smoothing: bool,
++    ) -> Result<(DWRITE_RENDERING_MODE1, DWRITE_GRID_FIT_MODE)> {
++        if !font_smoothing {
++            return Ok((DWRITE_RENDERING_MODE1_ALIASED, DWRITE_GRID_FIT_MODE_ENABLED));
++        }
+         let font = &self.fonts[params.font_id.0];
+         let mut rendering_mode = DWRITE_RENDERING_MODE1::default();
+         let mut grid_fit_mode = DWRITE_GRID_FIT_MODE::default();
+@@ -689,7 +710,9 @@ impl DirectWriteState {
+         components: &DirectWriteComponents,
+         params: &RenderGlyphParams,
+     ) -> Result<IDWriteGlyphRunAnalysis> {
+-        let (rendering_mode, grid_fit_mode) = self.rendering_mode(params)?;
++        // Aliased analyses have no ClearType texture: a caller that asks for subpixel text gets it antialiased.
++        let font_smoothing = components.system_font_smoothing || params.subpixel_rendering;
++        let (rendering_mode, grid_fit_mode) = self.rendering_mode_for(params, font_smoothing)?;
+         let antialias_mode = if params.subpixel_rendering {
+             DWRITE_TEXT_ANTIALIAS_MODE_CLEARTYPE
+         } else {
+@@ -1710,21 +1733,57 @@ fn get_name(string: IDWriteLocalizedStrings, locale: &HSTRING) -> Result<String>
+     Ok(String::from_utf16_lossy(&name_vec[..name_length]))
+ }
+ 
+-fn get_system_subpixel_rendering() -> bool {
++/// MyXterm: the system's text smoothing, from both `SPI_GETFONTSMOOTHING` (on/off) and `SPI_GETFONTSMOOTHINGTYPE`
++/// (standard/ClearType). Upstream read only the type, so "smoothing off" still gave grayscale antialiasing.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum SystemTextSmoothing {
++    /// "Smooth edges of screen fonts" off: aliased glyphs.
++    Off,
++    /// Standard (grayscale) smoothing.
++    Grayscale,
++    /// ClearType (subpixel) smoothing.
++    ClearType,
++}
++
++/// `smoothing`: `SPI_GETFONTSMOOTHING`, `smoothing_type`: `SPI_GETFONTSMOOTHINGTYPE`; `None` = the query failed.
++/// A failed query keeps upstream's default (ClearType), so only an explicit "off" turns antialiasing off.
++fn text_smoothing_from(
++    smoothing: Option<bool>,
++    smoothing_type: Option<u32>,
++) -> SystemTextSmoothing {
++    if smoothing == Some(false) {
++        return SystemTextSmoothing::Off;
++    }
++    match smoothing_type {
++        Some(value) if value != FE_FONTSMOOTHINGCLEARTYPE => SystemTextSmoothing::Grayscale,
++        _ => SystemTextSmoothing::ClearType,
++    }
++}
++
++fn get_system_text_smoothing() -> SystemTextSmoothing {
++    let mut enabled = BOOL::default();
++    let smoothing = unsafe {
++        SystemParametersInfoW(
++            SPI_GETFONTSMOOTHING,
++            0,
++            Some((&mut enabled) as *mut BOOL as *mut c_void),
++            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default(),
++        )
++    }
++    .log_err()
++    .map(|()| enabled.as_bool());
+     let mut value = c_uint::default();
+-    let result = unsafe {
++    let smoothing_type = unsafe {
+         SystemParametersInfoW(
+             SPI_GETFONTSMOOTHINGTYPE,
+             0,
+             Some((&mut value) as *mut c_uint as *mut c_void),
+             SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS::default(),
+         )
+-    };
+-    if result.log_err().is_some() {
+-        value == FE_FONTSMOOTHINGCLEARTYPE
+-    } else {
+-        true
+     }
++    .log_err()
++    .map(|()| value);
++    text_smoothing_from(smoothing, smoothing_type)
+ }
+ 
+ fn get_system_ui_font_name() -> SharedString {
+@@ -2074,3 +2133,87 @@ mod tests {
+         assert_eq!(next, None);
+     }
+ }
++
++/// MyXterm: the smoothing decision (issue adramelech/MyXterm#277).
++#[cfg(test)]
++mod myxterm_text_smoothing_tests {
++    use super::{SystemTextSmoothing, text_smoothing_from};
++    use windows::Win32::UI::WindowsAndMessaging::{
++        FE_FONTSMOOTHINGCLEARTYPE, FE_FONTSMOOTHINGSTANDARD,
++    };
++
++    #[test]
++    fn smoothing_off_is_aliased_whatever_the_type() {
++        for smoothing_type in [
++            Some(FE_FONTSMOOTHINGCLEARTYPE),
++            Some(FE_FONTSMOOTHINGSTANDARD),
++            None,
++        ] {
++            assert_eq!(
++                text_smoothing_from(Some(false), smoothing_type),
++                SystemTextSmoothing::Off
++            );
++        }
++    }
++
++    #[test]
++    fn smoothing_on_follows_the_type() {
++        assert_eq!(
++            text_smoothing_from(Some(true), Some(FE_FONTSMOOTHINGCLEARTYPE)),
++            SystemTextSmoothing::ClearType
++        );
++        assert_eq!(
++            text_smoothing_from(Some(true), Some(FE_FONTSMOOTHINGSTANDARD)),
++            SystemTextSmoothing::Grayscale
++        );
++    }
++
++    /// With smoothing off a glyph is 1-bit (only 0 and 255 coverage); with it on, the edges are antialiased.
++    #[test]
++    fn aliased_glyphs_have_only_full_or_no_coverage() -> anyhow::Result<()> {
++        use anyhow::Context as _;
++        use gpui::{Font, PlatformTextSystem, RenderGlyphParams, point, px};
++        let mut system = super::DirectWriteTextSystem::new()?;
++        let font_id = system.font_id(&Font {
++            family: "Consolas".into(),
++            ..Default::default()
++        })?;
++        let glyph_id = system
++            .glyph_for_char(font_id, 'a')
++            .context("no glyph for 'a'")?;
++        let params = RenderGlyphParams {
++            font_id,
++            glyph_id,
++            font_size: px(13.0),
++            subpixel_variant: point(0, 0),
++            scale_factor: 1.0,
++            is_emoji: false,
++            subpixel_rendering: false,
++            dilation: 0,
++        };
++        for smoothing in [false, true] {
++            system.components.system_font_smoothing = smoothing;
++            let bounds = system.glyph_raster_bounds(&params)?;
++            let (_, coverage) = system.rasterize_glyph(&params, bounds)?;
++            assert!(
++                coverage.contains(&255),
++                "smoothing {smoothing}: no solid pixel"
++            );
++            let partial = coverage.iter().any(|&a| a != 0 && a != 255);
++            assert_eq!(partial, smoothing, "smoothing {smoothing}");
++        }
++        Ok(())
++    }
++
++    #[test]
++    fn failed_queries_keep_the_upstream_default() {
++        assert_eq!(
++            text_smoothing_from(None, None),
++            SystemTextSmoothing::ClearType
++        );
++        assert_eq!(
++            text_smoothing_from(None, Some(FE_FONTSMOOTHINGSTANDARD)),
++            SystemTextSmoothing::Grayscale
++        );
++    }
++}
+diff --git a/src/events.rs b/src/events.rs
+index d7511dc..74865ff 100644
+--- a/src/events.rs
++++ b/src/events.rs
+@@ -1,3 +1,4 @@
++// Modified by the MyXterm project: title-bar presses keep Windows' activation (BUG-136), see MYXTERM_PATCH.md.
+ use std::{cell::Cell, rc::Rc, sync::atomic::Ordering};
+ 
+ use anyhow::Context as _;
+@@ -86,6 +87,7 @@ impl WindowsWindowInner {
+         wparam: WPARAM,
+         lparam: LPARAM,
+     ) -> LRESULT {
++        crate::myxterm_caption::trace(handle, msg, wparam, lparam);
+         let handled = match msg {
+             // `DefWindowProc` answers `MA_NOACTIVATE` for a left click on `HTCAPTION`.
+             // The activation is only triggered when `DefWindowProc` handles the following `WM_NCLBUTTONDOWN`.
+@@ -93,7 +95,12 @@ impl WindowsWindowInner {
+             // whichever window was active before the click. If that handler consumes the
+             // press, `DefWindowProc` never sees it, so the window is never activated at all.
+             // So, let's eagerly activate the window.
+-            WM_MOUSEACTIVATE => Some(MA_ACTIVATE as isize),
++            // MyXterm (BUG-136): except for a left press on the caption, which keeps Windows' own answer, see
++            // `myxterm_caption`.
++            WM_MOUSEACTIVATE => crate::myxterm_caption::mouse_activate_answer(
++                lparam.loword() as u32,
++                lparam.hiword() as u32,
++            ),
+             WM_ACTIVATE => self.handle_activate_msg(wparam),
+             WM_CREATE => self.handle_create_msg(handle),
+             WM_MOVE => self.handle_move_msg(handle, lparam),
+@@ -1071,6 +1078,11 @@ impl WindowsWindowInner {
+         wparam: WPARAM,
+         lparam: LPARAM,
+     ) -> Option<isize> {
++        // MyXterm (BUG-136): a left press on the caption activates the window before any click handler runs (upstream
++        // does that through `MA_ACTIVATE`), and `DefWindowProc` then moves it; see `myxterm_caption`.
++        if button == MouseButton::Left && wparam.0 as u32 == HTCAPTION {
++            crate::myxterm_caption::prepare_caption_press(handle);
++        }
+         if let Some(mut func) = self.state.callbacks.input.take() {
+             let scale_factor = self.state.scale_factor.get();
+             let mut cursor_point = POINT {
+diff --git a/src/gpui_windows.rs b/src/gpui_windows.rs
+index e7a45a0..2acf675 100644
+--- a/src/gpui_windows.rs
++++ b/src/gpui_windows.rs
+@@ -1,3 +1,4 @@
++// Modified by the MyXterm project: adds `myxterm_caption` (BUG-136), see MYXTERM_PATCH.md.
+ #![cfg(target_os = "windows")]
+ 
+ mod clipboard;
+@@ -12,6 +13,8 @@ mod dispatcher;
+ mod display;
+ mod events;
+ mod keyboard;
++// Modified by the MyXterm project: title-bar presses and activation diagnostics (BUG-136), see MYXTERM_PATCH.md.
++mod myxterm_caption;
+ mod platform;
+ mod system_notifications;
+ mod system_settings;
+diff --git b/src/myxterm_caption.rs b/src/myxterm_caption.rs
+new file mode 100644
+index 0000000..b350381
+--- /dev/null
++++ b/src/myxterm_caption.rs
+@@ -0,0 +1,477 @@
++// Modified by the MyXterm project (new file): title-bar presses and opt-in activation diagnostics on Windows
++// (issue adramelech/MyXterm#287, BUG-136), see MYXTERM_PATCH.md.
++//
++// On Windows 10 1809 a window opened by MyXterm could not be moved by its title bar until it had been minimized and
++// restored from the taskbar: each press on the caption drew it inactive and nothing moved. Upstream answers every
++// `WM_MOUSEACTIVATE` with `MA_ACTIVATE` (see `events.rs`). Windows' own default is `MA_NOACTIVATE` for a left press
++// on `HTCAPTION`: `DefWindowProc` activates the window while it handles the following `WM_NCLBUTTONDOWN` and starts
++// the move only once that worked. Here a left press on the caption keeps Windows' default, the window takes the
++// foreground (the press is this thread's input, so it may) and drops a mouse capture left over from an earlier press
++// before `DefWindowProc` starts the move. `MYXTERM_DEBUG_WINDOW_LOG=<file>` appends the activation-related messages,
++// with what Windows reports as foreground, active, focus and capture window, so a case that still fails can be read
++// from a user's log. When the window is shown and whenever it loses activation, the log also names the window under
++// the cursor and the visible windows stacked above this one that overlap it (class, process, rectangle, extended
++// style), so a press taken by another window shows who took it. Nothing is logged unless the variable is set, and no
++// window titles are written.
++//
++// The cause, found on a Windows 10 1809 VM: with DirectComposition (`WS_EX_NOREDIRECTIONBITMAP`) a press on the
++// title bar never reaches the window and activates the desktop instead; with `GPUI_DISABLE_DIRECT_COMPOSITION=1` the
++// same build moves. [`direct_composition_disabled`] turns DirectComposition off by default on builds before Windows 10
++// 2004; the variable still decides when set.
++
++use std::{
++    fs::File,
++    io::Write as _,
++    sync::{Mutex, OnceLock},
++    time::Instant,
++};
++
++use windows::{
++    Win32::{
++        Foundation::*,
++        Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute},
++        System::LibraryLoader::GetModuleHandleW,
++        UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
++    },
++    core::w,
++};
++
++/// The first Windows build (Windows 10 2004) where MyXterm keeps DirectComposition by default. On Windows 10 1809
++/// (17763) a window drawn through DirectComposition (`WS_EX_NOREDIRECTIONBITMAP`) lets a press on its title bar fall
++/// through to the desktop until the window is activated from the taskbar, so it cannot be moved (issue #287, checked
++/// on a 1809 VM: the same build moves with DirectComposition off). Builds from 1809 up to this one are treated the
++/// same way; newer ones (Windows 10 22H2, Server 2022, Windows 11) were not affected.
++pub(crate) const DIRECT_COMPOSITION_FROM_BUILD: u32 = 19041;
++
++/// Whether to draw without DirectComposition. `GPUI_DISABLE_DIRECT_COMPOSITION` decides when set (`1`/`true` off,
++/// `0`/`false` on); otherwise builds older than [`DIRECT_COMPOSITION_FROM_BUILD`] go without it.
++pub(crate) fn direct_composition_disabled(env: Option<&str>, build: Option<u32>) -> bool {
++    match env.map(str::trim) {
++        Some("1") | Some("true") => true,
++        Some("0") | Some("false") => false,
++        _ => build.is_some_and(|build| build < DIRECT_COMPOSITION_FROM_BUILD),
++    }
++}
++
++/// The running Windows build number, from `RtlGetVersion` (not subject to manifest version lies).
++pub(crate) fn windows_build() -> Option<u32> {
++    let mut version = windows::Win32::System::SystemInformation::OSVERSIONINFOW {
++        dwOSVersionInfoSize: std::mem::size_of::<
++            windows::Win32::System::SystemInformation::OSVERSIONINFOW,
++        >() as u32,
++        ..Default::default()
++    };
++    let status = unsafe { windows::Wdk::System::SystemServices::RtlGetVersion(&mut version) };
++    status.is_ok().then_some(version.dwBuildNumber)
++}
++
++/// What to answer `WM_MOUSEACTIVATE` with (`lparam`: low word the hit test, high word the mouse message). `None`
++/// leaves it to `DefWindowProc`, which answers `MA_NOACTIVATE` for a left press on the caption and activates the
++/// window when it handles the press itself.
++pub(crate) fn mouse_activate_answer(hit_test: u32, mouse_message: u32) -> Option<isize> {
++    if hit_test == HTCAPTION && is_left_press(mouse_message) {
++        None
++    } else {
++        Some(MA_ACTIVATE as isize)
++    }
++}
++
++fn is_left_press(mouse_message: u32) -> bool {
++    matches!(mouse_message, WM_LBUTTONDOWN | WM_NCLBUTTONDOWN)
++}
++
++/// Before `DefWindowProc` starts moving the window for a left press on the caption: the window takes the foreground
++/// if it doesn't have it, and a mouse capture still held from an earlier press is released (the move loop takes its
++/// own and would end at once).
++pub(crate) fn prepare_caption_press(handle: HWND) {
++    unsafe {
++        if GetForegroundWindow() != handle {
++            let ok = SetForegroundWindow(handle).as_bool();
++            note(
++                handle,
++                if ok {
++                    "caption press: took the foreground"
++                } else {
++                    "caption press: foreground refused"
++                },
++            );
++        }
++        if !GetCapture().is_invalid() {
++            note(handle, "caption press: released a stale capture");
++            let _ = ReleaseCapture();
++        }
++    }
++}
++
++struct Log {
++    file: Mutex<File>,
++    start: Instant,
++}
++
++fn log() -> Option<&'static Log> {
++    static LOG: OnceLock<Option<Log>> = OnceLock::new();
++    LOG.get_or_init(|| {
++        let path = std::env::var_os("MYXTERM_DEBUG_WINDOW_LOG")?;
++        let file = std::fs::OpenOptions::new()
++            .create(true)
++            .append(true)
++            .open(path)
++            .ok()?;
++        Some(Log {
++            file: Mutex::new(file),
++            start: Instant::now(),
++        })
++    })
++    .as_ref()
++}
++
++/// The messages worth a line: activation, focus, capture, presses and the move loop (no mouse moves, no hit tests).
++fn message_name(msg: u32) -> Option<&'static str> {
++    Some(match msg {
++        WM_ACTIVATE => "WM_ACTIVATE",
++        WM_ACTIVATEAPP => "WM_ACTIVATEAPP",
++        WM_NCACTIVATE => "WM_NCACTIVATE",
++        WM_MOUSEACTIVATE => "WM_MOUSEACTIVATE",
++        WM_SETFOCUS => "WM_SETFOCUS",
++        WM_KILLFOCUS => "WM_KILLFOCUS",
++        WM_CAPTURECHANGED => "WM_CAPTURECHANGED",
++        WM_CANCELMODE => "WM_CANCELMODE",
++        WM_ENABLE => "WM_ENABLE",
++        WM_SHOWWINDOW => "WM_SHOWWINDOW",
++        WM_LBUTTONDOWN => "WM_LBUTTONDOWN",
++        WM_LBUTTONUP => "WM_LBUTTONUP",
++        WM_NCLBUTTONDOWN => "WM_NCLBUTTONDOWN",
++        WM_NCLBUTTONUP => "WM_NCLBUTTONUP",
++        WM_NCLBUTTONDBLCLK => "WM_NCLBUTTONDBLCLK",
++        WM_SYSCOMMAND => "WM_SYSCOMMAND",
++        WM_ENTERSIZEMOVE => "WM_ENTERSIZEMOVE",
++        WM_EXITSIZEMOVE => "WM_EXITSIZEMOVE",
++        _ => return None,
++    })
++}
++
++/// One line for `msg` when the log is on and the message is one of [`message_name`]'s.
++pub(crate) fn trace(handle: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) {
++    if let (Some(log), Some(name)) = (log(), message_name(msg)) {
++        write(
++            log,
++            handle,
++            &format!("{name} w={:#x} l={:#x}", wparam.0, lparam.0),
++        );
++        if loses_activation(msg, wparam) {
++            scene(log, handle);
++        }
++    }
++}
++
++/// `WM_ACTIVATE` with `WA_INACTIVE`: the moment a press on another window takes activation away.
++fn loses_activation(msg: u32, wparam: WPARAM) -> bool {
++    msg == WM_ACTIVATE && (wparam.0 & 0xffff) as u32 == WA_INACTIVE
++}
++
++/// A free-form line (window created, a caption press prepared) when the log is on.
++pub(crate) fn note(handle: HWND, what: &str) {
++    if let Some(log) = log() {
++        write(log, handle, what);
++    }
++}
++
++/// When the window has just been shown: the same picture as on deactivation, plus whether a known injected hook
++/// library (ConEmu's ConEmuHk) is loaded in this process.
++pub(crate) fn note_shown(handle: HWND) {
++    if let Some(log) = log() {
++        write(log, handle, "window shown");
++        let hooks: Vec<&str> = [
++            (w!("ConEmuHk64.dll"), "ConEmuHk64.dll"),
++            (w!("ConEmuHk.dll"), "ConEmuHk.dll"),
++        ]
++        .into_iter()
++        .filter(|(module, _)| unsafe { GetModuleHandleW(*module) }.is_ok())
++        .map(|(_, name)| name)
++        .collect();
++        line(
++            log,
++            &format!(
++                "  hook libraries loaded: {}",
++                if hooks.is_empty() {
++                    "none known".to_string()
++                } else {
++                    hooks.join(", ")
++                }
++            ),
++        );
++        scene(log, handle);
++    }
++}
++
++/// The window under the cursor, the foreground thread's state, and the visible windows above `handle` in z-order
++/// that overlap it. Only class names, process ids, rectangles and styles: never titles.
++fn scene(log: &Log, handle: HWND) {
++    unsafe {
++        let mut cursor = POINT::default();
++        let _ = GetCursorPos(&mut cursor);
++        let under = WindowFromPoint(cursor);
++        let under_root = GetAncestor(under, GA_ROOT);
++        line(
++            log,
++            &format!(
++                "  cursor=({},{}) under={} root={}",
++                cursor.x,
++                cursor.y,
++                describe(under, handle),
++                describe(under_root, handle)
++            ),
++        );
++        let mut info = GUITHREADINFO {
++            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
++            ..Default::default()
++        };
++        if GetGUIThreadInfo(0, &mut info).is_ok() {
++            line(
++                log,
++                &format!(
++                    "  foreground thread: flags={:#x} active={} focus={} capture={} movesize={} menuowner={}",
++                    info.flags.0,
++                    who(info.hwndActive, handle),
++                    who(info.hwndFocus, handle),
++                    who(info.hwndCapture, handle),
++                    who(info.hwndMoveSize, handle),
++                    who(info.hwndMenuOwner, handle)
++                ),
++            );
++        }
++        let mut ours = RECT::default();
++        let _ = GetWindowRect(handle, &mut ours);
++        line(log, &format!("  self rect={}", rect(&ours)));
++        let mut above = GetWindow(handle, GW_HWNDPREV).unwrap_or_default();
++        let mut listed = 0;
++        let mut walked = 0;
++        while !above.is_invalid() && walked < 500 && listed < 20 {
++            walked += 1;
++            let mut r = RECT::default();
++            if IsWindowVisible(above).as_bool()
++                && GetWindowRect(above, &mut r).is_ok()
++                && overlaps(&r, &ours)
++            {
++                listed += 1;
++                line(log, &format!("  above: {}", describe(above, handle)));
++            }
++            above = GetWindow(above, GW_HWNDPREV).unwrap_or_default();
++        }
++        if listed == 0 {
++            line(log, "  above: no visible window overlaps this one");
++        }
++    }
++}
++
++fn overlaps(a: &RECT, b: &RECT) -> bool {
++    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
++}
++
++fn rect(r: &RECT) -> String {
++    format!("({},{})-({},{})", r.left, r.top, r.right, r.bottom)
++}
++
++/// [`who`] plus the window's rectangle, its extended-style flags that change hit testing or activation, and whether
++/// DWM cloaks it.
++fn describe(other: HWND, handle: HWND) -> String {
++    if other.is_invalid() || other == handle {
++        return who(other, handle);
++    }
++    unsafe {
++        let mut r = RECT::default();
++        let _ = GetWindowRect(other, &mut r);
++        let ex = GetWindowLongW(other, GWL_EXSTYLE) as u32;
++        let flags: Vec<&str> = [
++            (WS_EX_TOPMOST.0, "topmost"),
++            (WS_EX_LAYERED.0, "layered"),
++            (WS_EX_TRANSPARENT.0, "transparent"),
++            (WS_EX_TOOLWINDOW.0, "tool"),
++            (WS_EX_NOACTIVATE.0, "noactivate"),
++        ]
++        .into_iter()
++        .filter(|(bit, _)| ex & bit != 0)
++        .map(|(_, name)| name)
++        .collect();
++        let mut cloaked = 0u32;
++        let cloaked = DwmGetWindowAttribute(
++            other,
++            DWMWA_CLOAKED,
++            (&raw mut cloaked).cast(),
++            std::mem::size_of::<u32>() as u32,
++        )
++        .is_ok_and(|()| cloaked != 0);
++        format!(
++            "{} rect={} ex={ex:#x}{}{}{}",
++            who(other, handle),
++            rect(&r),
++            if flags.is_empty() { "" } else { " " },
++            flags.join(","),
++            if cloaked { " cloaked" } else { "" }
++        )
++    }
++}
++
++fn line(log: &Log, text: &str) {
++    if let Ok(mut file) = log.file.lock() {
++        let _ = file.write_all(format!("{text}\n").as_bytes());
++    }
++}
++
++fn write(log: &Log, handle: HWND, what: &str) {
++    let line = format!(
++        "{:>8} ms {what} | {}\n",
++        log.start.elapsed().as_millis(),
++        state(handle)
++    );
++    if let Ok(mut file) = log.file.lock() {
++        let _ = file.write_all(line.as_bytes());
++    }
++}
++
++fn state(handle: HWND) -> String {
++    unsafe {
++        format!(
++            "fg={} active={} focus={} capture={} enabled={} visible={} iconic={}",
++            who(GetForegroundWindow(), handle),
++            who(GetActiveWindow(), handle),
++            who(GetFocus(), handle),
++            who(GetCapture(), handle),
++            IsWindowEnabled(handle).as_bool(),
++            IsWindowVisible(handle).as_bool(),
++            IsIconic(handle).as_bool(),
++        )
++    }
++}
++
++/// `self`, `none`, or another window's class and owning process (class names only, never titles).
++fn who(other: HWND, handle: HWND) -> String {
++    if other.is_invalid() {
++        return "none".into();
++    }
++    if other == handle {
++        return "self".into();
++    }
++    let mut class = [0u16; 64];
++    let len = unsafe { GetClassNameW(other, &mut class) }.max(0) as usize;
++    let mut pid = 0u32;
++    unsafe { GetWindowThreadProcessId(other, Some(&mut pid)) };
++    let ours = if pid == std::process::id() {
++        " ours"
++    } else {
++        ""
++    };
++    format!(
++        "{:#x}[{} pid={pid}{ours}]",
++        other.0 as usize,
++        String::from_utf16_lossy(&class[..len.min(class.len())])
++    )
++}
++
++#[cfg(test)]
++mod myxterm_caption_tests {
++    use super::*;
++
++    /// Issue #287: a left press on the caption keeps Windows' own answer; every other press is still activated
++    /// eagerly, as upstream does for its click handlers.
++    #[test]
++    fn only_a_left_press_on_the_caption_keeps_windows_own_answer() {
++        assert_eq!(mouse_activate_answer(HTCAPTION, WM_LBUTTONDOWN), None);
++        assert_eq!(mouse_activate_answer(HTCAPTION, WM_NCLBUTTONDOWN), None);
++        let eager = Some(MA_ACTIVATE as isize);
++        assert_eq!(mouse_activate_answer(HTCLIENT, WM_LBUTTONDOWN), eager);
++        assert_eq!(mouse_activate_answer(HTCAPTION, WM_RBUTTONDOWN), eager);
++        assert_eq!(mouse_activate_answer(HTCLOSE, WM_LBUTTONDOWN), eager);
++        assert_eq!(mouse_activate_answer(HTTOP, WM_LBUTTONDOWN), eager);
++    }
++
++    /// Issue #287 (second log): the scene is written when activation is lost, not when it is gained.
++    #[test]
++    fn the_scene_is_logged_when_activation_is_lost() {
++        assert!(loses_activation(WM_ACTIVATE, WPARAM(WA_INACTIVE as usize)));
++        assert!(
++            loses_activation(WM_ACTIVATE, WPARAM(0x0001_0000)),
++            "minimized, inactive"
++        );
++        assert!(!loses_activation(WM_ACTIVATE, WPARAM(WA_ACTIVE as usize)));
++        assert!(!loses_activation(
++            WM_ACTIVATE,
++            WPARAM(WA_CLICKACTIVE as usize)
++        ));
++        assert!(!loses_activation(WM_NCACTIVATE, WPARAM(0)));
++        let a = RECT {
++            left: 0,
++            top: 0,
++            right: 100,
++            bottom: 30,
++        };
++        assert!(overlaps(
++            &a,
++            &RECT {
++                left: 50,
++                top: 10,
++                right: 400,
++                bottom: 300
++            }
++        ));
++        assert!(
++            !overlaps(
++                &a,
++                &RECT {
++                    left: 100,
++                    top: 0,
++                    right: 200,
++                    bottom: 30
++                }
++            ),
++            "touching edges"
++        );
++    }
++
++    /// Issue #287: Windows 10 1809 draws without DirectComposition unless the variable says otherwise; newer builds
++    /// keep it; the variable always wins.
++    #[test]
++    fn direct_composition_is_off_on_windows_10_1809_unless_asked_for() {
++        assert!(direct_composition_disabled(None, Some(17763)), "1809");
++        assert!(direct_composition_disabled(None, Some(18363)), "1909");
++        assert!(!direct_composition_disabled(None, Some(19041)), "2004");
++        assert!(!direct_composition_disabled(None, Some(19045)), "22H2");
++        assert!(
++            !direct_composition_disabled(None, Some(26100)),
++            "Windows 11"
++        );
++        assert!(!direct_composition_disabled(None, None), "unknown build");
++        assert!(!direct_composition_disabled(Some(""), Some(26100)));
++        assert!(direct_composition_disabled(Some("1"), Some(26100)));
++        assert!(direct_composition_disabled(Some("true"), Some(26100)));
++        assert!(!direct_composition_disabled(Some("0"), Some(17763)));
++        assert!(!direct_composition_disabled(Some("false"), Some(17763)));
++        assert!(
++            direct_composition_disabled(Some("yes"), Some(17763)),
++            "unknown value: by build"
++        );
++    }
++
++    #[test]
++    fn only_activation_presses_and_the_move_loop_are_logged() {
++        for msg in [
++            WM_ACTIVATE,
++            WM_NCACTIVATE,
++            WM_MOUSEACTIVATE,
++            WM_NCLBUTTONDOWN,
++            WM_SYSCOMMAND,
++            WM_CAPTURECHANGED,
++        ] {
++            assert!(message_name(msg).is_some(), "{msg:#x}");
++        }
++        for msg in [
++            WM_MOUSEMOVE,
++            WM_NCHITTEST,
++            WM_PAINT,
++            WM_SETCURSOR,
++            WM_KEYDOWN,
++        ] {
++            assert!(message_name(msg).is_none(), "{msg:#x}");
++        }
++    }
++}
+diff --git a/src/platform.rs b/src/platform.rs
+index 8145ae9..648155e 100644
+--- a/src/platform.rs
++++ b/src/platform.rs
+@@ -1,3 +1,4 @@
++// Modified by the MyXterm project: DirectComposition off by default on Windows 10 before 2004 (issue #287), see MYXTERM_PATCH.md.
+ use std::{
+     cell::{Cell, RefCell},
+     ffi::{OsStr, OsString},
+@@ -251,8 +252,12 @@ impl WindowsPlatform {
+             .context("CreateWindowExW did not run correctly")?;
+         let handle = result?;
+ 
+-        let disable_direct_composition = std::env::var(DISABLE_DIRECT_COMPOSITION)
+-            .is_ok_and(|value| value == "true" || value == "1");
++        // MyXterm (issue #287): off by default on Windows 10 before 2004, where it breaks moving the window by its
++        // title bar; the variable still decides when set.
++        let disable_direct_composition = crate::myxterm_caption::direct_composition_disabled(
++            std::env::var(DISABLE_DIRECT_COMPOSITION).ok().as_deref(),
++            crate::myxterm_caption::windows_build(),
++        );
+         let background_executor = BackgroundExecutor::new(dispatcher.clone());
+         let foreground_executor = ForegroundExecutor::new(dispatcher);
+ 
+diff --git a/src/window.rs b/src/window.rs
+index 3418138..1ed56b4 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -1,3 +1,5 @@
++// Modified by the MyXterm project: logs where activation stands once the window is shown (BUG-136), see
++// MYXTERM_PATCH.md.
+ #![deny(unsafe_op_in_unsafe_fn)]
+ 
+ use std::{
+@@ -581,6 +583,8 @@ impl WindowsWindow {
+                 placement.showCmd = SW_SHOWNOACTIVATE.0 as u32;
+             }
+             unsafe { SetWindowPlacement(hwnd, &placement)? };
++            // MyXterm (BUG-136): where activation stands once the window is shown (opt-in log).
++            crate::myxterm_caption::note_shown(hwnd);
+         } else {
+             this.state.initial_placement.set(Some(WindowOpenStatus {
+                 placement,

@@ -13,6 +13,9 @@
 //! Every way text reaches a pane goes through [`check`]: ⌘V / Ctrl+Shift+V / Shift+Insert (and so bracketed paste,
 //! which is applied after the guard), a paste mirrored to the pane by multi-input (a PROD receiver asks for itself),
 //! and any later mouse-button paste. There is no drag-and-drop of text onto a terminal.
+//!
+//! The card shows what is about to be sent (issue #226): [`preview`] keeps the line breaks and makes them, tabs and
+//! hidden characters visible, within fixed bounds. The text is never logged.
 
 /// What a paste carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,101 +100,260 @@ fn trailing_breaks(text: &str) -> usize {
     n
 }
 
-/// Most lines [`preview`] shows.
-pub const PREVIEW_LINES: usize = 8;
-/// Most characters [`preview`] shows on one line.
-pub const PREVIEW_COLUMNS: usize = 80;
-/// Marks a line that ends in a line break: it runs as soon as it arrives.
-const BREAK_MARK: char = '\u{23CE}';
+/// The paste card's preview bounds (issue #226): at most this many lines, and this many characters of each line, are
+/// laid out; the rest is counted, never drawn, so a 10 MB paste costs the card no more than a small one.
+pub const PREVIEW_LINES: usize = 200;
+/// See [`PREVIEW_LINES`].
+pub const PREVIEW_LINE_CHARS: usize = 300;
 
-/// The text a paste will carry, for the confirmation card (#226): what you are about to send, not only how much.
-///
-/// - Each line that ends in a line break is marked with `⏎`; a last line without it stays on the prompt, unrun.
-/// - Hidden and control characters are written out as `<U+200B>`, so the preview can't hide what the guard asks
-///   about (zero-width, bidi overrides and escape sequences would otherwise be invisible or change the layout).
-/// - A tab is shown as `→`.
-/// - At most [`PREVIEW_LINES`] lines of [`PREVIEW_COLUMNS`] characters; the rest is counted ("… 12 more lines",
-///   "…" at the end of a cut line). The scan allocates only for what it shows, so a huge paste stays cheap.
-pub fn preview(text: &str) -> String {
-    let mut out = String::new();
-    let mut shown = 0usize;
-    let mut total = 0usize;
-    let mut line = String::new();
-    let mut columns = 0usize;
-    let mut cut = false;
-    let mut after_cr = false;
-    let mut open = false; // a line has started and not been closed by a break
+/// A piece of a preview line: text as pasted, or a marker for something that would otherwise be invisible (a line
+/// break, a tab, a hidden or control character). Markers are drawn in another colour, so a pasted `↵` never passes
+/// for a line break.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    Text(String),
+    Mark(String),
+}
 
-    let mut close = |line: &mut String, columns: &mut usize, cut: &mut bool, terminated: bool| {
-        total += 1;
-        if shown < PREVIEW_LINES {
-            if shown > 0 {
-                out.push('\n');
-            }
-            out.push_str(line);
-            if *cut {
-                out.push('\u{2026}');
-            }
-            if terminated {
-                if !line.is_empty() {
-                    out.push(' ');
-                }
-                out.push(BREAK_MARK);
-            }
-            shown += 1;
+/// One line of the preview, ending with its line break's marker (none on a last line without a break).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PreviewLine {
+    pub parts: Vec<Part>,
+    /// Characters of this line left out after [`PREVIEW_LINE_CHARS`].
+    pub cut: usize,
+}
+
+/// What the paste card shows of the clipboard (issue #226, TERM-009): the text line by line with its line breaks
+/// kept and made visible (a trailing newline shows as a final `↵`), hidden characters spelled out. Built once when
+/// the card opens; the text itself is never logged.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Preview {
+    pub lines: Vec<PreviewLine>,
+    /// Lines after [`PREVIEW_LINES`], not shown.
+    pub more_lines: usize,
+}
+
+/// The marker drawn for line break `ch` (`crlf`: a CR followed by LF, shown once).
+fn break_mark(ch: char, crlf: bool) -> &'static str {
+    match ch {
+        '\r' if crlf => "↵",
+        '\n' => "↵",
+        '\r' => "␍",
+        '\u{0B}' => "␋",
+        '\u{0C}' => "␌",
+        '\u{85}' => "⟨NEL⟩",
+        '\u{2028}' => "⟨LS⟩",
+        _ => "⟨PS⟩",
+    }
+}
+
+/// The marker drawn for hidden or control character `ch`: the control pictures for C0 and DEL, the code point
+/// otherwise (zero-width, bidi, C1).
+fn hidden_mark(ch: char) -> String {
+    match ch {
+        '\0'..='\u{1F}' => {
+            char::from_u32(0x2400 + ch as u32).map_or_else(String::new, String::from)
         }
-        line.clear();
-        *columns = 0;
-        *cut = false;
-    };
+        '\u{7F}' => "␡".into(),
+        _ => format!("⟨U+{:04X}⟩", ch as u32),
+    }
+}
 
-    for ch in text.chars() {
+/// Builds the preview of `text` (see [`Preview`]).
+pub fn preview(text: &str) -> Preview {
+    let mut out = Preview::default();
+    let mut line = PreviewLine::default();
+    let mut shown = 0usize; // characters of the current line laid out
+    let mut chars = text.chars().peekable();
+    // A line in progress has content or is the first one; a text ending in a break has no empty line after it.
+    let mut open = false;
+    let push_text = |line: &mut PreviewLine, ch: char| match line.parts.last_mut() {
+        Some(Part::Text(s)) => s.push(ch),
+        _ => line.parts.push(Part::Text(ch.to_string())),
+    };
+    while let Some(ch) = chars.next() {
+        open = true;
         if is_break(ch) {
-            // CR LF is one break.
-            if ch == '\n' && after_cr {
-                after_cr = false;
-                continue;
+            let crlf = ch == '\r' && chars.peek() == Some(&'\n');
+            if crlf {
+                chars.next();
             }
-            after_cr = ch == '\r';
-            close(&mut line, &mut columns, &mut cut, true);
+            if out.lines.len() < PREVIEW_LINES {
+                line.parts.push(Part::Mark(break_mark(ch, crlf).into()));
+                out.lines.push(std::mem::take(&mut line));
+            } else {
+                out.more_lines += 1;
+                line = PreviewLine::default();
+            }
+            shown = 0;
             open = false;
             continue;
         }
-        after_cr = false;
-        open = true;
-        if columns >= PREVIEW_COLUMNS {
-            cut = true;
+        if out.lines.len() >= PREVIEW_LINES {
             continue;
         }
+        if shown >= PREVIEW_LINE_CHARS {
+            line.cut += 1;
+            continue;
+        }
+        shown += 1;
         if ch == '\t' {
-            line.push('\u{2192}');
-            columns += 1;
+            line.parts.push(Part::Mark("⇥".into()));
         } else if is_hidden(ch) {
-            let shown_as = format!("<U+{:04X}>", ch as u32);
-            columns += shown_as.chars().count();
-            line.push_str(&shown_as);
+            line.parts.push(Part::Mark(hidden_mark(ch)));
         } else {
-            line.push(ch);
-            columns += 1;
+            push_text(&mut line, ch);
         }
     }
     if open {
-        close(&mut line, &mut columns, &mut cut, false);
-    }
-    if total > shown {
-        let more = total - shown;
-        out.push_str(&format!(
-            "\n\u{2026} {more} more line{}",
-            if more == 1 { "" } else { "s" }
-        ));
+        if out.lines.len() < PREVIEW_LINES {
+            out.lines.push(line);
+        } else {
+            out.more_lines += 1;
+        }
     }
     out
+}
+
+/// The preview box on the paste card (issue #226): the terminal font, one row per line with its number, markers
+/// in the accent colour, scrolling inside a box of bounded height (the card never grows past it, and an overlay
+/// never resizes the terminal). Lines and characters past the bounds are counted below the text.
+pub(crate) fn preview_element(p: &Preview) -> gpui::AnyElement {
+    use crate::theme::{self, c, color, size};
+    use gpui::{
+        HighlightStyle, InteractiveElement, ParentElement, StatefulInteractiveElement, Styled,
+        StyledText, div, px,
+    };
+    let mark = HighlightStyle {
+        color: Some(c(color::ACCENT)),
+        ..HighlightStyle::default()
+    };
+    let mut list = div()
+        .id("paste-preview")
+        .debug_selector(|| "paste-preview".into())
+        .max_h(px(200.0))
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .p_2()
+        .rounded(px(4.0))
+        .bg(c(color::APP))
+        .border_1()
+        .border_color(c(color::BORDER))
+        .font_family(theme::MONO_FONT)
+        .text_size(px(size::UI_SECONDARY))
+        .text_color(c(color::TEXT));
+    let width = (p.lines.len() + p.more_lines).to_string().len();
+    for (i, line) in p.lines.iter().enumerate() {
+        let mut text = String::new();
+        let mut marks = Vec::new();
+        for part in &line.parts {
+            match part {
+                Part::Text(t) => text.push_str(t),
+                Part::Mark(m) => {
+                    let at = text.len();
+                    text.push_str(m);
+                    marks.push((at..text.len(), mark));
+                }
+            }
+        }
+        if line.cut > 0 {
+            let at = text.len();
+            text.push_str(&format!(" … {} more characters", line.cut));
+            marks.push((at..text.len(), mark));
+        }
+        list = list.child(
+            div()
+                .flex()
+                .gap_2()
+                .child(
+                    div()
+                        .flex_none()
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(format!("{:>width$}", i + 1)),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(StyledText::new(text).with_highlights(marks)),
+                ),
+        );
+    }
+    if p.more_lines > 0 {
+        list = list.child(
+            div()
+                .pt_1()
+                .text_color(c(color::TEXT_TERTIARY))
+                .child(format!(
+                    "… and {} more line{}",
+                    p.more_lines,
+                    if p.more_lines == 1 { "" } else { "s" }
+                )),
+        );
+    }
+    gpui::IntoElement::into_any_element(list)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    fn shown(p: &Preview) -> Vec<String> {
+        p.lines
+            .iter()
+            .map(|l| {
+                l.parts
+                    .iter()
+                    .map(|x| match x {
+                        Part::Text(s) => s.clone(),
+                        Part::Mark(m) => format!("[{m}]"),
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Issue #226: the card shows the text line by line, line breaks kept and visible, a trailing newline included.
+    #[test]
+    fn the_preview_keeps_lines_and_shows_the_trailing_newline() {
+        assert_eq!(
+            shown(&preview("ls -l\nrm -rf /tmp/x\n")),
+            ["ls -l[↵]", "rm -rf /tmp/x[↵]"]
+        );
+        assert_eq!(shown(&preview("a\n\nb")), ["a[↵]", "[↵]", "b"]);
+        assert_eq!(shown(&preview("a\r\nb\r")), ["a[↵]", "b[␍]"]);
+        assert_eq!(shown(&preview("\n")), ["[↵]"]);
+        assert!(preview("").lines.is_empty());
+        assert_eq!(shown(&preview("x\u{2028}y")), ["x[⟨LS⟩]", "y"]);
+    }
+
+    /// Tabs and hidden characters are spelled out as markers, never passed through invisibly; a pasted "↵" stays
+    /// text, so it can't pass for a line break.
+    #[test]
+    fn the_preview_spells_out_tabs_and_hidden_characters() {
+        assert_eq!(
+            shown(&preview("a\tb\u{200B}c\u{1B}[0m\u{7F}\u{202E}")),
+            ["a[⇥]b[⟨U+200B⟩]c[␛][0m[␡][⟨U+202E⟩]"]
+        );
+        assert_eq!(preview("x↵").lines[0].parts, [Part::Text("x↵".into())]);
+    }
+
+    /// A huge paste lays out a bounded preview and counts the rest.
+    #[test]
+    fn the_preview_is_bounded() {
+        let long = "y".repeat(PREVIEW_LINE_CHARS + 50);
+        let p = preview(&long);
+        assert_eq!(p.lines.len(), 1);
+        assert_eq!(p.lines[0].cut, 50);
+        let many = "l\n".repeat(PREVIEW_LINES + 7);
+        let p = preview(&many);
+        assert_eq!(p.lines.len(), PREVIEW_LINES);
+        assert_eq!(p.more_lines, 7);
+        let p = preview(&format!("{many}tail"));
+        assert_eq!(p.more_lines, 8, "the unterminated last line counts too");
+    }
 
     const BREAKS: [&str; 8] = [
         "\n", "\r", "\r\n", "\u{0B}", "\u{0C}", "\u{85}", "\u{2028}", "\u{2029}",
@@ -242,62 +404,6 @@ mod tests {
             "a bare Enter is still an Enter on PROD"
         );
         assert_eq!(check("a\r\nb").breaks, 1);
-    }
-
-    /// #226: the card shows the text, and marks which lines run on arrival.
-    #[test]
-    fn the_preview_shows_the_text_and_marks_the_lines_that_run() {
-        assert_eq!(preview("ls -l"), "ls -l");
-        assert_eq!(preview("rm -rf /tmp/x\n"), "rm -rf /tmp/x \u{23CE}");
-        assert_eq!(preview("a\nb"), "a \u{23CE}\nb");
-        assert_eq!(preview("a\r\nb\r\n"), "a \u{23CE}\nb \u{23CE}");
-        assert_eq!(preview("a\n\nb"), "a \u{23CE}\n\u{23CE}\nb");
-        assert_eq!(preview(""), "");
-        // Every kind of break splits lines, as the guard counts them.
-        for b in BREAKS {
-            assert_eq!(preview(&format!("a{b}b")), "a \u{23CE}\nb", "{b:?}");
-        }
-    }
-
-    /// The preview can't hide what the guard asks about: hidden and control characters are written out.
-    #[test]
-    fn the_preview_writes_hidden_characters_out() {
-        assert_eq!(preview("a\u{200B}b"), "a<U+200B>b");
-        assert_eq!(preview("x\u{202E}y"), "x<U+202E>y");
-        assert_eq!(preview("\u{1B}[2J"), "<U+001B>[2J");
-        assert_eq!(preview("a\tb"), "a\u{2192}b");
-        // The count on the card and the preview agree: no hidden character is left raw.
-        let t = "a\u{200B}\u{202E}\u{1B}b\u{7F}";
-        assert_eq!(check(t).hidden, 4);
-        assert!(!preview(t).chars().any(is_hidden));
-    }
-
-    #[test]
-    fn the_preview_is_bounded() {
-        let long = "x".repeat(PREVIEW_COLUMNS + 50);
-        let p = preview(&long);
-        assert_eq!(p.chars().count(), PREVIEW_COLUMNS + 1);
-        assert!(p.ends_with('\u{2026}'));
-
-        let many: String = (0..PREVIEW_LINES + 5).map(|i| format!("l{i}\n")).collect();
-        let p = preview(&many);
-        assert_eq!(p.lines().count(), PREVIEW_LINES + 1);
-        assert!(p.ends_with("\u{2026} 5 more lines"), "{p}");
-        let p = preview(&format!("{many}last"));
-        assert!(p.ends_with("\u{2026} 6 more lines"), "{p}");
-        let p = preview(&"l\n".repeat(PREVIEW_LINES + 1));
-        assert!(p.ends_with("\u{2026} 1 more line"), "{p}");
-    }
-
-    proptest! {
-        /// Whatever is pasted, the preview never panics, holds no raw hidden character and stays bounded.
-        #[test]
-        fn the_preview_is_always_safe_and_bounded(t in any::<String>()) {
-            let p = preview(&t);
-            prop_assert!(!p.chars().any(is_hidden));
-            prop_assert!(p.lines().count() <= PREVIEW_LINES + 1);
-            prop_assert!(p.chars().count() <= (PREVIEW_LINES + 1) * (PREVIEW_COLUMNS * 8 + 8));
-        }
     }
 
     /// Every way pasted text reaches a session goes through this guard: `paste_text` (keyboard, menu and the mouse
@@ -352,6 +458,18 @@ mod tests {
     }
 
     proptest! {
+        /// Shown plus counted lines always equal the guard's count of lines and breaks; nothing panics.
+        #[test]
+        fn preview_lines_agree_with_the_check(t in any::<String>()) {
+            let p = preview(&t);
+            let c = check(&t);
+            let total = p.lines.len() + p.more_lines;
+            // One line per break, plus a last line without a break when text follows the last break.
+            let last = usize::from(!t.is_empty() && !t.ends_with(is_break));
+            prop_assert_eq!(total, c.breaks + last);
+            prop_assert!(p.lines.iter().all(|l| l.parts.len() <= PREVIEW_LINE_CHARS + 1));
+        }
+
         /// Any text that contains a line break, in any position and of any kind, asks on PROD.
         #[test]
         fn any_break_anywhere_asks_on_prod(
