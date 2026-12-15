@@ -13,6 +13,8 @@ pub struct SshTarget {
     pub identity_file: Option<String>,
     /// Advanced settings of a saved session (terminal connection only; the Files panel never runs a remote command).
     pub options: SshOptions,
+    /// The terminal type of a saved session (TERM-126), already checked; `None` = xterm-256color. Terminal only.
+    pub term: Option<String>,
 }
 
 impl SshTarget {
@@ -202,6 +204,10 @@ impl SshTarget {
                 "-o".into(),
                 "ControlPersist=15".into(),
             ]);
+        }
+        // OpenSSH sends the TERM of its own environment in the pty-req (TERM-126). A structured value, never a shell word.
+        if let Some(t) = &self.term {
+            env.push(("TERM".to_string(), t.clone()));
         }
         args.push("--".into());
         args.push(self.destination());
@@ -566,11 +572,15 @@ pub(crate) fn valid_host(h: &str) -> bool {
 }
 
 pub(crate) fn valid_user(u: &str) -> bool {
+    // `@` is allowed (issue #261, BUG-132): e-mail-style names (`a@b.com`) and bastion/PAM gateways that carry the
+    // target in the user name (`admin@target`). `user@host` is split at the last `@`, here and by OpenSSH (`ssh`,
+    // `-J`, `sftp`), so such a name still reaches the server whole. Never whitespace, a control or shell character,
+    // or a leading `-`.
     !u.is_empty()
-        && u.len() <= 64
+        && u.len() <= 255
         && !u.starts_with('-')
         && u.chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '\\'))
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '\\' | '@'))
 }
 
 /// `[user@]host[:port]` or `[user@][ipv6]:port`.
@@ -751,6 +761,9 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
             .map(|j| j.split(',').map(str::trim).collect::<Vec<_>>().join(",")),
         identity_file: e.identity_file.clone(),
         options: e.ssh.clone(),
+        term: e
+            .term_type()
+            .map(|t| (t != myxterm_sessions::DEFAULT_TERM).then(|| t.to_string()))?,
     };
     if !t.is_builtin() {
         if t.has_proxy() && t.jump.is_some() {
@@ -865,6 +878,10 @@ pub fn mosh_command(
         };
         env.push(("LC_ALL".to_string(), lang.to_string()));
     }
+    // mosh-client tells the server the TERM of its own environment (TERM-126).
+    if let Some(term) = &t.term {
+        env.push(("TERM".to_string(), term.clone()));
+    }
     Ok(Command {
         program: Some(mosh.to_string_lossy().into_owned()),
         args: vec![
@@ -957,9 +974,6 @@ pub fn builtin_unsupported(o: &SshOptions) -> Option<String> {
     if o.agent_forwarding {
         v.push("agent forwarding");
     }
-    if o.remote_command.is_some() {
-        v.push("a remote command");
-    }
     (!v.is_empty()).then(|| {
         format!(
             "the built-in SSH engine doesn't support {} yet: turn {} off or untick \"Built-in SSH engine\"",
@@ -1007,6 +1021,15 @@ impl SshTarget {
             port: p.port,
             auth,
         })))
+    }
+
+    /// The session's remote command, if it has one that isn't blank: it runs instead of the login shell (issue #292).
+    pub fn remote_command(&self) -> Option<&str> {
+        self.options
+            .remote_command
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
     }
 
     pub fn is_builtin(&self) -> bool {
@@ -1070,6 +1093,11 @@ impl SshTarget {
         };
         t.keepalive = secs(self.options.keepalive_secs);
         t.timeout = secs(self.options.connect_timeout_secs);
+        // Issue #292: runs on the PTY instead of the login shell, as with `ssh -t` (already checked by `clean_text`).
+        t.command = self.remote_command().map(str::to_string);
+        if let Some(term) = &self.term {
+            t.term = term.clone();
+        }
         Ok(t)
     }
 }
@@ -1264,10 +1292,26 @@ mod tests {
         let mut no_user = parse("db.lab").expect("ok");
         assert_eq!(no_user.builtin(Some("me")).unwrap().hop.user, "me");
         assert!(no_user.builtin(None).is_err());
-        no_user.options.agent_forwarding = true;
+        // Issue #292: the built-in engine runs a remote command on the PTY, as `ssh -t` does.
         no_user.options.remote_command = Some("sudo -i".into());
+        assert_eq!(
+            no_user.builtin(Some("me")).unwrap().command.as_deref(),
+            Some("sudo -i")
+        );
+        // Sent verbatim: quotes, separators, substitutions, `%` and non-ASCII are the remote shell's business.
+        let odd = r#"echo 'a "b"'; printf %s $(date +%F) ≠ ü"#;
+        no_user.options.remote_command = Some(odd.into());
+        assert_eq!(
+            no_user.builtin(Some("me")).unwrap().command.as_deref(),
+            Some(odd)
+        );
+        // A blank command is no command: the login shell, not a failed connection.
+        no_user.options.remote_command = Some("   ".into());
+        assert_eq!(no_user.builtin(Some("me")).unwrap().command, None);
+        no_user.options.agent_forwarding = true;
         let e = no_user.builtin(Some("me")).unwrap_err();
-        assert!(e.contains("agent forwarding, a remote command"), "{e}");
+        assert!(e.contains("agent forwarding yet"), "{e}");
+        assert!(!e.contains("remote command"), "{e}");
         // X11 is supported by the built-in engine now (SSH-018).
         let mut x = parse("db.lab").expect("ok");
         x.options.x11 = true;
@@ -1327,6 +1371,71 @@ mod tests {
         assert!(parse("us er@host").is_err());
         assert!(parse("host;reboot").is_err());
         assert!(parse("").is_err());
+    }
+
+    /// REG-190 (BUG-132, issue #261): user names with `@` (e-mail style, bastion/PAM `admin@target`) work in quick
+    /// connect, `-l`, `ssh://` and saved sessions; the destination is split at the last `@`, as OpenSSH splits it,
+    /// and the system ssh gets it as one argv element after `--`. Hostile names are still refused.
+    #[test]
+    fn user_names_with_an_at_sign_are_accepted() {
+        for (input, user, host, port) in [
+            ("a@b.com@host", "a@b.com", "host", None),
+            ("a@b.com@host:2222", "a@b.com", "host", Some(2222)),
+            (
+                "ssh -p 2200 a@b.com@10.0.0.5",
+                "a@b.com",
+                "10.0.0.5",
+                Some(2200),
+            ),
+            (
+                "ssh -l admin@target bastion",
+                "admin@target",
+                "bastion",
+                None,
+            ),
+            ("ssh://a@b.com@host:2222/", "a@b.com", "host", Some(2222)),
+            (
+                "a@b.com@[2001:db8::1]:22",
+                "a@b.com",
+                "2001:db8::1",
+                Some(22),
+            ),
+            (
+                "CORP\\ann@corp.example@gw",
+                "CORP\\ann@corp.example",
+                "gw",
+                None,
+            ),
+        ] {
+            let t = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
+            assert_eq!(t.user.as_deref(), Some(user), "{input}");
+            assert_eq!(t.host, host, "{input}");
+            assert_eq!(t.port, port, "{input}");
+            assert_eq!(t.label().rsplit_once('@').map(|(u, _)| u), Some(user));
+            let c = t.command();
+            let n = c.args.len();
+            assert_eq!(c.args[n - 2], "--", "{input}");
+            assert_eq!(c.args[n - 1], format!("{user}@{host}"), "{input}");
+        }
+        let e = myxterm_sessions::entry("gw", "gw.example", Some("ann@corp.example"), Some(22));
+        let t = from_entry(&e).expect("a saved session with an @ user name");
+        assert_eq!(t.user.as_deref(), Some("ann@corp.example"));
+        for bad in [
+            "@host",
+            "-oProxyCommand=x@host",
+            "-a@b@host",
+            "a;b@c@host",
+            "a$(id)@b@host",
+            "a`id`@host",
+            "a'b@host",
+        ] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+        for bad in ["a b@c", "a\tb@c", "a\u{7f}@c", "\u{0}", "a\nb@c"] {
+            assert!(!valid_user(bad), "{bad:?}");
+        }
+        assert!(valid_user(&"a".repeat(255)));
+        assert!(!valid_user(&"a".repeat(256)));
     }
 
     #[test]
@@ -2039,5 +2148,47 @@ mod tests {
             base.args.iter().find(|a| a.starts_with("ControlPath="))
         );
         assert!(t.command_in_dir("/a\0b").is_none());
+    }
+
+    /// TERM-126: a session's terminal type reaches the server by every route (system OpenSSH and mosh through
+    /// their TERM, the built-in engine in its pty-req), the default sends nothing extra, and a hand-edited value that
+    /// isn't valid is refused before anything runs.
+    #[test]
+    fn the_session_terminal_type_is_sent_by_every_ssh_route() {
+        let term_of = |c: &Command| {
+            c.env
+                .iter()
+                .find(|(k, _)| k == "TERM")
+                .map(|(_, v)| v.clone())
+        };
+        let mut e = myxterm_sessions::entry("gear", "192.0.2.7", Some("admin"), None);
+        let t = from_entry(&e).expect("valid");
+        assert_eq!(t.term, None);
+        assert_eq!(term_of(&t.command()), None, "the PTY default applies");
+        assert_eq!(
+            t.builtin(Some("me")).expect("builtin").term,
+            "xterm-256color"
+        );
+        e.term = Some("VT100".into());
+        let t = from_entry(&e).expect("valid");
+        assert_eq!(term_of(&t.command()).as_deref(), Some("VT100"));
+        assert_eq!(t.builtin(Some("me")).expect("builtin").term, "VT100");
+        e.kind = myxterm_sessions::Kind::Mosh;
+        let c = mosh_command(
+            &e,
+            std::path::Path::new("/usr/bin/mosh"),
+            "ssh",
+            None,
+            &[("LANG", Some("C.UTF-8"))],
+        )
+        .expect("mosh");
+        assert_eq!(term_of(&c).as_deref(), Some("VT100"));
+        e.term = Some("vt100 -oProxyCommand=x".into());
+        assert!(from_entry(&e).unwrap_err().contains("terminal type"));
+        // The Files panel's options carry no terminal type (it opens no terminal).
+        e.term = Some("vt220".into());
+        e.kind = myxterm_sessions::Kind::Ssh;
+        let t = from_entry(&e).expect("valid");
+        assert!(!t.shared_options().iter().any(|a| a.contains("vt220")));
     }
 }

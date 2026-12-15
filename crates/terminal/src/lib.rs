@@ -34,7 +34,9 @@ pub use osc7::{
     CwdSlot, MAX_OSC7_LEN, Osc7Scanner, Osc7Watcher, WorkingDir, parse_osc7, parse_osc7_into,
     same_host,
 };
-pub use palette::{Palette, contrast_ratio, relative_luminance};
+pub use palette::{
+    CLASSIC_COLORS, ColorOverrides, Palette, Scheme, contrast_ratio, relative_luminance,
+};
 pub use search::{
     FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
     SearchResults, build_pattern,
@@ -67,6 +69,30 @@ pub struct Command {
     pub args: Vec<String>,
     pub working_directory: Option<PathBuf>,
     pub env: Vec<(String, String)>,
+}
+
+/// The environment a session's child starts with, on top of MyXterm's own (the PTY layer can only add or override).
+fn child_env(cmd: &Command) -> HashMap<String, String> {
+    let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
+    let term = env
+        .entry("TERM".into())
+        .or_insert_with(|| "xterm-256color".into());
+    if term == "xterm-256color" {
+        env.entry("COLORTERM".into())
+            .or_insert_with(|| "truecolor".into());
+    } else {
+        // A session that chose another terminal type (vt100 for old gear, TERM-126) makes no truecolor claim, not even
+        // one inherited from MyXterm's launch environment: the two would contradict each other.
+        env.entry("COLORTERM".into()).or_default();
+    }
+    env.entry("TERM_PROGRAM".into())
+        .or_insert_with(|| "MyXterm".into());
+    env.entry("TERM_PROGRAM_VERSION".into())
+        .or_insert_with(|| env!("CARGO_PKG_VERSION").into());
+    // A Bitwarden session key in MyXterm's launch environment is never inherited by shells or ssh (VAULT-102
+    // F10; the PTY layer can only override, so it is blanked). Same list as myxterm_vault::external::CHILD_ENV_BLANK.
+    env.insert("BW_SESSION".into(), String::new());
+    env
 }
 
 /// Grid size in cells plus the cell size in pixels (some apps query it).
@@ -393,6 +419,20 @@ enum Io {
     Stream(stream::Handle),
 }
 
+/// A cell of the scrollback and screen together: `row` 0 is the oldest scrollback line (TERM-125).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CellPoint {
+    pub row: i64,
+    pub col: usize,
+}
+
+/// The text before the cursor (see [`Session::line_before_cursor`]): one [`CellPoint`] per character of `text`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LineBeforeCursor {
+    pub text: String,
+    pub cells: Vec<CellPoint>,
+}
+
 pub struct Session {
     term: Arc<FairMutex<Term<Listener>>>,
     io: Io,
@@ -466,18 +506,7 @@ impl Session {
             gate: gate.clone(),
         };
 
-        let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
-        env.entry("TERM".into())
-            .or_insert_with(|| "xterm-256color".into());
-        env.entry("COLORTERM".into())
-            .or_insert_with(|| "truecolor".into());
-        env.entry("TERM_PROGRAM".into())
-            .or_insert_with(|| "MyXterm".into());
-        env.entry("TERM_PROGRAM_VERSION".into())
-            .or_insert_with(|| env!("CARGO_PKG_VERSION").into());
-        // A Bitwarden session key in MyXterm's launch environment is never inherited by shells or ssh (VAULT-102
-        // F10; the PTY layer can only override, so it is blanked). Same list as myxterm_vault::external::CHILD_ENV_BLANK.
-        env.insert("BW_SESSION".into(), String::new());
+        let env = child_env(cmd);
         let options = tty::Options {
             shell: cmd
                 .program
@@ -925,6 +954,11 @@ impl Session {
         }
     }
 
+    /// Whether there is a selection (possibly empty: a press that has not moved yet).
+    pub fn has_selection(&self) -> bool {
+        self.term.lock().selection.is_some()
+    }
+
     pub fn selection_clear(&self) {
         self.term.lock().selection = None;
     }
@@ -1106,6 +1140,96 @@ impl Session {
     /// The output of the last command with OSC 133 marks, as plain text (TERM-010).
     pub fn last_command_output(&self) -> Option<String> {
         marks::last_output(&*self.term.lock())
+    }
+
+    /// TERM-125: the cursor's cell as an absolute position (row counted from the oldest scrollback line), so a
+    /// position taken earlier can be compared after output scrolled. `None` on the alternate screen.
+    pub fn cursor_point(&self) -> Option<CellPoint> {
+        let t = self.term.lock();
+        if t.mode().contains(TermMode::ALT_SCREEN) {
+            return None;
+        }
+        let p = t.grid().cursor.point;
+        Some(CellPoint {
+            row: t.grid().history_size() as i64 + i64::from(p.line.0),
+            col: p.column.0,
+        })
+    }
+
+    /// TERM-125: the text before the cursor on its line, soft-wrapped rows above it joined, with each character's
+    /// cell, at most the last `max_chars` characters. Wide-character spacers and command-mark sentinels are left
+    /// out; trailing cells after the cursor (right prompts, suggestions) are never read. `None` on the alternate
+    /// screen. One lock; called once per Enter, never per key.
+    pub fn line_before_cursor(&self, max_chars: usize) -> Option<LineBeforeCursor> {
+        let t = self.term.lock();
+        if t.mode().contains(TermMode::ALT_SCREEN) {
+            return None;
+        }
+        let grid = t.grid();
+        let history = grid.history_size() as i64;
+        let cursor = grid.cursor.point;
+        let top = -(grid.history_size() as i32);
+        // The first row of this logical line: walk up while the row above ends in a soft wrap.
+        let last_col = t.columns().saturating_sub(1);
+        let mut first = cursor.line;
+        let mut rows = 1usize;
+        while first.0 > top
+            && grid[Line(first.0 - 1)][Column(last_col)]
+                .flags
+                .contains(Flags::WRAPLINE)
+        {
+            first = Line(first.0 - 1);
+            rows += 1;
+            if rows * t.columns() > max_chars.saturating_mul(2) + t.columns() {
+                break;
+            }
+        }
+        let mut out = LineBeforeCursor::default();
+        let mut line = first;
+        loop {
+            let end = if line == cursor.line {
+                cursor.column.0
+            } else {
+                t.columns()
+            };
+            let row = &grid[line];
+            for col in 0..end {
+                let cell = &row[Column(col)];
+                if cell
+                    .flags
+                    .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+                    || marks::is_sentinel(cell.c)
+                {
+                    continue;
+                }
+                let at = CellPoint {
+                    row: history + i64::from(line.0),
+                    col,
+                };
+                out.text.push(cell.c);
+                out.cells.push(at);
+                for z in cell.zerowidth().into_iter().flatten() {
+                    out.text.push(*z);
+                    out.cells.push(at);
+                }
+            }
+            if line == cursor.line {
+                break;
+            }
+            line = Line(line.0 + 1);
+        }
+        let n = out.cells.len();
+        if n > max_chars {
+            let drop_chars = n - max_chars;
+            let cut = out
+                .text
+                .char_indices()
+                .nth(drop_chars)
+                .map_or(out.text.len(), |(i, _)| i);
+            out.text.drain(..cut);
+            out.cells.drain(..drop_chars);
+        }
+        Some(out)
     }
 
     /// The OSC 8 link at a viewport cell, its target resolved and validated again (TERM-008). `None` for no link,
@@ -1335,6 +1459,27 @@ fn viewport_point(t: &Term<Listener>, col: u16, row: u16) -> Point {
     let line = Line(i32::try_from(vp.line).unwrap_or(0) - i32::try_from(offset).unwrap_or(0));
     // Never above the oldest line, even if output pushed the offset past the history (see feed::clamp_display_offset).
     Point::new(line.max(t.topmost_line()), vp.column)
+}
+
+#[cfg(test)]
+mod env_tests {
+    use super::*;
+
+    /// TERM-126: the default is xterm-256color with truecolor; a session's own terminal type replaces TERM and drops
+    /// the truecolor claim (blanked, so an inherited one can't leak through).
+    #[test]
+    fn child_env_follows_the_session_terminal_type() {
+        let env = child_env(&Command::default());
+        assert_eq!(env["TERM"], "xterm-256color");
+        assert_eq!(env["COLORTERM"], "truecolor");
+        let env = child_env(&Command {
+            env: vec![("TERM".into(), "vt100".into())],
+            ..Command::default()
+        });
+        assert_eq!(env["TERM"], "vt100");
+        assert_eq!(env["COLORTERM"], "");
+        assert_eq!(env["BW_SESSION"], "");
+    }
 }
 
 #[cfg(all(test, unix))]
@@ -1814,6 +1959,60 @@ mod tests {
         assert!(
             !snap.lines.iter().any(|l| l.text.contains("file://")),
             "OSC 7 is not printed"
+        );
+    }
+
+    /// TERM-125: the text before the cursor is what the terminal echoed, joined across a soft wrap, and nothing of a
+    /// no-echo prompt; each character has its cell.
+    #[test]
+    #[cfg(unix)]
+    fn the_line_before_the_cursor_is_the_echoed_input() {
+        let cmd = Command {
+            program: Some("/bin/sh".into()),
+            args: vec![
+                "-c".into(),
+                "printf 'p$ '; read a; stty -echo; printf 'Password: '; read pw; stty echo; printf '\\nq$ '; sleep 5"
+                    .into(),
+            ],
+            ..Default::default()
+        };
+        let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
+        assert!(wait_for(&s, "p$ "));
+        let start = s.cursor_point().expect("main screen");
+        let long = "x".repeat(100);
+        s.write(format!("echo {long}").into_bytes());
+        assert!(wait_for(&s, "xxxxxxxx"));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut got = s.line_before_cursor(4096).expect("main screen");
+        while !got.text.ends_with(&long) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+            got = s.line_before_cursor(4096).expect("main screen");
+        }
+        assert_eq!(
+            got.text,
+            format!("p$ echo {long}"),
+            "joined across the wrap"
+        );
+        assert_eq!(got.cells.len(), got.text.chars().count());
+        assert_eq!(
+            got.cells[3], start,
+            "the typed text starts where the cursor was"
+        );
+        assert_eq!(
+            got.cells.last().unwrap().row,
+            start.row + 1,
+            "wrapped once at 80 columns"
+        );
+        let tail = s.line_before_cursor(10).expect("bounded");
+        assert_eq!(tail.text, "x".repeat(10));
+        s.write(b"\r".to_vec());
+        assert!(wait_for(&s, "Password:"));
+        s.write(b"hunter2-s3cret".to_vec());
+        std::thread::sleep(Duration::from_millis(300));
+        let at_prompt = s.line_before_cursor(4096).expect("main screen");
+        assert_eq!(
+            at_prompt.text, "Password: ",
+            "nothing typed at a no-echo prompt is on the line"
         );
     }
 

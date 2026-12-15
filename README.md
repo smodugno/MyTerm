@@ -11,14 +11,14 @@ alternative that also runs natively on Mac and Linux.
 [![CI](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml)
 [![Security](https://github.com/adramelech/MyXterm/actions/workflows/security.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/security.yml)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to/)
-![Status: stable release v0.1.2](https://img.shields.io/badge/status-stable%20v0.1.2-green.svg)
+![Status: stable release v0.1.3](https://img.shields.io/badge/status-stable%20v0.1.3-green.svg)
 ![Rust 1.100](https://img.shields.io/badge/rust-1.100-dea584.svg)
 
 ![MyXterm connection manager: the Hosts page with saved SSH hosts tagged PROD, STG and LAB, dark theme](docs/screenshots/hosts-dark.png)
 
 </div>
 
-> **Status: [v0.1.2](https://github.com/adramelech/MyXterm/releases/tag/v0.1.2) is the latest stable release** (0.1.2 fixes what users reported after 0.1.0: the mouse in mc, htop, vim and tmux, `~/.ssh/config` jump hosts, window size and place, RDP with RDS licensing).
+> **Status: [v0.1.3](https://github.com/adramelech/MyXterm/releases/tag/v0.1.3) is the latest stable release** (0.1.3 fixes the Windows 10 1809 window and adds a font picker, your own terminal colours, opt-in Ctrl+C / Ctrl+V, a remembered layout and VNC in a MyXterm tab).
 > MyXterm runs day to day on macOS (Apple Silicon); Intel Macs have their own package (`myxterm-macos-x86_64-<tag>.dmg`). Builds for Windows, macOS and Linux are on
 > [GitHub Releases](https://github.com/adramelech/MyXterm/releases) and the
 > [download page](https://myxterm.org/download), or build from source. **macOS builds are signed with Developer ID and
@@ -47,6 +47,10 @@ checks the download against the release's SHA-256. Your data is in `~\scoop\pers
 updates; `scoop uninstall --purge myxterm` removes it together with the program. `myxterm/myxterm-rc` follows the
 newest release, release candidates included, for testers. The bucket is
 [adramelech/scoop-bucket](https://github.com/adramelech/scoop-bucket).
+
+**AUR (Arch Linux):** `yay -S myxterm` (or any AUR helper) builds the tagged release from source. The
+[`myxterm` package](https://aur.archlinux.org/packages/myxterm) is maintained by a community member, not by this
+project; its in-app update check is compiled out because pacman delivers updates.
 
 ## Why MyXterm
 
@@ -148,7 +152,7 @@ Each item works on macOS today. Most are partial against their full spec
 - Dark, light and high-contrast themes.
 - A command bar that can be pinned or hidden, menus generated from one command table, a command palette.
 - Searchable settings, toasts, JetBrains Mono bundled.
-- An update check that is off until you agree; portable mode for the Windows `.zip` and the Linux `.tar.gz` (on macOS: a
+- An update check, on by default (a small signed file from GitHub at launch and once a day; no identifiers; turn it off in Settings; downloading and installing stay your choice); portable mode for the Windows `.zip` and the Linux `.tar.gz` (on macOS: a
   `MyXterm.portable` file next to `MyXterm.app`, see [where MyXterm keeps your files](docs/user/DATA_LOCATIONS.md)).
 
 See the [roadmap](ROADMAP.md) for what's next: workspaces, snippets and macros, FTP/FTPS in the app, signed releases
@@ -184,6 +188,11 @@ saves nothing. More detail, including the developer gate, is in [docs/BUILD_GUID
   [`docs/ENGINEERING_RULES.md`](docs/ENGINEERING_RULES.md).
 - **How development works:** design, architecture, security and performance are reviewed at fixed gates, and the
   decisions are recorded as ADRs. Every change passes `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, `cargo deny` and gitleaks.
+- **AI-assisted:** much of the code is written with AI coding assistants. Every change still goes through a pull request
+  with CI on Windows, macOS and Linux, about half the code is tests, and dependencies are checked with `cargo deny` and
+  `cargo audit`. Nothing is taken from MobaXterm (it is closed source; MyXterm only reads its exported session files).
+  Third-party code is limited to the open dependencies in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and two
+  vendored crates in [`third_party/`](third_party/) (russh, gpui_windows), whose patches are checked against upstream in CI.
 
 ## Contributing
 

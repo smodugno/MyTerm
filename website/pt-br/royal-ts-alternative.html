@@ -74,8 +74,8 @@
       <p data-i18n="fact" class="breadcrumbs"><a href="/pt-br/">Início</a> / <a href="/pt-br/alternatives">Alternativas</a> / Alternativa ao Royal TS</p>
       <h1>Uma alternativa ao Royal TS e ao Royal TSX para quem trabalha principalmente com SSH</h1>
 
-      <p data-i18n="fact" class="lede">O MyXterm é um cliente SSH e gerenciador de conexões grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows, hoje na <data class="rel" value="v0.1.2">v0.1.2</data>, seu release estável mais recente. O Royal TS (Windows) e o Royal TSX (macOS) são as ferramentas multiprotocolo de gerenciamento remoto da Royal Apps para RDP, VNC, SSH, web, transferência de arquivos e administração do Windows <a class="src" href="#s-royal">[1]</a>. O MyXterm cobre um campo mais estreito, terminais e arquivos, e é grátis, sem limite de conexões.</p>
-      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.2">0.1.2</data> <span><strong><data class="rel" value="v0.1.2">v0.1.2</data> é o release estável atual. Os builds para macOS são assinados e notarizados; os builds para Windows e Linux ainda não têm assinatura de código.</strong></span> <span>Os releases são testados no macOS (Apple silicon), no Windows 11 e no Ubuntu Linux; os pacotes Linux também têm a instalação testada em 10 distribuições</span> <span><a href="/pt-br/docs/changelog#v0.1.0-limitations">Limitações conhecidas</a></span></p>
+      <p data-i18n="fact" class="lede">O MyXterm é um cliente SSH e gerenciador de conexões grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows, hoje na <data class="rel" value="v0.1.3">v0.1.3</data>, seu release estável mais recente. O Royal TS (Windows) e o Royal TSX (macOS) são as ferramentas multiprotocolo de gerenciamento remoto da Royal Apps para RDP, VNC, SSH, web, transferência de arquivos e administração do Windows <a class="src" href="#s-royal">[1]</a>. O MyXterm cobre um campo mais estreito, terminais e arquivos, e é grátis, sem limite de conexões.</p>
+      <p data-i18n="fact" class="strip" role="note"><data class="plate plate-ok rel-plate" value="v0.1.3">0.1.3</data> <span><strong><data class="rel" value="v0.1.3">v0.1.3</data> é o release estável atual. Os builds para macOS são assinados e notarizados; os builds para Windows e Linux ainda não têm assinatura de código.</strong></span> <span>Os releases são testados no macOS (Apple silicon), no Windows 11 e no Ubuntu Linux; os pacotes Linux também têm a instalação testada em 10 distribuições</span> <span><a href="/pt-br/docs/changelog#v0.1.0-limitations">Limitações conhecidas</a></span></p>
 
       <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#glance">Visão geral</a></li><li><a href="#stay">Quem deve continuar com o Royal TS</a></li><li><a href="#differs">Onde o MyXterm é diferente</a></li><li><a href="#behind">Onde ele está atrás</a></li><li><a href="#move">Como trazer suas conexões</a></li><li><a href="#faq">Perguntas frequentes</a></li><li><a href="#sources">Fontes</a></li></ul></nav>
 
@@ -97,7 +97,7 @@
 
       <h2 id="stay">Quem deve continuar com o Royal TS</h2>
       <ul data-i18n="fact">
-        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>A maior parte do seu dia é RDP ou VNC.</strong> O Royal TS embute essas sessões; a aba RDP do próprio MyXterm é o padrão, mas ainda é parcial, e o VNC vai para o cliente do sistema.</li>
+        <li data-status-of="PROTO-003=partial PROTO-004=in_progress"><strong>A maior parte do seu dia é RDP ou VNC.</strong> O Royal TS embute essas sessões; a aba RDP do próprio MyXterm é o padrão, mas ainda é parcial, e o VNC vai para o cliente do sistema até que a aba VNC integrada, que está em andamento, seja lançada.</li>
         <li><strong>Você gerencia servidores Windows a partir de um só lugar.</strong> Tipos de conexão para Hyper-V, serviços, eventos, processos e PowerShell não têm equivalente no MyXterm.</li>
         <li><strong>Sua equipe compartilha documentos</strong> por um compartilhamento de arquivos, armazenamento em nuvem ou Royal Server.</li>
         <li><strong>Você precisa dos apps para celular.</strong> O MyXterm não tem nenhum.</li>
@@ -114,7 +114,7 @@
 
       <h2 id="behind">Onde o MyXterm está atrás hoje</h2>
       <ul data-i18n="fact">
-        <li data-status-of="PROTO-003=partial PROTO-004=planned"><strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, e VNC embutido <span class="st st-planned">planejado</span> <span class="id">PROTO-004</span>; o VNC, e o RDP quando você escolhe, abrem no Windows App ou na Conexão de Área de Trabalho Remota, Remmina, FreeRDP ou Compartilhamento de Tela.</li>
+        <li data-status-of="PROTO-003=partial PROTO-004=in_progress"><strong>Área de trabalho remota:</strong> o RDP abre por padrão em uma aba integrada <span class="st st-partial">parcial</span> <span class="id">PROTO-003</span>, e VNC embutido <span class="st st-in_progress">em andamento</span> <span class="id">PROTO-004</span>; o VNC, e o RDP quando você escolhe, abrem no Windows App ou na Conexão de Área de Trabalho Remota, Remmina, FreeRDP ou Compartilhamento de Tela.</li>
         <li><strong>Abrangência:</strong> sem tipos de conexão para web, TeamViewer, VMware, Hyper-V ou gerenciamento do Windows, e as sessões exec em contêineres estão <span class="st st-planned">planejado</span> <span class="id">PROTO-104</span>.</li>
         <li><strong>Equipes:</strong> sem documentos compartilhados e sem componente de servidor.</li>
         <li><strong>Herança de credenciais por pastas:</strong> ainda não implementada.</li>
