@@ -52,12 +52,13 @@ Nothing here is live yet. These are the owner's calls:
    update `privacy.html` first.
 4. **HSTS preload**: `_headers` sends `max-age=31536000` only. Add `includeSubDomains; preload` only if every
    subdomain will be HTTPS-only for good.
-5. **Release state sentence.** The hero, FAQ, comparison, download and docs pages say: "v0.1.0 is the first stable
-   release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet." (plate `0.1.0`,
-   class `plate-ok`; release candidates had "Release candidate v0.1.0-rc.N, no stable release yet." with a `plate-warn`
-   plate `RCN`), and link the version's known limitations (`/docs/changelog#v0.1.0-limitations`). "First stable release"
-   is true of 0.1.0 only: when the next release ships, reword those sentences (for example "<version> is the current
-   stable release") and retranslate them. The version and the plate come from one line, `RELEASE` in
+5. **Release state sentence.** The hero, FAQ, comparison, download and docs pages say: "<version> is the current
+   stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet." (plate
+   `<version>`, class `plate-ok`; release candidates had "Release candidate v0.1.0-rc.N, no stable release yet." with a
+   `plate-warn` plate `RCN`), and link the known limitations (`/docs/changelog#v0.1.0-limitations`). Text that can't
+   carry the version marker (meta descriptions, JSON-LD) says "stable releases since December 2026", never "first
+   stable release": `seo_check.py` fails on that and on other phrases that expire with a release (see "Search and LLM
+   answers"). The version and the plate come from one line, `RELEASE` in
    `scripts/website/release.py`: the pages mark them as `<data class="rel" …>` and `<data class="… rel-plate" …>`, and
    the catalogs hold `<data/>` there, so a new release needs no retranslation. When a release is published (check
    `gh release view <tag> --json isDraft`), set `RELEASE` and run `scripts/website/news.py build`. Write new release
@@ -237,8 +238,9 @@ block of `news.xml` (the devlog block is kept) and `sitemap.xml` (every page in 
 its "Last updated" footer date as `lastmod`, and the `/news/<slug>` lines after `/news`; add a new page there), then re-runs
 `llms.py`, which lists the published posts in `llms.txt`. A post that is not due appears nowhere under `website/`;
 pages of posts that are no longer due are deleted. A post that links to a post published later fails the build.
-Drafts are public in the repository; only the deployed site waits for the date. This README is deployed too
-(`/README.md`), so never name a scheduled post here.
+Drafts are public in the repository; only the deployed site waits for the date. This README is not served:
+`news.py build` deletes it on Cloudflare Pages (`CF_PAGES=1`), `mirror.py` leaves it out of the mirror, and `_headers`
+marks `/README.md` noindex in case it is ever served. Still, it is public on GitHub, so never name a scheduled post here.
 
 **Rules for posts:** describe only work that exists, with a link to the commit or document behind every claim;
 the post's date is its publish day, and the text says when the work landed ("This landed on 28 November 2026");
@@ -362,6 +364,12 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/remmina-alternative` | Remmina alternative | Remmina alternative for SSH; Remmina for Windows or Mac (question form, FAQ) |
 | `/windterm-alternative` | WindTerm alternative | open-source WindTerm alternative; is WindTerm open source (question form, FAQ) |
 | `/electerm-alternative` | electerm alternative | native alternative to electerm; SSH client not built on Electron |
+| `/mobaxterm-license-key` | MobaXterm price (Home vs Professional) | mobaxterm key (once in the H1 or first paragraph of every language); MobaXterm Professional price; free MobaXterm alternative with no license key |
+| `/securecrt-license-key` | SecureCRT price and license | SecureCRT license cost; SecureCRT renewal; links to `/articles/securecrt-free-license` for "SecureCRT free license" |
+| `/xshell-license-key` | Xshell price | Xshell free license for home and school; free Xshell alternative for commercial use |
+| `/royal-ts-license-key` | Royal TS price; Royal TSX price | Royal TS Lite limits (10 connections); free Royal TS alternative |
+| `/remote-desktop-manager-license-key` | Remote Desktop Manager price | RDM Free vs Team; free RDM alternative for SSH |
+| `/termius-pro-free` | is Termius free (first H2 and FAQ) | Termius Pro price; Termius Starter limits; free Termius alternative |
 | `/docs/guides/` | SSH and connection manager guides | none |
 | `/articles/` | MyXterm engineering blog | none |
 | `/articles/is-myxterm-safe-to-install` | is MyXterm safe | signed and notarized Mac app; check notarization with spctl; Windows protected your PC (SmartScreen); Microsoft Store; Homebrew cask; SHA256SUMS |
@@ -375,6 +383,11 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/articles/run-command-on-multiple-servers` | run command on multiple servers | ssh multiple hosts at once; send command to multiple sessions; pssh, Ansible ad hoc, tmux synchronize-panes |
 | `/articles/move-putty-sessions-to-mac-linux` | move PuTTY sessions to a Mac or Linux (how-to intent; `/putty-alternative` keeps the comparison intent) | export putty sessions; putty sessions mac; convert .ppk to OpenSSH |
 | `/articles/ssh-jump-host-proxyjump` | ssh jump host / ProxyJump | ssh -J; bastion host ssh config; scp through jump host; channel 0: open failed: administratively prohibited; stdio forwarding failed |
+| `/articles/wrong-production-server-ssh` | ssh wrong server production | run command on wrong server; production safety terminal; prevent mistakes on production host |
+| `/articles/mobaxterm-alternative-windows` | MobaXterm alternative for Windows (switching intent; `/mobaxterm-alternative` keeps the feature comparison, `/articles/free-ssh-client-windows` the Windows client table) | open-source MobaXterm alternative for Windows; MobaXterm replacement with X server, RDP, serial; portable SSH client without admin rights |
+| `/articles/store-ssh-passwords-os-keychain` | store ssh passwords keychain | ssh client saved passwords; macOS Keychain ssh password; Credential Manager vs plain file; Linux Secret Service ssh |
+| `/articles/mobaxterm-professional-license-key` | MobaXterm Professional license key (how the licence works; `/mobaxterm-license-key` keeps the price comparison, `/articles/is-mobaxterm-free-for-work` the Home licence) | mobaxterm key; MobaXterm Professional per user; MobaXterm license renewal; cracked key risk |
+| `/articles/securecrt-free-license` | SecureCRT free license (incl. "securecrt free license github"; `/securecrt-license-key` keeps the price table, `/articles/securecrt-alternatives-network-engineers` the tool comparison) | SecureCRT trial / evaluation; SecureCRT key GitHub; free open-source SSH client on GitHub |
 | `/articles/ssh-tunnel-port-forwarding-mac` | SSH port forwarding on a Mac | ssh tunnel gui mac; ssh -L gui; LocalForward; GatewayPorts |
 | `/articles/mobaxterm-for-mac` | MobaXterm for Mac (question form: is there a MobaXterm for Mac; `/mobaxterm-alternative` keeps the full comparison) | MobaXterm alternative for Mac; free MobaXterm alternative for Mac; X11, RDP, VNC and serial on a Mac |
 | `/articles/move-mobaxterm-sessions-to-mac-linux` | export MobaXterm sessions | import MobaXterm sessions; MobaXterm sessions file (MobaXterm.ini); move MobaXterm sessions to Mac or Linux |
@@ -395,8 +408,8 @@ translated from this table).
 Never write "free MobaXterm", "MobaXterm clone" or "MobaXterm 2" (NAME_CHECK mitigation 2): MobaXterm is named only
 to describe compatibility. The same goes for every other product: no "free PuTTY", "<product> clone" or "<product> 2", no
 competitor logos, and each `*-alternative` page names its products in the footer trademark line. Comparisons with other products quote the vendor's own page with the date it was read;
-a fact that can't be checked is left out. Schema.org: `keywords` on `SoftwareApplication` is fine; no `alternateName`
-(MyXterm has no other name), no ratings, reviews or download counts.
+a fact that can't be checked is left out. Schema.org: `keywords` on `SoftwareApplication` is fine; `alternateName` only
+for spellings of MyXterm itself ("My Xterm"), never another product's name; no ratings, reviews or download counts.
 
 ## Translations
 
@@ -404,7 +417,7 @@ Every page of the site exists in every published language: the English pages are
 `scripts/website/i18n.py` writes `website/<lang>/` from them and the catalog `website/i18n/<lang>.toml` (keyed by a
 hash of each English text segment), and `news.py` writes each language's posts, posts block and feed from the
 translated drafts in `scripts/website/news/<lang>/`. `news.py build` runs both, so Cloudflare builds the translated
-pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Six languages are published:
+pages too, and `news.py check` / `i18n.py check` fail when the committed files differ. Six languages are published (zh-CN, he and ar are scaffolds, not published; see "Adding a language"):
 German (`/de/`), Spanish (`/es/`), French (`/fr/`), Brazilian Portuguese (`/pt-br/`, hreflang `pt-BR`), Russian
 (`/ru/`) and Ukrainian (`/uk/`), all indexable on the site owner's approval of 2026-11-28; no native reviewer is
 listed for any of them yet. Only `llms*.txt`, the commit lists of the development log and the app's own UI stay
@@ -456,6 +469,74 @@ python3 scripts/website/run_tests.py scripts/website/*_test.py   # all Python te
 - After deploy, `curl -sI https://myxterm.org/ru` answers 308 to `/ru/` (seen on the preview deployment; the same
   holds for every language folder). Yandex Webmaster for the Russian and Ukrainian pages needs the owner's account.
 
+### Adding a language, and right-to-left languages (he, ar)
+
+`website/i18n/zh-CN.toml`, `he.toml` and `ar.toml` are registered scaffolds: URL folders `/zh-cn/`, `/he/`, `/ar/`,
+`<html lang>` and hreflang `zh-CN`, `he`, `ar`, endonyms 简体中文, עברית, العربية in the switcher. **They are not
+published**: `published = false` (the default for any catalog without the key) means the build writes no page for the
+language and leaves it out of the switchers, hreflang, the sitemap, `llms.txt`, the news, `_redirects` and
+`seo_check`'s language list; `i18n.py check` fails if a `website/<folder>/` exists for it. `extract` and `check` still
+keep its catalog current, so translators can work on it without affecting the live site.
+
+To add a language: copy a scaffold to `website/i18n/<code>.toml` (code `xx` or `xx-YY`; folder is the lower-case code;
+add the folder to `LANGS` in `seo_check.py`); for a right-to-left language add its base code to `RTL_LANGS` in
+`i18n.py` (he, ar, fa, ur are there already). Then:
+
+1. Copy the `pages` list from `uk.toml` into the catalog (a scaffold lists none, so `extract` only adds the UI
+   strings), run `python3 scripts/website/i18n.py extract` and translate every `tgt`, the `[language.strings]` and
+   `months` (12 names). Add the glossary and keyword brief (`glossary.<lang>.md`, `<lang>-keywords.md`).
+2. Translate the news drafts into `scripts/website/news/<folder>/`.
+3. Only when the catalog is complete set `published = true` (`i18n.py check` then requires every UI string, 12
+   months, `og_locale` and `pages`), then `indexable = true` with a reviewer or the owner's approval as above.
+   Run `news.py build` and commit the generated folder.
+
+What the build does for a right-to-left language: `<html lang="he" dir="rtl">` (also on its news posts); each run of
+Latin words, numbers and technical tokens in a translation (`Windows 11`, `MyXterm`, `SHA-256`, `v0.1.4`, `1.2 MB`)
+is wrapped in `<bdi dir="ltr">` automatically, because translators cannot add tags; the English fallback text of a
+stale segment gets `dir="ltr"`. `code`, `kbd`, `samp`, `pre`, feature IDs and version markers are LTR islands in
+`assets/site.css`, screenshots and drawn diagrams (`<svg data-i18n="diagram">`: left-to-right flows, fixed
+coordinates) are not mirrored, and the lightbox arrow keys follow the page direction.
+
+**CSS rule:** `site.css` uses logical properties (`margin-inline-start`, `padding-inline-end`, `inset-inline-end`,
+`border-inline-start`, `text-align: start/end`, `border-start-end-radius`). Never write `left`/`right` for a layout
+that must mirror; use `left`/`right` only where the thing really is physical (for example the `pre` block). An icon
+that points somewhere and has no bidi-mirrored glyph gets class `flip-rtl`. The site has no such icons today:
+breadcrumb separators are the text `/`, and the `▾` in the language menu points down. Fonts: no web fonts (CSP
+`font-src 'self'`); `html:lang(zh|he|ar)` set `--font-ui` to system stacks that cover the script (PingFang SC,
+Microsoft YaHei, Noto Sans CJK SC; Segoe UI, Arial Hebrew, Noto Sans Hebrew; Segoe UI, Geeza Pro, SF Arabic, Noto
+Sans Arabic). Letter-spacing is switched off for these languages (it breaks Arabic joining).
+
+**Rules for translators (he, ar):**
+
+- **Stays LTR and unchanged:** commands, paths, code, terminal output, key names (`<kbd>`), file names, URLs, version
+  strings, feature IDs (`SSH-002`), config keys, and English product names (MyXterm, MobaXterm, Windows, macOS, Linux,
+  GitHub, SSH, SFTP). Keep every `<code>`, `<kbd>` and `<samp>` exactly as in `src`; do not translate inside them.
+  Do not translate or restyle the app's own UI labels shown in screenshots: quote them as they appear in the English
+  app (the app is English-only).
+- **Do not insert direction marks** around names and numbers: the build isolates Latin runs. If a sentence still
+  reads wrong, tell the maintainers; a stray LRM/RLM in a catalog makes diffs unreadable.
+- **Numbers:** use Western digits (0-9) in every language of this site, also in Arabic: they match the product, the
+  code and the screenshots, and CLDR's default numbering system for `ar` is `latn`. Do not mix them with Arabic-Indic
+  digits (٠-٩). Keep decimal and thousands separators as in the English source unless the sentence reads wrong.
+- **Quotes:** follow CLDR, the locale data most software uses. Arabic: `” … “` in logical order, which displays as
+  curly quotes “…”, inner level `’ … ‘`; the guillemets « » are also used in Arabic print and are accepted in
+  reviewed text, but pick one style per language and use it everywhere. Hebrew: `” … ”` (the plain `"…"` also
+  appears in practice), inner `’ … ’`. Simplified Chinese: “…” and ‘…’ with full-width `，。：；？！` and `《》` for titles;
+  a space between Han characters and Latin words or digits is optional, but be consistent (W3C CLREQ). Sources:
+  CLDR `main/<lang>/delimiters.json` (https://github.com/unicode-org/cldr-json), W3C Requirements for Chinese Text
+  Layout (https://www.w3.org/TR/clreq/), W3C Arabic and Hebrew layout requirements (https://www.w3.org/TR/alreq/,
+  https://www.w3.org/TR/hlreq/). Straight quotes `"` inside HTML attributes of `src` are not part of the text.
+- **Arrows and menu paths:** `›`/`‹` are bidi-mirrored characters and flip by themselves (Unicode BidiMirroring.txt,
+  UAX #9), so keep `›` in menu paths ("Tools › SSH keys"). `→`/`←` are not mirrored: where English says "A → B" in
+  prose, write the arrow that points in the reading direction (`←` in he and ar). Never change arrows in
+  `<kbd>` or `<code>` (the key `→` stays `→`).
+- **Plural forms:** `releases.js` uses `entries_<one|few|many|other>` by `Intl.PluralRules`; Arabic also has `zero`
+  and `two`, Hebrew `two`: those fall back to `entries_other`, so write `entries_other` so that it reads well for
+  every count. Chinese has only `other`.
+- **Punctuation:** Arabic comma `،` and question mark `؟` are normal in Arabic; Hebrew uses the Latin punctuation.
+- **Check before you publish:** open the pages in a browser in dark and light themes and at 375 px width: the header,
+  the mobile menu, tables, a docs page with code blocks, a page with a diagram and the footer.
+
 ## Adding an article
 
 Articles are hand-written pages like the guides (not Markdown drafts like the news), because they carry inline
@@ -494,9 +575,17 @@ The goal is to be the accurate, citable source for questions about MyXterm, with
 - Every key page opens with a short self-contained answer (what it is, for whom, price, platforms, status) and a
   dated "Last updated" line; FAQ answers start with the direct answer. The home page has an "At a glance" fact list.
   Everything there must stay verifiable: no "best" or "fastest", no numbers without a source.
-- Structured data: `WebSite` and `SoftwareApplication` on the home page (no rating, review or `softwareVersion` until
-  real ones exist; `sameAs` is only the GitHub repository), `FAQPage` built from the visible FAQ, `BreadcrumbList` on
-  docs pages; `dateModified` only where the date is the page's real last change.
+- Structured data: one `@graph` on the home page with `Organization` (`#org`), the founder `Person` (`#founder`),
+  `WebSite` (`#website`) and `SoftwareApplication` (`#app`), linked by `@id`. `sameAs` lists only profiles the project
+  owns: the GitHub repository, SourceForge, AlternativeTo, Product Hunt, Mastodon and Bluesky (no personal email). No
+  rating, review or download count. `softwareVersion` (with `"releaseNotes": "https://myxterm.org/docs/changelog"`
+  right after it, so `release.py` keeps it current) on the home, `/download`, the three per-system download pages,
+  `/mobaxterm-alternative` and `/ssh-client-mac-linux`. `FAQPage` built from the visible FAQ, `BreadcrumbList` on docs
+  pages; `dateModified` only where the date is the page's real last change.
+- Phrases that expire: `seo_check.py` fails on "first stable release", "no stable release yet", a release-candidate
+  status sentence, "coming soon", ARM64 next to Linux (the Linux packages are x86_64 only) and a VNC tab "on the
+  roadmap" in any English page or `llms*.txt`. History keeps them: the release notes, the roadmap, the news, and the
+  few sentences in `ALLOWED_CONTEXT`. Reword the sentence instead of widening the allowlist.
 - `robots.txt` retains its search crawler allow rules.
 - `llms.txt` and `llms-full.txt` are generated from the published HTML, so they can't drift from it:
 

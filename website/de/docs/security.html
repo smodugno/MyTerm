@@ -23,6 +23,7 @@
   <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/security">
   <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/security">
   <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/security">
+  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/docs/security">
   <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/security">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
@@ -62,7 +63,7 @@
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Theme: System" title="Theme: System" data-label-light="Theme: Hell" data-label-dark="Theme: Dunkel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
-      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/docs/security" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/docs/security" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/security" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/security" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/security" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/security" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
+      <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Sprache: Deutsch DE"><span class="lang-name" lang="de">Deutsch</span><span class="lang-code" aria-hidden="true">DE</span></summary><nav aria-label="Sprache"><a class="lang-link" href="/docs/security" hreflang="en" lang="en">English</a><a class="lang-link" href="/es/docs/security" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/security" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/security" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/security" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/security" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/docs/security" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/de/download">Download</a>
       <details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobile Hauptnavigation"><a href="/de/docs/">Doku</a><a href="/de/articles/">Artikel</a><a href="/de/alternatives">Vergleich</a><a href="/de/faq">FAQ</a><a href="/de/roadmap">Roadmap</a><a href="/de/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: System" title="Theme: System" data-label-light="Theme: Hell" data-label-dark="Theme: Dunkel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
@@ -79,8 +80,8 @@
       <h1>Sicherheitsmodell</h1>
       
       <p data-i18n="fact" class="doc-meta">Quellen: der Entwicklungsleitfaden des Projekts (§&nbsp;2, §&nbsp;3, §&nbsp;5), <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">docs/design/UI_SPEC.md</a> §&nbsp;3 und §&nbsp;5, <a href="https://github.com/adramelech/MyXterm/blob/main/SECURITY.md">SECURITY.md</a> und der <a href="/de/docs/changelog">Changelog</a>, erzeugt bei Commit <code>d3c5c87</code>.</p>
-      <p data-i18n="fact" class="lede">MyXterm speichert Geheimnisse ausschließlich im Schlüsselbund des Betriebssystems, akzeptiert nie stillschweigend einen geänderten Host-Key, bindet Listener standardmäßig an Loopback und kennzeichnet Produktiv-Hosts in Worten. Sein neuestes stabiles Release ist <data class="rel" value="v0.1.2">v0.1.2</data>; ein Sicherheitsaudit durch Menschen oder Dritte hat nicht stattgefunden.</p>
-      <p data-i18n="fact" class="callout" role="note">MyXterm wurde noch keinem Sicherheitsaudit unterzogen (geplant für Meilenstein M13); beachten Sie die <a href="/de/docs/changelog#v0.1.0-limitations">bekannten Einschränkungen</a> seines ersten stabilen Release. Diese Seite trennt die <strong>Regeln</strong>, die jede Funktion einhalten muss, von dem, was <strong>heute in der App</strong> ist. Der Schutz von Produktionssystemen ist als Testsuite spezifiziert, die ein Release freigeben muss; diese Suite ist geplant (<span class="id">SAFE-001</span>), daher sind die heutigen Schutzmaßnahmen nur teilweise umgesetzt.</p>
+      <p data-i18n="fact" class="lede">MyXterm speichert Geheimnisse ausschließlich im Schlüsselbund des Betriebssystems, akzeptiert nie stillschweigend einen geänderten Host-Key, bindet Listener standardmäßig an Loopback und kennzeichnet Produktiv-Hosts in Worten. Sein neuestes stabiles Release ist <data class="rel" value="v0.1.3">v0.1.3</data>; ein Sicherheitsaudit durch Menschen oder Dritte hat nicht stattgefunden.</p>
+      <p data-i18n="fact" class="callout" role="note">MyXterm wurde noch keinem Sicherheitsaudit unterzogen (geplant für Meilenstein M13); beachten Sie die <a href="/de/docs/changelog#v0.1.0-limitations">bekannten Einschränkungen</a> in den Release Notes. Diese Seite trennt die <strong>Regeln</strong>, die jede Funktion einhalten muss, von dem, was <strong>heute in der App</strong> ist. Der Schutz von Produktionssystemen ist als Testsuite spezifiziert, die ein Release freigeben muss; diese Suite ist geplant (<span class="id">SAFE-001</span>), daher sind die heutigen Schutzmaßnahmen nur teilweise umgesetzt.</p>
 
       <h2 id="priorities">Prioritäten</h2>
       <p data-i18n="fact">Wenn Ziele kollidieren, <strong>gehen Sicherheit und Datenintegrität vor</strong>: nie Dateien beschädigen, nie Geheimnisse preisgeben, nie auf dem falschen Host handeln. Danach folgen in dieser Reihenfolge Geschwindigkeit, Korrektheit, Bedienung und Funktionsumfang.</p>
@@ -95,7 +96,7 @@
         <li><strong>Ein Auth-Broker pro Verbindung</strong>: Abfragen erscheinen einmal, im Bereich, und stehlen nie den Fokus.</li>
         <li><strong>Isolation:</strong> der Absturz einer Session betrifft nie eine andere; ein SFTP-Fehler blockiert nie das zugehörige SSH-Terminal; keine verwaisten Prozesse oder Sockets.</li>
         <li><strong>Kryptografie nie neu erfinden.</strong></li>
-        <li><strong>Keine Telemetrie, keine Konten, keine verpflichtende Cloud.</strong> Eine künftige Update-Prüfung verwendet signierte Metadaten, kein Tracking und ist im Offline-Modus aus.</li>
+        <li><strong>Keine Telemetrie, keine Konten, keine verpflichtende Cloud.</strong> Die Update-Prüfung ist standardmäßig an und verwendet signierte Metadaten und kein Tracking; im Offline-Modus ist sie aus.</li>
       </ul>
 
       <h2 id="production">Schutz von Produktionssystemen (Spezifikation)</h2>
@@ -141,7 +142,7 @@
         <li><strong>Alternativ:</strong> E-Mail an <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a> mit dem Betreff <code>SECURITY: &lt;short summary&gt;</code>.</li>
         <li>Bitte eröffnen Sie für Sicherheitsprobleme kein öffentliches Issue. Senden Sie niemals echte Zugangsdaten, private Schlüssel oder Kundendaten; verwenden Sie fiktive Werte.</li>
       </ul>
-      <p data-i18n="fact">Eingangsbestätigung innerhalb von <strong>3 Werktagen</strong>, eine erste Einschätzung innerhalb von <strong>10 Werktagen</strong>, koordinierte Offenlegung (normalerweise ≤ 90 Tage) mit einem GitHub Security Advisory und ein dauerhafter Regressionstest für jede Korrektur. Unterstützte Versionen: Das neueste stabile Release und das vorherige Minor-Release erhalten Sicherheitskorrekturen. Das neueste stabile Release ist <data class="rel" value="v0.1.2">v0.1.2</data>.</p>
+      <p data-i18n="fact">Eingangsbestätigung innerhalb von <strong>3 Werktagen</strong>, eine erste Einschätzung innerhalb von <strong>10 Werktagen</strong>, koordinierte Offenlegung (normalerweise ≤ 90 Tage) mit einem GitHub Security Advisory und ein dauerhafter Regressionstest für jede Korrektur. Unterstützte Versionen: Das neueste stabile Release und das vorherige Minor-Release erhalten Sicherheitskorrekturen. Das neueste stabile Release ist <data class="rel" value="v0.1.3">v0.1.3</data>.</p>
       </article>
       </div>
 
@@ -183,7 +184,7 @@
         <!-- i18n:lang-footer:begin -->
         <nav class="lang-switch" aria-label="Sprache">
           <h2 class="footer-h">Sprache</h2>
-          <ul><li><a href="/docs/security" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/security" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/es/docs/security" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/security" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/security" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/security" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/security" hreflang="uk" lang="uk">Українська</a></li></ul>
+          <ul><li><a href="/docs/security" hreflang="en" lang="en">English</a></li><li><a href="/de/docs/security" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="/es/docs/security" hreflang="es" lang="es">Español</a></li><li><a href="/fr/docs/security" hreflang="fr" lang="fr">Français</a></li><li><a href="/pt-br/docs/security" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></li><li><a href="/ru/docs/security" hreflang="ru" lang="ru">Русский</a></li><li><a href="/uk/docs/security" hreflang="uk" lang="uk">Українська</a></li><li><a href="/zh-cn/docs/security" hreflang="zh-CN" lang="zh-CN">简体中文</a></li></ul>
           <p class="small lang-credits">Diese Übersetzung hat noch kein Muttersprachler geprüft. Helfen Sie mit, sie auf GitHub zu verbessern: <a href="/de/docs/contributing#translations">So helfen Sie bei der Übersetzung</a></p>
         </nav>
       <!-- i18n:lang-footer:end -->
@@ -191,7 +192,7 @@
       <p>© 2026 Pavel Stegnii und die Mitwirkenden von MyXterm · Lizenziert unter <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Entwickelt von Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
       <p data-i18n="fact">MyXterm ist ein unabhängiges Projekt und steht in keiner Verbindung zu Mobatek oder MobaXterm. MobaXterm ist eine Marke von Mobatek. Diese Website nutzt Google Analytics, das Cookies setzt, um Besuche zu zählen (<a href="/de/privacy#analytics">Datenschutz und Opt-out</a>); die Download- und Release-Seiten fragen außerdem die Release-Liste bei der öffentlichen GitHub-API ab.</p>
       <p>Apple und macOS sind Marken von Apple Inc. Windows ist eine Marke der Microsoft Corporation. Linux ist eine eingetragene Marke von Linus Torvalds. Apple- und Linux-Symbole von <a href="https://simpleicons.org/">Simple Icons</a> (CC0); das Windows-Symbol ist ein allgemeines Fenster, das für diese Website gezeichnet wurde.</p>
-      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-05">05.12.2026</time></p>
+      <p class="updated footer-updated">Zuletzt aktualisiert: <time datetime="2026-12-16">16.12.2026</time></p>
     </div>
   </footer>
 </body>

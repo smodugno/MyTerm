@@ -35,7 +35,8 @@ then a small Markdown subset: ## and ### headings, paragraphs, - and 1. lists, >
   of the SHA-256 of the English draft it was translated from), the posts block of website/<lang>/news.html and a
   posts-only feed website/<lang>/news.xml. Every English post needs its translation: a missing one fails the build;
   a translation whose `source` no longer matches the English draft fails `lint` and the tests;
-and then re-runs scripts/website/llms.py. Posts that are not due yet appear nowhere under website/, and stale
+and then re-runs scripts/website/llms.py. On Cloudflare Pages (environment variable CF_PAGES=1, which only its builds
+set) `build` finally deletes the files in NOT_DEPLOYED, such as website/README.md, so they are not served. Posts that are not due yet appear nowhere under website/, and stale
 pages in website/news/ are removed. A post that links to a post that is not published yet fails the build.
 
 Standard library only, Python 3.11 or newer.
@@ -45,6 +46,7 @@ import datetime
 import hashlib
 import html
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -463,6 +465,7 @@ def render_post(post, published, all_slugs, chrome, lang=None, versions=None, lo
     body = Renderer(where, pub_slugs, all_slugs, localize=localize).render(post.body)
     S = strings(lang)
     code = lang.code if lang else "en"
+    rtl = ' dir="rtl"' if i18n.direction(code) == "rtl" else ""
     items = versions or []
     header, footer = language_blocks(chrome, items, code, lang) if items else chrome
     langs = {l.code: l for l in i18n.languages(SITE / "i18n")}
@@ -510,7 +513,7 @@ def render_post(post, published, all_slugs, chrome, lang=None, versions=None, lo
     script = '  <script src="/assets/lightbox.js" defer></script>\n' if "zoom" in figure + body else ""
     t, s = esc(post.title), esc(post.summary)
     return f"""<!doctype html>
-<html lang="{code}">
+<html lang="{code}"{rtl}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -782,6 +785,11 @@ SITEMAP_PAGES = [
     ("articles/myxterm-on-linux", "articles/myxterm-on-linux.html"),
     ("articles/myxterm-on-macos", "articles/myxterm-on-macos.html"),
     ("articles/ssh-jump-host-proxyjump", "articles/ssh-jump-host-proxyjump.html"),
+    ("articles/wrong-production-server-ssh", "articles/wrong-production-server-ssh.html"),
+    ("articles/mobaxterm-alternative-windows", "articles/mobaxterm-alternative-windows.html"),
+    ("articles/mobaxterm-professional-license-key", "articles/mobaxterm-professional-license-key.html"),
+    ("articles/securecrt-free-license", "articles/securecrt-free-license.html"),
+    ("articles/store-ssh-passwords-os-keychain", "articles/store-ssh-passwords-os-keychain.html"),
 ]
 
 
@@ -892,7 +900,7 @@ def plan(today):
 def stale_outputs(files):
     stale = [p for p, new in files.items() if not p.exists() or p.read_text(encoding="utf-8") != new]
     extra = [p for p in OUT.glob("*") if p not in files] if OUT.exists() else []
-    for lang in i18n.languages(SITE / "i18n"):
+    for lang in i18n.all_languages(SITE / "i18n"):
         d = SITE / lang.folder
         if d.exists():
             extra += [p for p in sorted(d.rglob("*")) if p.is_file() and p not in files]
@@ -902,6 +910,25 @@ def stale_outputs(files):
 def run_llms(check):
     cmd = [sys.executable, str(LLMS)] + (["--check"] if check else [])
     return subprocess.run(cmd, cwd=ROOT).returncode
+
+
+# Files in website/ that document the site for its maintainers and must not be served. Cloudflare Pages deploys the
+# whole folder after the build command, so on Cloudflare (CF_PAGES=1) the build deletes them from its checkout; local
+# builds and CI keep them. mirror.py drops the README from the GitHub Pages copy the same way.
+NOT_DEPLOYED = ("README.md",)
+
+
+def prune_for_deploy(site=None, environ=None):
+    """On a Cloudflare Pages build, delete NOT_DEPLOYED from the site folder; returns the deleted paths."""
+    if (os.environ if environ is None else environ).get("CF_PAGES") != "1":
+        return []
+    gone = []
+    for name in NOT_DEPLOYED:
+        path = (site or SITE) / name
+        if path.is_file():
+            path.unlink()
+            gone.append(path)
+    return gone
 
 
 def cmd_build(today):
@@ -926,6 +953,8 @@ def cmd_build(today):
           + (f" (newest: {published[0].slug})" if published else ""))
     if run_llms(check=False):
         sys.exit("news: llms.py failed")
+    for path in prune_for_deploy():
+        print(f"news: removed {path.relative_to(ROOT)} from the deployed folder (CF_PAGES=1)")
 
 
 def cmd_check(today):
@@ -949,7 +978,8 @@ def cmd_list(today):
 def word_count(md):
     md = re.sub(r"```.*?```", " ", md, flags=re.S)
     md = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", md)
-    return len(re.findall(r"[\w’'./+-]+", md))
+    cjk = len(re.findall(r"[\u4e00-\u9fff]", md))  # Chinese has no spaces: about 1.8 characters count as one word
+    return len(re.findall(r"[\w’'./+-]+", re.sub(r"[\u4e00-\u9fff]+", " ", md))) + round(cjk / 1.8)
 
 
 def placeholder_problems(where, md):

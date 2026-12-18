@@ -13,6 +13,10 @@ serde = { version = "1", features = ["derive"] }
 toml = "0.9"
 # SecureCRT XML export (SESS-008): streaming, never expands entities, MIT. Same version GPUI already pulls in (xcb, Linux).
 quick-xml = { version = "0.41", default-features = false }
+# CSV session import (SESS-007): BurntSushi's csv, MIT OR Unlicense.
+csv = "1.3"
+# JSON session import (SESS-007); already in the lock file through other crates.
+serde_json = "1.0.157"
 
 [dev-dependencies]
 # APP-104 tests: name planted snapshots as myxterm-paths does (the version it uses).
