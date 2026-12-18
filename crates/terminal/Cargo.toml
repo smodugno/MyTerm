@@ -14,6 +14,8 @@ memchr = "2"
 alacritty_terminal = "=0.26.0"
 # Compressed cold tier for scrollback (TERM-005): flate2 deflate is already in the lockfile.
 flate2 = "1"
+# Regex matching against cold tier lines (TERM-006): already in the lockfile.
+regex = "1"
 
 [target.'cfg(unix)'.dependencies]
 # The PTY tap that lets the OSC 7 watcher see output before the parser: its own crate, the only unsafe forwarding.

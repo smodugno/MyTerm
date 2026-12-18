@@ -4268,6 +4268,7 @@ dependencies = [
  "flate2",
  "memchr",
  "myxterm-pty-tap",
+ "regex",
  "rustix",
 ]
 

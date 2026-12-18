@@ -2808,6 +2808,177 @@ mod stream_search_tests {
     }
 }
 
+/// Cross-platform cold tier search tests (TERM-005 + TERM-006): search spans both the hot ring and the
+/// compressed cold tier. Stream sessions are used so these run on every platform, including Windows.
+#[cfg(test)]
+mod cold_tier_search_tests {
+    use super::*;
+    use std::sync::mpsc;
+
+    /// A reader fed from a channel: blocks until bytes arrive, `Ok(0)` once the sender is gone.
+    struct Chan(mpsc::Receiver<Vec<u8>>, Vec<u8>);
+    impl std::io::Read for Chan {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if self.1.is_empty() {
+                match self.0.recv() {
+                    Ok(b) => self.1 = b,
+                    Err(_) => return Ok(0),
+                }
+            }
+            let n = self.1.len().min(buf.len());
+            buf[..n].copy_from_slice(&self.1[..n]);
+            self.1.drain(..n);
+            Ok(n)
+        }
+    }
+
+    const PLAIN: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: false,
+    };
+    const REGEX: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: true,
+    };
+
+    fn size() -> Size {
+        Size {
+            cols: 80,
+            rows: 24,
+            cell_width: 8,
+            cell_height: 16,
+        }
+    }
+
+    fn session_with_cold_tier() -> Session {
+        let (_tx, rx) = mpsc::channel::<Vec<u8>>();
+        let rx = std::sync::Mutex::new(Some(rx));
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(move || {
+                Ok(Stream {
+                    reader: Box::new(Chan(rx.lock().unwrap().take().unwrap(), Vec::new())),
+                    writer: Box::new(std::io::sink()),
+                    control: Arc::new(NoControl),
+                    banner: None,
+                })
+            }),
+        };
+        let mut s = Session::spawn_stream(spec, size(), |_| {}).expect("spawn");
+        s.set_scrollback_cap(Some(64 * 1024));
+        s
+    }
+
+    #[test]
+    fn search_spans_hot_ring_and_cold_tier() {
+        let s = session_with_cold_tier();
+        // All text goes into the cold tier via record_scrollback_text.
+        s.record_scrollback_text("alpha beta gamma\n");
+        s.record_scrollback_text("delta epsilon zeta\n");
+        s.record_scrollback_text("eta theta iota\n");
+
+        // Search finds cold tier matches (newest first).
+        let r = s.search("zeta", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 1);
+        assert!(r.matches[0].cold_tier_line.is_some());
+        assert_eq!(s.match_text(&r.matches[0]), "zeta");
+
+        // Push more text into the cold tier.
+        s.record_scrollback_text("kappa lambda mu\n");
+        s.record_scrollback_text("nu xi omicron\n");
+
+        // Search finds matches across all cold tier lines.
+        let r = s.search("a", PLAIN).expect("search");
+        assert!(r.matches.len() > 1, "matches across cold tier lines: {:?}", r.matches.len());
+        assert!(r.matches.iter().all(|m| m.cold_tier_line.is_some()));
+    }
+
+    #[test]
+    fn cold_tier_search_is_byte_identical() {
+        let s = session_with_cold_tier();
+        s.record_scrollback_text("héllo wörld\n");
+        s.record_scrollback_text("日本語テスト\n");
+        s.record_scrollback_text("emoji: 🎉🚀\n");
+
+        let r = s.search("wörld", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 1);
+        assert!(r.matches[0].cold_tier_line.is_some());
+        assert_eq!(s.match_text(&r.matches[0]), "wörld");
+
+        let r = s.search("日本語", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 1);
+        assert_eq!(s.match_text(&r.matches[0]), "日本語");
+
+        let r = s.search("🎉🚀", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 1);
+        assert_eq!(s.match_text(&r.matches[0]), "🎉🚀");
+    }
+
+    #[test]
+    fn cold_tier_search_regex_mode() {
+        let s = session_with_cold_tier();
+        s.record_scrollback_text("error: code 404\n");
+        s.record_scrollback_text("warning: code 503\n");
+        s.record_scrollback_text("info: code 200\n");
+
+        let r = s.search(r"code \d+", REGEX).expect("search");
+        assert_eq!(r.matches.len(), 3, "three regex matches");
+        assert!(r.matches.iter().all(|m| m.cold_tier_line.is_some()));
+        // Newest first: info (200), warning (503), error (404).
+        assert_eq!(s.match_text(&r.matches[0]), "code 200");
+        assert_eq!(s.match_text(&r.matches[1]), "code 503");
+        assert_eq!(s.match_text(&r.matches[2]), "code 404");
+
+        // Invalid regex is an error.
+        assert!(matches!(
+            s.search("(", REGEX),
+            Err(SearchError::InvalidRegex(_))
+        ));
+    }
+
+    #[test]
+    fn cold_tier_search_respects_byte_cap() {
+        let s = session_with_cold_tier();
+        // Push many lines; cold tier cap is 64 KiB, so oldest should be evicted.
+        for i in 0..10000u32 {
+            s.record_scrollback_text(&format!("line {i} filler text to consume bytes\n"));
+        }
+
+        let stats = s.cold_tier_stats().expect("cold tier exists");
+        assert!(stats.bytes <= 64 * 1024, "bytes {stats:?} exceeded cap");
+
+        // Oldest line should be evicted: searching for "line 0" finds nothing.
+        let r = s.search("line 0", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 0, "oldest line evicted");
+
+        // Newest line should still be findable.
+        let r = s.search("line 9999", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 1, "newest line found");
+        assert!(r.matches[0].cold_tier_line.is_some());
+    }
+
+    #[test]
+    fn cold_tier_search_case_sensitive() {
+        let s = session_with_cold_tier();
+        s.record_scrollback_text("Error error ERROR\n");
+
+        let ci = SearchOptions {
+            case_sensitive: false,
+            regex: false,
+        };
+        let r = s.search("error", ci).expect("search");
+        assert_eq!(r.matches.len(), 3, "case insensitive: 3 matches");
+
+        let cs = SearchOptions {
+            case_sensitive: true,
+            regex: false,
+        };
+        let r = s.search("error", cs).expect("search");
+        assert_eq!(r.matches.len(), 1, "case sensitive: 1 match");
+        assert_eq!(s.match_text(&r.matches[0]), "error");
+    }
+}
+
 /// QA W-S-1 on the real ConPTY: a fresh local shell, and the same shell after the pane's first resizes, has no
 /// history before anything ran (the scrollbar of issue #175 showed a full-height thumb there).
 #[cfg(all(test, windows))]

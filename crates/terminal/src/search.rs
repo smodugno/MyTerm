@@ -41,6 +41,8 @@ pub struct GridPoint {
 pub struct SearchMatch {
     pub start: GridPoint,
     pub end: GridPoint,
+    /// `None` = match in the live grid (hot ring). `Some(i)` = match in cold tier line `i` (0 = oldest stored).
+    pub cold_tier_line: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -143,13 +145,6 @@ fn grid_point(p: Point) -> GridPoint {
     }
 }
 
-fn to_match(m: &Match) -> SearchMatch {
-    SearchMatch {
-        start: grid_point(*m.start()),
-        end: grid_point(*m.end()),
-    }
-}
-
 /// Every match from the bottom of the buffer upwards, newest first, stopping at [`MAX_MATCHES`].
 fn scan_newest_first(t: &Term<Listener>, regex: &mut RegexSearch, out: &mut Vec<Match>) -> bool {
     out.clear();
@@ -248,18 +243,68 @@ impl Session {
     /// All matches of `query` in the scrollback and screen, newest first, capped at [`MAX_MATCHES`].
     /// Read-only: it doesn't change the view or the find state.
     pub fn search(&self, query: &str, opts: SearchOptions) -> Result<SearchResults, SearchError> {
-        let mut regex = compile(query, opts)?;
+        let pattern = build_pattern(query, opts)?;
+        let mut regex = RegexSearch::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
+        let cold_regex =
+            regex::Regex::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
+
         let t = self.term.lock();
-        let mut found = Vec::new();
-        let capped = scan_newest_first(&t, &mut regex, &mut found);
-        Ok(SearchResults {
-            matches: found.iter().map(to_match).collect(),
-            capped,
-        })
+        let mut found: Vec<SearchMatch> = Vec::new();
+        let mut raw: Vec<Match> = Vec::new();
+        let capped = scan_newest_first(&t, &mut regex, &mut raw);
+        for m in raw {
+            found.push(SearchMatch {
+                start: grid_point(*m.start()),
+                end: grid_point(*m.end()),
+                cold_tier_line: None,
+            });
+        }
+        drop(t);
+
+        let mut capped = capped;
+        // Also search the compressed cold tier (TERM-005 / TERM-006), newest first.
+        if !capped {
+            let cold_tier = self.cold_tier.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(ct) = cold_tier.as_ref() {
+                let lines: Vec<String> = ct.iter().collect();
+                for (idx, line) in lines.iter().enumerate().rev() {
+                    if found.len() >= MAX_MATCHES {
+                        capped = true;
+                        break;
+                    }
+                    let cold_idx = idx;
+                    for m in cold_regex.find_iter(line) {
+                        if found.len() >= MAX_MATCHES {
+                            capped = true;
+                            break;
+                        }
+                        found.push(SearchMatch {
+                            start: GridPoint {
+                                line: 0,
+                                col: m.start() as u16,
+                            },
+                            end: GridPoint {
+                                line: 0,
+                                col: m.end().saturating_sub(1) as u16,
+                            },
+                            cold_tier_line: Some(cold_idx),
+                        });
+                    }
+                }
+            }
+        }
+
+        Ok(SearchResults { matches: found, capped })
     }
 
     /// The text a match covers (soft-wrapped lines joined).
     pub fn match_text(&self, m: &SearchMatch) -> String {
+        if let Some(cold_idx) = m.cold_tier_line {
+            let line = self.cold_tier_get(cold_idx).unwrap_or_default();
+            let start = m.start.col as usize;
+            let end = m.end.col as usize + 1;
+            return line.get(start..end.min(line.len())).unwrap_or(&line).to_string();
+        }
         let t = self.term.lock();
         let p = |g: GridPoint| Point::new(Line(g.line), Column(usize::from(g.col)));
         t.bounds_to_string(p(m.start), p(m.end))
