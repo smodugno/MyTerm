@@ -606,12 +606,21 @@ struct PacedRun {
 
 struct EchoWait {
     timeout: std::time::Duration,
+    /// The output count when the last line was written: output past it is the echo.
     seq: u64,
     deadline: std::time::Instant,
+    /// The output count at the last look, and when it last changed: the echo is over once it stays put for
+    /// [`ECHO_QUIET`] (a device that echoes character by character is not done at its first character).
+    seen: u64,
+    quiet_from: std::time::Instant,
 }
 
 /// How often a paste waiting for its echo looks for output.
 const ECHO_POLL: std::time::Duration = std::time::Duration::from_millis(10);
+
+/// How long output must stay quiet after a line's echo began before the next line goes (TERM-104). Held back by the
+/// echo timeout at most, so a device that never stops printing doesn't hold the paste for ever.
+const ECHO_QUIET: std::time::Duration = std::time::Duration::from_millis(40);
 
 /// The paste card's text while a paced paste runs: (title, body, hint).
 pub(crate) fn paced_card_text(
@@ -965,10 +974,13 @@ impl TerminalView {
             return;
         }
         let delay = plan.delay;
+        let now = cx.background_executor().now();
         let echo = plan.echo.map(|timeout| EchoWait {
             timeout,
             seq,
-            deadline: cx.background_executor().now() + timeout,
+            deadline: now + timeout,
+            seen: seq,
+            quiet_from: now,
         });
         let tick = if echo.is_some() { ECHO_POLL } else { delay };
         let task = cx.spawn(async move |this, cx| {
@@ -1004,10 +1016,12 @@ impl TerminalView {
         let Some(run) = self.paced.as_mut() else {
             return false;
         };
-        // Waiting for the echo: the next line goes once output arrived; none by the deadline stops the paste.
+        // Waiting for the echo: the next line goes once output arrived and went quiet; none by the deadline stops
+        // the paste.
         if let Some(e) = run.echo.as_mut() {
             let now = cx.background_executor().now();
-            if self.session.output_seq() == e.seq {
+            let seq = self.session.output_seq();
+            if seq == e.seq {
                 if now < e.deadline {
                     return true;
                 }
@@ -1017,7 +1031,21 @@ impl TerminalView {
                 cx.notify();
                 return false;
             }
-            e.seq = self.session.output_seq();
+            // The echo has begun. Wait until it stops growing (more output restarts the quiet), but for the timeout
+            // at most, counted from its first output: a device that keeps printing has answered all the same.
+            if seq != e.seen {
+                if e.seen == e.seq {
+                    e.deadline = now + e.timeout;
+                }
+                e.seen = seq;
+                e.quiet_from = now;
+                return true;
+            }
+            if now < e.quiet_from + ECHO_QUIET && now < e.deadline {
+                return true;
+            }
+            e.seq = seq;
+            e.seen = seq;
             e.deadline = now + e.timeout;
         }
         let Some(piece) = run.pieces.pop_front() else {
@@ -7724,10 +7752,16 @@ mod paced_paste_tests {
         }
         settle(cx);
         assert_eq!(sent(&wire), "", "waits for the echo");
-        // The echo arrives: the next line goes.
+        // The echo arrives: the next line goes once the output has been quiet for a moment, not at its first byte.
         std::io::Write::write_all(&mut feed, b"one\r\n").expect("feed");
         settle(cx);
         cx.executor().advance_clock(Duration::from_millis(10));
+        settle(cx);
+        assert_eq!(sent(&wire), "", "the echo may still be coming");
+        for _ in 0..8 {
+            cx.executor().advance_clock(Duration::from_millis(10));
+            cx.run_until_parked();
+        }
         settle(cx);
         assert_eq!(sent(&wire), "two\r");
         // No echo for "two": at 500 ms the paste stops, "three" never goes.
@@ -7742,6 +7776,81 @@ mod paced_paste_tests {
         assert_eq!(
             note.as_deref(),
             Some("No echo after 500 ms: paste stopped, 2 of 3 lines sent")
+        );
+    }
+
+    /// TERM-104 acceptance 2, a slow device: an echo that trickles in (a character, a pause, the rest) is one echo.
+    /// The next line waits until the output has been quiet, however late the rest of the echo comes.
+    #[gpui::test]
+    fn an_echo_that_trickles_in_holds_the_next_line_until_it_is_quiet(cx: &mut TestAppContext) {
+        let (term, wire, mut feed, cx) = pane_fed(cx, b"");
+        cx.executor().allow_parking();
+        term.update(cx, |t, _| {
+            t.set_paste_pacing(Some(Pace::Echo {
+                timeout: Duration::from_millis(500),
+            }))
+        });
+        term.update(cx, |t, cx| t.paste_text(Some("one\ntwo\n".into()), cx));
+        settle(cx);
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+        assert_eq!(sent(&wire), "one\r");
+        macro_rules! tick {
+            ($cx:expr, $n:expr) => {
+                for _ in 0..$n {
+                    $cx.executor().advance_clock(Duration::from_millis(10));
+                    $cx.run_until_parked();
+                }
+            };
+        }
+        // The first character of the echo: not yet the whole of it.
+        std::io::Write::write_all(&mut feed, b"o").expect("feed");
+        settle(cx);
+        tick!(cx, 3);
+        settle(cx);
+        assert_eq!(sent(&wire), "", "the first character is not the echo");
+        // The rest comes late: the quiet starts over, so 30 ms after it is still too soon.
+        std::io::Write::write_all(&mut feed, b"ne\r\n").expect("feed");
+        settle(cx);
+        tick!(cx, 3);
+        settle(cx);
+        assert_eq!(sent(&wire), "", "the quiet starts again with the rest");
+        // Quiet for long enough: the next line goes.
+        tick!(cx, 8);
+        settle(cx);
+        assert_eq!(sent(&wire), "two\r");
+    }
+
+    /// A device that never stops printing has still answered: the next line goes at the timeout, counted from the
+    /// echo's first output, instead of waiting for a quiet that never comes.
+    #[gpui::test]
+    fn output_that_never_goes_quiet_still_lets_the_next_line_go(cx: &mut TestAppContext) {
+        let (term, wire, mut feed, cx) = pane_fed(cx, b"");
+        cx.executor().allow_parking();
+        term.update(cx, |t, _| {
+            t.set_paste_pacing(Some(Pace::Echo {
+                timeout: Duration::from_millis(200),
+            }))
+        });
+        term.update(cx, |t, cx| t.paste_text(Some("one\ntwo\n".into()), cx));
+        settle(cx);
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+        assert_eq!(sent(&wire), "one\r");
+        // Output every 20 ms for 280 ms, never quiet for 40 ms.
+        for _ in 0..14 {
+            std::io::Write::write_all(&mut feed, b".").expect("feed");
+            settle(cx);
+            cx.executor().advance_clock(Duration::from_millis(10));
+            cx.run_until_parked();
+            cx.executor().advance_clock(Duration::from_millis(10));
+            cx.run_until_parked();
+        }
+        settle(cx);
+        assert_eq!(
+            sent(&wire),
+            "two\r",
+            "after 200 ms of continuous output the line goes anyway"
         );
     }
 }
