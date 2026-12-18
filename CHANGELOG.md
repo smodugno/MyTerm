@@ -4,6 +4,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 New entries go under `## [Unreleased]`. Before a release is tagged, rename that heading to `## [x.y.z] - YYYY-MM-DD` and start a new empty `## [Unreleased]` above it: the release workflow puts the version's section at the top of the GitHub release (`scripts/release/release-notes.sh`) and the app's update notes come from it too. The website's [release notes](https://myxterm.org/docs/changelog) are written by hand from it.
 
+## [0.1.4] - 2026-12-18
+
 ## [Unreleased]
 
 ### Added
