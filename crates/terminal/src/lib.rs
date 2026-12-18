@@ -2469,6 +2469,299 @@ mod tests {
     }
 }
 
+/// Cross-platform search tests (TERM-006) on stream sessions: no PTY, no shell, just VT bytes fed through a
+/// channel. These mirror the Unix PTY search tests so search/find behaviour is exercised on every platform.
+#[cfg(test)]
+mod stream_search_tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    struct Chan(mpsc::Receiver<Vec<u8>>, Vec<u8>);
+    impl std::io::Read for Chan {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            if self.1.is_empty() {
+                match self.0.recv() {
+                    Ok(b) => self.1 = b,
+                    Err(_) => return Ok(0),
+                }
+            }
+            let n = self.1.len().min(buf.len());
+            buf[..n].copy_from_slice(&self.1[..n]);
+            self.1.drain(..n);
+            Ok(n)
+        }
+    }
+
+    fn stream_session(size: Size) -> (Session, mpsc::Sender<Vec<u8>>) {
+        let (tx, rx) = mpsc::channel::<Vec<u8>>();
+        let rx = std::sync::Mutex::new(Some(rx));
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(move || {
+                Ok(Stream {
+                    reader: Box::new(Chan(rx.lock().unwrap().take().unwrap(), Vec::new())),
+                    writer: Box::new(std::io::sink()),
+                    control: Arc::new(NoControl),
+                    banner: None,
+                })
+            }),
+        };
+        let s = Session::spawn_stream(spec, size, |_| {}).expect("spawn");
+        (s, tx)
+    }
+
+    fn feed(_s: &Session, tx: &mpsc::Sender<Vec<u8>>, bytes: &[u8]) {
+        tx.send(bytes.to_vec()).unwrap();
+    }
+
+    fn wait_for_text(s: &Session, needle: &str) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < deadline {
+            if s.snapshot(&Palette::default())
+                .lines
+                .iter()
+                .any(|l| l.text.contains(needle))
+            {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        false
+    }
+
+    const PLAIN: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: false,
+    };
+    const REGEX: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: true,
+    };
+
+    fn size() -> Size {
+        Size {
+            cols: 80,
+            rows: 24,
+            cell_width: 8,
+            cell_height: 16,
+        }
+    }
+
+    fn texts(s: &Session, r: &SearchResults) -> Vec<String> {
+        r.matches.iter().map(|m| s.match_text(m)).collect()
+    }
+
+    #[test]
+    fn search_is_case_insensitive_unless_asked() {
+        let (s, tx) = stream_session(size());
+        feed(&s, &tx, b"Error error ERROR end\r");
+        assert!(wait_for_text(&s, "end"));
+        let any = s.search("error", PLAIN).expect("search");
+        assert_eq!(
+            texts(&s, &any),
+            ["ERROR", "error", "Error"],
+            "newest (rightmost) first"
+        );
+        let exact = SearchOptions {
+            case_sensitive: true,
+            ..PLAIN
+        };
+        assert_eq!(
+            texts(&s, &s.search("error", exact).expect("search")),
+            ["error"]
+        );
+        assert_eq!(
+            texts(&s, &s.search("ERROR", exact).expect("search")),
+            ["ERROR"]
+        );
+        assert_eq!(s.search("ERROR", PLAIN).expect("search").matches.len(), 3);
+    }
+
+    #[test]
+    fn search_regex_and_literal_modes() {
+        let (s, tx) = stream_session(size());
+        feed(&s, &tx, b"id=42 id=7 id=x a.c abc end\r");
+        assert!(wait_for_text(&s, "end"));
+        assert_eq!(
+            texts(&s, &s.search(r"id=\d+", REGEX).expect("search")),
+            ["id=7", "id=42"]
+        );
+        assert!(
+            s.search(r"id=\d+", PLAIN)
+                .expect("search")
+                .matches
+                .is_empty(),
+            "literal mode doesn't interpret the regex"
+        );
+        assert_eq!(texts(&s, &s.search("a.c", PLAIN).expect("search")), ["a.c"]);
+        assert_eq!(s.search("a.c", REGEX).expect("search").matches.len(), 2);
+        assert!(matches!(
+            s.search("(", REGEX),
+            Err(SearchError::InvalidRegex(_))
+        ));
+        assert_eq!(s.search("", PLAIN), Err(SearchError::Empty));
+    }
+
+    #[test]
+    fn search_spans_soft_wraps_but_not_newlines() {
+        let narrow = Size { cols: 20, ..size() };
+        let (s, tx) = stream_session(narrow);
+        feed(&s, &tx, b"xxxxxxxxxxxxxxxxHELLOWORLD\nHELLO\nWORLD\nend\r");
+        assert!(wait_for_text(&s, "end"));
+        let r = s.search("helloworld", PLAIN).expect("search");
+        assert_eq!(
+            r.matches.len(),
+            1,
+            "the hard newline between HELLO and WORLD isn't crossed"
+        );
+        let m = r.matches[0];
+        assert_eq!((m.start.line, m.start.col), (0, 16));
+        assert_eq!((m.end.line, m.end.col), (1, 5));
+        assert_eq!(s.match_text(&m), "HELLOWORLD");
+    }
+
+    #[test]
+    fn search_reaches_scrollback_and_find_scrolls_to_it() {
+        let (s, tx) = stream_session(size());
+        let mut out = Vec::new();
+        out.extend_from_slice(b"needle-one\n");
+        for i in 0..100u32 {
+            out.extend_from_slice(format!("filler {i}\n").as_bytes());
+        }
+        out.extend_from_slice(b"needle-two\nend\r");
+        feed(&s, &tx, &out);
+        assert!(wait_for_text(&s, "end"));
+        let r = s.search("needle", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 2);
+        assert!(
+            r.matches[1].start.line < 0,
+            "the older match is in scrollback"
+        );
+
+        let status = s.find("needle", PLAIN).expect("find");
+        assert_eq!(
+            (status.current, status.total, status.capped),
+            (Some(1), 2, false)
+        );
+        assert_eq!(
+            s.snapshot(&Palette::default()).display_offset,
+            0,
+            "the newest match is on screen"
+        );
+        let older = s.find_step(true).expect("active");
+        assert_eq!(older.current, Some(2));
+        let snap = s.snapshot(&Palette::default());
+        assert!(snap.display_offset > 0, "scrolled back to the older match");
+        assert!(snap.lines.iter().any(|l| l.text.contains("needle-one")));
+        assert_eq!(
+            s.find_step(true).expect("active").current,
+            Some(1),
+            "wraps around"
+        );
+        assert_eq!(
+            s.find_step(false).expect("active").current,
+            Some(2),
+            "and back"
+        );
+        s.find_clear();
+        assert!(!s.find_active());
+        assert_eq!(s.find_step(true), None);
+    }
+
+    #[test]
+    fn find_highlights_matches_and_emphasises_the_current_one() {
+        let (s, tx) = stream_session(size());
+        feed(&s, &tx, b"abc xx abc yy abc end\r");
+        assert!(wait_for_text(&s, "end"));
+        let p = Palette::default();
+        s.find("abc", PLAIN).expect("find");
+        let snap = s.snapshot(&p);
+        let line = snap
+            .lines
+            .iter()
+            .find(|l| l.text.contains("abc"))
+            .expect("line");
+        let current = line
+            .runs
+            .iter()
+            .filter(|r| r.bg == Some(p.search_current))
+            .count();
+        let others = line
+            .runs
+            .iter()
+            .filter(|r| r.bg == Some(p.search_match))
+            .count();
+        assert_eq!((current, others), (1, 2), "{:?}", line.runs);
+        let yy = line.text.rfind("yy").expect("yy");
+        let mut byte = 0;
+        for run in &line.runs {
+            if run.bg == Some(p.search_current) {
+                assert_eq!(&line.text[byte..byte + run.len], "abc");
+                assert_eq!(run.fg, p.search_current_text);
+                assert!(byte > yy);
+            }
+            byte += run.len;
+        }
+        s.find_clear();
+        let snap = s.snapshot(&p);
+        let line = snap
+            .lines
+            .iter()
+            .find(|l| l.text.contains("abc"))
+            .expect("line");
+        assert!(
+            line.runs.iter().all(|r| r.bg.is_none()),
+            "highlights end with the find"
+        );
+    }
+
+    #[test]
+    fn match_count_is_capped() {
+        let (s, tx) = stream_session(size());
+        let mut out = Vec::new();
+        for _i in 0..1200u32 {
+            out.extend_from_slice(b"ab ");
+        }
+        out.extend_from_slice(b"end\r");
+        feed(&s, &tx, &out);
+        assert!(wait_for_text(&s, "end"));
+        let r = s.search("ab", PLAIN).expect("search");
+        assert!(r.capped);
+        assert_eq!(r.matches.len(), MAX_MATCHES);
+        let st = s.find("ab", PLAIN).expect("find");
+        assert_eq!(
+            (st.current, st.total, st.capped),
+            (Some(1), MAX_MATCHES, true)
+        );
+    }
+
+    #[test]
+    fn find_never_changes_the_grid_size() {
+        let (s, tx) = stream_session(size());
+        let mut out = Vec::new();
+        for i in 0..60u32 {
+            out.extend_from_slice(format!("row {i}\n").as_bytes());
+        }
+        out.extend_from_slice(b"end\r");
+        feed(&s, &tx, &out);
+        assert!(wait_for_text(&s, "end"));
+        let grid = |s: &Session| {
+            let snap = s.snapshot(&Palette::default());
+            (s.size(), snap.cols, snap.rows)
+        };
+        let before = grid(&s);
+        s.find("row", PLAIN).expect("find");
+        for older in [true, true, false, true] {
+            s.find_step(older);
+        }
+        assert_eq!(grid(&s), before, "while the find is active");
+        let _ = s.search("(", REGEX);
+        s.find_clear();
+        assert_eq!(grid(&s), before, "after it ends");
+    }
+}
+
 /// QA W-S-1 on the real ConPTY: a fresh local shell, and the same shell after the pane's first resizes, has no
 /// history before anything ran (the scrollbar of issue #175 showed a full-height thumb there).
 #[cfg(all(test, windows))]

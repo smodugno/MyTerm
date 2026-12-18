@@ -374,7 +374,7 @@ acceptance = '''
 4. Opening the search overlay sends no resize to the PTY (UI_SPEC §2). [all]
 '''
 wave = 2
-notes = "v0.3 (2026-11-27): find bar (Cmd+F / Ctrl+Shift+F) overlaid top-right, plain/regex, case toggle, match count capped at 1000 ('1000+'), Enter older / Shift+Enter newer, Esc returns focus; highlights all matches near the view, current one emphasised, view scrolls to it; invalid regex shown inline. Session::search/find tests in crates/terminal (case, regex, soft-wrap, scrollback, cap, no resize). Not met yet: acceptance 1 (interim engine keeps 10k lines, no cold tier; measured full 10k x 120 scan 11 ms release on M1 Pro, 100k not measured), acceptance 2 cancellation (search is synchronous and bounded, not cancellable); the find bar's render-level no-resize test needs gpui test-support (not added). Find bar visuals not verified on screen."
+notes = "v0.3 (2026-11-27): find bar (Cmd+F / Ctrl+Shift+F) overlaid top-right, plain/regex, case toggle, match count capped at 1000 ('1000+'), Enter older / Shift+Enter newer, Esc returns focus; highlights all matches near the view, current one emphasised, view scrolls to it; invalid regex shown inline. Session::search/find tests in crates/terminal (case, regex, soft-wrap, scrollback, cap, no resize) now run on stream sessions cross-platform (Windows included) via crates/terminal/src/lib.rs stream_search_tests. Not met yet: acceptance 1 (interim engine keeps 10k lines, no cold tier; measured full 10k x 120 scan 11 ms release on M1 Pro, 100k not measured), acceptance 2 cancellation (search is synchronous and bounded, not cancellable); the find bar's render-level no-resize test needs gpui test-support (not added). Find bar visuals not verified on screen."
 
 [[feature]]
 id = "TERM-007"
