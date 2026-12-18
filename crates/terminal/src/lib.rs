@@ -24,9 +24,11 @@ mod palette;
 mod search;
 mod stream;
 mod tee;
+pub mod cold_tier;
 
 pub use feed::Feeder;
 pub use filter::{OutputFilter, RawWriter};
+pub use cold_tier::ColdTier;
 pub use links::{LinkAction, LinkTable, Why};
 pub use marks::{ExitStatus, RowMark};
 pub use notice::{ClipboardRequest, MAX_TITLE_CHARS, Notice, NoticeInbox, NoticeSet, Recv};
@@ -69,6 +71,9 @@ pub struct Command {
     pub args: Vec<String>,
     pub working_directory: Option<PathBuf>,
     pub env: Vec<(String, String)>,
+    /// Max compressed bytes for the scrollback cold tier (TERM-005). `None` = no cold tier,
+    /// alacritty's fixed 10k-line hot ring is used. Some enables compressed cold-tier eviction.
+    pub scrollback_max_bytes: Option<usize>,
 }
 
 /// The environment a session's child starts with, on top of MyXterm's own (the PTY layer can only add or override).
@@ -462,6 +467,10 @@ pub struct Session {
     links: Option<Arc<LinkTable>>,
     /// The link under the pointer / keyboard focus, drawn underlined.
     hover: Mutex<Option<LinkKey>>,
+    /// Compressed cold tier for scrollback (TERM-005). `None` when no byte cap is configured.
+    cold_tier: Mutex<Option<ColdTier>>,
+    /// Max uncompressed lines the cold tier will hold before the oldest are evicted.
+    cold_tier_max_lines: usize,
 }
 
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
@@ -596,6 +605,8 @@ impl Session {
             feeder,
             links,
             hover: Mutex::new(None),
+            cold_tier: Mutex::new(cmd.scrollback_max_bytes.map(ColdTier::new)),
+            cold_tier_max_lines: usize::MAX,
         })
     }
 
@@ -680,6 +691,8 @@ impl Session {
             feeder: None,
             links: Some(links),
             hover: Mutex::new(None),
+            cold_tier: Mutex::new(None),
+            cold_tier_max_lines: usize::MAX,
         })
     }
 
@@ -931,6 +944,39 @@ impl Session {
         if let Some(f) = self.find.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
             f.current = None;
         }
+    }
+
+    /// Enables or disables the compressed scrollback cold tier (TERM-005). `Some(bytes)` sets a compressed-byte
+    /// cap: oldest blocks are evicted when the tier exceeds it. `None` disables the cold tier entirely.
+    /// Calling this after the session has started replaces any existing cold tier; its stored lines are lost.
+    pub fn set_scrollback_cap(&mut self, max_bytes: Option<usize>) {
+        *self.cold_tier.lock().unwrap_or_else(|e| e.into_inner()) = max_bytes.map(ColdTier::new);    }
+
+    /// Pushes `text`'s lines into the cold tier (TERM-005). Trailing blanks are trimmed before storage;
+    /// lines are compressed block by block. No-op when no byte cap is configured.
+    pub fn record_scrollback_text(&self, text: &str) {
+        let mut tier = match self.cold_tier.lock() {
+            Ok(t) => t,
+            Err(e) => e.into_inner(),
+        };
+        let Some(tier) = tier.as_mut() else {
+            return;
+        };
+        let lines: Vec<String> = text.lines().map(str::to_string).collect();
+        tier.push(lines.into_iter());
+    }
+
+    /// Returns cold tier statistics, or `None` when no cold tier is configured.
+    pub fn cold_tier_stats(&self) -> Option<cold_tier::ColdTierStats> {
+        let tier = self.cold_tier.lock().unwrap_or_else(|e| e.into_inner());
+        tier.as_ref().map(|t| t.stats())
+    }
+
+    /// Returns the line at global cold-tier index `index` (0 = oldest stored), or `None` if evicted,
+    /// out of range, or no cold tier is configured.
+    pub fn cold_tier_get(&self, index: usize) -> Option<String> {
+        let tier = self.cold_tier.lock().unwrap_or_else(|e| e.into_inner());
+        tier.as_ref().and_then(|t| t.get(index))
     }
 
     /// Starts a selection at a viewport cell (row 0 = top of the visible screen).

@@ -216,6 +216,7 @@ pub fn session_command(
             args,
             working_directory,
             env: local_term_env(e, cfg!(windows)),
+            scrollback_max_bytes: None,
         },
         name,
         notice,
