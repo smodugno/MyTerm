@@ -3584,6 +3584,10 @@ impl TerminalView {
                 self.close_find(window, cx);
                 return;
             }
+            FindBarEvent::Clear => {
+                self.session.find_clear();
+                None
+            }
             _ if query.is_empty() => {
                 self.session.find_clear();
                 None
@@ -9508,5 +9512,31 @@ mod ctrl_clip_tests {
         cx.simulate_keystrokes("ctrl-shift-v");
         settle(cx);
         assert_eq!(take(&wire), "echo hi");
+    }
+
+    /// TERM-006 acceptance 2: the search is cancellable; Esc clears the query and resets the highlights.
+    #[gpui::test]
+    fn find_cancellation_resets_matches(cx: &mut TestAppContext) {
+        let (term, _wire, cx) = pane(cx);
+        settle(cx);
+        // Open the find bar with Ctrl+Shift+F.
+        cx.simulate_keystrokes("ctrl-shift-f");
+        settle(cx);
+        // Type "hello" into the find bar.
+        cx.simulate_keystrokes("h e l l o");
+        settle(cx);
+        // A match should be active.
+        assert!(
+            term.read_with(cx, |t, _| t.session.find_active()),
+            "search should be active after typing a query"
+        );
+        // Press Esc to cancel.
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        // The search should be cleared.
+        assert!(
+            !term.read_with(cx, |t, _| t.session.find_active()),
+            "search should be cleared after Esc"
+        );
     }
 }

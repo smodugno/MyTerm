@@ -275,11 +275,9 @@ mod tests {
         let mut tier = ColdTier::new(200);
         // Push many lines; compressed total should stay under ~200 bytes.
         for i in 0..1000u32 {
-            tier.push(
-                vec![format!(
-                    "line {i} this is some filler text to take up space"
-                )],
-            );
+            tier.push(vec![format!(
+                "line {i} this is some filler text to take up space"
+            )]);
         }
         let stats = tier.stats();
         assert!(stats.bytes <= 200, "bytes {stats:?} exceeded cap");
@@ -387,11 +385,9 @@ mod tests {
     fn cold_tier_byte_cap_holds_under_flood() {
         let mut tier = ColdTier::new(1024 * 1024); // 1 MiB cap
         for i in 0..100_000u32 {
-            tier.push(
-                vec![format!(
-                    "flood line {i} filler filler filler filler filler filler"
-                )],
-            );
+            tier.push(vec![format!(
+                "flood line {i} filler filler filler filler filler filler"
+            )]);
         }
         let stats = tier.stats();
         assert!(

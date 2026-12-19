@@ -21,6 +21,8 @@ pub enum FindBarEvent {
     Older,
     /// ⇧Enter: the next newer match.
     Newer,
+    /// Clear the query and the highlights without closing the bar.
+    Clear,
     /// Esc: close and give focus back to the terminal.
     Close,
 }
@@ -157,6 +159,14 @@ impl FindBar {
         cx.notify();
     }
 
+    fn clear_query(&mut self, cx: &mut Context<Self>) {
+        if !self.query.is_empty() {
+            self.query = String::new();
+            cx.emit(FindBarEvent::Clear);
+        }
+        cx.notify();
+    }
+
     fn toggle_regex(&mut self, cx: &mut Context<Self>) {
         self.regex = !self.regex;
         cx.emit(FindBarEvent::Changed);
@@ -277,7 +287,11 @@ impl FindBar {
                     if !matches!(ev, FindBarEvent::Close) {
                         window.focus(&this.focus, cx);
                     }
-                    cx.emit(ev);
+                    if matches!(ev, FindBarEvent::Clear) {
+                        this.clear_query(cx);
+                    } else {
+                        cx.emit(ev);
+                    }
                     cx.stop_propagation();
                 }),
             )
@@ -415,6 +429,7 @@ impl Render for FindBar {
             .child(Self::button("find-newer", "↓", cx, || {
                 FindBarEvent::Newer
             }))
+            .child(Self::button("find-clear", "×", cx, || FindBarEvent::Clear))
             .child(Self::button("find-close", "✕", cx, || {
                 FindBarEvent::Close
             }))
