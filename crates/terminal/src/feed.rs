@@ -4,6 +4,7 @@
 //!
 //! Hot path: no allocation per byte or per chunk; plain text costs one `memchr` in the filter on top of vte.
 
+use crate::cold_tier::ColdTier;
 use crate::links::LinkTable;
 use crate::marks::Marks;
 use crate::osc_filter::{FilterStats, Mark, OscFilter, Sink};
@@ -11,15 +12,23 @@ use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::term::Term;
 use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
-use std::sync::Arc;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
 
 pub struct Feeder {
     parser: Processor<StdSyncHandler>,
     filter: OscFilter,
     marks: Marks,
     links: Arc<LinkTable>,
+    /// Compressed cold tier (TERM-005): new scrollback lines are captured into it as they scroll into the hot
+    /// ring, so the cold tier stays in step with live output without manual recording. `None` when disabled.
+    cold_tier: Option<Arc<Mutex<Option<ColdTier>>>>,
+    /// History line count at the last capture; the ring grows by this delta, then wraps (oldest evicted, the
+    /// newest history line is replaced) once full. `last_bottom` is the text at `Line(-1)` at the last capture,
+    /// to detect the wrap case where the size doesn't grow but the bottom line does.
+    last_hist: usize,
+    last_bottom: Option<String>,
 }
+use std::time::Instant;
 
 struct FeedSink<'a, T: EventListener> {
     parser: &'a mut Processor<StdSyncHandler>,
@@ -49,11 +58,23 @@ impl<T: EventListener> Sink for FeedSink<'_, T> {
 
 impl Feeder {
     pub fn new(links: Arc<LinkTable>) -> Feeder {
+        Feeder::with_cold_tier(links, None)
+    }
+
+    /// A feeder that also captures new scrollback lines into `cold_tier` as they scroll into the hot ring
+    /// (TERM-005 feed-path auto-capture). `None` captures nothing.
+    pub fn with_cold_tier(
+        links: Arc<LinkTable>,
+        cold_tier: Option<Arc<Mutex<Option<ColdTier>>>>,
+    ) -> Feeder {
         Feeder {
             parser: Processor::new(),
             filter: OscFilter::new(),
             marks: Marks::default(),
             links,
+            cold_tier,
+            last_hist: 0,
+            last_bottom: None,
         }
     }
 
@@ -72,6 +93,50 @@ impl Feeder {
         }
         clamp_display_offset(term);
         drop_blank_history(term);
+        self.capture_cold_tier(term);
+    }
+
+    /// Captures newly scrolled-back lines into the cold tier (TERM-005 feed-path auto-capture). The hot ring grows
+    /// by this many lines before it wraps; while growing, the new lines are the newest `hist - last_hist` lines
+    /// (`Line(-n)..Line(-1)`, oldest of the new first). Once full, the size stops growing but the oldest line is
+    /// evicted and `Line(-1)` becomes new, so a changed bottom line is captured instead. No cold tier configured:
+    /// no-op. Allocates only for the new lines; steady state costs one `history_size` read.
+    fn capture_cold_tier<T: EventListener>(&mut self, term: &mut Term<T>) {
+        let Some(cold) = self.cold_tier.clone() else {
+            return;
+        };
+        let hist = term.grid().history_size();
+        let new_lines: Vec<String> = if hist > self.last_hist {
+            let n = hist - self.last_hist;
+            let mut lines = Vec::with_capacity(n);
+            for k in (1..=n).rev() {
+                // Line(-n) .. Line(-1): oldest of the new first, newest last.
+                lines.push(row_text(term, -(k as i32), term.columns()));
+            }
+            lines
+        } else if hist == self.last_hist && hist > 0 {
+            let bottom = row_text(term, -1, term.columns());
+            if Some(bottom.as_str()) != self.last_bottom.as_deref() {
+                vec![bottom]
+            } else {
+                Vec::new()
+            }
+        } else {
+            // History shrank (shrink-resize or clear): resync the tracker, capture nothing new by size.
+            Vec::new()
+        };
+        self.last_hist = hist;
+        self.last_bottom = (hist > 0).then(|| row_text(term, -1, term.columns()));
+        if new_lines.is_empty() {
+            return;
+        }
+        let mut tier = match cold.lock() {
+            Ok(t) => t,
+            Err(e) => e.into_inner(),
+        };
+        if let Some(tier) = tier.as_mut() {
+            tier.push(new_lines.into_iter());
+        }
     }
 
     /// Forgets a half-received OSC (before MyXterm writes its own status line into the stream).
@@ -160,6 +225,21 @@ pub(crate) fn drop_blank_history<T: EventListener>(term: &mut Term<T>) -> bool {
     }
     term.grid_mut().clear_history();
     true
+}
+
+/// The text of grid row `line` (negative = history; `Line(-1)` is just above the screen), trailing blanks trimmed.
+/// `line` outside the grid (e.g. after a shrink) yields an empty string.
+fn row_text<T: EventListener>(term: &Term<T>, line: i32, cols: usize) -> String {
+    use alacritty_terminal::index::{Column, Line};
+    if line < -i32::try_from(term.grid().history_size()).unwrap_or(0) || line >= 0 {
+        return String::new();
+    }
+    let row = &term.grid()[Line(line)];
+    let mut s: String = (0..cols).map(|c| row[Column(c)].c).collect();
+    while s.ends_with(' ') || s.ends_with('\t') || s.ends_with('\r') {
+        s.pop();
+    }
+    s
 }
 
 #[cfg(test)]

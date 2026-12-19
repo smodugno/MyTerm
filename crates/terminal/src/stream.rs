@@ -169,6 +169,9 @@ pub(crate) struct OutputSide {
     pub filter: crate::filter::FilterReader,
     pub tee: crate::tee::TeeReader,
     pub links: Arc<LinkTable>,
+    /// Compressed cold tier (TERM-005) to capture new scrollback lines into, shared with the Session so
+    /// `set_scrollback_cap` is visible to the reader. `None` when disabled.
+    pub cold_tier: Option<Arc<Mutex<Option<crate::cold_tier::ColdTier>>>>,
 }
 
 pub(crate) fn start(
@@ -257,9 +260,11 @@ fn reader(
         mut filter,
         mut tee,
         links,
+        cold_tier,
     } = out;
-    // Filter + parser + OSC 133 marks (TERM-008, TERM-010).
-    let mut parser = Feeder::new(links);
+    // Filter + parser + OSC 133 marks (TERM-008, TERM-010), capturing new scrollback lines into the cold tier
+    // (TERM-005 feed-path auto-capture) when one is configured.
+    let mut parser = Feeder::with_cold_tier(links, cold_tier);
     if let Some(msg) = &spec.connecting {
         local_line(&mut parser, &term, &listener, "\x1b[2m", msg);
     }

@@ -468,7 +468,7 @@ pub struct Session {
     /// The link under the pointer / keyboard focus, drawn underlined.
     hover: Mutex<Option<LinkKey>>,
     /// Compressed cold tier for scrollback (TERM-005). `None` when no byte cap is configured.
-    cold_tier: Mutex<Option<ColdTier>>,
+    cold_tier: Arc<Mutex<Option<ColdTier>>>,
     /// Max uncompressed lines the cold tier will hold before the oldest are evicted.
     cold_tier_max_lines: usize,
 }
@@ -544,11 +544,16 @@ impl Session {
         let tee = Arc::new(tee::Tee::default());
         #[cfg(unix)]
         let filter_slot = Arc::new(filter::FilterSlot::default());
+        let cold_tier: Arc<Mutex<Option<ColdTier>>> =
+            Arc::new(Mutex::new(cmd.scrollback_max_bytes.map(ColdTier::new)));
         #[cfg(unix)]
         let (feeder, links) = if own_pty_parser() {
             let links = Arc::new(LinkTable::new());
             (
-                Some(Arc::new(Mutex::new(Feeder::new(links.clone())))),
+                Some(Arc::new(Mutex::new(Feeder::with_cold_tier(
+                    links.clone(),
+                    Some(cold_tier.clone()),
+                )))),
                 Some(links),
             )
         } else {
@@ -605,7 +610,7 @@ impl Session {
             feeder,
             links,
             hover: Mutex::new(None),
-            cold_tier: Mutex::new(cmd.scrollback_max_bytes.map(ColdTier::new)),
+            cold_tier: cold_tier.clone(),
             cold_tier_max_lines: usize::MAX,
         })
     }
@@ -660,6 +665,7 @@ impl Session {
         let filter_slot = Arc::new(filter::FilterSlot::default());
         let reader_filter = filter::FilterReader::new(filter_slot.clone());
         let links = Arc::new(LinkTable::new());
+        let cold_tier: Arc<Mutex<Option<ColdTier>>> = Arc::new(Mutex::new(None));
         let handle = stream::start(
             spec,
             term.clone(),
@@ -671,6 +677,7 @@ impl Session {
                 filter: reader_filter,
                 tee: reader_tee,
                 links: links.clone(),
+                cold_tier: Some(cold_tier.clone()),
             },
         )?;
         Ok(Session {
@@ -691,7 +698,7 @@ impl Session {
             feeder: None,
             links: Some(links),
             hover: Mutex::new(None),
-            cold_tier: Mutex::new(None),
+            cold_tier: cold_tier.clone(),
             cold_tier_max_lines: usize::MAX,
         })
     }
@@ -3008,7 +3015,7 @@ mod cold_tier_search_tests {
         (s, tx)
     }
 
-    fn osc133_feed(s: &Session, tx: &mpsc::Sender<Vec<u8>>, bytes: &[u8]) {
+    fn osc133_feed(_s: &Session, tx: &mpsc::Sender<Vec<u8>>, bytes: &[u8]) {
         tx.send(bytes.to_vec()).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
@@ -3041,6 +3048,26 @@ mod cold_tier_search_tests {
         osc133_feed(&s, &tx, b"\x1b]133;D;notanumber\x07");
         osc133_feed(&s, &tx, b"normal text after malformed marks\r\n");
         let _ = s.last_command_output();
+    }
+
+    #[test]
+    fn feed_path_auto_captures_into_cold_tier() {
+        // The stream reader feeds through the Feeder, which captures new scrollback lines into the cold tier
+        // (TERM-005) with no manual record_scrollback_text. 100 lines on a 24-row screen: the first ~76 scroll
+        // into history and must be captured; an early line must then be found via the cold tier.
+        let (mut s, tx) = osc133_session();
+        s.set_scrollback_cap(Some(64 * 1024));
+        let batch: String = (0..100).map(|i| format!("cold line {i}\r\n")).collect();
+        tx.send(batch.into_bytes()).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let stats = s.cold_tier_stats().expect("cold tier enabled");
+        assert!(stats.lines > 0, "feed output auto-captured into cold tier: {stats:?}");
+        let r = s.search("cold line 10", PLAIN).expect("search");
+        assert!(
+            r.matches.iter().any(|m| m.cold_tier_line.is_some()),
+            "cold line 10 should be in the cold tier, got cold_tier_line: {:?}",
+            r.matches.iter().map(|m| m.cold_tier_line).collect::<Vec<_>>()
+        );
     }
 }
 
