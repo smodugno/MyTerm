@@ -463,6 +463,82 @@ pub mod size {
     pub const TOOL_PAGE: f32 = 820.0;
 }
 
+/// Density choice (APP-003 acceptance 1): the UI_SPEC §9 measurements per density, in logical pixels.
+/// `size::*` keeps the Comfortable values already drawn by the UI; this is the source of truth the three
+/// densities migrate to.
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Density {
+    #[default]
+    Comfortable,
+    Compact,
+    Spacious,
+}
+
+#[allow(dead_code)]
+impl Density {
+    /// Row / control height: Compact 24, Comfortable 28, Spacious 32.
+    pub fn row_control(self) -> f32 {
+        match self {
+            Density::Compact => 24.0,
+            Density::Comfortable => 28.0,
+            Density::Spacious => 32.0,
+        }
+    }
+    /// Tab bar height: Compact 30, Comfortable 34, Spacious 38.
+    pub fn tab_bar(self) -> f32 {
+        match self {
+            Density::Compact => 30.0,
+            Density::Comfortable => 34.0,
+            Density::Spacious => 38.0,
+        }
+    }
+    /// Identity strip height: Compact 24, Comfortable 24, Spacious 26.
+    pub fn identity_strip(self) -> f32 {
+        match self {
+            Density::Compact => 24.0,
+            Density::Comfortable => 24.0,
+            Density::Spacious => 26.0,
+        }
+    }
+    /// Status bar height: Compact 24, Comfortable 24, Spacious 26.
+    pub fn status_bar(self) -> f32 {
+        match self {
+            Density::Compact => 24.0,
+            Density::Comfortable => 24.0,
+            Density::Spacious => 26.0,
+        }
+    }
+    /// Session-tree rail width: Compact 40, Comfortable 44, Spacious 48.
+    pub fn rail(self) -> f32 {
+        match self {
+            Density::Compact => 40.0,
+            Density::Comfortable => 44.0,
+            Density::Spacious => 48.0,
+        }
+    }
+    /// Tree-folder indent: Compact 12, Comfortable 16, Spacious 16.
+    pub fn tree_indent(self) -> f32 {
+        match self {
+            Density::Compact => 12.0,
+            Density::Comfortable => 16.0,
+            Density::Spacious => 16.0,
+        }
+    }
+    /// Body text size: Compact 12, Comfortable 13, Spacious 14.
+    pub fn body_text(self) -> f32 {
+        match self {
+            Density::Compact => 12.0,
+            Density::Comfortable => 13.0,
+            Density::Spacious => 14.0,
+        }
+    }
+}
+
+/// Caption / shortcut text size: never below 12 px in any density (UI_SPEC §9).
+#[allow(dead_code)]
+const CAPTION_TEXT: f32 = 12.0;
+
 pub const UI_FONT: &str = ".SystemUIFont";
 /// Bundled on every OS (OFL-1.1, `assets/fonts`; owner decision D1 in DES-007): one mono face so macOS, Windows
 /// and Linux look like one product. Ligatures are always off (a terminal is a character grid).
@@ -778,5 +854,63 @@ mod tests {
                 assert_ne!(fill, BROADCAST, "{t:?} accent {i} fill is broadcast");
             }
         }
+    }
+
+    #[test]
+    fn density_measurements_match_ui_spec_section_9() {
+        // Compact / Comfortable / Spacious per UI_SPEC §9.
+        let cases = [
+            (Density::Compact, 24.0, 30.0, 24.0, 24.0, 40.0, 12.0, 12.0),
+            (
+                Density::Comfortable,
+                28.0,
+                34.0,
+                24.0,
+                24.0,
+                44.0,
+                16.0,
+                13.0,
+            ),
+            (Density::Spacious, 32.0, 38.0, 26.0, 26.0, 48.0, 16.0, 14.0),
+        ];
+        for (d, row, tab, strip, status, rail, indent, text) in cases {
+            assert_eq!(d.row_control(), row, "{d:?} row_control");
+            assert_eq!(d.tab_bar(), tab, "{d:?} tab_bar");
+            assert_eq!(d.identity_strip(), strip, "{d:?} identity_strip");
+            assert_eq!(d.status_bar(), status, "{d:?} status_bar");
+            assert_eq!(d.rail(), rail, "{d:?} rail");
+            assert_eq!(d.tree_indent(), indent, "{d:?} tree_indent");
+            assert_eq!(d.body_text(), text, "{d:?} body_text");
+        }
+    }
+
+    #[test]
+    fn density_pointer_targets_and_min_text_meet_ui_spec() {
+        // APP-003 acceptance 4: every pointer target >= 24x24 px, no text < 11 px, in every density.
+        for d in [Density::Compact, Density::Comfortable, Density::Spacious] {
+            for target in [
+                d.row_control(),
+                d.tab_bar(),
+                d.identity_strip(),
+                d.status_bar(),
+                d.rail(),
+            ] {
+                assert!(
+                    target >= 24.0,
+                    "{d:?} pointer target {target} px is below 24 px"
+                );
+            }
+            for text in [d.body_text(), CAPTION_TEXT] {
+                assert!(text >= 11.0, "{d:?} text {text} px is below 11 px");
+            }
+            // 11 px text appears only in Compact (tags / badges / status bar text):
+            // body text starts at 12 in Compact, so nothing is below 12 outside Compact.
+            assert!(d.body_text() >= 12.0, "{d:?} body text below 12 px");
+        }
+    }
+
+    #[test]
+    fn density_caption_never_below_twelve() {
+        const { assert!(CAPTION_TEXT >= 12.0, "caption text below 12 px") };
     }
 }
