@@ -19,6 +19,60 @@ impl Theme {
     }
 }
 
+/// The curated UI accents (APP-002 acceptance 3): eight hues, no free-form input. Index 0 is the current accent.
+/// Each theme gets its own text/fill pair so the accent stays readable on that theme's planes; the tables are
+/// checked by `curated_accents_are_contrast_compliant` and are never PROD (#E5484D) or broadcast (#F06FC6).
+pub const ACCENT_COUNT: usize = 8;
+
+const ACCENT_TEXTS: [[u32; ACCENT_COUNT]; 3] = [
+    // Dark
+    [
+        0x8FA6FF, 0xA9A0FF, 0xD0A6FF, 0x7FE0C8, 0x9BE07A, 0xFFD479, 0x80E5FF, 0xFFB36B,
+    ],
+    // Light
+    [
+        0x2F49B8, 0x3B2F9E, 0x5B2A9E, 0x0B6B57, 0x246B1E, 0x7A4A00, 0x0A5E78, 0x8A4100,
+    ],
+    // High contrast
+    [
+        0x9CC2FF, 0xC6B8FF, 0xE0C2FF, 0x8CF0D8, 0xC6F59A, 0xFFE08A, 0xA0ECFF, 0xFFC08A,
+    ],
+];
+
+const ACCENT_FILLS: [[u32; ACCENT_COUNT]; 3] = [
+    // Dark
+    [
+        0x4A63E0, 0x5B4BD6, 0x7B3FE0, 0x0B7A66, 0x1E6B26, 0x8A5A00, 0x0E7FA8, 0x9C4A00,
+    ],
+    // Light
+    [
+        0x3B5BDB, 0x4B3BC4, 0x6B35C4, 0x0A6F5B, 0x2C7A33, 0x96600A, 0x0B6E8C, 0xA05200,
+    ],
+    // High contrast
+    [
+        0x9CC2FE, 0xB6A4FF, 0xC69AFF, 0x6FE0C0, 0x9BE07A, 0xFFC233, 0x7FD8FF, 0xFFB36B,
+    ],
+];
+
+static ACTIVE_ACCENT: AtomicU8 = AtomicU8::new(0);
+
+/// The active accent index (0..=ACCENT_COUNT-1).
+pub fn accent_index() -> usize {
+    ACTIVE_ACCENT.load(Ordering::Relaxed) as usize % ACCENT_COUNT
+}
+
+/// Selects a curated accent. Out-of-range values wrap, so a settings file from a newer build still shows a colour
+/// instead of a fallback.
+pub fn set_accent(index: usize) {
+    ACTIVE_ACCENT.store((index % ACCENT_COUNT) as u8, Ordering::Relaxed);
+}
+
+/// The accent's text and fill for a theme and index.
+pub fn accent_pair(t: Theme, index: usize) -> (u32, u32) {
+    let i = index % ACCENT_COUNT;
+    (ACCENT_TEXTS[t as usize][i], ACCENT_FILLS[t as usize][i])
+}
+
 static THEME: AtomicU8 = AtomicU8::new(0);
 
 pub fn set_theme(t: Theme) {
@@ -244,8 +298,13 @@ pub fn focus_ring() -> Vec<gpui::BoxShadow> {
 /// Role → colour for a theme. Dark is the identity; unknown values pass through unchanged.
 pub fn resolve(t: Theme, role: u32) -> u32 {
     use color::*;
+    let accent = accent_index();
     match t {
-        Theme::Dark => role,
+        Theme::Dark => match role {
+            ACCENT => accent_pair(t, accent).0,
+            ACCENT_FILL => accent_pair(t, accent).1,
+            _ => role,
+        },
         Theme::Light => match role {
             // ENV_COLOUR_R1 §6.3: every plane about 5 % lower, no pure white, the page-to-card step widened so
             // cards separate by tone; primary text softer and tertiary darker (it must hold 4.5:1 on hover/selected).
@@ -261,8 +320,8 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             TEXT => 0x26251F,
             TEXT_SECONDARY => 0x4F4C46,
             TEXT_TERTIARY => 0x5C5953,
-            ACCENT => 0x2F49B8,
-            ACCENT_FILL => 0x3B5BDB,
+            ACCENT => accent_pair(t, accent).0,
+            ACCENT_FILL => accent_pair(t, accent).1,
             ON_ACCENT => 0xFFFFFF,
             SELECTED => 0xD3DCF6,
             OK => 0x11612F,
@@ -299,8 +358,8 @@ pub fn resolve(t: Theme, role: u32) -> u32 {
             TEXT => 0xFFFFFF,
             TEXT_SECONDARY => 0xEDEDED,
             TEXT_TERTIARY => 0xD6D6D6,
-            ACCENT => 0x9CC2FF,
-            ACCENT_FILL => 0x9CC2FE,
+            ACCENT => accent_pair(t, accent).0,
+            ACCENT_FILL => accent_pair(t, accent).1,
             ON_ACCENT => 0x000000,
             SELECTED => 0x1F3A70,
             OK => 0x7CF29A,
@@ -671,6 +730,52 @@ mod tests {
                         "{t:?}: {fg:06X} on its tint over {plane:06X} = {v:.2}"
                     );
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn curated_accents_are_contrast_compliant() {
+        for t in [Theme::Dark, Theme::Light, Theme::HighContrast] {
+            for i in 0..ACCENT_COUNT {
+                let (text, fill) = accent_pair(t, i);
+                let on = if t == Theme::HighContrast {
+                    0x000000
+                } else {
+                    0xFFFFFF
+                };
+                let v = ratio(on, fill);
+                assert!(
+                    v >= 4.5,
+                    "{t:?} accent {i}: text on fill {fill:06X} = {v:.2}"
+                );
+                for p in [TERMINAL, APP, SURFACE, RAISED, HOVER, SELECTED] {
+                    let plane = resolve(t, p);
+                    let on_row = plane == resolve(t, HOVER) || plane == resolve(t, SELECTED);
+                    let min = if t == Theme::HighContrast && on_row {
+                        4.5
+                    } else if t == Theme::HighContrast {
+                        7.0
+                    } else {
+                        4.5
+                    };
+                    let v = ratio(text, plane);
+                    assert!(v >= min, "{t:?} accent {i}: {text:06X} on {p:06X} = {v:.2}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn curated_accents_are_curated_and_not_prod_or_broadcast() {
+        assert_eq!(ACCENT_COUNT, 8);
+        for t in [Theme::Dark, Theme::Light, Theme::HighContrast] {
+            for i in 0..ACCENT_COUNT {
+                let (text, fill) = accent_pair(t, i);
+                assert_ne!(text, PROD, "{t:?} accent {i} text is PROD");
+                assert_ne!(fill, PROD, "{t:?} accent {i} fill is PROD");
+                assert_ne!(text, BROADCAST, "{t:?} accent {i} text is broadcast");
+                assert_ne!(fill, BROADCAST, "{t:?} accent {i} fill is broadcast");
             }
         }
     }

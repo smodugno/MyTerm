@@ -146,6 +146,9 @@ fn is_default_terminal_font_size(v: &u8) -> bool {
 pub struct Settings {
     #[serde(default)]
     pub theme: ThemeChoice,
+    /// Curated UI accent index (0..=7), Settings → Appearance. None of the eight is PROD or broadcast (APP-002).
+    #[serde(default)]
+    pub ui_accent: u8,
     /// The command bar is a layout row (pinned) or hidden until asked for (unpinned). Pinned on first run.
     #[serde(default = "yes")]
     pub command_bar_pinned: bool,
@@ -450,6 +453,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             theme: ThemeChoice::default(),
+            ui_accent: 0,
             command_bar_pinned: true,
             command_bar_labels: true,
             files_auto_open: true,
@@ -839,6 +843,16 @@ pub fn save(s: &Settings) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ui_accent_round_trips_and_defaults() {
+        let s: Settings = toml::from_str("").expect("empty");
+        assert_eq!(s.ui_accent, 0);
+        let s: Settings = toml::from_str("ui_accent = 3").expect("accent");
+        assert_eq!(s.ui_accent, 3);
+        let back = toml::to_string(&s).expect("ser");
+        assert!(back.contains("ui_accent = 3"), "{back}");
+    }
 
     #[test]
     fn theme_choice_round_trips_and_defaults_to_system() {

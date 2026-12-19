@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 41] = [
+pub(crate) const SETTINGS: [SettingDef; 42] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -40,6 +40,14 @@ pub(crate) const SETTINGS: [SettingDef; 41] = [
             "high contrast",
             "night",
         ],
+        needs: Needs::Now,
+    },
+    SettingDef {
+        id: "ui_accent",
+        section: "Appearance",
+        label: "Accent",
+        help: "One of eight curated colours. No free-form input; none is PROD or broadcast red/pink.",
+        synonyms: &["accent", "color", "colour", "theme color", "highlight"],
         needs: Needs::Now,
     },
     SettingDef {
@@ -885,6 +893,7 @@ impl Workspace {
         let d = crate::app_settings::Settings::default();
         match id {
             "theme" => self.theme_choice != d.theme,
+            "ui_accent" => self.accent != d.ui_accent,
             "command_bar_pinned" => self.bar_pinned != d.command_bar_pinned,
             "command_bar_labels" => self.bar_labels != d.command_bar_labels,
             "files_auto_open" => self.files_auto != d.files_auto_open,
@@ -926,6 +935,7 @@ impl Workspace {
         let d = crate::app_settings::Settings::default();
         match id {
             "theme" => return self.set_theme_choice(d.theme, window, cx),
+            "ui_accent" => self.set_accent(d.ui_accent, window, cx),
             "command_bar_pinned" => self.bar_pinned = d.command_bar_pinned,
             "command_bar_labels" => self.bar_labels = d.command_bar_labels,
             "files_auto_open" => self.files_auto = d.files_auto_open,
@@ -1152,6 +1162,9 @@ impl Workspace {
         let changed = self.setting_changed(id);
         let control: gpui::AnyElement = match id {
             "theme" => self.theme_segments(locked.is_none(), cx).into_any_element(),
+            "ui_accent" => self
+                .accent_swatches(locked.is_none(), cx)
+                .into_any_element(),
             "command_bar_pinned" => self
                 .switch(
                     "set-pin",
@@ -2420,6 +2433,61 @@ impl Workspace {
         track
     }
 
+    /// Eight curated accent swatches (APP-002 acceptance 3). Each is a focusable button with an aria label; the
+    /// selected one carries a 2 px accent-text border and a check. No free-form input.
+    fn accent_swatches(&self, enabled: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let hc = theme::theme() == theme::Theme::HighContrast;
+        let check_rgb = if hc { 0x000000 } else { 0xFFFFFF };
+        let ids = [
+            "set-accent-0",
+            "set-accent-1",
+            "set-accent-2",
+            "set-accent-3",
+            "set-accent-4",
+            "set-accent-5",
+            "set-accent-6",
+            "set-accent-7",
+        ];
+        let mut row = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(4.0))
+            .when(!enabled, |d| d.opacity(0.45));
+        for (i, id) in ids.iter().enumerate().take(theme::ACCENT_COUNT) {
+            let selected = i as u8 == self.accent;
+            let (text, fill) = theme::accent_pair(theme::theme(), i);
+            row =
+                row.child(
+focusable(div().id(*id))
+                        .w(px(24.0))
+                        .h(px(24.0))
+                        .rounded_full()
+                        .cursor_pointer()
+                        .bg(crate::theme::lit(fill))
+                        .when(selected, |d| {
+                            d.border_2().border_color(crate::theme::lit(text))
+                        })
+                        .when(enabled, |d| {
+                            d.on_click(cx.listener(move |ws, _, window, cx| {
+                                ws.set_accent(i as u8, window, cx)
+                            }))
+                        })
+                        .aria_label(format!("Accent {}", i + 1))
+                        .child(
+                            div()
+                                .w_full()
+                                .h_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .when(selected, |d| d.child(icon("check", 12.0, check_rgb))),
+                        ),
+                );
+        }
+        row
+    }
+
     /// A segmented choice (like the theme picker); `pick` sets the setting, which is then saved.
     pub(super) fn segments(
         &self,
@@ -2523,8 +2591,9 @@ fn shown_here(d: &SettingDef) -> bool {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 41] = [
+const SETTING_RESET_IDS: [&str; 42] = [
     "reset-theme",
+    "reset-accent",
     "reset-pin",
     "reset-labels",
     "reset-ui-font",

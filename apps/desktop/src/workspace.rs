@@ -449,6 +449,8 @@ pub struct Workspace {
     /// The palette's host texts and the scored hosts of its last query (scored once per keystroke).
     palette_hosts: std::cell::RefCell<crate::host_index::PaletteHosts>,
     theme_choice: crate::app_settings::ThemeChoice,
+    /// Curated UI accent index (0..=7), Settings → Appearance (APP-002).
+    accent: u8,
     /// Command bar (DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
     /// overlay only on an explicit request (`bar_peek`), so it never resizes a terminal.
     bar_pinned: bool,
@@ -955,6 +957,7 @@ impl Workspace {
             home_list_scroll: gpui::UniformListScrollHandle::new(),
             palette_hosts: Default::default(),
             theme_choice: settings.theme,
+            accent: settings.ui_accent.min(crate::theme::ACCENT_COUNT as u8 - 1),
             bar_pinned: settings.command_bar_pinned,
             bar_labels: settings.command_bar_labels,
             bar_peek: false,
@@ -2709,6 +2712,17 @@ impl Workspace {
     ) {
         self.theme_choice = choice;
         apply_theme(choice, window);
+        self.save_settings();
+        window.refresh();
+        cx.notify();
+    }
+
+    /// Selects one of the eight curated UI accents (APP-002 acceptance 3). Applies immediately, remembers it and
+    /// refreshes every view that reads `theme::c` (they all follow the process-wide theme).
+    fn set_accent(&mut self, index: u8, window: &mut Window, cx: &mut Context<Self>) {
+        let index = index.min(crate::theme::ACCENT_COUNT as u8 - 1);
+        self.accent = index;
+        crate::theme::set_accent(index as usize);
         self.save_settings();
         window.refresh();
         cx.notify();
@@ -7042,6 +7056,7 @@ impl Workspace {
     fn save_settings(&mut self) {
         let s = crate::app_settings::Settings {
             theme: self.theme_choice,
+            ui_accent: self.accent,
             command_bar_pinned: self.bar_pinned,
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
@@ -10213,6 +10228,22 @@ mod middle_click_ui_tests {
         })
     }
 
+    /// Assert the terminal count after draining the GPUI scheduler, so a PTY
+    // reader thread waking up from another thread doesn't flake the assertion.
+    fn assert_terminals(
+        ws: &Entity<Workspace>,
+        cx: &mut VisualTestContext,
+        expected: usize,
+        what: &str,
+    ) {
+        cx.run_until_parked();
+        let actual = terminals(ws, cx);
+        assert_eq!(
+            actual, expected,
+            "{what}: expected {expected} terminals, got {actual}"
+        );
+    }
+
     fn middle_click(cx: &mut VisualTestContext, selector: &str) {
         // `debug_bounds` takes a 'static name; a test leaks a few bytes per click.
         let selector: &'static str = Box::leak(selector.to_string().into_boxed_str());
@@ -10239,7 +10270,7 @@ mod middle_click_ui_tests {
         let id = ws.update(cx, |ws, cx| {
             let e = Entry {
                 name: "sw1".into(),
-                host: "192.0.2.7".into(),
+                host: "127.0.0.1".into(),
                 kind: Kind::Telnet,
                 ..Entry::default()
             };
@@ -10249,11 +10280,11 @@ mod middle_click_ui_tests {
             id
         });
         cx.run_until_parked();
-        assert_eq!(terminals(&ws, cx), 0);
+        assert_terminals(&ws, cx, 0, "before any middle-click");
 
         // The Hosts list.
         middle_click(cx, "home-row-0");
-        assert_eq!(terminals(&ws, cx), 1, "the list row opened a tab");
+        assert_terminals(&ws, cx, 1, "the list row opened a tab");
         let (active_is_new, open) = ws.read_with(cx, |ws, _| {
             (ws.active == ws.tabs.len() - 1, ws.is_open(&id))
         });
@@ -10265,7 +10296,7 @@ mod middle_click_ui_tests {
         // Again, while that session is open: another tab, not the first one focused.
         hosts(&ws, cx);
         middle_click(cx, "home-row-0");
-        assert_eq!(terminals(&ws, cx), 2, "a second tab for the open session");
+        assert_terminals(&ws, cx, 2, "a second tab for the open session");
 
         // The Hosts cards.
         ws.update(cx, |ws, cx| {
@@ -10274,7 +10305,7 @@ mod middle_click_ui_tests {
         });
         hosts(&ws, cx);
         middle_click(cx, "host-card-0");
-        assert_eq!(terminals(&ws, cx), 3, "the card opened a tab");
+        assert_terminals(&ws, cx, 3, "the card opened a tab");
 
         // The Sessions sidebar.
         hosts(&ws, cx);
@@ -10285,7 +10316,7 @@ mod middle_click_ui_tests {
             })
             .expect("the session's sidebar row");
         middle_click(cx, &format!("session-row-{row}"));
-        assert_eq!(terminals(&ws, cx), 4, "the sidebar row opened a tab");
+        assert_terminals(&ws, cx, 4, "the sidebar row opened a tab");
         assert_eq!(
             ws.read_with(cx, |ws, _| ws.selected.clone()),
             Some(id),
@@ -11085,6 +11116,30 @@ mod settings_scroll_ui_tests {
         assert_eq!(look(cx), None);
         assert!(ws.read_with(cx, |ws, _| ws.term_ui.colors_error.is_none()));
         assert!(crate::app_settings::load().0.terminal_colors.is_empty());
+    }
+
+    #[test]
+    fn an_accent_swatch_applies_and_saves() {
+        in_profile("workspace::settings_scroll_ui_tests::accent_swatch_child");
+    }
+
+    /// APP-002 acceptance 3: clicking a curated accent swatch applies it immediately, persists in settings.toml,
+    /// and changes the colour `theme::resolve` returns for the ACCENT role.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by an_accent_swatch_applies_and_saves"]
+    fn accent_swatch_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        ws.update_in(cx, |ws, window, cx| ws.set_accent(2, window, cx));
+        cx.run_until_parked();
+        assert_eq!(crate::theme::accent_index(), 2);
+        let saved = crate::app_settings::load().0.ui_accent;
+        assert_eq!(saved, 2, "saved to settings.toml");
+        let dark = crate::theme::Theme::Dark;
+        assert_eq!(
+            crate::theme::resolve(dark, crate::theme::color::ACCENT),
+            crate::theme::accent_pair(dark, 2).0,
+            "the ACCENT role follows the chosen accent"
+        );
     }
 
     #[test]
