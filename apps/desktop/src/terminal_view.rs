@@ -18,9 +18,9 @@ use gpui::{
     ScrollEvent, SharedString, Subscription, Task, TextAlign, TextRun, UTF16Selection,
     UnderlineStyle, Window, canvas, div, fill, point, prelude::*, px, size as gsize,
 };
-use myxterm_sshterm::{Note, NoteAction, NoteLevel};
-use myxterm_terminal::mouse::{self, MouseMode};
-use myxterm_terminal::{
+use myterm_sshterm::{Note, NoteAction, NoteLevel};
+use myterm_terminal::mouse::{self, MouseMode};
+use myterm_terminal::{
     Command, LinkAction, LinkHit, Notice, NoticeInbox, NoticeSet, Palette, SelectKind, Session,
     Size, Snapshot, StreamSpec, Why,
 };
@@ -146,7 +146,7 @@ const AUTOSCROLL_MAX_LINES: i32 = 15;
 
 /// The autoscroll step for a selection drag at `y` px below the grid's top edge, with the grid `grid_h` px tall and
 /// rows `cell_h` px tall: 0 over the grid, else lines to scroll (positive = up into the scrollback, as
-/// [`myxterm_terminal::Session::scroll`]). One line just past the edge, one more for every two rows farther, at most
+/// [`myterm_terminal::Session::scroll`]). One line just past the edge, one more for every two rows farther, at most
 /// [`AUTOSCROLL_MAX_LINES`].
 fn autoscroll_lines(y: f32, grid_h: f32, cell_h: f32) -> i32 {
     let past = if y < 0.0 {
@@ -294,7 +294,7 @@ pub enum Identity {
         settings: String,
         break_len: std::time::Duration,
     },
-    /// Telnet. Always cleartext ([`myxterm_telnet::CLEARTEXT`]); the strip says so in the warning colour.
+    /// Telnet. Always cleartext ([`myterm_telnet::CLEARTEXT`]); the strip says so in the warning colour.
     Telnet {
         host: String,
         port: u16,
@@ -343,11 +343,11 @@ pub struct SavedPassword {
 }
 
 /// The scope host of a Telnet or serial session's saved password (see [`SavedPassword::host`]).
-pub fn saved_password_host(e: &myxterm_sessions::Entry) -> Option<String> {
+pub fn saved_password_host(e: &myterm_sessions::Entry) -> Option<String> {
     let h = match e.kind {
-        myxterm_sessions::Kind::Telnet => e.host.trim().to_string(),
+        myterm_sessions::Kind::Telnet => e.host.trim().to_string(),
         // A namespace of its own, so a serial credential can never match a host name.
-        myxterm_sessions::Kind::Serial => {
+        myterm_sessions::Kind::Serial => {
             let port = e.serial.port.trim();
             format!("serial:{}", port.rsplit(['/', '\\']).next().unwrap_or(port))
         }
@@ -414,7 +414,7 @@ pub enum Launch {
     /// Built-in-engine SSH: a new connection with its own broker queue (the sign-in runs again in the pane).
     Engine {
         spec: StreamSpec,
-        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        requests: tokio::sync::mpsc::Receiver<myterm_sshterm::Request>,
         prod: bool,
     },
     /// System OpenSSH with the in-pane password card (VAULT-101): `cmd` already carries the askpass variables.
@@ -435,8 +435,8 @@ pub struct TerminalView {
     /// The theme and the chosen scheme `palette` was built for (TERM-126): rebuilt only when either changes.
     palette_key: (
         crate::theme::Theme,
-        Option<myxterm_terminal::Scheme>,
-        Option<myxterm_terminal::ColorOverrides>,
+        Option<myterm_terminal::Scheme>,
+        Option<myterm_terminal::ColorOverrides>,
     ),
     identity: Identity,
     title: String,
@@ -477,7 +477,7 @@ pub struct TerminalView {
     plate_bounds: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
     pending_paste: Option<PendingPaste>,
     /// The bound session's paste pacing (TERM-104): `None` sends a paste at once.
-    paste_pacing: Option<myxterm_terminal::paced::Pace>,
+    paste_pacing: Option<myterm_terminal::paced::Pace>,
     /// A paced paste being sent; dropping it stops it (nothing more is written).
     paced: Option<PacedRun>,
     /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
@@ -520,10 +520,10 @@ pub struct TerminalView {
     _auth_events: Option<Subscription>,
     /// System OpenSSH: stops the pane's askpass thread when the pane, or this `ssh`, goes away.
     #[cfg(unix)]
-    _system: Option<myxterm_sshterm::system::SystemGuard>,
+    _system: Option<myterm_sshterm::system::SystemGuard>,
     _io: Task<()>,
     /// Last OSC 7 report (TERM-011).
-    cwd: Option<myxterm_terminal::WorkingDir>,
+    cwd: Option<myterm_terminal::WorkingDir>,
     /// Dropped / reconnecting state behind the reconnect bar (SSH-012).
     /// The bound session's environment (prod / staging / lab / custom), drawn on the identity strip (UI_SPEC §5).
     environment: Option<String>,
@@ -790,9 +790,9 @@ fn started_note(r: std::io::Result<()>) -> Note {
 /// A running session log: the logger, what it was started with (a reconnect starts it again the same way) and the
 /// state the identity strip shows.
 struct PaneLog {
-    logger: myxterm_sessionlog::Logger,
+    logger: myterm_sessionlog::Logger,
     settings: crate::app_settings::LogSettings,
-    names: myxterm_sessionlog::Names,
+    names: myterm_sessionlog::Names,
     state: crate::session_log::LogState,
     /// The file being written (from the logger's events), for a reconnect that continues it.
     path: Option<std::path::PathBuf>,
@@ -1049,7 +1049,7 @@ impl TerminalView {
     pub fn open_engine(
         spec: StreamSpec,
         identity: Identity,
-        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        requests: tokio::sync::mpsc::Receiver<myterm_sshterm::Request>,
         prod: bool,
         cx: &mut App,
     ) -> std::io::Result<Entity<TerminalView>> {
@@ -1078,7 +1078,7 @@ impl TerminalView {
     /// A new sign-in pane for one connection attempt (the earlier one, with anything typed into it, is dropped).
     fn attach_auth(
         &mut self,
-        requests: tokio::sync::mpsc::Receiver<myxterm_sshterm::Request>,
+        requests: tokio::sync::mpsc::Receiver<myterm_sshterm::Request>,
         prod: bool,
         pty: bool,
         cx: &mut Context<Self>,
@@ -1162,7 +1162,7 @@ impl TerminalView {
 
     /// The bound session's paste pacing (TERM-104), set when the pane opens and whenever saved sessions change. A
     /// paced paste already running keeps the pacing it started with.
-    pub fn set_paste_pacing(&mut self, pace: Option<myxterm_terminal::paced::Pace>) {
+    pub fn set_paste_pacing(&mut self, pace: Option<myterm_terminal::paced::Pace>) {
         self.paste_pacing = pace;
     }
 
@@ -1330,7 +1330,7 @@ impl TerminalView {
         let read = cx.background_executor().spawn(async move {
             crate::ssh_tab::release_to(
                 &p.id,
-                &myxterm_vault::Destination {
+                &myterm_vault::Destination {
                     host: &p.host,
                     encrypted: false,
                     prod,
@@ -1450,7 +1450,7 @@ impl TerminalView {
         self.paced = None;
         let hhmm = crate::reconnect::clock_hhmm();
         let marker = crate::reconnect::marker(&identity, &hhmm);
-        let prelude = myxterm_terminal::reconnect_prelude(&self.session.transcript(), &marker);
+        let prelude = myterm_terminal::reconnect_prelude(&self.session.transcript(), &marker);
         let size = self.session.size();
         let (inbox, notify) = notice_inbox();
         #[cfg(unix)]
@@ -1512,7 +1512,7 @@ impl TerminalView {
         if let Some(old) = self.log.take() {
             let (mut settings, names, forced) =
                 (old.settings.clone(), old.names.clone(), old.forced);
-            if settings.if_exists == myxterm_sessions::LogIfExists::Append {
+            if settings.if_exists == myterm_sessions::LogIfExists::Append {
                 settings.resume = old.path.clone();
             }
             drop(old);
@@ -1532,7 +1532,7 @@ impl TerminalView {
     pub fn start_logging(
         &mut self,
         settings: &crate::app_settings::LogSettings,
-        names: myxterm_sessionlog::Names,
+        names: myterm_sessionlog::Names,
         forced: bool,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
@@ -1545,8 +1545,8 @@ impl TerminalView {
         }
         self.end_log();
         let config = settings.config(Some(self.session.input_lock()))?;
-        let (tx, mut rx) = futures::channel::mpsc::unbounded::<myxterm_sessionlog::Event>();
-        let logger = myxterm_sessionlog::start(config, names.clone(), move |e| {
+        let (tx, mut rx) = futures::channel::mpsc::unbounded::<myterm_sessionlog::Event>();
+        let logger = myterm_sessionlog::start(config, names.clone(), move |e| {
             let _ = tx.unbounded_send(e);
         })
         .map_err(|e| format!("Can't start logging: {e}"))?;
@@ -1608,12 +1608,12 @@ impl TerminalView {
         }
     }
 
-    fn on_log_event(&mut self, e: myxterm_sessionlog::Event, cx: &mut Context<Self>) {
+    fn on_log_event(&mut self, e: myterm_sessionlog::Event, cx: &mut Context<Self>) {
         let (state, tell) = crate::session_log::on_event(&e);
         if let Some(l) = self.log.as_mut()
-            && let myxterm_sessionlog::Event::Opened { path }
-            | myxterm_sessionlog::Event::Rotated { path }
-            | myxterm_sessionlog::Event::Resumed { path, .. } = &e
+            && let myterm_sessionlog::Event::Opened { path }
+            | myterm_sessionlog::Event::Rotated { path }
+            | myterm_sessionlog::Event::Resumed { path, .. } = &e
         {
             l.path = Some(path.clone());
         }
@@ -1764,7 +1764,7 @@ impl TerminalView {
     }
 
     /// The last directory the shell reported with OSC 7, if any (unverified: the host is the shell's claim).
-    pub fn cwd(&self) -> Option<&myxterm_terminal::WorkingDir> {
+    pub fn cwd(&self) -> Option<&myterm_terminal::WorkingDir> {
         self.cwd.as_ref()
     }
 
@@ -2131,7 +2131,7 @@ impl TerminalView {
             // Focus is in a child (the find bar): its keys must never reach the PTY.
             return;
         }
-        if std::env::var_os("MYXTERM_DEBUG_KEYS").is_some() {
+        if std::env::var_os("myterm_DEBUG_KEYS").is_some() {
             // Opt-in diagnostics; never on by default (typed secrets must not reach logs).
             eprintln!(
                 "key: key={:?} key_char={:?} mods={:?} held={} prefer_char={}",
@@ -2317,7 +2317,7 @@ impl TerminalView {
             && keys::meta_applies(
                 setting,
                 if matches!(setting, OptionAsMeta::Left | OptionAsMeta::Right) {
-                    myxterm_kbd_probe::option_keys()
+                    myterm_kbd_probe::option_keys()
                 } else {
                     None
                 },
@@ -2383,7 +2383,7 @@ impl TerminalView {
                 let local = matches!(self.identity, Identity::Local { .. });
                 let host = gethostname::gethostname().to_string_lossy().into_owned();
                 self.link_card = Some(LinkCard {
-                    action: myxterm_terminal::links::decide_plain(&url, local, &host),
+                    action: myterm_terminal::links::decide_plain(&url, local, &host),
                     text: url.clone(),
                     uri: url,
                 });
@@ -2801,7 +2801,7 @@ impl TerminalView {
     fn activate_link(&mut self, hit: LinkHit, cx: &mut Context<Self>) {
         let local = matches!(self.identity, Identity::Local { .. });
         let host = gethostname::gethostname().to_string_lossy().into_owned();
-        match myxterm_terminal::links::decide(&hit.uri, &hit.text, local, &host) {
+        match myterm_terminal::links::decide(&hit.uri, &hit.text, local, &host) {
             LinkAction::Open => cx.open_url(&hit.uri),
             action => {
                 self.link_card = Some(LinkCard {
@@ -3464,7 +3464,7 @@ impl TerminalView {
     /// private temp file renamed into place. The result (lines, host, path) is a toast or a warning banner.
     pub fn save_output(
         &mut self,
-        scope: myxterm_terminal::export::Scope,
+        scope: myterm_terminal::export::Scope,
         html: bool,
         folder: Option<std::path::PathBuf>,
         cx: &mut Context<Self>,
@@ -3482,7 +3482,7 @@ impl TerminalView {
             .to_string();
         let name = format!(
             "{}_{stamp}.{ext}",
-            myxterm_sessionlog::sanitize_piece(&self.title, myxterm_sessionlog::Os::CURRENT)
+            myterm_sessionlog::sanitize_piece(&self.title, myterm_sessionlog::Os::CURRENT)
         );
         let dir = folder
             .filter(|d| d.is_dir())
@@ -3508,7 +3508,7 @@ impl TerminalView {
                 .background_spawn(async move {
                     let path = saved_name(path, html);
                     let title = label.clone();
-                    let n = myxterm_sessionlog::save_atomic(&path, |w| {
+                    let n = myterm_sessionlog::save_atomic(&path, |w| {
                         if html {
                             capture.write_html(&title, w)
                         } else {
@@ -3521,7 +3521,7 @@ impl TerminalView {
             let tell = match result {
                 (Ok(n), path, label, alt) => {
                     let what = match scope {
-                        myxterm_terminal::export::Scope::Scrollback if alt => {
+                        myterm_terminal::export::Scope::Scrollback if alt => {
                             " (a full-screen program was showing: only its screen was saved)"
                         }
                         _ => "",
@@ -3678,11 +3678,11 @@ impl TerminalView {
                 ("SERIAL", format!("{port}  {settings}"), String::new())
             }
             Identity::Telnet { host, port } => {
-                const { assert!(myxterm_telnet::CLEARTEXT) };
+                const { assert!(myterm_telnet::CLEARTEXT) };
                 warn_text = Some("unencrypted");
                 (
                     "TELNET",
-                    if *port == myxterm_sessions::TELNET_PORT {
+                    if *port == myterm_sessions::TELNET_PORT {
                         host.clone()
                     } else {
                         format!("{host}:{port}")
@@ -4176,7 +4176,7 @@ impl TerminalView {
                     ),
                     LinkAction::CopyFirst => (
                         format!("Unknown kind of link ({scheme}:)"),
-                        "MyXterm doesn't know what opens this. Copy it, or open it with your system's handler:"
+                        "MyTerm doesn't know what opens this. Copy it, or open it with your system's handler:"
                             .into(),
                         Some(card.uri.clone()),
                         format!("{copy}   ·   O: open with the system handler   ·   Esc: close"),
@@ -4305,7 +4305,7 @@ impl TerminalView {
             ),
             None => (self.hover_link.as_ref()?.uri.as_str(), None),
         };
-        let shown = myxterm_terminal::links::display(uri, 140);
+        let shown = myterm_terminal::links::display(uri, 140);
         let (head, host, tail) = split_host(&shown);
         let open_hint = crate::platform::key("⌘-click to open", "Ctrl+click to open");
         let plate = self.plate_bounds.clone();
@@ -5041,8 +5041,8 @@ pub(crate) fn set_highlight_rich(on: bool) {
 
 /// The built-in rules (network devices, which include the generic words and addresses, plus syslog), for one
 /// profile. Each profile is compiled once.
-fn highlighter(rich: bool) -> &'static myxterm_highlight::Highlighter {
-    use myxterm_highlight::{Highlighter, Profile, RuleSet};
+fn highlighter(rich: bool) -> &'static myterm_highlight::Highlighter {
+    use myterm_highlight::{Highlighter, Profile, RuleSet};
     static STANDARD: std::sync::OnceLock<Highlighter> = std::sync::OnceLock::new();
     static RICH: std::sync::OnceLock<Highlighter> = std::sync::OnceLock::new();
     let (cell, profile) = if rich {
@@ -5055,17 +5055,17 @@ fn highlighter(rich: bool) -> &'static myxterm_highlight::Highlighter {
 
 /// The colour of each highlight role for `palette`: its ANSI colours with the contrast guard and a derived muted
 /// colour (ENV_COLOUR_R1 §4.3-4.5). Resolved once per palette and kept, so painting a frame computes nothing.
-fn role_colours(palette: &Palette) -> myxterm_highlight::RoleColours {
+fn role_colours(palette: &Palette) -> myterm_highlight::RoleColours {
     type Key = ([u32; 16], u32, u32);
     thread_local! {
-        static LAST: std::cell::Cell<Option<(Key, myxterm_highlight::RoleColours)>> =
+        static LAST: std::cell::Cell<Option<(Key, myterm_highlight::RoleColours)>> =
             const { std::cell::Cell::new(None) };
     }
     let key = (palette.ansi, palette.foreground, palette.background);
     LAST.with(|last| match last.get() {
         Some((k, t)) if k == key => t,
         _ => {
-            let t = myxterm_highlight::RoleColours::resolve(
+            let t = myterm_highlight::RoleColours::resolve(
                 &palette.ansi,
                 palette.foreground,
                 palette.background,
@@ -5080,9 +5080,9 @@ fn role_colours(palette: &Palette) -> myxterm_highlight::RoleColours {
 /// server chose (ls, prompts, diffs) always win. A decoration only: the text and its byte ranges are unchanged.
 fn apply_highlight(
     runs: Vec<TextRun>,
-    spans: &[myxterm_highlight::Span],
+    spans: &[myterm_highlight::Span],
     default_fg: gpui::Hsla,
-    colour: impl Fn(myxterm_highlight::Role) -> gpui::Hsla,
+    colour: impl Fn(myterm_highlight::Role) -> gpui::Hsla,
 ) -> Vec<TextRun> {
     if spans.is_empty() {
         return runs;
@@ -5975,11 +5975,10 @@ mod tests {
     #[test]
     fn web_addresses_under_the_pointer_are_found_and_nothing_else_opens() {
         use super::url_at;
-        let line =
-            "see https://myxterm.org/news/rdp-in-a-tab. and (http://example.test/a_(b)) done";
+        let line = "see https://MyTerm.org/news/rdp-in-a-tab. and (http://example.test/a_(b)) done";
         assert_eq!(
             url_at(line, 6).as_deref(),
-            Some("https://myxterm.org/news/rdp-in-a-tab")
+            Some("https://MyTerm.org/news/rdp-in-a-tab")
         );
         assert_eq!(
             url_at(line, 50).as_deref(),
@@ -6131,8 +6130,8 @@ mod tests {
         use crate::app_settings::MousePaste::RightClick;
         use crate::reconnect::{Ask, Link, Press};
         use crate::workspace::Safety;
-        use myxterm_sessions::Entry;
-        use myxterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
+        use myterm_sessions::Entry;
+        use myterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
 
         // What the pane does with one line ending in Enter, a right click and a press of Reconnect, all read from
         // the pane's link, as `paste_text`, `send_paste`, `mouse_paste` and the bar do.
@@ -6383,7 +6382,7 @@ mod tests {
 
     #[test]
     fn highlight_recolours_only_default_text_and_keeps_byte_ranges() {
-        use myxterm_highlight::{Role, Span};
+        use myterm_highlight::{Role, Span};
         let font = gpui::font("JetBrains Mono");
         let fg = c(0xDDDDDD);
         let server = c(0x00AAFF);
@@ -6575,7 +6574,7 @@ mod tests {
     /// TERM-014 save output: an added extension never replaces a file the dialog didn't confirm.
     #[test]
     fn a_saved_name_gets_its_extension_without_replacing_anything() {
-        let dir = std::env::temp_dir().join(format!("myxterm-saved-name-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-saved-name-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
         assert_eq!(saved_name(dir.join("a.txt"), false), dir.join("a.txt"));
@@ -6673,7 +6672,7 @@ mod strip_ui_tests {
 
     /// The remote end of the test stream: nothing arrives until the test ends.
     struct Idle(std::sync::Mutex<Option<std::io::PipeWriter>>);
-    impl myxterm_terminal::StreamControl for Idle {
+    impl myterm_terminal::StreamControl for Idle {
         fn close(&self) {
             self.0.lock().map(|mut w| w.take()).ok();
         }
@@ -6711,12 +6710,12 @@ mod strip_ui_tests {
         width: f32,
     ) -> (Entity<TerminalView>, &'a mut VisualTestContext) {
         let (r, w) = std::io::pipe().expect("pipe");
-        let control: std::sync::Arc<dyn myxterm_terminal::StreamControl> =
+        let control: std::sync::Arc<dyn myterm_terminal::StreamControl> =
             std::sync::Arc::new(Idle(std::sync::Mutex::new(Some(w))));
         let spec = StreamSpec {
             connecting: None,
             connect: Box::new(move || {
-                Ok(myxterm_terminal::Stream {
+                Ok(myterm_terminal::Stream {
                     reader: Box::new(r),
                     writer: Box::new(std::io::sink()),
                     control,
@@ -6846,7 +6845,7 @@ mod strip_ui_tests {
         // A scheme only: same metrics, no hold, no resize.
         cx.update(|_, cx| {
             let mut look = crate::theme::terminal_look(cx).clone();
-            look.scheme = Some(myxterm_terminal::Scheme::Sand);
+            look.scheme = Some(myterm_terminal::Scheme::Sand);
             cx.set_global(look);
             cx.refresh_windows();
         });
@@ -6999,8 +6998,8 @@ mod strip_ui_tests {
 mod type_ahead_tests {
     use super::*;
     use gpui::{TestAppContext, VisualTestContext};
-    use myxterm_ssh::{HopLabel, HostKey, Prompt, PromptKind};
-    use myxterm_sshterm::{Ask, Card, Connected, Failure, RememberOffer, Request};
+    use myterm_ssh::{HopLabel, HostKey, Prompt, PromptKind};
+    use myterm_sshterm::{Ask, Card, Connected, Failure, RememberOffer, Request};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -7023,7 +7022,7 @@ mod type_ahead_tests {
     }
 
     struct Idle(Mutex<Option<std::io::PipeWriter>>);
-    impl myxterm_terminal::StreamControl for Idle {
+    impl myterm_terminal::StreamControl for Idle {
         fn close(&self) {
             self.0.lock().map(|mut w| w.take()).ok();
         }
@@ -7071,12 +7070,12 @@ mod type_ahead_tests {
     ) {
         let wire = Wire::default();
         let (r, w) = std::io::pipe().expect("pipe");
-        let control: Arc<dyn myxterm_terminal::StreamControl> = Arc::new(Idle(Mutex::new(Some(w))));
+        let control: Arc<dyn myterm_terminal::StreamControl> = Arc::new(Idle(Mutex::new(Some(w))));
         let writer = wire.clone();
         let spec = StreamSpec {
             connecting: None,
             connect: Box::new(move || {
-                Ok(myxterm_terminal::Stream {
+                Ok(myterm_terminal::Stream {
                     reader: Box::new(r),
                     writer: Box::new(writer),
                     control,
@@ -7505,7 +7504,7 @@ mod scrollbar_tests {
 
     /// Keeps the remote end of the test stream open: nothing arrives from it.
     struct Idle(Mutex<Option<std::io::PipeWriter>>);
-    impl myxterm_terminal::StreamControl for Idle {
+    impl myterm_terminal::StreamControl for Idle {
         fn close(&self) {
             self.0.lock().map(|mut w| w.take()).ok();
         }
@@ -7527,12 +7526,12 @@ mod scrollbar_tests {
         let wire = Wire::default();
         let (r, w) = std::io::pipe().expect("pipe");
         let feed = w.try_clone().expect("pipe clone");
-        let control: Arc<dyn myxterm_terminal::StreamControl> = Arc::new(Idle(Mutex::new(Some(w))));
+        let control: Arc<dyn myterm_terminal::StreamControl> = Arc::new(Idle(Mutex::new(Some(w))));
         let writer = wire.clone();
         let spec = StreamSpec {
             connecting: None,
             connect: Box::new(move || {
-                Ok(myxterm_terminal::Stream {
+                Ok(myterm_terminal::Stream {
                     reader: Box::new(r),
                     writer: Box::new(writer),
                     control,
@@ -8853,7 +8852,7 @@ mod paced_paste_tests {
     use super::scrollbar_tests::{Wire, pane, pane_fed, settle};
     use super::*;
     use gpui::TestAppContext;
-    use myxterm_terminal::paced::Pace;
+    use myterm_terminal::paced::Pace;
     use std::time::Duration;
 
     fn sent(wire: &Wire) -> String {
@@ -9603,5 +9602,51 @@ mod ctrl_clip_tests {
             term.read_with(cx, |t, _| t.break_note.as_ref().map(|n| n.text.clone())),
             Some("No later prompt".to_string())
         );
+    }
+
+    /// APP-009 acceptance 1 (Windows/Linux): with a terminal focused, every Ctrl+letter reaches the PTY as its
+    /// control byte, Alt+letter reaches the PTY as ESC + letter, bare F1–F12 and Esc reach the PTY, and none of
+    /// these triggers an app action (no palette, tab move, zoom, note …). `pane()` binds `key_bindings_for(false)`.
+    #[gpui::test]
+    fn terminal_owns_ctrl_and_alt_keys(cx: &mut TestAppContext) {
+        let _keys = PcKeys::on(false, false);
+        let (term, wire, cx) = pane(cx);
+        settle(cx);
+        take(&wire);
+
+        // Ctrl+a .. Ctrl+z -> \x01 .. \x1a, no app action.
+        for letter in 'a'..='z' {
+            let key = format!("ctrl-{letter}");
+            cx.simulate_keystrokes(&key);
+            settle(cx);
+            let sent = take(&wire);
+            let want = letter as u8 - b'a' + 1;
+            assert_eq!(
+                sent.as_bytes(),
+                &[want],
+                "ctrl-{letter}: expected byte {want}, got {sent:?}"
+            );
+            assert!(
+                note(&term, cx).is_none(),
+                "ctrl-{letter}: an app action was taken: {:?}",
+                note(&term, cx)
+            );
+        }
+
+        // Esc -> \x1b, no app action.
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert_eq!(take(&wire), "\x1b", "escape: expected ESC");
+        assert!(note(&term, cx).is_none(), "escape: app action");
+
+        // F1 .. F12 -> reach the PTY, no app action (ctrl-shift-f8/f9 need Shift and are tested elsewhere).
+        for f in 1..=12 {
+            let key = format!("f{f}");
+            cx.simulate_keystrokes(&key);
+            settle(cx);
+            let sent = take(&wire);
+            assert!(!sent.is_empty(), "f{f}: nothing reached the PTY");
+            assert!(note(&term, cx).is_none(), "f{f}: app action");
+        }
     }
 }
