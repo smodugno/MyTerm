@@ -2459,7 +2459,7 @@ impl Workspace {
             let (text, fill) = theme::accent_pair(theme::theme(), i);
             row =
                 row.child(
-focusable(div().id(*id))
+                    focusable(div().id(*id))
                         .w(px(24.0))
                         .h(px(24.0))
                         .rounded_full()
