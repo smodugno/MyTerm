@@ -1,0 +1,10 @@
+[package]
+name = "myxterm-win-conpty"
+version = "0.1.0"
+publish = false
+description = "MyXterm: ConPTY (pseudo-console) PTY path for Windows with an observer chain, mirroring myxterm-pty-tap on Unix"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]

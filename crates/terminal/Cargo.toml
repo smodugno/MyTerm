@@ -22,3 +22,7 @@ regex = "1"
 myxterm-pty-tap = { path = "../pty-tap" }
 # The open-file limit (BUG-045): safe getrlimit/setrlimit and errno values. Already in the graph (alacritty's PTY).
 rustix = { version = "1.1", default-features = false, features = ["process", "std"] }
+
+[target.'cfg(windows)'.dependencies]
+# Win32 ConPTY path with observer chain (TERM-005/TERM-011/TERM-014 on Windows).
+myxterm-win-conpty = { path = "../win-conpty" }

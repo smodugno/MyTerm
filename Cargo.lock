@@ -4268,6 +4268,7 @@ dependencies = [
  "flate2",
  "memchr",
  "myxterm-pty-tap",
+ "myxterm-win-conpty",
  "regex",
  "rustix",
 ]
@@ -4388,6 +4389,10 @@ dependencies = [
  "tokio-rustls",
  "zeroize",
 ]
+
+[[package]]
+name = "myxterm-win-conpty"
+version = "0.1.0"
 
 [[package]]
 name = "myxterm-zmodem"
