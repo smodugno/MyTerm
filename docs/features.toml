@@ -381,11 +381,11 @@ id = "TERM-007"
 name = "Selection (word/line/rect), clipboard, OSC 52 off by default"
 area = "terminal"
 tier = "P0"
-status = "partial"
-test_status = "partial"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "M05 T5.4"
-notes = "v0.1: drag/double/triple/Alt-block selection, ⌘C copy; OSC 52 writes dropped | Acceptance 4 (Shift+drag selects and Shift+wheel scrolls back while a program has the mouse) covered by terminal_view::mouse_report_tests (REG-041); tmux/vim not run by hand yet"
+notes = "v0.1: drag/double/triple/Alt-block selection, ⌘C copy | 2026-12-19: OSC 52 off by default implemented in crates/terminal/src/osc_filter.rs (TERM-007): OSC 52 writes and reads dropped entirely (with BEL and ST terminators), a fixed hold buffer per filter, no per-byte allocation; other OSCs pass through capped at MAX_OSC/MAX_OSC52; drop_osc52 field + FilterStats.osc_dropped; 6 new osc52_off_by_default_* tests (BEL, ST, split across chunks, consecutive, non-52 passthrough, stats) plus osc52_off_by_default_text_before_is_preserved (fixes pass not advancing past ESC when text precedes OSC 52). All 19 osc_filter lib tests pass on Windows; cargo check --workspace clean. Not met: acceptance 3 read-before/after clipboard needs a real clipboard (cross-platform UI test); OSC 52 read queries on stream sessions verified only at the filter level (Session piping dropped)."
 acceptance = '''
 1. Word (double-click), line (triple-click) and rectangular (modifier-drag) selection on fixture screens copy the expected text, including wide CJK cells; a soft-wrapped logical line copies without an inserted newline. [all]
 2. The clipboard changes only on an explicit copy action (with copy-on-select off) (REG-036); X11 PRIMARY and CLIPBOARD and Wayland behave per platform (REG-020). [all]

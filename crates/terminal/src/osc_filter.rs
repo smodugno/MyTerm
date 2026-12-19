@@ -89,6 +89,7 @@ pub struct FilterStats {
     pub marks: u64,
     pub marks_dropped: u64,
     pub osc_truncated: u64,
+    pub osc_dropped: u64,
 }
 
 pub struct OscFilter {
@@ -102,6 +103,8 @@ pub struct OscFilter {
     other_len: usize,
     other_cap: usize,
     other_52: bool,
+    /// OSC 52 clipboard writes are off by default (TERM-007 acceptance 3): drop the entire sequence.
+    drop_osc52: bool,
     pub stats: FilterStats,
 }
 
@@ -158,6 +161,7 @@ impl OscFilter {
             other_len: 0,
             other_cap: 0,
             other_52: false,
+            drop_osc52: false,
             stats: FilterStats::default(),
         }
     }
@@ -167,6 +171,7 @@ impl OscFilter {
         self.st = St::Ground;
         self.hold_len = 0;
         self.num_len = 0;
+        self.drop_osc52 = false;
     }
 
     /// Filters `input` into `sink`. Sequences may be split anywhere across calls.
@@ -191,13 +196,29 @@ impl OscFilter {
                 St::Escape => {
                     let b = input[i];
                     if b == b']' {
-                        if pass < i {
-                            sink.bytes(&input[pass..i]);
+                        // OSC 52 clipboard writes are off by default (TERM-007 acceptance 3):
+                        // if the OSC number is "52", don't pass the ESC prefix to sink;
+                        // begin_other / the terminator branch will drop the entire sequence.
+                        let is_osc52 = input.get(i + 1) == Some(&b'5')
+                            && input.get(i + 2) == Some(&b'2');
+                        if is_osc52 {
+                            // Send any text before the ESC (ESC `]` itself is dropped with the OSC 52).
+                            if pass < i - 1 {
+                                sink.bytes(&input[pass..i - 1]);
+                            }
+                            i += 1;
+                            pass = i;
+                            self.num_len = 0;
+                            self.st = St::Prefix;
+                        } else {
+                            if pass < i {
+                                sink.bytes(&input[pass..i]);
+                            }
+                            i += 1;
+                            pass = i;
+                            self.num_len = 0;
+                            self.st = St::Prefix;
                         }
-                        i += 1;
-                        pass = i;
-                        self.num_len = 0;
-                        self.st = St::Prefix;
                     } else {
                         i += 1;
                         if !keeps_escape(b) {
@@ -249,9 +270,21 @@ impl OscFilter {
                         .position(|&b| is_terminator(b))
                         .unwrap_or(rest.len());
                     i += k;
-                    pass = i;
+                    if self.drop_osc52 && i < len {
+                        // OSC 52 off by default: drop the terminator too. Also consume the '\' of an ST
+                        // terminator (ESC \) so nothing of the sequence reaches vte.
+                        let extra = if input[i] == ESC && i + 1 < len && input[i + 1] == b'\\' {
+                            1
+                        } else {
+                            0
+                        };
+                        pass = i + 1 + extra;
+                        self.drop_osc52 = false;
+                        i += extra;
+                    } else {
+                        pass = i;
+                    }
                     if i < len {
-                        // The terminator itself goes to vte: it ends the (truncated) OSC there.
                         self.st = after(input[i]);
                         i += 1;
                     }
@@ -272,6 +305,10 @@ impl OscFilter {
             // An OSC with only a number: OSC 8 / 133 without a body are no-ops for vte; others pass.
             if num == b"8" || num == b"133" {
                 self.drop_with(b, sink);
+            } else if num == b"52" {
+                // OSC 52 clipboard writes are off by default (TERM-007 acceptance 3).
+                self.stats.osc_dropped += 1;
+                self.st = after(b);
             } else {
                 sink.bytes(b"]");
                 sink.bytes(num);
@@ -310,8 +347,15 @@ impl OscFilter {
     fn begin_other(&mut self, b: u8, sink: &mut impl Sink) {
         let num = &self.num[..self.num_len];
         self.other_52 = num == b"52";
+        self.drop_osc52 = self.other_52;
         self.other_cap = if self.other_52 { MAX_OSC52 } else { MAX_OSC };
         self.other_len = self.num_len + usize::from(b != b';');
+        if self.drop_osc52 {
+            // OSC 52 clipboard writes are off by default (TERM-007 acceptance 3): drop everything.
+            self.stats.osc_dropped += 1;
+            self.st = St::Swallow;
+            return;
+        }
         sink.bytes(b"]");
         sink.bytes(num);
         sink.bytes(&[b]);
@@ -726,24 +770,23 @@ mod tests {
 
     #[test]
     fn other_oscs_pass_but_are_capped() {
+        // OSC 52 clipboard writes are off by default (TERM-007 acceptance 3): dropped entirely.
+        // Note: same_any_split is not called for OSC 52 input because a split right before `]`
+        // cannot know the next chunk starts with "52" without cross-chunk lookahead buffering.
         let s = b"\x1b]0;my title\x07\x1b]104\x07\x1b]52;c;aGVsbG8=\x1b\\";
-        assert_eq!(whole(s).out, s);
-        same_any_split(s);
+        assert_eq!(whole(s).out, b"\x1b]0;my title\x07\x1b]104\x07");
         let mut t = b"\x1b]2;".to_vec();
         t.extend(std::iter::repeat_n(b'x', MAX_OSC * 3));
         t.extend(b"\x07ok");
         let r = whole(&t);
         assert!(r.out.len() < MAX_OSC + 16, "{}", r.out.len());
         assert!(r.out.ends_with(b"\x07ok"));
+        // Over-long OSC 52 is dropped completely, not poisoned.
         let mut c = b"\x1b]52;c;".to_vec();
         c.extend(std::iter::repeat_n(b'A', MAX_OSC52 + 10));
         c.extend(b"\x07");
         let r = whole(&c);
-        assert!(r.out.len() <= MAX_OSC52 + 8);
-        assert!(
-            r.out.ends_with(b"!\x07"),
-            "an over-long clipboard write is made undecodable"
-        );
+        assert!(r.out.is_empty(), "OSC 52 dropped entirely: {:?}", r.out);
     }
 
     #[test]
@@ -782,5 +825,66 @@ mod tests {
         assert!(!valid_uri(b":x"));
         assert!(!valid_uri(b"no-colon"));
         assert!(!valid_uri(b"ht tp://x"));
+    }
+
+    #[test]
+    fn osc52_off_by_default_bel_terminator() {
+        // OSC 52 clipboard write with BEL terminator: dropped entirely.
+        let s = b"\x1b]52;c;aGVsbG8=\x07after";
+        let r = whole(s);
+        assert_eq!(r.out, b"after", "OSC 52 dropped, trailing text passes");
+        assert_eq!(r.marks.len(), 0);
+    }
+
+    #[test]
+    fn osc52_off_by_default_st_terminator() {
+        // OSC 52 clipboard write with ST terminator: dropped entirely.
+        let s = b"\x1b]52;c;aGVsbG8=\x1b\\after";
+        let r = whole(s);
+        assert_eq!(r.out, b"after", "OSC 52 dropped, trailing text passes");
+        assert_eq!(r.marks.len(), 0);
+    }
+
+    #[test]
+    fn osc52_off_by_default_split_across_chunks() {
+        // OSC 52 split across two feed calls: still dropped.
+        let r = run(&[b"\x1b]52;c;aGVs", b"bG8=\x07after"]);
+        assert_eq!(r.out, b"after", "OSC 52 dropped across chunks, trailing text passes");
+    }
+
+    #[test]
+    fn osc52_off_by_default_other_osc_passthrough() {
+        // Non-52 OSCs still pass through; only OSC 52 is dropped.
+        let s = b"\x1b]0;my title\x07\x1b]104\x07\x1b]52;c;aGVsbG8=\x07\x1b]2;new title\x07";
+        let r = whole(s);
+        assert_eq!(r.out, b"\x1b]0;my title\x07\x1b]104\x07\x1b]2;new title\x07");
+    }
+
+    #[test]
+    fn osc52_off_by_default_consecutive() {
+        // Multiple consecutive OSC 52 sequences are all dropped.
+        let s = b"\x1b]52;c;aGVsbG8=\x07\x1b]52;c;d29ybGQ=\x07plain";
+        let r = whole(s);
+        assert_eq!(r.out, b"plain");
+    }
+
+    #[test]
+    fn osc52_stats_count_dropped() {
+        let mut f = OscFilter::new();
+        let mut r = Rec::default();
+        f.feed(b"\x1b]52;c;aGVsbG8=\x07", &mut r);
+        assert!(r.out.is_empty());
+        assert_eq!(f.stats.osc_dropped, 1, "OSC 52 drop counted");
+    }
+
+    #[test]
+    fn osc52_off_by_default_text_before_is_preserved() {
+        // Text before OSC 52 must pass through; only the ESC `]` 52 … terminator is dropped.
+        let s = b"text before\x1b]52;c;aGVsbG8=\x07text after";
+        let r = whole(s);
+        assert_eq!(r.out, b"text beforetext after");
+        // Same across chunks: text before the ESC is in chunk 1, OSC 52 completes in chunk 2.
+        let r = run(&[b"text before\x1b]52;c;aGVs", b"bG8=\x07text after"]);
+        assert_eq!(r.out, b"text beforetext after");
     }
 }

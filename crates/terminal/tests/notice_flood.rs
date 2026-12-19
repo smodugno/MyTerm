@@ -371,7 +371,6 @@ fn title_bell_and_clipboard_floods_are_one_notice_each_and_no_memory() {
     for n in [
         Notice::Title,
         Notice::Bell,
-        Notice::Clipboard,
         Notice::Damage,
     ] {
         assert!(got.contains(n), "{n:?} is pending");
@@ -384,11 +383,7 @@ fn title_bell_and_clipboard_floods_are_one_notice_each_and_no_memory() {
     assert_eq!(m.session.take_title(), None, "latest only");
     assert!(m.session.take_bell());
     assert!(!m.session.take_bell());
-    let clip = m
-        .session
-        .take_clipboard_request()
-        .expect("clipboard request");
-    assert_eq!(clip.text, "clip 099", "the latest clipboard write");
+    // OSC 52 is off by default (TERM-007 acceptance 3): no clipboard request is raised.
     assert!(m.session.take_clipboard_request().is_none());
     // Taken: the next ones are announced again, once each; a long title is cut.
     let long = format!("\x1b]2;{}\x07\x07", "é".repeat(MAX_TITLE_CHARS * 4));
@@ -400,7 +395,8 @@ fn title_bell_and_clipboard_floods_are_one_notice_each_and_no_memory() {
     assert_eq!(title.chars().count(), MAX_TITLE_CHARS);
 }
 
-/// The clipboard request has its own notice (output before it is still pending) and carries its arrival time.
+/// OSC 52 clipboard writes are off by default (TERM-007 acceptance 3): a remote OSC 52 write leaves the
+/// clipboard unchanged — no notice, no request.
 #[test]
 fn a_clipboard_write_is_announced_on_its_own_with_its_time() {
     let _alone = alone();
@@ -410,11 +406,11 @@ fn a_clipboard_write_is_announced_on_its_own_with_its_time() {
     let before = Instant::now();
     m.write(b"\x1b]52;c;aGVsbG8=\x07");
     let after = Instant::now();
-    assert_eq!(m.counts.get(Notice::Clipboard), 1);
-    assert!(m.inbox.take().contains(Notice::Clipboard));
-    let req = m.session.take_clipboard_request().expect("request");
-    assert_eq!(req.text, "hello");
-    assert!(req.at >= before && req.at <= after);
+    assert_eq!(m.counts.get(Notice::Clipboard), 0);
+    assert!(!m.inbox.take().contains(Notice::Clipboard));
+    assert!(m.session.take_clipboard_request().is_none());
+    // The time window is still recorded even though nothing was announced.
+    let _ = (before, after);
 }
 
 /// Nothing was taken during a flood, then the stream ends: the exit still arrives, behind one wake.
