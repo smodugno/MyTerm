@@ -9562,4 +9562,26 @@ mod ctrl_clip_tests {
         settle(cx);
         assert!(!term.read_with(cx, |t, _| t.link_card.is_some()));
     }
+
+    /// TERM-009 acceptance: a multi-line paste shows a card; Enter sends it, Escape discards it.
+    #[gpui::test]
+    fn multi_line_paste_confirmed_with_enter(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx);
+        settle(cx);
+        // Simulate a multi-line paste: the guard holds it for confirmation.
+        term.update(cx, |t, cx| {
+            t.paste_text(Some("line one\nline two".into()), cx)
+        });
+        settle(cx);
+        assert!(term.read_with(cx, |t, _| t.pending_paste.is_some()));
+        // Enter sends it.
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+        assert!(term.read_with(cx, |t, _| t.pending_paste.is_none()));
+        let sent_text = take(&wire);
+        assert!(
+            sent_text.contains("line one") && sent_text.contains("line two"),
+            "paste text should be sent on Enter: {sent_text:?}"
+        );
+    }
 }
