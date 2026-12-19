@@ -9584,4 +9584,24 @@ mod ctrl_clip_tests {
             "paste text should be sent on Enter: {sent_text:?}"
         );
     }
+
+    /// TERM-010: jumping between OSC 133 command blocks reports when none exist.
+    #[gpui::test]
+    fn jump_prompt_reports_no_blocks(cx: &mut TestAppContext) {
+        let (term, _wire, cx) = pane(cx);
+        settle(cx);
+        // No OSC 133 marks: jumping older or later reports no blocks.
+        term.update(cx, |t, cx| t.jump_prompt(true, cx));
+        settle(cx);
+        assert_eq!(
+            term.read_with(cx, |t, _| t.break_note.as_ref().map(|n| n.text.clone())),
+            Some("No earlier prompt (needs shell integration, OSC 133)".to_string())
+        );
+        term.update(cx, |t, cx| t.jump_prompt(false, cx));
+        settle(cx);
+        assert_eq!(
+            term.read_with(cx, |t, _| t.break_note.as_ref().map(|n| n.text.clone())),
+            Some("No later prompt".to_string())
+        );
+    }
 }
