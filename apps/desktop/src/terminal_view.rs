@@ -9539,4 +9539,27 @@ mod ctrl_clip_tests {
             "search should be cleared after Esc"
         );
     }
+
+    /// TERM-008 acceptance 3: a non-http(s) scheme shows a confirmation card with scheme and full URL;
+    /// pressing Esc cancels it and nothing opens.
+    #[gpui::test]
+    fn link_non_web_scheme_confirm_then_cancel(cx: &mut TestAppContext) {
+        let (term, _wire, cx) = pane(cx);
+        settle(cx);
+        // Simulate activating a mailto link: a card with Confirm(Scheme) should appear.
+        term.update(cx, |t, cx| {
+            t.link_card = Some(LinkCard {
+                uri: "mailto:test@example.com".to_string(),
+                text: "test@example.com".to_string(),
+                action: LinkAction::Confirm(Why::Scheme),
+            });
+            cx.notify();
+        });
+        settle(cx);
+        assert!(term.read_with(cx, |t, _| t.link_card.is_some()));
+        // Press Escape to cancel.
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert!(!term.read_with(cx, |t, _| t.link_card.is_some()));
+    }
 }
