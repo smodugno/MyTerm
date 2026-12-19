@@ -1,15 +1,15 @@
 [package]
-name = "myxterm-paths"
+name = "myterm-paths"
 version = "0.1.0"
 publish = false
-description = "MyXterm data locations: the one place that resolves the per-user profile directories and portable mode (APP-101)"
+description = "MyTerm data locations: the one place that resolves the per-user profile directories and portable mode (APP-101)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
 # Whether this process runs from the Microsoft Store package (ADR-0012): the portable marker is ignored there.
-myxterm-package-identity = { path = "../package-identity" }
+myterm-package-identity = { path = "../package-identity" }
 # APP-104: the checksum in each store snapshot's name. The version the files and update crates already use.
 sha2 = "0.10"
 

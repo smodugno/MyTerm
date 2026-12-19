@@ -3,17 +3,17 @@
 Status: **Accepted** · 2026-11-29 · feature PROTO-003 (experimental) · research: `docs/research/RDP_EMBED_2026-11-28.md`
 
 ## Context
-PROTO-003 opens RDP sessions in a MyXterm tab. The first slice (2026-11-28) worked against Windows Server 2022 with
+PROTO-003 opens RDP sessions in a MyTerm tab. The first slice (2026-11-28) worked against Windows Server 2022 with
 NLA, but two common Linux servers failed:
-- **xrdp** has no CredSSP. Asked for NLA only, it falls back to Standard RDP Security, which MyXterm refuses. FreeRDP,
+- **xrdp** has no CredSSP. Asked for NLA only, it falls back to Standard RDP Security, which MyTerm refuses. FreeRDP,
   asking for TLS as well, gets TLS and signs in with the Client Info credentials.
 - **GNOME Remote Desktop** (the default RDP server on current Ubuntu) has no bitmap path at all: after NLA it closes
   the connection when the client does not advertise the graphics pipeline ([MS-RDPEGFX]).
 
 ## Decision
-1. **Engine.** One `myxterm-rdp-engine` helper process per tab (own workspace and lockfile: IronRDP's sspi/picky pin
+1. **Engine.** One `MyTerm-rdp-engine` helper process per tab (own workspace and lockfile: IronRDP's sspi/picky pin
    pre-release `rsa`/`pkcs1` that can't share a lockfile with russh). IronRDP sub-crates pinned exactly
-   (connector 0.12, session 0.13, egfx 0.5, dvc 0.10, graphics 0.11). MyXterm does the TLS upgrade with its own
+   (connector 0.12, session 0.13, egfx 0.5, dvc 0.10, graphics 0.11). MyTerm does the TLS upgrade with its own
    verifier (`crates/tlstrust`: OS trust, per host:port pin, a changed certificate is a hard stop). The app talks to
    the helper over a versioned, length-capped binary pipe protocol (`crates/rdp/src/proto.rs`, v5) and checks the
    order of every helper event (`Sequence`): the helper relays server data and is untrusted.
@@ -37,7 +37,7 @@ NLA, but two common Linux servers failed:
 4. **Graphics pipeline.** Advertised by default to every server (RNS_UD_CS_SUPPORT_DYNVC_GFX_PROTOCOL, 32 bpp, the
    `Microsoft::Windows::RDS::Graphics` dynamic channel), using IronRDP's `GraphicsPipelineClient` (ZGFX, every GFX
    PDU, frame acknowledgement, bitmap cache; Uncompressed, Planar, ClearCodec, RemoteFX, RFX Progressive, Alpha)
-   composited by `ActiveStage` into the session image. MyXterm adds (`engines/rdp-engine/src/gfx.rs`): capability sets
+   composited by `ActiveStage` into the session image. MyTerm adds (`engines/rdp-engine/src/gfx.rs`): capability sets
    with AVC disabled and the small cache; a check that the server confirmed exactly one of them; H.264 refused
    loudly (a stand-in decoder records any AVC frame and the session ends with a clear message); fixed-key diagnostics;
    at most one DesktopSize per server message and a reset rate limit. A per-session escape hatch "legacy bitmap
@@ -59,7 +59,7 @@ NLA, but two common Linux servers failed:
    certificate; anything naming another computer, a domain or a smart card is refused with a card). The helper
    reconnects to the address it is connected to (never re-resolved) with the routing token, requests RDSTLS and
    accepts only RDSTLS, accepts only the certificate the PDU named (whole-DER pin, handshake signature verified; no
-   trust card), then runs the RDSTLS exchange (MyXterm's code: IronRDP has none) and continues IronRDP's connection
+   trust card), then runs the RDSTLS exchange (MyTerm's code: IronRDP has none) and continues IronRDP's connection
    sequence with the handover's user name and no password. The one-time password and GUID stay in zeroizing buffers in
    the helper; nothing of the redirection reaches the app, the keychain or a log. FreeRDP-based servers set the Share
    Control PDU version on this PDU (`0x001A`), which IronRDP refuses; the helper decodes exactly that case itself, only

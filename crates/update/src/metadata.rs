@@ -10,13 +10,13 @@
 //!   "date": "2026-12-01T10:00:00Z",
 //!   "expires": "2027-03-31T10:00:00Z",        // date + 120 days
 //!   "notes": "Plain text, at most 16 KB.",
-//!   "notes_url": "https://github.com/adramelech/MyXterm/releases/tag/v1.3.0",
+//!   "notes_url": "https://github.com/smodugno/MyTerm/releases/tag/v1.3.0",
 //!   "security": { "severity": "high", "advisories": ["GHSA-xxxx: agent forwarding"] },
 //!   "min_safe_version": "1.2.0",              // advisory only: never blocks or degrades anything
 //!   "targets": {
-//!     "macos-arm64-app": { "url": "https://github.com/…/myxterm-macos-arm64-v1.3.0.zip", "sha256": "…", "size": 1234 }
+//!     "macos-arm64-app": { "url": "https://github.com/…/MyTerm-macos-arm64-v1.3.0.zip", "sha256": "…", "size": 1234 }
 //!   },
-//!   "provenance": "https://github.com/adramelech/MyXterm/attestations/…",
+//!   "provenance": "https://github.com/smodugno/MyTerm/attestations/…",
 //!   "key_rotations": [ { "statement": "…", "signature": "…" } ]
 //! }
 //! ```
@@ -389,11 +389,11 @@ pub(crate) mod tests {
   "date": "2026-12-01T10:00:00Z",
   "expires": "2027-03-31T10:00:00Z",
   "notes": "Faster SFTP.\nFixes a crash.",
-  "notes_url": "https://github.com/adramelech/MyXterm/releases/tag/v{version}",
+  "notes_url": "https://github.com/smodugno/MyTerm/releases/tag/v{version}",
   "security": {{ "severity": "none", "advisories": [] }},
   "targets": {{
-    "macos-arm64-app": {{ "url": "https://github.com/adramelech/MyXterm/releases/download/v{version}/myxterm-macos-arm64-v{version}.zip", "sha256": "{h}", "size": 1000 }},
-    "linux-x86_64-deb": {{ "url": "https://github.com/adramelech/MyXterm/releases/download/v{version}/myxterm_{version}_amd64.deb", "sha256": "{h}", "size": 2000 }}
+    "macos-arm64-app": {{ "url": "https://github.com/smodugno/MyTerm/releases/download/v{version}/MyTerm-macos-arm64-v{version}.zip", "sha256": "{h}", "size": 1000 }},
+    "linux-x86_64-deb": {{ "url": "https://github.com/smodugno/MyTerm/releases/download/v{version}/myterm_{version}_amd64.deb", "sha256": "{h}", "size": 2000 }}
   }},
   "future_field": {{ "ignored": true }}
 }}"#,
@@ -447,11 +447,11 @@ pub(crate) mod tests {
             base.replace("\"size\": 1000", "\"size\": 0"),
             base.replace("\"size\": 1000", "\"size\": 99999999999"),
             base.replace(
-                "https://github.com/adramelech/MyXterm/releases/download",
+                "https://github.com/smodugno/MyTerm/releases/download",
                 "http://github.com/x",
             ),
-            base.replace("myxterm_1.3.0_amd64.deb", "x;id.deb"),
-            base.replace("myxterm_1.3.0_amd64.deb", "x.deb?a=1"),
+            base.replace("myterm_1.3.0_amd64.deb", "x;id.deb"),
+            base.replace("myterm_1.3.0_amd64.deb", "x.deb?a=1"),
             base.replace("macos-arm64-app", "macOS app"),
             base.replace("Faster SFTP.", "Faster \u{202e}PTFS"),
             base.replace("Faster SFTP.", "Bell\u{7}"),

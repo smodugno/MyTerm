@@ -13,7 +13,7 @@ source: c0b711fb87a6
 
 ### SSH через проксі
 
-Збережена SSH-сесія тепер може йти через проксі SOCKS5, проксі HTTP CONNECT або проксі-команду, наприклад менеджер сесій хмарного провайдера (`aws ssm start-session --target %h`). Налаштовується в редакторі сесії, розділ **Network → Proxy** ([#38](https://github.com/adramelech/MyXterm/pull/38)).
+Збережена SSH-сесія тепер може йти через проксі SOCKS5, проксі HTTP CONNECT або проксі-команду, наприклад менеджер сесій хмарного провайдера (`aws ssm start-session --target %h`). Налаштовується в редакторі сесії, розділ **Network → Proxy** ([#38](https://github.com/smodugno/MyTerm/pull/38)).
 
 - Працює й перед jump-хостами.
 - Проксі-команда — це список аргументів, а не рядок для shell.
@@ -23,7 +23,7 @@ source: c0b711fb87a6
 
 ### Одна команда на багатьох хостах
 
-**Tools → Run command on hosts…** бере хости, вибрані в бічній панелі ([#40](https://github.com/adramelech/MyXterm/pull/40)).
+**Tools → Run command on hosts…** бере хости, вибрані в бічній панелі ([#40](https://github.com/smodugno/MyTerm/pull/40)).
 
 - **Preview** показує кожен хост з оточенням, адресою, ланцюжком jump-хостів і способом входу.
 - Спершу команда виконується на пробному хості; ви читаєте результат і натискаєте Continue.
@@ -35,7 +35,7 @@ source: c0b711fb87a6
 
 ### SCP, коли на пристрої немає SFTP
 
-Маршрутизатори, комутатори та appliance-пристрої часто відмовляють у SFTP. Панель Files тепер переходить у **SCP mode**: введіть шлях і натисніть **Download** або **Upload files…** — усе йде власним підключенням термінала ([#41](https://github.com/adramelech/MyXterm/pull/41)).
+Маршрутизатори, комутатори та appliance-пристрої часто відмовляють у SFTP. Панель Files тепер переходить у **SCP mode**: введіть шлях і натисніть **Download** або **Upload files…** — усе йде власним підключенням термінала ([#41](https://github.com/smodugno/MyTerm/pull/41)).
 
 - З увімкненими контрольними сумами обидва напрямки перевіряються за SHA-256.
 - Заміна наявного файлу спершу питає підтвердження: SCP не вміє писати під тимчасовим іменем.
@@ -43,20 +43,20 @@ source: c0b711fb87a6
 
 ### Дрібні додатки
 
-- tmux, vim і neovim можуть копіювати у ваш буфер обміну (OSC 52), але лише одразу після того, як ви друкували в цій панелі, і до 1 МБ. ⌘-клік (Ctrl-клік у Windows і Linux) відкриває вебадреси ([#34](https://github.com/adramelech/MyXterm/pull/34)).
-- Вбудований SSH-рушій першим пропонує постквантовий обмін ключами ML-KEM ([#37](https://github.com/adramelech/MyXterm/pull/37)).
-- На сайті з'явилася сторінка [дорожньої карти](/roadmap) ([#42](https://github.com/adramelech/MyXterm/pull/42)).
+- tmux, vim і neovim можуть копіювати у ваш буфер обміну (OSC 52), але лише одразу після того, як ви друкували в цій панелі, і до 1 МБ. ⌘-клік (Ctrl-клік у Windows і Linux) відкриває вебадреси ([#34](https://github.com/smodugno/MyTerm/pull/34)).
+- Вбудований SSH-рушій першим пропонує постквантовий обмін ключами ML-KEM ([#37](https://github.com/smodugno/MyTerm/pull/37)).
+- На сайті з'явилася сторінка [дорожньої карти](/roadmap) ([#42](https://github.com/smodugno/MyTerm/pull/42)).
 
 ## Виправлено
 
-- Поле Connect приймає адреси `rdp://` і `vnc://`; під час закриття вкладки з живим RDP називається сесія замість «0 live sessions» ([#32](https://github.com/adramelech/MyXterm/pull/32)).
-- Виправлення невидимого білого тексту в темі High contrast влито ([#30](https://github.com/adramelech/MyXterm/pull/30)).
-- Оновлення бібліотеки через повідомлення про безпеку в curve25519-dalek; наші збірки вразливий код не використовували ([#36](https://github.com/adramelech/MyXterm/pull/36)).
-- Сторінка [конфіденційності](/privacy) тепер називає Cloudflare Web Analytics, який не ставить cookie ([#35](https://github.com/adramelech/MyXterm/pull/35), [#39](https://github.com/adramelech/MyXterm/pull/39)).
-- **Попередня версія копіювання та вставлення в RDP (ще на перевірці, не влито):** під час копіювання кількох файлів у віддаленій сесії в буфер обміну Mac потрапляв лише перший, і Finder вставляв один файл. Тепер у буфер потрапляють усі, а неповний запис вважається помилкою. Знайдено в живому тесті з Windows Server 2022 ([a0cfb84](https://github.com/adramelech/MyXterm/commit/a0cfb84)).
+- Поле Connect приймає адреси `rdp://` і `vnc://`; під час закриття вкладки з живим RDP називається сесія замість «0 live sessions» ([#32](https://github.com/smodugno/MyTerm/pull/32)).
+- Виправлення невидимого білого тексту в темі High contrast влито ([#30](https://github.com/smodugno/MyTerm/pull/30)).
+- Оновлення бібліотеки через повідомлення про безпеку в curve25519-dalek; наші збірки вразливий код не використовували ([#36](https://github.com/smodugno/MyTerm/pull/36)).
+- Сторінка [конфіденційності](/privacy) тепер називає Cloudflare Web Analytics, який не ставить cookie ([#35](https://github.com/smodugno/MyTerm/pull/35), [#39](https://github.com/smodugno/MyTerm/pull/39)).
+- **Попередня версія копіювання та вставлення в RDP (ще на перевірці, не влито):** під час копіювання кількох файлів у віддаленій сесії в буфер обміну Mac потрапляв лише перший, і Finder вставляв один файл. Тепер у буфер потрапляють усі, а неповний запис вважається помилкою. Знайдено в живому тесті з Windows Server 2022 ([a0cfb84](https://github.com/smodugno/MyTerm/commit/a0cfb84)).
 
 ## Ще не перевірено
 
 Прогони тестів для macOS і Windows на GitHub зараз пропускаються; ці зміни пройшли лише прогін для Linux. Проксі, SCP і Run on hosts не пробували вручну у Windows і Linux, а їхні нові екрани не дивилися в запущеному застосунку. SCP ще не зустрічався зі справжнім мережевим пристроєм, а SCP через системний рушій OpenSSH не перевірено від початку до кінця.
 
-Спробували? Розкажіть, що спрацювало, в [issue](https://github.com/adramelech/MyXterm/issues).
+Спробували? Розкажіть, що спрацювало, в [issue](https://github.com/smodugno/MyTerm/issues).

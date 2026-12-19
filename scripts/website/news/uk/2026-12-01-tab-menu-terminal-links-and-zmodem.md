@@ -7,13 +7,13 @@ summary: Меню вкладки з Disconnect, посилання в термі
 source: c2866611fc79
 ---
 
-Усе описане нижче влито в основну гілку 1 грудня 2026 р. Нові функції — перші етапи, позначені як часткові. Усе це вже є в [попередній збірці f1fe4e2 від 1 грудня](https://github.com/adramelech/MyXterm/releases/tag/preview-f1fe4e2).
+Усе описане нижче влито в основну гілку 1 грудня 2026 р. Нові функції — перші етапи, позначені як часткові. Усе це вже є в [попередній збірці f1fe4e2 від 1 грудня](https://github.com/smodugno/MyTerm/releases/tag/preview-f1fe4e2).
 
 ## Додано
 
 ### Меню на кожній вкладці
 
-Клацніть вкладку правою кнопкою або натисніть на ній Shift+F10 ([#57](https://github.com/adramelech/MyXterm/pull/57)):
+Клацніть вкладку правою кнопкою або натисніть на ній Shift+F10 ([#57](https://github.com/smodugno/MyTerm/pull/57)):
 
 - **Duplicate**, **Rename** (⌘⇧R у macOS, Ctrl+Shift+F2 в інших системах), **Edit session**, **Open Files**, **Split right**, **Copy SSH command**.
 - **Disconnect** розриває з’єднання, але лишає вкладку та її вивід. Підключитися знову можна лише клавішею R або кнопкою Reconnect.
@@ -22,27 +22,27 @@ source: c2866611fc79
 
 ### Посилання в терміналі та позначки команд
 
-Посилання OSC 8 (`ls --hyperlink`, `gcc`, `git`) показують справжню адресу, перш ніж щось відкриється ([#53](https://github.com/adramelech/MyXterm/pull/53)). Вебпосилання відкриваються ⌘-клацанням або Ctrl-клацанням; посилання ssh, mailto і rdp спершу питають; посилання javascript і data не відкриваються ніколи. З позначками OSC 133 від оболонки з’являються переходи між запрошеннями, мітка біля невдалих команд і **Copy last command output** ([налаштування оболонки](https://github.com/adramelech/MyXterm/blob/main/docs/user/LINKS_AND_PROMPTS.md)).
+Посилання OSC 8 (`ls --hyperlink`, `gcc`, `git`) показують справжню адресу, перш ніж щось відкриється ([#53](https://github.com/smodugno/MyTerm/pull/53)). Вебпосилання відкриваються ⌘-клацанням або Ctrl-клацанням; посилання ssh, mailto і rdp спершу питають; посилання javascript і data не відкриваються ніколи. З позначками OSC 133 від оболонки з’являються переходи між запрошеннями, мітка біля невдалих команд і **Copy last command output** ([налаштування оболонки](https://github.com/smodugno/MyTerm/blob/main/docs/user/LINKS_AND_PROMPTS.md)).
 
 ### Журнали, ZMODEM і паролі
 
-- У редакторі сесії є вкладка **Logging**: вести журнал автоматично або ніколи, тека, ім’я файлу з живим попереднім переглядом, дописувати чи створювати новий файл, звичайний текст або сирі байти, позначки часу. Набране введення ніколи не потрапляє до журналу. **Edit → Save output to file** або **as HTML** зберігає буфер прокручування ([#58](https://github.com/adramelech/MyXterm/pull/58)).
-- Запустіть `sz` або `rz` на сервері, комутаторі чи serial-консолі, і панель запропонує прийняти або надіслати файли просто через термінал ([#60](https://github.com/adramelech/MyXterm/pull/60)). Прийняті файли ніколи не замінюють наявні.
-- Із системним ssh, який типово використовується в macOS і Linux, запит пароля показує картку з **Remember this password**; прапорець типово ніколи не встановлено ([#25](https://github.com/adramelech/MyXterm/pull/25)). Як у MobaXterm, збережена сесія потім входить сама, але лише на хост, який уже є в known_hosts.
+- У редакторі сесії є вкладка **Logging**: вести журнал автоматично або ніколи, тека, ім’я файлу з живим попереднім переглядом, дописувати чи створювати новий файл, звичайний текст або сирі байти, позначки часу. Набране введення ніколи не потрапляє до журналу. **Edit → Save output to file** або **as HTML** зберігає буфер прокручування ([#58](https://github.com/smodugno/MyTerm/pull/58)).
+- Запустіть `sz` або `rz` на сервері, комутаторі чи serial-консолі, і панель запропонує прийняти або надіслати файли просто через термінал ([#60](https://github.com/smodugno/MyTerm/pull/60)). Прийняті файли ніколи не замінюють наявні.
+- Із системним ssh, який типово використовується в macOS і Linux, запит пароля показує картку з **Remember this password**; прапорець типово ніколи не встановлено ([#25](https://github.com/smodugno/MyTerm/pull/25)). Як у MobaXterm, збережена сесія потім входить сама, але лише на хост, який уже є в known_hosts.
 
 ### X11 і сайт
 
-- X11 працює із запущеним XQuartz одразу після його встановлення, без виходу із системи, і пропонує **Start XQuartz**. Нотатки панелі більше не закривають термінал ([#62](https://github.com/adramelech/MyXterm/pull/62)).
-- На сайті з’явилися [Статті](/articles/), посібники в розділі [Документація](/docs/guides/) і сторінка [Порівняння](/alternatives) з 12 інструментами, серед них mRemoteNG, Remmina, WindTerm і electerm ([#64](https://github.com/adramelech/MyXterm/pull/64), [#68](https://github.com/adramelech/MyXterm/pull/68)). Назва меню мов тепер містить його видимий текст — на це вказував Lighthouse ([#65](https://github.com/adramelech/MyXterm/pull/65)).
+- X11 працює із запущеним XQuartz одразу після його встановлення, без виходу із системи, і пропонує **Start XQuartz**. Нотатки панелі більше не закривають термінал ([#62](https://github.com/smodugno/MyTerm/pull/62)).
+- На сайті з’явилися [Статті](/articles/), посібники в розділі [Документація](/docs/guides/) і сторінка [Порівняння](/alternatives) з 12 інструментами, серед них mRemoteNG, Remmina, WindTerm і electerm ([#64](https://github.com/smodugno/MyTerm/pull/64), [#68](https://github.com/smodugno/MyTerm/pull/68)). Назва меню мов тепер містить його видимий текст — на це вказував Lighthouse ([#65](https://github.com/smodugno/MyTerm/pull/65)).
 
 ## Виправлено
 
-- **Windows: з’єднання, відкрите тоді, коли MyXterm зберігав known_hosts, могло не встановитися.** Тепер процеси, що записують, блокують окремий файл і замінюють known_hosts новим за один крок, а known_hosts, який не вдається прочитати, зупиняє з’єднання, а не вважається «відомих хостів немає» ([#67](https://github.com/adramelech/MyXterm/pull/67)). Помилку знайшов CI на Windows.
-- Редактор сесії знову прокручується, текстові поля приймають клацання будь-де у своїй рамці, а команда палітри «Edit selected session» працює ([#57](https://github.com/adramelech/MyXterm/pull/57)).
-- Збережений вивід ніколи не містить прихованих позначок команд ([03be1dc](https://github.com/adramelech/MyXterm/commit/03be1dc)).
+- **Windows: з’єднання, відкрите тоді, коли MyTerm зберігав known_hosts, могло не встановитися.** Тепер процеси, що записують, блокують окремий файл і замінюють known_hosts новим за один крок, а known_hosts, який не вдається прочитати, зупиняє з’єднання, а не вважається «відомих хостів немає» ([#67](https://github.com/smodugno/MyTerm/pull/67)). Помилку знайшов CI на Windows.
+- Редактор сесії знову прокручується, текстові поля приймають клацання будь-де у своїй рамці, а команда палітри «Edit selected session» працює ([#57](https://github.com/smodugno/MyTerm/pull/57)).
+- Збережений вивід ніколи не містить прихованих позначок команд ([03be1dc](https://github.com/smodugno/MyTerm/commit/03be1dc)).
 
 ## Ще не перевірено
 
 Бачили на екрані в macOS: посилання в терміналі, меню вкладки, Rename і Disconnect із нього та закриття вкладок ліворуч чи праворуч. Ще не бачили на екрані: перетягування вкладок, ⌘⇧R, вкладку Logging, Save output, смугу нотаток X11, картку ZMODEM і картку запам’ятовування пароля. Не перевірено: настільні Windows і Linux, ZMODEM через справжній Telnet, Disconnect на реальному хості, запам’ятовування паролів із системним ssh у Windows (там без змін, він і далі питає в терміналі).
 
-Спробували? Розкажіть, що спрацювало, у [issue](https://github.com/adramelech/MyXterm/issues).
+Спробували? Розкажіть, що спрацювало, у [issue](https://github.com/smodugno/MyTerm/issues).

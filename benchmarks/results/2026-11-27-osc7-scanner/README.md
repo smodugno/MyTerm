@@ -1,6 +1,6 @@
 # OSC 7 scanner on the PTY hot path (TERM-011)
 
-**Probe:** `cargo test --profile fast -p myxterm-terminal osc7_scanner_throughput -- --ignored --nocapture`.
+**Probe:** `cargo test --profile fast -p MyTerm-terminal osc7_scanner_throughput -- --ignored --nocapture`.
 It feeds 64 KiB chunks, the same size the PTY reader uses. 
 
 **Host:** M1 Pro, macOS 26.6, `fast` profile, load average ~6. Each figure is the median of 3 runs.

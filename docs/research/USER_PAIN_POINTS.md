@@ -15,7 +15,7 @@ This is a judgement-based ranking, not a survey. No vote or download counts were
 
 ## Ranked pain points
 
-| # | Pain point | F | S | Score | Evidence (records) | MyXterm guard |
+| # | Pain point | F | S | Score | Evidence (records) | MyTerm guard |
 |---|---|---|---|---|---|---|
 | 1 | **The SFTP side browser stalls or freezes the terminal or the whole app** (blank browser, uploads stuck at 0 %, multi-second freezes with lost keystrokes, hangs after failed auth) | 5 | 4 | **20** | MOBA-001…011, 021, 097 | REG-001, REG-002, REG-015, REG-017 |
 | 2 | **Duplicate MFA and password prompts**: the file browser and every transfer open extra authenticated connections, and prompts get hidden behind windows | 5 | 4 | **20** | MOBA-030…037, 040, 042 | REG-008, REG-043 |
@@ -68,7 +68,7 @@ Sources: reviews, articles comparing alternatives, and GitHub issue trackers of 
 | 13 | **Serial console in the same tabbed terminal** | [SuperConnectX #328](https://github.com/SuperStudio/SuperConnectX/issues/328) |
 | 14 | **FIDO2 / hardware-key SSH via agent** | [ferry #243](https://github.com/ThienNg65/ferry/issues/243) |
 
-## Implications for MyXterm (inputs to T1.5)
+## Implications for MyTerm (inputs to T1.5)
 
 1. One transport per session, with SFTP, monitoring and tunnels as channels on it. One auth broker. A file browser bound to a host and identity (REG-008, REG-026, REG-043).
 2. Treat every remote byte and every URL or import as hostile. Ship no unauthenticated listeners. Keep secrets only in the keychain. Use only vetted crypto, verified by known-answer tests (REG-014, REG-025, REG-027…035).

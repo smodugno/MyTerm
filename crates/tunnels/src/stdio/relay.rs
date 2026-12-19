@@ -20,7 +20,7 @@
 use super::{
     Lost, SshFailure, StderrTail, StdioChild, TunnelGuard, lost_how, read_tail, ssh_failure,
 };
-use myxterm_remote_display::relay::{OutEnd, Relay};
+use myterm_remote_display::relay::{OutEnd, Relay};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
@@ -399,7 +399,7 @@ fn first_byte_timer(s: &Shared, limits: Limits) {
 mod tests {
     use super::*;
     use crate::stdio::{Unreachable, spawn_stdio};
-    use myxterm_remote_display::relay::WireSpec;
+    use myterm_remote_display::relay::WireSpec;
     use std::path::PathBuf;
 
     const SPEC: WireSpec = WireSpec {
@@ -429,8 +429,7 @@ mod tests {
     }
 
     fn dir(name: &str) -> Dir {
-        let d =
-            std::env::temp_dir().join(format!("myxterm-fake-ssh-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("MyTerm-fake-ssh-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         Dir(d)

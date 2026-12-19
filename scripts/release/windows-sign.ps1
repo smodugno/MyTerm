@@ -31,7 +31,7 @@ function Find-SignTool {
 
 function Sign-Files([string]$Thumbprint, [string[]]$Paths, [string]$TimestampUrl) {
   $signtool = Find-SignTool
-  $argv = @('sign', '/sha1', $Thumbprint, '/fd', 'SHA256', '/d', 'MyXterm', '/du', 'https://myxterm.org')
+  $argv = @('sign', '/sha1', $Thumbprint, '/fd', 'SHA256', '/d', 'MyTerm', '/du', 'https://MyTerm.org')
   if ($TimestampUrl) { $argv += @('/tr', $TimestampUrl, '/td', 'SHA256') }
   & $signtool @argv @Paths
   if ($LASTEXITCODE -ne 0) { throw "signtool sign failed with exit code $LASTEXITCODE" }
@@ -44,7 +44,7 @@ if ($SelfTest) {
   $work = Join-Path $env:RUNNER_TEMP ('sign-selftest-' + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Force $work | Out-Null
   $copies = @($paths | ForEach-Object { $c = Join-Path $work (Split-Path $_ -Leaf); Copy-Item $_ $c; $c })
-  $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=MyXterm signing self-test (not a release certificate)' `
+  $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=MyTerm signing self-test (not a release certificate)' `
     -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddHours(2)
   try {
     Sign-Files $cert.Thumbprint $copies ''   # no timestamp: the self-test needs no network

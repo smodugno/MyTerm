@@ -2,13 +2,13 @@
 //! check, and deleted, over the D-Bus session bus. CI runs it inside `dbus-run-session` with a throw-away
 //! gnome-keyring unlocked by a test password (`.github/workflows/ci.yml`, job `linux`).
 //!
-//! Opt-in, because a developer's desktop session has a real keyring: `MYXTERM_TEST_SECRET_SERVICE=1`. Items use the
-//! `.dev` service and are always deleted. `MYXTERM_TEST_EXPECT_NO_SECRET_SERVICE=1` instead checks the message a
+//! Opt-in, because a developer's desktop session has a real keyring: `myterm_TEST_SECRET_SERVICE=1`. Items use the
+//! `.dev` service and are always deleted. `myterm_TEST_EXPECT_NO_SECRET_SERVICE=1` instead checks the message a
 //! Linux session without any Secret Service provider gets (CI runs it with a session bus address that leads nowhere).
 
 #![cfg(target_os = "linux")]
 
-use myxterm_vault::{
+use myterm_vault::{
     Credential, CredentialStore, DEV_SERVICE, Destination, Error, Kind, Secret, SecretStore,
     platform_store, probe_platform_store, service_name,
 };
@@ -31,7 +31,7 @@ impl Drop for Cleanup {
 
 #[test]
 fn secret_service_stores_reads_and_deletes_a_named_credential() {
-    if !opted_in("MYXTERM_TEST_SECRET_SERVICE") {
+    if !opted_in("myterm_TEST_SECRET_SERVICE") {
         return;
     }
     assert_eq!(
@@ -41,7 +41,7 @@ fn secret_service_stores_reads_and_deletes_a_named_credential() {
     );
     probe_platform_store().expect("a Secret Service provider answers on the session bus");
 
-    let dir = std::env::temp_dir().join(format!("myxterm-ss-it-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("MyTerm-ss-it-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut store =
         CredentialStore::load(dir.join("credentials.toml"), platform_store()).expect("load index");
@@ -98,7 +98,7 @@ fn secret_service_stores_reads_and_deletes_a_named_credential() {
 
 #[test]
 fn no_secret_service_is_a_clear_error_never_a_file() {
-    if !opted_in("MYXTERM_TEST_EXPECT_NO_SECRET_SERVICE") {
+    if !opted_in("myterm_TEST_EXPECT_NO_SECRET_SERVICE") {
         return;
     }
     let e = probe_platform_store().expect_err("no provider on this bus");
@@ -112,7 +112,7 @@ fn no_secret_service_is_a_clear_error_never_a_file() {
     ] {
         assert!(text.contains(needle), "{text}");
     }
-    let dir = std::env::temp_dir().join(format!("myxterm-ss-none-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("MyTerm-ss-none-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut store =
         CredentialStore::load(dir.join("credentials.toml"), platform_store()).expect("load");

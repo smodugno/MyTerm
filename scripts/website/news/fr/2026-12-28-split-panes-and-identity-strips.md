@@ -10,7 +10,7 @@ image_caption: Deux volets dans un onglet, chacun avec sa propre bande d’ident
 source: 68c0f76f7f5e
 ---
 
-Les volets divisés sont arrivés dans MyXterm le 27 novembre 2026 ([05543fd](https://github.com/adramelech/MyXterm/commit/05543fd)), et la façon dont chaque volet affiche son identité a été reprise le 28 novembre.
+Les volets divisés sont arrivés dans MyTerm le 27 novembre 2026 ([05543fd](https://github.com/smodugno/MyTerm/commit/05543fd)), et la façon dont chaque volet affiche son identité a été reprise le 28 novembre.
 
 ## Diviser
 
@@ -31,14 +31,14 @@ Fermer un seul volet actif dans une division demande d’abord confirmation, com
 
 La saisie multiple (⌘⌥I sur macOS, Ctrl+Shift+I sous Windows et Linux) tape dans tous les volets de l’onglet à la fois : touches, texte de méthode de saisie et collages confirmés. Chaque volet concerné reçoit un contour et un badge MULTI-INPUT, et une bande permanente indique combien de volets sont inclus et propose un bouton Stop.
 
-Les volets de production sont exclus par défaut. Vous les incluez par un second clic délibéré, et un anneau distinct montre quels volets participent, pour qu’on ne puisse pas le confondre avec le focus clavier ([cd56c0b](https://github.com/adramelech/MyXterm/commit/cd56c0b)). La saisie multiple a aussi désormais sa propre couleur au lieu de l’ambre du staging, si bien que « taper dans plusieurs volets » et « ceci est du staging » ne se ressemblent plus.
+Les volets de production sont exclus par défaut. Vous les incluez par un second clic délibéré, et un anneau distinct montre quels volets participent, pour qu’on ne puisse pas le confondre avec le focus clavier ([cd56c0b](https://github.com/smodugno/MyTerm/commit/cd56c0b)). La saisie multiple a aussi désormais sa propre couleur au lieu de l’ambre du staging, si bien que « taper dans plusieurs volets » et « ceci est du staging » ne se ressemblent plus.
 
 ## Une bande par volet
 
-Le 28 novembre, la bande d’identité de chaque volet a commencé par sa propre plaque d’environnement et sa bande de couleur ([c281596](https://github.com/adramelech/MyXterm/commit/c281596)). Un onglet peut contenir un volet de staging et un volet de production côte à côte. L’onglet affiche le plus sensible des deux, et la barre d’état suit le volet actif. Le volet actif est marqué par une ligne d’accent au lieu d’un cadre autour de tout le volet ([f8488b5](https://github.com/adramelech/MyXterm/commit/f8488b5)). Le panneau Files et le Commander prennent leur environnement de leur propre volet, pas de l’onglet ([01089ff](https://github.com/adramelech/MyXterm/commit/01089ff)).
+Le 28 novembre, la bande d’identité de chaque volet a commencé par sa propre plaque d’environnement et sa bande de couleur ([c281596](https://github.com/smodugno/MyTerm/commit/c281596)). Un onglet peut contenir un volet de staging et un volet de production côte à côte. L’onglet affiche le plus sensible des deux, et la barre d’état suit le volet actif. Le volet actif est marqué par une ligne d’accent au lieu d’un cadre autour de tout le volet ([f8488b5](https://github.com/smodugno/MyTerm/commit/f8488b5)). Le panneau Files et le Commander prennent leur environnement de leur propre volet, pas de l’onglet ([01089ff](https://github.com/smodugno/MyTerm/commit/01089ff)).
 
-En vérifiant cela, un vrai bug est apparu : avec un chemin de dossier personnel long, le chemin de repli du socket de contrôle OpenSSH dans le dossier temporaire de macOS dépassait la limite de 104 octets, et ssh échouait avec « ControlPath too long ». MyXterm essaie désormais des chemins candidats jusqu’à ce que l’un d’eux tienne, avec un `/tmp` dont le propriétaire est vérifié en dernier recours.
+En vérifiant cela, un vrai bug est apparu : avec un chemin de dossier personnel long, le chemin de repli du socket de contrôle OpenSSH dans le dossier temporaire de macOS dépassait la limite de 104 octets, et ssh échouait avec « ControlPath too long ». MyTerm essaie désormais des chemins candidats jusqu’à ce que l’un d’eux tienne, avec un `/tmp` dont le propriétaire est vérifié en dernier recours.
 
 ## Pas encore fait
 
-Au 28 novembre 2026, les divisions sont plates : pas d’arbres de divisions imbriquées, pas de déplacement du focus par direction, pas de redimensionnement par glisser, et les dispositions ne sont ni enregistrées ni restaurées. Ces points sont listés sous TERM-004 dans [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+Au 28 novembre 2026, les divisions sont plates : pas d’arbres de divisions imbriquées, pas de déplacement du focus par direction, pas de redimensionnement par glisser, et les dispositions ne sont ni enregistrées ni restaurées. Ces points sont listés sous TERM-004 dans [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

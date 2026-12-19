@@ -32,7 +32,7 @@ projects; **C** = single source or <20 reactions. Audience: SA sysadmin, NET net
 
 ## 2. Ranked wanted capabilities (top 44)
 
-Rank = evidence × fit with MyXterm's audience × how much it blocks switching. Status from `docs/features.toml` today.
+Rank = evidence × fit with MyTerm's audience × how much it blocks switching. Status from `docs/features.toml` today.
 
 | # | Capability | Users' words (link) | Evidence | Audience | features.toml |
 |---|---|---|---|---|---|
@@ -81,18 +81,18 @@ Rank = evidence × fit with MyXterm's audience × how much it blocks switching. 
 | 43 | **SPICE / X2Go sessions** | mRemoteNG title "Feature Request: SPICE protocol" ([#1739](https://github.com/mRemoteNG/mRemoteNG/issues/1739)) | C: mRemoteNG #1739 7; Remmina [#1925](https://gitlab.com/Remmina/Remmina/-/work_items/1925) 4 | HL | **NEW PROTO-108** |
 | 44 | **macOS app that behaves like a desktop app (keyboard navigation), not a phone port** | "Essential features like keyboard navigation are not implemented." ([AlternativeTo](https://alternativeto.net/software/serverauditor/about/)) | C: one review | all | APP-009 planned · a11y gates |
 
-Also seen, lower priority for MyXterm: horizontal scrollbar (WT [#1860](https://github.com/microsoft/terminal/issues/1860) 266),
+Also seen, lower priority for MyTerm: horizontal scrollbar (WT [#1860](https://github.com/microsoft/terminal/issues/1860) 266),
 transparency/blur (tabby [#832](https://github.com/Eugeny/tabby/issues/832) 26), Ctrl+Tab tab switching (mRemoteNG [#196](https://github.com/mRemoteNG/mRemoteNG/issues/196) 38),
 auto-completion (WindTerm [#773](https://github.com/kingToolbox/WindTerm/issues/773): users mostly ask how to *disable* it, [#786](https://github.com/kingToolbox/WindTerm/issues/786)).
 
-## 3. Complaints about existing tools that MyXterm must not repeat
+## 3. Complaints about existing tools that MyTerm must not repeat
 
-| Complaint | Evidence | MyXterm stance |
+| Complaint | Evidence | MyTerm stance |
 |---|---|---|
 | **Abandonment / no stable release for years** | WindTerm "This project has been abandoned" [#1596](https://github.com/kingToolbox/WindTerm/issues/1596) (151 reactions) is not evidence of abandonment: it was the maintainer's April Fools' post of 1 April 2023, and the same post says WindTerm will not be easily abandoned (correction of 2026-12-01; the reactions still show how much users fear it); WindTerm's latest GitHub release, as of 1 December 2026, is 2.7.0 from 11 March 2025; mRemoteNG "The future of mRemoteNG" [#1949](https://github.com/mRemoteNG/mRemoteNG/issues/1949) (110), "Request: Promote a new version to stable" [#2474](https://github.com/mRemoteNG/mRemoteNG/issues/2474) (20, 49 comments), [#2610](https://github.com/mRemoteNG/mRemoteNG/issues/2610) (24) | Visible release train, public roadmap, news per batch (already practice). Fully open source (WindTerm [#2238](https://github.com/kingToolbox/WindTerm/issues/2238) "Why isn't WindTerm fully open-sourced?" 14). |
 | **Electron weight: size, RAM, slow start, slow output** | HN Tabby threads (2021/2023/2025): "If modern means slow, laggy and made with js then sure" ([HN](https://news.ycombinator.com/item?id=45273564)); "3 second startup times (with a good computer) were too much" ([HN](https://news.ycombinator.com/item?id=45274488)); tabby #10777 27 GB, #7909 100 % CPU; Termix #1981 "RAM climbs to ~4.6 GB" | Publish numbers (BENCH-001) against these exact scenarios: cold start, `cat` of a large file, 100 tabs, 24 h soak. |
 | **Subscription for basic features / sync paywall / account required** | "Termius was asking me for $120 a year" ([HN title](https://news.ycombinator.com/item?id=50639212)); "I generally resist subscriptions from apps that tout syncing as a subscription feature" ([HN](https://news.ycombinator.com/item?id=20120465)); "WOn't let you use it until you provide personal information" ([AlternativeTo](https://alternativeto.net/software/serverauditor/about/)); serial behind a $15/month plan (Trustpilot) | No account, ever; sync via user's own folder/git (SESS-003/108). Say so on the download page. |
-| **Hosted sync that disappears** | tabby [#9131](https://github.com/Eugeny/tabby/issues/9131): "app.tabby.sh has been discontinued (config sync now needs your own tabby-web instance)" | Never depend on a MyXterm-run server for user data. |
+| **Hosted sync that disappears** | tabby [#9131](https://github.com/Eugeny/tabby/issues/9131): "app.tabby.sh has been discontinued (config sync now needs your own tabby-web instance)" | Never depend on a MyTerm-run server for user data. |
 | **Data loss on update/logout/plan change; no export** | Termius Trustpilot: 6 reviews about lost hosts/keys, 2 about no export (2.4/5 from 17); tabby #1646 auto-update deleted the app (30) | APP-104 backups + SESS-007 export are trust features: promote to "verified" before 1.0. |
 | **Free tier caps and price** | "I would pay for it, if it wasn't 70 dollars a year." ([AlternativeTo MobaXterm](https://alternativeto.net/software/mobaxterm/about/)); free-edition caps documented in USER_PAIN_POINTS | Free forever, no caps. |
 | **Security shortcuts** | tabby #9955 password sent after failed host-key check; electerm #2610 no fingerprint verification; HN: Termius CLI stored key passphrases in plain text ([HN](https://news.ycombinator.com/item?id=20121192)); HN Tabby 2025: dependency audit noise ([HN](https://news.ycombinator.com/item?id=45274197)); "Displaying a crafted file in Tabby terminal can run shell commands" ([HN](https://news.ycombinator.com/item?id=48183845)) | Keep SSH-008 hard stop, TERM-018 escape fuzzing, cargo-deny/audit in CI, REL-001 SBOM. |
@@ -132,7 +132,7 @@ Given state (200 features, 0 verified; terminal/SSH/SFTP/serial/tunnels/broadcas
 2. **Finish broadcast as a real MultiExec: AUTO-003 + NEW AUTO-108 (exclude, cross-tab) + TERM-120 tile view** — the #1 want across WT, wezterm, Tabby and MobaXterm migrants.
 3. **SESS-102 open folder/selection at once + WS-001 workspace restore** — 230 + 307 reactions in WT alone; daily habit for network engineers opening 20–30 devices.
 4. **Ship backups and export first-class (APP-104, SESS-007) and verify them** — Termius data-loss reviews show trust is won or lost here; cheap and fully local.
-5. **Publish performance numbers (BENCH-001, TERM-002)** — the loudest complaint about Electron rivals; MyXterm's native stack only counts if measured.
+5. **Publish performance numbers (BENCH-001, TERM-002)** — the loudest complaint about Electron rivals; MyTerm's native stack only counts if measured.
 6. **OpenSSH config fidelity (SSH-011: Include, ProxyJump, RemoteCommand) + agent interop matrix (SSH-005: Pageant, 1Password, Secretive/Secure Enclave)** — repeated breakage in Tabby; power users judge an SSH client by this.
 7. **XFER-101 ZMODEM/YMODEM for SSH, telnet and serial** — 270 reactions in WT plus Tabby/electerm/OxideTerm; essential on network gear and embedded serial where SFTP doesn't exist.
 8. **Serial completion: SER-001 hot-plug + NEW SER-102 line mode/modem lines + TERM-014 auto-named timestamped logs** — the network-engineer core that Termius paywalls and Windows Terminal lacks.

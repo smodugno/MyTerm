@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-alloc-cap"
+name = "myterm-alloc-cap"
 version = "0.1.0"
 publish = false
-description = "MyXterm remote-desktop helpers: a counting global allocator with a hard memory ceiling (the helpers' only unsafe code)"
+description = "MyTerm remote-desktop helpers: a counting global allocator with a hard memory ceiling (the helpers' only unsafe code)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

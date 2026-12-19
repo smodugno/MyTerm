@@ -1,5 +1,5 @@
 ---
-title: Вышел первый релиз-кандидат MyXterm 0.1.0
+title: Вышел первый релиз-кандидат MyTerm 0.1.0
 slug: release-candidate-1
 publish: 2026-12-03
 kind: announcement
@@ -7,36 +7,36 @@ summary: Первый релиз-кандидат v0.1.0-rc.1: подписан�
 source: c9dbda3c0002
 ---
 
-[MyXterm v0.1.0-rc.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.0-rc.1) опубликован на GitHub 3 декабря 2026 г. Релиз-кандидат — это сборка, которую мы выпустили бы как 0.1.0, если тестирование не найдёт ничего серьёзного. Это всё ещё пре-релиз (pre-release): стабильной версии пока нет.
+[MyTerm v0.1.0-rc.1](https://github.com/smodugno/MyTerm/releases/tag/v0.1.0-rc.1) опубликован на GitHub 3 декабря 2026 г. Релиз-кандидат — это сборка, которую мы выпустили бы как 0.1.0, если тестирование не найдёт ничего серьёзного. Это всё ещё пре-релиз (pre-release): стабильной версии пока нет.
 
 ## Загрузки
 
 | Система | Файлы |
 |---|---|
-| macOS (Apple silicon) | `.dmg`, `.zip` или `brew install --cask adramelech/tap/myxterm@rc` |
+| macOS (Apple silicon) | `.dmg`, `.zip` или `brew install --cask smodugno/tap/MyTerm@rc` |
 | Windows (x64) | `.msi`, портативный `.zip` |
 | Linux (x64) | `.deb`, `.rpm`, AppImage, `.tar.gz` |
 
-Приложение для Mac подписано нашим Developer ID и нотаризовано Apple ([новость](/news/mac-signed-and-notarized)). Файлы для Windows и Linux пока не подписаны, поэтому Windows SmartScreen показывает предупреждение: нажмите **Подробнее** (More info), затем **Выполнить в любом случае** (Run anyway). Сверяйте каждый файл с `SHA256SUMS`. В релиз также входит пакет для Microsoft Store (`.msix`) для отправки в Store; в Store MyXterm пока нет. Сохранённые сессии, настройки и записи в хранилище ключей ОС переносятся из прежних предварительных сборок.
+Приложение для Mac подписано нашим Developer ID и нотаризовано Apple ([новость](/news/mac-signed-and-notarized)). Файлы для Windows и Linux пока не подписаны, поэтому Windows SmartScreen показывает предупреждение: нажмите **Подробнее** (More info), затем **Выполнить в любом случае** (Run anyway). Сверяйте каждый файл с `SHA256SUMS`. В релиз также входит пакет для Microsoft Store (`.msix`) для отправки в Store; в Store MyTerm пока нет. Сохранённые сессии, настройки и записи в хранилище ключей ОС переносятся из прежних предварительных сборок.
 
 ## Что добавилось после наших прошлых публикаций
 
-- **Рабочие пространства (Workspaces):** сохраняйте вкладки, разделения и заголовки под именем и открывайте их снова «холодными» вкладками, которые подключаются только по вашей команде. По желанию: восстанавливать последний сеанс работы при запуске и открывать целую папку или выделенные сессии разом ([#70](https://github.com/adramelech/MyXterm/pull/70)).
-- **RDP во вкладке:** встроенный клиент по умолчанию, так что на Mac не нужно приложение Microsoft ([#93](https://github.com/adramelech/MyXterm/pull/93)); серверы без NLA, например xrdp, и графический конвейер GNOME ([#28](https://github.com/adramelech/MyXterm/pull/28)); копирование и вставка текста и файлов ([#74](https://github.com/adramelech/MyXterm/pull/74)).
-- **Копирование при выделении** (Copy on select) и вставка кнопкой мыши, обе функции по умолчанию выключены ([#95](https://github.com/adramelech/MyXterm/pull/95)).
-- **Отчёты о сбоях**, которые остаются на вашем компьютере, и уведомление при следующем запуске. Ничего никуда не отправляется ([#83](https://github.com/adramelech/MyXterm/pull/83)).
-- **Подписанные уведомления об обновлениях:** ключи для подписи обновлений встроены, а метаданные обновлений RC1 подписаны, поэтому RC1 сможет узнать о следующем релизе ([#94](https://github.com/adramelech/MyXterm/pull/94)).
-- Значок **Trail** в Dock, Finder, меню «Пуск» и средствах запуска Linux ([#96](https://github.com/adramelech/MyXterm/pull/96), [#108](https://github.com/adramelech/MyXterm/pull/108)).
-- **За кулисами:** модель угроз для всего приложения ([#92](https://github.com/adramelech/MyXterm/pull/92)) и фаззинг парсеров терминала и ZMODEM при каждом запуске CI, который нашёл одну ошибку с именами файлов ([#85](https://github.com/adramelech/MyXterm/pull/85), [#91](https://github.com/adramelech/MyXterm/pull/91)).
+- **Рабочие пространства (Workspaces):** сохраняйте вкладки, разделения и заголовки под именем и открывайте их снова «холодными» вкладками, которые подключаются только по вашей команде. По желанию: восстанавливать последний сеанс работы при запуске и открывать целую папку или выделенные сессии разом ([#70](https://github.com/smodugno/MyTerm/pull/70)).
+- **RDP во вкладке:** встроенный клиент по умолчанию, так что на Mac не нужно приложение Microsoft ([#93](https://github.com/smodugno/MyTerm/pull/93)); серверы без NLA, например xrdp, и графический конвейер GNOME ([#28](https://github.com/smodugno/MyTerm/pull/28)); копирование и вставка текста и файлов ([#74](https://github.com/smodugno/MyTerm/pull/74)).
+- **Копирование при выделении** (Copy on select) и вставка кнопкой мыши, обе функции по умолчанию выключены ([#95](https://github.com/smodugno/MyTerm/pull/95)).
+- **Отчёты о сбоях**, которые остаются на вашем компьютере, и уведомление при следующем запуске. Ничего никуда не отправляется ([#83](https://github.com/smodugno/MyTerm/pull/83)).
+- **Подписанные уведомления об обновлениях:** ключи для подписи обновлений встроены, а метаданные обновлений RC1 подписаны, поэтому RC1 сможет узнать о следующем релизе ([#94](https://github.com/smodugno/MyTerm/pull/94)).
+- Значок **Trail** в Dock, Finder, меню «Пуск» и средствах запуска Linux ([#96](https://github.com/smodugno/MyTerm/pull/96), [#108](https://github.com/smodugno/MyTerm/pull/108)).
+- **За кулисами:** модель угроз для всего приложения ([#92](https://github.com/smodugno/MyTerm/pull/92)) и фаззинг парсеров терминала и ZMODEM при каждом запуске CI, который нашёл одну ошибку с именами файлов ([#85](https://github.com/smodugno/MyTerm/pull/85), [#91](https://github.com/smodugno/MyTerm/pull/91)).
 
 ## Исправлено
 
-- **Управление потоком SSH.** Встроенный движок закрывал канал, когда быстрый сервер обгонял занятую вкладку. Теперь сервер в таком случае ждёт ([#80](https://github.com/adramelech/MyXterm/pull/80)). Проверка парольной фразы больше не тормозит другие вкладки ([#75](https://github.com/adramelech/MyXterm/pull/75)).
-- **Сохраняемые файлы переживают сбой посреди сохранения**, а повреждённый файл настроек откладывается в сторону, а не теряется ([#73](https://github.com/adramelech/MyXterm/pull/73)).
-- Сохранение учётных данных могло подвесить окно в macOS ([#99](https://github.com/adramelech/MyXterm/pull/99)).
-- Диалогами PROD можно полностью пользоваться с клавиатуры ([#104](https://github.com/adramelech/MyXterm/pull/104)).
-- Портативные пакеты для Linux падали при запуске ([#107](https://github.com/adramelech/MyXterm/pull/107)).
-- Две RDP-сессии к одному хосту на разных портах теперь открываются в отдельных вкладках ([#100](https://github.com/adramelech/MyXterm/pull/100)).
+- **Управление потоком SSH.** Встроенный движок закрывал канал, когда быстрый сервер обгонял занятую вкладку. Теперь сервер в таком случае ждёт ([#80](https://github.com/smodugno/MyTerm/pull/80)). Проверка парольной фразы больше не тормозит другие вкладки ([#75](https://github.com/smodugno/MyTerm/pull/75)).
+- **Сохраняемые файлы переживают сбой посреди сохранения**, а повреждённый файл настроек откладывается в сторону, а не теряется ([#73](https://github.com/smodugno/MyTerm/pull/73)).
+- Сохранение учётных данных могло подвесить окно в macOS ([#99](https://github.com/smodugno/MyTerm/pull/99)).
+- Диалогами PROD можно полностью пользоваться с клавиатуры ([#104](https://github.com/smodugno/MyTerm/pull/104)).
+- Портативные пакеты для Linux падали при запуске ([#107](https://github.com/smodugno/MyTerm/pull/107)).
+- Две RDP-сессии к одному хосту на разных портах теперь открываются в отдельных вкладках ([#100](https://github.com/smodugno/MyTerm/pull/100)).
 
 ## Известные проблемы RC1
 
@@ -48,4 +48,4 @@ source: c9dbda3c0002
 - Команда `brew install` на чистом Mac.
 - Уведомление об обновлении с RC1 на более новый релиз: для этого нужен RC2.
 
-Нашли проблему? Расскажите нам в [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions).
+Нашли проблему? Расскажите нам в [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions).

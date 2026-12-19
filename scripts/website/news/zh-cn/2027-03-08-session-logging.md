@@ -6,7 +6,7 @@ summary: 按窗格记录日志，支持纯文本或原始输出、时间戳、�
 source: d3131f33174b
 ---
 
-会话日志只有在你确信它是完整的时候才有用。最糟糕的日志，就是一小时前悄悄停止写入的那一份。MyXterm 的会话日志于 2026年11月28日合入（日志引擎见 [8084000](https://github.com/adramelech/MyXterm/commit/8084000)，应用部分见 [9d4ab3d](https://github.com/adramelech/MyXterm/commit/9d4ab3d)），整个设计的出发点就是不能无声地失败。
+会话日志只有在你确信它是完整的时候才有用。最糟糕的日志，就是一小时前悄悄停止写入的那一份。MyTerm 的会话日志于 2026年11月28日合入（日志引擎见 [8084000](https://github.com/smodugno/MyTerm/commit/8084000)，应用部分见 [9d4ab3d](https://github.com/smodugno/MyTerm/commit/9d4ab3d)），整个设计的出发点就是不能无声地失败。
 
 ## 如何开启
 
@@ -14,8 +14,8 @@ source: d3131f33174b
 
 设置项如下：
 
-- **文件夹：**默认是 MyXterm 数据文件夹中的 `logs` 文件夹。
-- **文件名模板：**`{folder}/{session}_{date}_{time}.log`，另外还可以使用 `{host}`、`{user}` 和 `{pid}`。操作系统不能使用的字符会变成 `_`，Windows 保留名称会被替换，非 ASCII 字符会保留，任何模板都不能指向日志文件夹之外（[f36583c](https://github.com/adramelech/MyXterm/commit/f36583c) 针对 Windows 收紧了这条规则）。
+- **文件夹：**默认是 MyTerm 数据文件夹中的 `logs` 文件夹。
+- **文件名模板：**`{folder}/{session}_{date}_{time}.log`，另外还可以使用 `{host}`、`{user}` 和 `{pid}`。操作系统不能使用的字符会变成 `_`，Windows 保留名称会被替换，非 ASCII 字符会保留，任何模板都不能指向日志文件夹之外（[f36583c](https://github.com/smodugno/MyTerm/commit/f36583c) 针对 Windows 收紧了这条规则）。
 - **纯文本或原始。**“纯文本”是你看到的文本，转义序列已被移除，回车和退格已被应用。“原始”则是每一个字节。
 - **时间戳**：每行一个，采用 ISO 8601 格式，可选本地时间或 UTC。
 - **轮转**：文件达到 10 MB、100 MB 或 1 GB 后换到新文件，总是在行尾切换，绝不在一行中间切换。
@@ -34,4 +34,4 @@ source: d3131f33174b
 
 ## 尚未完成
 
-截至 2026年11月28日，Windows 上的本地 Shell 还不能记录日志，命令会明确这样提示。日志功能尚未在 Windows 或 Linux 上做过运行时验证，也没有测试过真正的磁盘已满（只测试了注入的错误），而且还没有大量输出场景下的性能基准测试。在生产环境窗格上强制开启日志的功能已存在于代码中，但目前还没有可以启用它的策略文件。状态：[features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) 中的 TERM-014。
+截至 2026年11月28日，Windows 上的本地 Shell 还不能记录日志，命令会明确这样提示。日志功能尚未在 Windows 或 Linux 上做过运行时验证，也没有测试过真正的磁盘已满（只测试了注入的错误），而且还没有大量输出场景下的性能基准测试。在生产环境窗格上强制开启日志的功能已存在于代码中，但目前还没有可以启用它的策略文件。状态：[features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml) 中的 TERM-014。

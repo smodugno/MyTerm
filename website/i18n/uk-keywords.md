@@ -1,4 +1,4 @@
-# Ukrainian keyword brief for myxterm.org/uk/
+# Ukrainian keyword brief for MyTerm.org/uk/
 
 How Ukrainian-speaking network engineers, sysadmins and SREs search for this kind of tool, and which phrase each
 translated page is written around. Written on 28 November 2026, before the Ukrainian titles and headings.
@@ -48,7 +48,7 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | Page | Primary | Secondary |
 |---|---|---|
 | /uk/ | безкоштовний SSH-клієнт і менеджер підключень | менеджер SSH-підключень; SSH-клієнт із вкладками; аналог MobaXterm |
-| /uk/download | завантажити MyXterm | SSH-клієнт для Windows, macOS і Linux |
+| /uk/download | завантажити MyTerm | SSH-клієнт для Windows, macOS і Linux |
 | /uk/download-windows | безкоштовний SSH-клієнт для Windows | SFTP-клієнт для Windows; альтернатива PuTTY із вкладками |
 | /uk/download-macos | безкоштовний SSH-клієнт для Mac | SFTP-клієнт для Mac; «Чи є MobaXterm для Mac?» (only as a question, FAQ) |
 | /uk/download-linux | безкоштовний SSH-клієнт для Linux | SFTP-клієнт для Ubuntu; менеджер SSH-підключень для Linux |
@@ -56,11 +56,11 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /uk/ssh-client-mac-linux | SSH-клієнт для Mac і Linux | SSH-менеджер для Mac; термінал із вкладками |
 | /uk/termius-securecrt-alternative | альтернатива Termius і SecureCRT | альтернатива Royal TS; порівняння SSH-клієнтів |
 | /uk/alternatives | альтернативи PuTTY, Termius, SecureCRT | порівняння менеджерів SSH-підключень |
-| /uk/faq | question forms: «Чи MyXterm безкоштовний?», «Чи є MobaXterm для Mac або Linux?» | де зберігаються SSH-паролі |
+| /uk/faq | question forms: «Чи MyTerm безкоштовний?», «Чи є MobaXterm для Mac або Linux?» | де зберігаються SSH-паролі |
 | /uk/articles/free-ssh-connection-manager | безкоштовний SSH-клієнт (paired with «менеджер SSH-підключень») | менеджер SSH-підключень; SSH-клієнт для Windows, Mac і Linux; аналог MobaXterm («Чи є аналог MobaXterm для Mac?», FAQ); аналог PuTTY / «Чи є PuTTY для Mac?»; SSH-клієнт із SFTP; з відкритим кодом; без підписки й без облікового запису |
-| /uk/articles/is-myxterm-safe-to-install | чи безпечно встановлювати MyXterm (title: «Чи безпечний MyXterm?», H1 and first FAQ question: «Чи безпечно встановлювати MyXterm?») | «Windows захистив ваш ПК» (SmartScreen title as used elsewhere on this site; exact Windows uk string not confirmed); «невстановлений розробник» / «пошкоджено» (macOS alerts, not checked on a Ukrainian system); підписаний і нотаризований застосунок для Mac; як перевірити нотаризацію (spctl, codesign); MyXterm у Microsoft Store / Homebrew (only «разом із RC1»); контрольна сума SHA256SUMS |
+| /uk/articles/is-MyTerm-safe-to-install | чи безпечно встановлювати MyTerm (title: «Чи безпечний MyTerm?», H1 and first FAQ question: «Чи безпечно встановлювати MyTerm?») | «Windows захистив ваш ПК» (SmartScreen title as used elsewhere on this site; exact Windows uk string not confirmed); «невстановлений розробник» / «пошкоджено» (macOS alerts, not checked on a Ukrainian system); підписаний і нотаризований застосунок для Mac; як перевірити нотаризацію (spctl, codesign); MyTerm у Microsoft Store / Homebrew (only «разом із RC1»); контрольна сума SHA256SUMS |
 | /uk/articles/mobaxterm-for-mac | «Чи є MobaXterm для Mac?» (question form only; title «MobaXterm для Mac? Безкоштовні аналоги 2026», H1 «Чи є MobaXterm для Mac? Безкоштовні аналоги у 2026 році») (guess) | альтернатива MobaXterm для Mac (first H2 paragraph); безкоштовний аналог MobaXterm для Mac (FAQ); безкоштовні аналоги (guess) |
-| /uk/articles/move-mobaxterm-sessions-to-mac-linux | експорт сесій MobaXterm (title «Експорт сесій MobaXterm: перехід на Mac і Linux», H1 «Як експортувати сесії MobaXterm і перенести їх на Mac або Linux») (guess) | як експортувати сесії MobaXterm (FAQ); де MobaXterm зберігає сесії / MobaXterm.ini (FAQ); імпорт сесій MobaXterm у MyXterm (guess). Word order avoids «MobaXterm на Mac» outside questions (banned pattern) |
+| /uk/articles/move-mobaxterm-sessions-to-mac-linux | експорт сесій MobaXterm (title «Експорт сесій MobaXterm: перехід на Mac і Linux», H1 «Як експортувати сесії MobaXterm і перенести їх на Mac або Linux») (guess) | як експортувати сесії MobaXterm (FAQ); де MobaXterm зберігає сесії / MobaXterm.ini (FAQ); імпорт сесій MobaXterm у MyTerm (guess). Word order avoids «MobaXterm на Mac» outside questions (banned pattern) |
 | /uk/articles/termius-without-account-or-subscription | Termius без облікового запису й підписки (guess; «без акаунта» not used, the glossary fixes «обліковий запис») | чи можна користуватися Termius без облікового запису (FAQ); безкоштовна альтернатива Termius з відкритим кодом (FAQ); local-first SSH-клієнт (English term kept) (guess) |
 | /uk/articles/free-rdp-client-mac | безкоштовний RDP-клієнт для Mac (guess) | альтернатива Windows App; альтернатива Microsoft Remote Desktop для Mac; RDP-клієнт для Mac з відкритим кодом (FAQ) (guess) |
 

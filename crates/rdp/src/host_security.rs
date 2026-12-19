@@ -140,7 +140,7 @@ impl HostSecurity {
 
     fn save(&self) -> std::io::Result<()> {
         let mut text = String::from(
-            "# MyXterm: how each RDP host signed in before (nla, or tls = TLS without NLA accepted). Not secret.\n",
+            "# MyTerm: how each RDP host signed in before (nla, or tls = TLS without NLA accepted). Not secret.\n",
         );
         for (k, v) in &self.map {
             text.push_str(k);
@@ -172,7 +172,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("myxterm-hostsec-{}-{name}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("MyTerm-hostsec-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d.join("rdp_security.txt")
     }

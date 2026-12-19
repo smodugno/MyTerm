@@ -15,7 +15,7 @@ const NAMES: [&str; 8] = [
     "github.com",
     "api.github.com",
     "*.githubusercontent.com",
-    "myxterm.org",
+    "MyTerm.org",
     "evil.example",
     "mirror.corp.test",
     "public.mirror.test",
@@ -114,7 +114,7 @@ fn tls_material() -> (
     let mut p = CertificateParams::new(Vec::<String>::new()).expect("params");
     p.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     p.distinguished_name
-        .push(DnType::CommonName, "MyXterm update test CA");
+        .push(DnType::CommonName, "MyTerm update test CA");
     let ca = CertifiedIssuer::self_signed(p, KeyPair::generate().expect("key")).expect("ca");
     let key = KeyPair::generate().expect("key");
     let leaf = CertificateParams::new(NAMES.iter().map(|s| s.to_string()).collect::<Vec<_>>())

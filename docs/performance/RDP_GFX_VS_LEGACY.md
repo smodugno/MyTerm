@@ -18,7 +18,7 @@ are the owner's lab VMs, and those are never used for automated runs.
   own xrdp 0.9 has no graphics pipeline). Each connection signs in as its own throwaway user, so every
   connection gets a fresh session. The session has no desktop environment and no window manager. Its workload
   changes when the test creates a control file.
-- **Client:** the real helper (`myxterm-rdp-engine`, release build) driven through `myxterm_rdp::Client`, the same
+- **Client:** the real helper (`MyTerm-rdp-engine`, release build) driven through `MyTerm_rdp::Client`, the same
   code the app uses. It connects through a loopback relay that counts the bytes on the wire in each direction
   (TLS records).
 - **Phases, on one signed-in connection:**

@@ -13,7 +13,7 @@ source: 8ee8256d808e
 
 ### Копирование и вставка текста во вкладках RDP
 
-Текст теперь переходит в обе стороны между вашим компьютером и удалённой сессией ([501154b](https://github.com/adramelech/MyXterm/commit/501154b)).
+Текст теперь переходит в обе стороны между вашим компьютером и удалённой сессией ([501154b](https://github.com/smodugno/MyTerm/commit/501154b)).
 
 - Скопируйте на Mac или ПК, щёлкните в удалённый рабочий стол и вставьте. На macOS **⌘C, ⌘X и ⌘V** работают и в удалённой сессии: они отправляются как Ctrl+C/X/V, как это делает собственный клиент Microsoft для Mac.
 - Скопируйте в удалённой сессии и вставьте на своём компьютере.
@@ -25,7 +25,7 @@ source: 8ee8256d808e
 
 ### Копирование файлов во вкладки RDP и из них
 
-Файлы тоже работают, в обе стороны ([e3b3dd9](https://github.com/adramelech/MyXterm/commit/e3b3dd9), [caf639c](https://github.com/adramelech/MyXterm/commit/caf639c)).
+Файлы тоже работают, в обе стороны ([e3b3dd9](https://github.com/smodugno/MyTerm/commit/e3b3dd9), [caf639c](https://github.com/smodugno/MyTerm/commit/caf639c)).
 
 - **С вашего компьютера:** скопируйте файлы в Finder или Проводнике и нажмите ⌘V или Ctrl+V в удалённой папке. Можно также перетащить файлы на удалённый рабочий стол или нажать **Send files…**. Когда вы уходите из вкладки, файлы убираются из удалённого буфера обмена.
 - **С удалённой стороны:** скопируйте файлы там, и небольшие копии (до 256 МБ и 200 файлов) попадут в ваш буфер обмена, готовые к вставке в Finder или Проводнике. Более крупные ждут **Copy to clipboard** или **Save remote files…**.
@@ -36,17 +36,17 @@ source: 8ee8256d808e
 
 ### RDP во вкладке из пакетов Linux
 
-Пакеты `.deb`, `.rpm` и AppImage теперь содержат помощник RDP, так что RDP во вкладке работает сразу после установки ([65b0e65](https://github.com/adramelech/MyXterm/commit/65b0e65)). На компьютере без собственного клиента RDP (без Remmina или FreeRDP) сессии RDP открываются во вкладке MyXterm, а не показывают ошибку ([1a71b27](https://github.com/adramelech/MyXterm/commit/1a71b27)).
+Пакеты `.deb`, `.rpm` и AppImage теперь содержат помощник RDP, так что RDP во вкладке работает сразу после установки ([65b0e65](https://github.com/smodugno/MyTerm/commit/65b0e65)). На компьютере без собственного клиента RDP (без Remmina или FreeRDP) сессии RDP открываются во вкладке MyTerm, а не показывают ошибку ([1a71b27](https://github.com/smodugno/MyTerm/commit/1a71b27)).
 
 ## Исправлено
 
-- **Пакеты Linux на более старых системах.** `.rpm` не устанавливался на Rocky Linux 9: программе нужна была более новая библиотека C, чем в RHEL 9, Debian 12 или Ubuntu 22.04. Теперь она собирается для этих систем и более новых, и сборка это проверяет ([388e297](https://github.com/adramelech/MyXterm/commit/388e297)). Проверено на Rocky Linux 9.9: устанавливается и запускается.
-- **Портативный архив для Linux на свежем рабочем столе Ubuntu.** `.tar.gz` не запускался: в обычной установке Ubuntu нет двух небольших библиотек клавиатуры. Теперь архив и AppImage несут их с собой ([e2d7a8a](https://github.com/adramelech/MyXterm/commit/e2d7a8a)).
-- **Белый текст в теме High contrast.** Текст терминала чисто белого цвета рисовался чёрным по чёрному, так что команды и большая часть вывода пропадали. Найдено в Linux; затрагивало все системы ([c1e37f6](https://github.com/adramelech/MyXterm/commit/c1e37f6)).
-- **Два исправления буфера обмена, найденные при тестировании:** устаревшая заметка «files on the remote clipboard» и Save, ломавший ещё идущее копирование в буфер обмена ([0ee3695](https://github.com/adramelech/MyXterm/commit/0ee3695), [caf639c](https://github.com/adramelech/MyXterm/commit/caf639c)).
+- **Пакеты Linux на более старых системах.** `.rpm` не устанавливался на Rocky Linux 9: программе нужна была более новая библиотека C, чем в RHEL 9, Debian 12 или Ubuntu 22.04. Теперь она собирается для этих систем и более новых, и сборка это проверяет ([388e297](https://github.com/smodugno/MyTerm/commit/388e297)). Проверено на Rocky Linux 9.9: устанавливается и запускается.
+- **Портативный архив для Linux на свежем рабочем столе Ubuntu.** `.tar.gz` не запускался: в обычной установке Ubuntu нет двух небольших библиотек клавиатуры. Теперь архив и AppImage несут их с собой ([e2d7a8a](https://github.com/smodugno/MyTerm/commit/e2d7a8a)).
+- **Белый текст в теме High contrast.** Текст терминала чисто белого цвета рисовался чёрным по чёрному, так что команды и большая часть вывода пропадали. Найдено в Linux; затрагивало все системы ([c1e37f6](https://github.com/smodugno/MyTerm/commit/c1e37f6)).
+- **Два исправления буфера обмена, найденные при тестировании:** устаревшая заметка «files on the remote clipboard» и Save, ломавший ещё идущее копирование в буфер обмена ([0ee3695](https://github.com/smodugno/MyTerm/commit/0ee3695), [caf639c](https://github.com/smodugno/MyTerm/commit/caf639c)).
 
 ## Ещё не проверено
 
 Копирование файлов из сессии Windows со вставкой в Finder, копирование и вставка с серверами xrdp и GNOME, сохранение на флешки с FAT или exFAT и очень большие копии.
 
-Попробовали? Расскажите, что сработало, в [issue](https://github.com/adramelech/MyXterm/issues).
+Попробовали? Расскажите, что сработало, в [issue](https://github.com/smodugno/MyTerm/issues).

@@ -37,5 +37,5 @@ targets = [
 ignore-dev-dependencies = true
 ignore-build-dependencies = false
 
-# MyXterm's own crates (`publish = false`, Apache-2.0, the LICENSE file in every package) are not third-party code.
+# MyTerm's own crates (`publish = false`, Apache-2.0, the LICENSE file in every package) are not third-party code.
 private = { ignore = true }

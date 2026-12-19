@@ -614,12 +614,12 @@ pub struct CredentialStore<S: SecretStore> {
     trust_loaded: Mutex<[bool; 3]>,
     /// Bumped by every change; a release whose credential changed during the fetch is re-checked.
     generation: u64,
-    /// The index file as last read or written here, and the rows it held: a save merges with another MyXterm's
+    /// The index file as last read or written here, and the rows it held: a save merges with another MyTerm's
     /// changes since then instead of overwriting them (F-SEC-1).
-    disk: myxterm_paths::store::Fingerprint,
+    disk: myterm_paths::store::Fingerprint,
     base: Vec<IndexEntry>,
     /// After a refused save: the index file as it is now, taken over once the refused change is rolled back.
-    on_disk: Option<(Vec<IndexEntry>, myxterm_paths::store::Fingerprint)>,
+    on_disk: Option<(Vec<IndexEntry>, myterm_paths::store::Fingerprint)>,
 }
 
 impl<S: SecretStore> std::fmt::Debug for CredentialStore<S> {
@@ -647,7 +647,7 @@ impl<S: SecretStore> CredentialStore<S> {
     pub fn load(path: impl Into<PathBuf>, secrets: S) -> Result<CredentialStore<S>> {
         let path = path.into();
         let bytes =
-            myxterm_paths::store::read_for_load(&path).map_err(|e| Error::Io(path.clone(), e))?;
+            myterm_paths::store::read_for_load(&path).map_err(|e| Error::Io(path.clone(), e))?;
         let index = match &bytes {
             Some(b) => parse_index(&path, b)?,
             None => Vec::new(),
@@ -661,7 +661,7 @@ impl<S: SecretStore> CredentialStore<S> {
             queue: OnceLock::new(),
             trust_loaded: Mutex::new([false; 3]),
             generation: 0,
-            disk: myxterm_paths::store::Fingerprint::of(bytes.as_deref()),
+            disk: myterm_paths::store::Fingerprint::of(bytes.as_deref()),
             base: index.clone(),
             on_disk: None,
         })
@@ -1234,7 +1234,7 @@ impl<S: SecretStore> CredentialStore<S> {
     /// The ids in the index file as it is now (another window may have changed it since it was read here).
     fn listed_on_disk(&self) -> Result<HashSet<String>> {
         let bytes =
-            myxterm_paths::store::read(&self.path).map_err(|e| Error::Io(self.path.clone(), e))?;
+            myterm_paths::store::read(&self.path).map_err(|e| Error::Io(self.path.clone(), e))?;
         Ok(match bytes {
             Some(b) => parse_index(&self.path, &b)?
                 .into_iter()
@@ -1244,16 +1244,16 @@ impl<S: SecretStore> CredentialStore<S> {
         })
     }
 
-    /// Atomic, durable write (`myxterm_paths::store`: unique 0600 temp file, fsync, rename, folder fsync; the previous
-    /// file is kept as `.bak`). If another MyXterm changed the index since it was read or written here, both are
+    /// Atomic, durable write (`myterm_paths::store`: unique 0600 temp file, fsync, rename, folder fsync; the previous
+    /// file is kept as `.bak`). If another MyTerm changed the index since it was read or written here, both are
     /// merged by credential id (this store then holds the merged rows); the same credential changed on both sides is
     /// refused and nothing is written.
     pub fn save(&mut self) -> Result<()> {
         let path = self.path.clone();
         let mut merged = None;
         let mut clash = None;
-        let disk = myxterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
-            use myxterm_paths::store::OnDisk;
+        let disk = myterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
+            use myterm_paths::store::OnDisk;
             let index = match on_disk {
                 OnDisk::Unchanged | OnDisk::Changed(None) => self.index.clone(),
                 OnDisk::Changed(Some(b)) => {
@@ -1262,14 +1262,14 @@ impl<S: SecretStore> CredentialStore<S> {
                             "the credentials index was changed outside this window and can't be read now ({e}); nothing was saved"
                         ))
                     })?;
-                    let fp = myxterm_paths::store::Fingerprint::of(Some(&b));
-                    myxterm_paths::store::merge_keyed(&self.base, &self.index, &theirs, |c| {
+                    let fp = myterm_paths::store::Fingerprint::of(Some(&b));
+                    myterm_paths::store::merge_keyed(&self.base, &self.index, &theirs, |c| {
                         c.id.as_str()
                     })
                     .map_err(|_| {
                         clash = Some((theirs.clone(), fp));
                         Error::Invalid(
-                            "this credential was also changed in another MyXterm window at the same time; that version was kept and nothing was saved here"
+                            "this credential was also changed in another MyTerm window at the same time; that version was kept and nothing was saved here"
                                 .into(),
                         )
                     })?
@@ -1282,7 +1282,7 @@ impl<S: SecretStore> CredentialStore<S> {
             let text = toml::to_string_pretty(&file)
                 .map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
             merged = Some(index);
-            let header = "# MyXterm credentials index. Not authoritative: secrets, user names and host scopes are kept in the OS keychain; labels are display text only.\n\n";
+            let header = "# MyTerm credentials index. Not authoritative: secrets, user names and host scopes are kept in the OS keychain; labels are display text only.\n\n";
             Ok(format!("{header}{text}").into_bytes())
         })
         .map_err(|e| match e {
@@ -1348,7 +1348,7 @@ pub fn set_aside_ids(path: &Path) -> Vec<String> {
         if !e.file_name().to_string_lossy().starts_with(&prefix) {
             continue;
         }
-        if let Ok(Some(b)) = myxterm_paths::store::read(&e.path())
+        if let Ok(Some(b)) = myterm_paths::store::read(&e.path())
             && let Some(list) = index_ids(&b)
         {
             ids.extend(list);
@@ -1373,7 +1373,7 @@ fn parse_index(path: &Path, bytes: &[u8]) -> Result<Vec<IndexEntry>> {
         return Err(Error::Parse(
             path.to_path_buf(),
             format!(
-                "file version {} is newer than this MyXterm supports ({FILE_VERSION})",
+                "file version {} is newer than this MyTerm supports ({FILE_VERSION})",
                 file.version
             ),
         ));
@@ -1409,7 +1409,7 @@ mod tests {
 
     fn tmp(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("myxterm-vault-test-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("MyTerm-vault-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir.join("credentials.toml")
     }
@@ -1492,7 +1492,7 @@ mod tests {
 
         // The file holds the index only: no secret, user name or host.
         let text = std::fs::read_to_string(&p).expect("read");
-        assert!(text.starts_with("# MyXterm credentials index"));
+        assert!(text.starts_with("# MyTerm credentials index"));
         for needle in [
             "s3cr3t-value-123",
             "passphrase-xyz",
@@ -1620,7 +1620,7 @@ mod tests {
         let _ = std::fs::remove_file(&parent);
     }
 
-    /// F-SEC-1: two MyXterm windows on one index: the other window's credential survives a save here, and renaming
+    /// F-SEC-1: two MyTerm windows on one index: the other window's credential survives a save here, and renaming
     /// the same credential in both is refused, not overwritten.
     #[test]
     fn two_windows_merge_the_index_and_a_clash_is_refused() {
@@ -2350,7 +2350,7 @@ mod tests {
         assert!(matches!(s.add_external(bad), Err(Error::Invalid(_))));
         let mut missing_db = op_credential();
         missing_db.source = Some(ExternalRef::KeePassXc {
-            database_path: std::env::temp_dir().join("myxterm-no-such-db.kdbx"),
+            database_path: std::env::temp_dir().join("MyTerm-no-such-db.kdbx"),
             entry_path: "e".into(),
         });
         assert!(matches!(s.add_external(missing_db), Err(Error::Invalid(_))));
@@ -2496,7 +2496,7 @@ mod tests {
             vec![kept.clone(), later.clone()]
         );
         assert_eq!(index_ids(b"not = [toml"), None);
-        let aside = myxterm_paths::store::replace_keeping(&p, &old).expect("restore");
+        let aside = myterm_paths::store::replace_keeping(&p, &old).expect("restore");
         assert!(
             aside
                 .file_name()

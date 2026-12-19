@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Notre moteur SSH coupait des serveurs honnêtes | MyXterm</title>
+  <title>Notre moteur SSH coupait des serveurs honnêtes | MyTerm</title>
   <meta name="description" content="Notre moteur SSH fermait les canaux de serveurs rapides et corrects&nbsp;: russh rouvrait la fenêtre à l’arrivée des données. Le correctif, son coût, les tests.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -14,45 +14,45 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/fr/articles/ssh-flow-control">
+  <link rel="canonical" href="https://MyTerm.org/fr/articles/ssh-flow-control">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/ssh-flow-control">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Notre moteur SSH coupait des serveurs honnêtes | MyXterm">
+  <meta property="og:title" content="Notre moteur SSH coupait des serveurs honnêtes | MyTerm">
   <meta property="og:description" content="Notre moteur SSH fermait les canaux de serveurs rapides et corrects&nbsp;: russh rouvrait la fenêtre à l’arrivée des données. Le correctif, son coût, les tests.">
-  <meta property="og:url" content="https://myxterm.org/fr/articles/ssh-flow-control">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:url" content="https://MyTerm.org/fr/articles/ssh-flow-control">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm sur Mac&nbsp;: une session SSH divisée en deux volets à côté du panneau Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm sur Mac&nbsp;: une session SSH divisée en deux volets à côté du panneau Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Notre moteur SSH coupait des serveurs honnêtes | MyXterm">
+  <meta name="twitter:title" content="Notre moteur SSH coupait des serveurs honnêtes | MyTerm">
   <meta name="twitter:description" content="Notre moteur SSH fermait les canaux de serveurs rapides et corrects&nbsp;: russh rouvrait la fenêtre à l’arrivée des données. Le correctif, son coût, les tests.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="Articles MyXterm" href="/articles.xml">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Articles MyTerm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://myxterm.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/fr/articles/"}, {"@type": "ListItem", "position": 3, "name": "Contrôle de flux SSH", "item": "https://myxterm.org/fr/articles/ssh-flow-control"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Pourquoi notre moteur SSH coupait des serveurs qui n’avaient rien fait de mal", "description": "Notre moteur SSH fermait les canaux de serveurs rapides et corrects : russh rouvrait la fenêtre à l’arrivée des données. Le correctif, son coût, les tests.", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/fr/"}, "mainEntityOfPage": "https://myxterm.org/fr/articles/ssh-flow-control", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://MyTerm.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://MyTerm.org/fr/articles/"}, {"@type": "ListItem", "position": 3, "name": "Contrôle de flux SSH", "item": "https://MyTerm.org/fr/articles/ssh-flow-control"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Pourquoi notre moteur SSH coupait des serveurs qui n’avaient rien fait de mal", "description": "Notre moteur SSH fermait les canaux de serveurs rapides et corrects : russh rouvrait la fenêtre à l’arrivée des données. Le correctif, son coût, les tests.", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/fr/"}, "mainEntityOfPage": "https://MyTerm.org/fr/articles/ssh-flow-control", "image": "https://MyTerm.org/assets/og-card.png"}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics est activé dans ce navigateur.", "analytics_off": "Vous l’avez désactivé : Google Analytics est coupé dans ce navigateur.", "analytics_gpc": "Votre navigateur envoie Global Privacy Control : Google Analytics est donc désactivé.", "analytics_opt_out": "Désactiver l’analyse d’audience", "analytics_opt_in": "Réactiver l’analyse d’audience"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/fr/">MyXterm</a>
+      <a class="wordmark" href="/fr/">MyTerm</a>
       <nav class="site-nav" aria-label="Navigation principale">
         <ul>
           <li><a href="/fr/docs/">Docs</a></li>
@@ -61,13 +61,13 @@
           <li><a href="/fr/faq">FAQ</a></li>
           <li><a href="/fr/roadmap">Feuille de route</a></li>
           <li><a href="/fr/news">Actualités</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Thème&nbsp;: système" title="Thème&nbsp;: système" data-label-light="Thème&nbsp;: clair" data-label-dark="Thème&nbsp;: sombre"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français FR"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/articles/ssh-flow-control" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/ssh-flow-control" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/ssh-flow-control" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/articles/ssh-flow-control" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/fr/download">Télécharger</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/articles/">Articles</a><a href="/fr/alternatives">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Thème&nbsp;: système" title="Thème&nbsp;: système" data-label-light="Thème&nbsp;: clair" data-label-dark="Thème&nbsp;: sombre"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/articles/">Articles</a><a href="/fr/alternatives">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Thème&nbsp;: système" title="Thème&nbsp;: système" data-label-light="Thème&nbsp;: clair" data-label-dark="Thème&nbsp;: sombre"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -78,7 +78,7 @@
       <h1>Pourquoi notre moteur SSH coupait des serveurs qui n’avaient rien fait de mal</h1>
       <p class="guide-meta">Par Pavel Stegnii · Publié le <time datetime="2026-12-03">03/12/2026</time> · <a href="/fr/articles/">Tous les articles</a></p>
       <div class="tldr">
-        <p><strong>En bref.</strong> Le moteur SSH intégré de MyXterm fermait un canal quand le serveur envoyait des données plus vite que l’application ne les prenait&nbsp;: un shell après 16 MiB de sortie non lue, une fenêtre X11 après 4 MiB. Le serveur n’avait rien fait de mal. La vraie cause se trouvait dans la bibliothèque SSH que nous utilisons, qui rouvre la fenêtre de réception d’un canal dès que des données arrivent, et non quand le lecteur les prend. Nous embarquons désormais un petit correctif vérifié pour cette bibliothèque, et un canal en pause ne retient plus qu’une fenêtre de 2 MiB et reste ouvert. Fusionné le 2 décembre 2026 dans la pull request #80.</p>
+        <p><strong>En bref.</strong> Le moteur SSH intégré de MyTerm fermait un canal quand le serveur envoyait des données plus vite que l’application ne les prenait&nbsp;: un shell après 16 MiB de sortie non lue, une fenêtre X11 après 4 MiB. Le serveur n’avait rien fait de mal. La vraie cause se trouvait dans la bibliothèque SSH que nous utilisons, qui rouvre la fenêtre de réception d’un canal dès que des données arrivent, et non quand le lecteur les prend. Nous embarquons désormais un petit correctif vérifié pour cette bibliothèque, et un canal en pause ne retient plus qu’une fenêtre de 2 MiB et reste ouvert. Fusionné le 2 décembre 2026 dans la pull request #80.</p>
       </div>
 
       <nav class="on-this-page" aria-label="Sur cette page"><strong>Sur cette page</strong><ul><li><a href="#window">Comment SSH dit «&nbsp;ralentis&nbsp;»</a></li><li><a href="#trap">Le piège dans la bibliothèque</a></li><li><a href="#interim">Notre première réponse, et pourquoi elle était fausse</a></li><li><a href="#fix">La correction&nbsp;: créditer à la consommation</a></li><li><a href="#cost">Ce que coûte une bibliothèque modifiée</a></li><li><a href="#tests">Comment nous l’avons testé</a></li><li><a href="#numbers">Avant et après</a></li><li><a href="#open">Ce qui reste ouvert</a></li><li><a href="#sources">Sources</a></li></ul></nav>
@@ -132,7 +132,7 @@
       <h2 id="fix">La correction&nbsp;: créditer à la consommation</h2>
       <p>La bonne réponse exigeait une modification dans russh lui-même, nous en embarquons donc une <a class="src" href="#s-patch">[3]</a>. C’est un seul fichier de correctif, environ 340 lignes modifiées tests et commentaires compris, derrière une option client désactivée par défaut. Avec <code>consumer_window_adjust</code> activé, les données entrantes ne font que consommer la fenêtre&nbsp;:</p>
       <pre data-i18n="skip"><code>if self.common.config.consumer_window_adjust {
-    // MyXterm: the window re-opens when the consumer credits it (WindowCredit).
+    // MyTerm: the window re-opens when the consumer credits it (WindowCredit).
     enc.consume_window(channel_num, data.len());
 } else if enc.adjust_window_size(channel_num, &amp;data, target)? {</code></pre>
       <p>L’application rend la fenêtre avec <code>WindowCredit::consumed(bytes)</code>. Cet appel est synchrone, ne bloque jamais et n’alloue jamais&nbsp;: il incrémente un compteur par canal et réveille la boucle de session, qui comporte une branche supplémentaire envoyant un <code>WINDOW_ADJUST</code> pour chaque canal ayant du crédit. Un crédit ne peut jamais porter la fenêtre au-delà de sa taille configurée, un crédit pour un canal fermé n’a aucun effet, et chaque canal a son propre compteur, si bien qu’un handle périmé ne peut pas réalimenter un canal plus récent qui réutilise le même identifiant.</p>
@@ -170,14 +170,14 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
       <p>La leçon que nous réapprenons sans cesse&nbsp;: un plafond n’est pas du contrôle de flux. Si le protocole a un moyen de dire «&nbsp;ralentis&nbsp;», la correction a sa place là où ce signal est envoyé, même quand cet endroit se trouve dans la bibliothèque de quelqu’un d’autre.</p>
 
       <h2 id="sources">Sources</h2>
-      <p data-i18n="fact" class="small muted">Consulté le 3 décembre 2026. Les pull requests, commits, documents de décision et résultats de benchmark se trouvent dans le dépôt MyXterm.</p>
+      <p data-i18n="fact" class="small muted">Consulté le 3 décembre 2026. Les pull requests, commits, documents de décision et résultats de benchmark se trouvent dans le dépôt MyTerm.</p>
       <ol data-i18n="fact" class="small">
-        <li id="s-pr80">Pull request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q>&nbsp;: <a href="https://github.com/adramelech/MyXterm/pull/80">github.com/adramelech/MyXterm/pull/80</a>, commits <a href="https://github.com/adramelech/MyXterm/commit/671f0f6">671f0f6</a> et <a href="https://github.com/adramelech/MyXterm/commit/e59108c">e59108c</a></li>
-        <li id="s-adr">ADR-0004, moteur SSH natif basé sur russh, point 5 (contrôle de flux)&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
-        <li id="s-patch">Ce que change le correctif de russh, avec l’issue et les pull requests amont liées&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/third_party/russh/MYXTERM_PATCH.md">third_party/russh/MYXTERM_PATCH.md</a></li>
-        <li id="s-bugs">BUG-010, BUG-011 et BUG-012&nbsp;: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
+        <li id="s-pr80">Pull request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q>&nbsp;: <a href="https://github.com/smodugno/MyTerm/pull/80">github.com/smodugno/MyTerm/pull/80</a>, commits <a href="https://github.com/smodugno/MyTerm/commit/671f0f6">671f0f6</a> et <a href="https://github.com/smodugno/MyTerm/commit/e59108c">e59108c</a></li>
+        <li id="s-adr">ADR-0004, moteur SSH natif basé sur russh, point 5 (contrôle de flux)&nbsp;: <a href="https://github.com/smodugno/MyTerm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
+        <li id="s-patch">Ce que change le correctif de russh, avec l’issue et les pull requests amont liées&nbsp;: <a href="https://github.com/smodugno/MyTerm/blob/main/third_party/russh/MyTerm_PATCH.md">third_party/russh/MyTerm_PATCH.md</a></li>
+        <li id="s-bugs">BUG-010, BUG-011 et BUG-012&nbsp;: <a href="https://github.com/smodugno/MyTerm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
         <li id="s-rfc">RFC 4254, section 5.2, transfert de données et ajustement de fenêtre&nbsp;: <a href="https://www.rfc-editor.org/rfc/rfc4254#section-5.2">rfc-editor.org/rfc/rfc4254</a></li>
-        <li id="s-bench">Benchmark, 2 décembre 2026&nbsp;: <a href="https://github.com/adramelech/MyXterm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
+        <li id="s-bench">Benchmark, 2 décembre 2026&nbsp;: <a href="https://github.com/smodugno/MyTerm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
       </ol>
       <p class="updated">Dernière mise à jour&nbsp;: <time datetime="2026-12-03">03/12/2026</time></p>
       </article>
@@ -210,11 +210,11 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Dépôt</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Tickets</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Versions</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Politique de sécurité</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Dépôt</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Tickets</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Versions</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Politique de sécurité</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -225,8 +225,8 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii et les contributeurs de MyXterm · Sous licence <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/fr/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.</p>
+      <p>© 2026 Pavel Stegnii et les contributeurs de MyTerm · Sous licence <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/fr/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.</p>
       <p>Rust et Cargo sont des marques de la Rust Foundation. Docker est une marque de Docker, Inc.</p>
       <p>Apple et macOS sont des marques d’Apple Inc. Windows est une marque de Microsoft Corporation. Linux est une marque déposée de Linus Torvalds. Icônes Apple et Linux issues de <a href="https://simpleicons.org/">Simple Icons</a> (CC0)&nbsp;; l’icône Windows est une fenêtre générique dessinée pour ce site.</p>
       <p class="updated footer-updated">Dernière mise à jour&nbsp;: <time datetime="2026-12-03">03/12/2026</time></p>

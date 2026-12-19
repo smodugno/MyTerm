@@ -10,11 +10,11 @@ image_caption: 浅色主题下的“主机”页面。虚构的演示数据。
 source: 89d61db96ba7
 ---
 
-当列表中的每一行都带着彩色标签时，就没有哪一个会显眼了。2026年11月28日，MyXterm 调整了环境在列表中的外观，并让浅色主题更柔和。最重要的颜色，也就是生产环境的红色，现在面对的干扰更少了。
+当列表中的每一行都带着彩色标签时，就没有哪一个会显眼了。2026年11月28日，MyTerm 调整了环境在列表中的外观，并让浅色主题更柔和。最重要的颜色，也就是生产环境的红色，现在面对的干扰更少了。
 
 ## 更安静的列表
 
-这项改动见 [b21e3a0](https://github.com/adramelech/MyXterm/commit/b21e3a0)，涉及侧边栏、“主机”页面的卡片视图和列表视图，以及隧道列表：
+这项改动见 [b21e3a0](https://github.com/smodugno/MyTerm/commit/b21e3a0)，涉及侧边栏、“主机”页面的卡片视图和列表视图，以及隧道列表：
 
 - **PROD 保留带底色的标牌。** 只有它如此。
 - **staging 和 lab 是一个彩色小方块加一个灰色标签**，在同一列中右对齐，因此整齐排列，不会形成参差的边缘。
@@ -28,14 +28,14 @@ source: 89d61db96ba7
 
 ## 更柔和的浅色主题
 
-浅色主题整体加深了约 5%，不再有纯白的表面，卡片也不再带边框（[e29c7ae](https://github.com/adramelech/MyXterm/commit/e29c7ae)）。浅色终端背景从 `#FCFCFA` 改为 `#F0EFEB`，并替换了七种明亮的 ANSI 颜色，确保它们在新背景上依然清晰（[2396081](https://github.com/adramelech/MyXterm/commit/2396081)）。
+浅色主题整体加深了约 5%，不再有纯白的表面，卡片也不再带边框（[e29c7ae](https://github.com/smodugno/MyTerm/commit/e29c7ae)）。浅色终端背景从 `#FCFCFA` 改为 `#F0EFEB`，并替换了七种明亮的 ANSI 颜色，确保它们在新背景上依然清晰（[2396081](https://github.com/smodugno/MyTerm/commit/2396081)）。
 
 ## 对比度是一项测试，而不是一句承诺
 
-自 11月27日起，MyXterm 就提供深色、浅色、高对比度和跟随系统四种主题（[0e22e30](https://github.com/adramelech/MyXterm/commit/0e22e30)）。颜色是按主题在同一处映射的角色，有一项测试会检查每个主题：文本为 4.5:1（高对比度下为 7:1），控件边框为 3:1。
+自 11月27日起，MyTerm 就提供深色、浅色、高对比度和跟随系统四种主题（[0e22e30](https://github.com/smodugno/MyTerm/commit/0e22e30)）。颜色是按主题在同一处映射的角色，有一项测试会检查每个主题：文本为 4.5:1（高对比度下为 7:1），控件边框为 3:1。
 
 新的工作把这项测试扩展到了悬停和选中的行，覆盖文本、环境标记和标牌。它在旧的浅色配色上会失败：悬停行上的 staging 标记只有 2.89:1，低于 3:1 的底线。换成新配色后则通过。少数获得豁免的颜色组合，在测试中被明确列了出来，而不是被悄悄跳过。终端的浅色配色方案还有自己的对比度检查，同时锁定了新的背景色。
 
 ## 尚未完成
 
-截至 2026年11月28日，主题功能（[features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) 中的 APP-002）仍在进行中：精选的强调色和导入终端配色方案仍在计划中。
+截至 2026年11月28日，主题功能（[features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml) 中的 APP-002）仍在进行中：精选的强调色和导入终端配色方案仍在计划中。

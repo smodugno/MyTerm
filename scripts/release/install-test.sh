@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs a MyXterm Linux package inside a fresh distribution container the way a user would, checks it, and removes
+# Installs a MyTerm Linux package inside a fresh distribution container the way a user would, checks it, and removes
 # it again. Run as root in the container by .github/workflows/package-install.yml:
 #
 #   install-test.sh deb <new.deb> [<old.deb>]        apt-get install; with an old package: upgrade from it
@@ -7,7 +7,7 @@
 #   install-test.sh appimage-fuse <new.AppImage>     runs mounted through FUSE (the container was given /dev/fuse)
 #   install-test.sh appimage-nofuse <new.AppImage>   no FUSE at all: --appimage-extract-and-run
 #
-# Checks: the package manager resolves every dependency from the distribution's own repositories; `myxterm --version`
+# Checks: the package manager resolves every dependency from the distribution's own repositories; `MyTerm --version`
 # is the package's version; `--paths` says installed mode; `--self-check` passes (starts itself and the RDP helper,
 # writes and removes test files in the config and cache folders; no window, so no display is needed); no library is
 # unresolved; the desktop file, AppStream file and the generated third-party notices are installed; a settings file
@@ -52,19 +52,19 @@ check_program() { # <expected version> <command...>
   "$@" --self-check || fail "--self-check failed"
 }
 check_installed_files() {
-  for f in /usr/bin/myxterm /usr/bin/myxterm-rdp-engine /usr/bin/myxterm-vnc-engine; do
+  for f in /usr/bin/MyTerm /usr/bin/MyTerm-rdp-engine /usr/bin/MyTerm-vnc-engine; do
     test -x "$f" || fail "$f is missing"
     if ldd "$f" | grep "not found"; then fail "$f has unresolved libraries"; fi
   done
-  test -f /usr/share/applications/org.myxterm.MyXterm.desktop || fail "no desktop file"
-  test -f /usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml || fail "no AppStream file"
-  test -f /usr/share/doc/myxterm/NOTICE || fail "no NOTICE"
-  "$here/check-notices.sh" /usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md
+  test -f /usr/share/applications/org.MyTerm.MyTerm.desktop || fail "no desktop file"
+  test -f /usr/share/metainfo/org.MyTerm.MyTerm.metainfo.xml || fail "no AppStream file"
+  test -f /usr/share/doc/MyTerm/NOTICE || fail "no NOTICE"
+  "$here/check-notices.sh" /usr/share/doc/MyTerm/THIRD_PARTY_LICENSES.md
 }
 check_removed() {
-  hash -r   # forget the remembered /usr/bin/myxterm
-  if command -v myxterm > /dev/null 2>&1; then fail "myxterm is still on PATH after removal"; fi
-  for f in /usr/bin/myxterm /usr/bin/myxterm-rdp-engine /usr/bin/myxterm-vnc-engine /usr/share/applications/org.myxterm.MyXterm.desktop /usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md; do
+  hash -r   # forget the remembered /usr/bin/MyTerm
+  if command -v MyTerm > /dev/null 2>&1; then fail "MyTerm is still on PATH after removal"; fi
+  for f in /usr/bin/MyTerm /usr/bin/MyTerm-rdp-engine /usr/bin/MyTerm-vnc-engine /usr/share/applications/org.MyTerm.MyTerm.desktop /usr/share/doc/MyTerm/THIRD_PARTY_LICENSES.md; do
     if [ -e "$f" ]; then fail "$f is left after removal"; fi
   done
   settings_kept "after removal"
@@ -88,8 +88,8 @@ case "$kind" in
       old_ver=$(dpkg-deb -f "$old" Version)
       say "install the previous package ($old_ver)"
       inst "$old"
-      myxterm --version
-      write_settings myxterm
+      MyTerm --version
+      write_settings MyTerm
       if dpkg --compare-versions "$new_ver" gt "$old_ver"; then
         say "upgrade to $new_ver"
       else
@@ -97,17 +97,17 @@ case "$kind" in
         echo "::notice::deb: $new_ver does not sort above $old_ver (development builds are named after commits), so apt treats this step as a downgrade; a tagged version sorts above every preview"
       fi
       inst "$new"
-      [ "$(dpkg-query -W -f '${Version}' myxterm)" = "$new_ver" ] || fail "the installed version is not $new_ver"
+      [ "$(dpkg-query -W -f '${Version}' MyTerm)" = "$new_ver" ] || fail "the installed version is not $new_ver"
       settings_kept "after the upgrade"
     else
       say "install $new_ver"
       inst "$new"
-      write_settings myxterm
+      write_settings MyTerm
     fi
-    check_program "$want" myxterm
+    check_program "$want" MyTerm
     check_installed_files
     say "remove"
-    apt-get remove -y -qq myxterm > /dev/null
+    apt-get remove -y -qq MyTerm > /dev/null
     check_removed
     ;;
   rpm)
@@ -120,25 +120,25 @@ case "$kind" in
       old_ver=$(rpm -qp --qf '%{VERSION}' "$old")
       say "install the previous package ($old_ver)"
       dnf -y -q install "$old"
-      myxterm --version
-      write_settings myxterm
+      MyTerm --version
+      write_settings MyTerm
       say "upgrade to $new_ver"
       dnf -y -q install "$new" || true
-      if [ "$(rpm -q --qf '%{VERSION}' myxterm)" != "$new_ver" ]; then
+      if [ "$(rpm -q --qf '%{VERSION}' MyTerm)" != "$new_ver" ]; then
         echo "::notice::rpm: $new_ver does not sort above $old_ver (development builds are named after commits), so this step uses rpm --oldpackage; a tagged version sorts above every preview"
         rpm -U --oldpackage --includedocs "$new"
       fi
-      [ "$(rpm -q --qf '%{VERSION}' myxterm)" = "$new_ver" ] || fail "the installed version is not $new_ver"
+      [ "$(rpm -q --qf '%{VERSION}' MyTerm)" = "$new_ver" ] || fail "the installed version is not $new_ver"
       settings_kept "after the upgrade"
     else
       say "install $new_ver"
       dnf -y -q install "$new"
-      write_settings myxterm
+      write_settings MyTerm
     fi
-    check_program "$want" myxterm
+    check_program "$want" MyTerm
     check_installed_files
     say "remove"
-    dnf -y -q remove myxterm
+    dnf -y -q remove MyTerm
     check_removed
     ;;
   appimage-fuse | appimage-nofuse)
@@ -149,9 +149,9 @@ case "$kind" in
     if [ "$kind" = appimage-fuse ]; then pkgs="$pkgs fuse3"; fi
     # shellcheck disable=SC2086
     apt-get install -y -qq --no-install-recommends $pkgs > /dev/null
-    app=/tmp/MyXterm.AppImage
+    app=/tmp/MyTerm.AppImage
     cp "$new" "$app" && chmod +x "$app"
-    want=$(basename "$new" | sed -E 's/^MyXterm-(.*)-x86_64\.AppImage$/\1/')
+    want=$(basename "$new" | sed -E 's/^MyTerm-(.*)-x86_64\.AppImage$/\1/')
     if [ "$kind" = appimage-fuse ]; then
       test -e /dev/fuse || fail "this container has no /dev/fuse: the FUSE case cannot be tested here"
       say "mounted through FUSE"
@@ -161,7 +161,7 @@ case "$kind" in
       mnt=$(head -n1 /tmp/mount.txt)
       [ -n "$mnt" ] && [ -x "$mnt/AppRun" ] || fail "the AppImage did not mount through FUSE"
       echo "mounted at $mnt"
-      "$here/check-notices.sh" "$mnt/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md"
+      "$here/check-notices.sh" "$mnt/usr/share/doc/MyTerm/THIRD_PARTY_LICENSES.md"
       kill "$mounter"; wait "$mounter" 2> /dev/null || true
       unset APPIMAGE_EXTRACT_AND_RUN
       run=("$app")
@@ -170,8 +170,8 @@ case "$kind" in
       say "no FUSE: a plain start must fail with the runtime's hint, --appimage-extract-and-run must work"
       if "$app" --version; then fail "the AppImage started without FUSE and without extracting: unexpected"; fi
       run=("$app" --appimage-extract-and-run)
-      (cd /tmp && "$app" --appimage-extract usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md > /dev/null)
-      "$here/check-notices.sh" /tmp/squashfs-root/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md
+      (cd /tmp && "$app" --appimage-extract usr/share/doc/MyTerm/THIRD_PARTY_LICENSES.md > /dev/null)
+      "$here/check-notices.sh" /tmp/squashfs-root/usr/share/doc/MyTerm/THIRD_PARTY_LICENSES.md
     fi
     write_settings "${run[@]}"
     check_program "$want" "${run[@]}"

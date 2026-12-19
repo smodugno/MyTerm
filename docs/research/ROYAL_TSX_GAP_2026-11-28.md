@@ -148,9 +148,9 @@ Royal's file-transfer list also names "custom SFTP commands" without detail; it 
 - **Customisable toolbar, Touch Bar, news tab, hover thumbnails.** Each one breaks a rule: no permanent toolbar row; no macOS-only hardware; no network calls the user didn't ask for;
   background tabs never render.
 - **Background port-check polling.** Health is checked on demand (SESS-112) so the idle cost stays at 0 %.
-- **Editions and caps.** Royal's free tier stops at 10 connections; MyXterm has no editions, licences or limits.
+- **Editions and caps.** Royal's free tier stops at 10 connections; MyTerm has no editions, licences or limits.
 
 ## Could not verify
 - Royal's pages are marketing lists. "On-demand gateway use" and "custom SFTP commands" have no detail: the first mapping is a guess, the second is unmapped.
 - We did not check whether Royal's port-check runs on a timer; "polls" above is an inference from "monitoring of connection state".
-- Nothing here was run. All MyXterm statuses come from `docs/features.toml` as of commit `a8111c0`.
+- Nothing here was run. All MyTerm statuses come from `docs/features.toml` as of commit `a8111c0`.

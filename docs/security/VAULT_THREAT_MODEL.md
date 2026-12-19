@@ -84,5 +84,5 @@ not built · **none** = no mitigation exists; stated so nobody assumes one.
 ## 6. Error classes the user sees
 
 Opening never guesses and never loads part of a file (details in [`VAULT_FORMAT.md`](VAULT_FORMAT.md) §9):
-**not a vault** · **damaged** (offer the backup) · **wrong password** · **newer format** (update MyXterm; the file is
+**not a vault** · **damaged** (offer the backup) · **wrong password** · **newer format** (update MyTerm; the file is
 never rewritten) · **KDF settings out of range** (refused before any memory is allocated) · **too large**.

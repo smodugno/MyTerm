@@ -42,7 +42,7 @@ encryption". VAULT-002 already planned an opt-in vault file, so the rules and th
    Audit status, stated as it is: an earlier release of `chacha20poly1305` had a security review by NCC Group
    (February 2020, no significant findings); RustCrypto `argon2` has no public audit that we know of. VAULT-002 says
    "widely used, reviewed crates", not "audited crates".
-6. **Code layout**: the format is a pure crate, `crates/vault-format` (`myxterm-vault-format`): no file IO, no clock,
+6. **Code layout**: the format is a pure crate, `crates/vault-format` (`MyTerm-vault-format`): no file IO, no clock,
    no globals, `#![forbid(unsafe_code)]`, randomness injected. The file store, locking state machine and migration
    (phase 2) live in `crates/vault` on top of it.
 
@@ -51,7 +51,7 @@ encryption". VAULT-002 already planned an opt-in vault file, so the rules and th
   passphrase mode uses scrypt, not Argon2id; the format forbids mixing a passphrase stanza with any other recipient,
   so a device slot for biometric unlock is impossible in the same file; and it has no authenticated place for a vault
   id or a generation counter (rollback and conflict detection). We compensate for the lost recovery path by
-  publishing the format and the test vector, and later a `myxterm vault dump --verify` that prints no secret.
+  publishing the format and the test vector, and later a `MyTerm vault dump --verify` that prints no secret.
 - **KDBX4 (KeePass format).** Interoperable, but an XML payload and a large parser for little gain, and users who want
   a KeePass database can already use one through VAULT-102 (KeePassXC as a credential source). Rejected.
 - **OS keychain only (status quo).** Simplest, and on macOS the stronger choice: the Keychain binds items to the app

@@ -11,7 +11,7 @@ Suchanfragen zeigen, was Leute wissen wollen, bevor sie das Werkzeug wechseln. D
 
 ## Eine MobaXterm-Alternative für Windows
 
-[MobaXterm-Alternative für Windows: Was Sie vor dem Wechsel prüfen sollten](/articles/mobaxterm-alternative-windows) beginnt mit dem, was MobaXterm für Sie erledigt: Tabs, SFTP, RDP, seriell, der X-Server und die Unix-Befehle im lokalen Terminal. Danach zeigt der Artikel, woher Sie jedes dieser Teile unter Windows bekommen, gibt eine Checkliste für jede Alternative und nennt die üblichen Kandidaten. Er sagt auch klar, was MyXterm noch nicht kann: Es gibt keinen eingebauten X-Server und keine Makros, und der RDP-Tab hat kein Gateway, keinen zweiten Monitor und keine Laufwerks- oder Audioumleitung.
+[MobaXterm-Alternative für Windows: Was Sie vor dem Wechsel prüfen sollten](/articles/mobaxterm-alternative-windows) beginnt mit dem, was MobaXterm für Sie erledigt: Tabs, SFTP, RDP, seriell, der X-Server und die Unix-Befehle im lokalen Terminal. Danach zeigt der Artikel, woher Sie jedes dieser Teile unter Windows bekommen, gibt eine Checkliste für jede Alternative und nennt die üblichen Kandidaten. Er sagt auch klar, was MyTerm noch nicht kann: Es gibt keinen eingebauten X-Server und keine Makros, und der RDP-Tab hat kein Gateway, keinen zweiten Monitor und keine Laufwerks- oder Audioumleitung.
 
 ## Wie ein Schlüssel für MobaXterm Professional funktioniert
 
@@ -21,8 +21,8 @@ Suchanfragen zeigen, was Leute wissen wollen, bevor sie das Werkzeug wechseln. D
 
 [SecureCRT Lizenz kostenlos?](/articles/securecrt-free-license) behandelt VanDykes 30-tägige Testversion und die Preise, warum auf GitHub veröffentlichte SecureCRT-Keys keine Lizenz sind, wie Sie ein echtes Open-Source-Projekt von einer Schlüsselsammlung unterscheiden und welche kostenlosen SSH-Clients Sie von GitHub bekommen.
 
-Alle drei folgen derselben Regel wie der Rest der Website: Fakten über andere Produkte stammen von den Seiten ihrer Hersteller, mit dem Datum, an dem wir sie gelesen haben, und Fakten über MyXterm stammen aus dem Repository, einschließlich dessen, was noch nicht getestet ist. MyXterm selbst bleibt kostenlos, mit einer einzigen Edition und ohne Lizenzschlüssel.
+Alle drei folgen derselben Regel wie der Rest der Website: Fakten über andere Produkte stammen von den Seiten ihrer Hersteller, mit dem Datum, an dem wir sie gelesen haben, und Fakten über MyTerm stammen aus dem Repository, einschließlich dessen, was noch nicht getestet ist. MyTerm selbst bleibt kostenlos, mit einer einzigen Edition und ohne Lizenzschlüssel.
 
 ## Schreiben Sie uns
 
-Haben wir etwas falsch dargestellt, oder gibt es eine Frage, zu der Sie sich einen Artikel wünschen? Starten Sie eine Diskussion in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) oder [eröffnen Sie ein Issue](https://github.com/adramelech/MyXterm/issues). Wir antworten meist innerhalb von Stunden, spätestens nach wenigen Tagen.
+Haben wir etwas falsch dargestellt, oder gibt es eine Frage, zu der Sie sich einen Artikel wünschen? Starten Sie eine Diskussion in [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) oder [eröffnen Sie ein Issue](https://github.com/smodugno/MyTerm/issues). Wir antworten meist innerhalb von Stunden, spätestens nach wenigen Tagen.

@@ -5,11 +5,11 @@
 mod ftp_mock;
 
 use ftp_mock::{Mock, Opts};
-use myxterm_files::{
+use myterm_files::{
     Commit, ConflictChoice, EditBaseline, Event, Files, FolderSummary, FtpSource, Verified,
     is_temp_name,
 };
-use myxterm_ftp::{Config, Credentials, Password, Security};
+use myterm_ftp::{Config, Credentials, Password, Security};
 use sha2::Digest;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -275,7 +275,7 @@ fn a_server_that_wont_rename_over_a_file_gets_the_old_one_put_aside() {
     );
     h.mock.add_file(b"/r.txt", b"original");
     h.files
-        .set_conflict_policy(myxterm_files::ConflictPolicy::Overwrite);
+        .set_conflict_policy(myterm_files::ConflictPolicy::Overwrite);
     h.files.upload(h.local_file("r.txt", b"replacement"), "/");
     let (_, _, commit) = h.done();
     assert_eq!(commit, Commit::ReplaceFallback);
@@ -328,7 +328,7 @@ fn names_with_line_breaks_are_refused_before_anything_is_sent() {
     }
     h.files.operate(
         "/",
-        myxterm_files::Op::Rename {
+        myterm_files::Op::Rename {
             from: "keep.txt".into(),
             to: "a\nDELE keep.txt".into(),
         },

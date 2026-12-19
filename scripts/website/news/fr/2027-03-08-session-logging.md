@@ -6,7 +6,7 @@ summary: Journaux par volet en texte ou en brut, horodatage, noms sûrs et rotat
 source: d3131f33174b
 ---
 
-Un journal de session n’est utile que si vous pouvez être sûr qu’il est complet. Le pire journal est celui qui s’est arrêté en silence il y a une heure. La journalisation des sessions de MyXterm est arrivée le 28 novembre 2026 ([8084000](https://github.com/adramelech/MyXterm/commit/8084000) pour le moteur de journalisation, [9d4ab3d](https://github.com/adramelech/MyXterm/commit/9d4ab3d) pour l’application), et elle est conçue pour ne pas échouer en silence.
+Un journal de session n’est utile que si vous pouvez être sûr qu’il est complet. Le pire journal est celui qui s’est arrêté en silence il y a une heure. La journalisation des sessions de MyTerm est arrivée le 28 novembre 2026 ([8084000](https://github.com/smodugno/MyTerm/commit/8084000) pour le moteur de journalisation, [9d4ab3d](https://github.com/smodugno/MyTerm/commit/9d4ab3d) pour l’application), et elle est conçue pour ne pas échouer en silence.
 
 ## L’activer
 
@@ -14,8 +14,8 @@ Pane > « Start or stop logging » (aussi dans la palette de commandes) journa
 
 Les réglages :
 
-- **Dossier :** par défaut, le dossier `logs` dans le dossier de données de MyXterm.
-- **Modèle de nom de fichier :** `{folder}/{session}_{date}_{time}.log`, également avec `{host}`, `{user}` et `{pid}`. Les caractères interdits par le système deviennent `_`, les noms réservés de Windows sont remplacés, les caractères non ASCII sont conservés, et aucun modèle ne peut pointer hors du dossier des journaux ([f36583c](https://github.com/adramelech/MyXterm/commit/f36583c) a resserré cette règle pour Windows).
+- **Dossier :** par défaut, le dossier `logs` dans le dossier de données de MyTerm.
+- **Modèle de nom de fichier :** `{folder}/{session}_{date}_{time}.log`, également avec `{host}`, `{user}` et `{pid}`. Les caractères interdits par le système deviennent `_`, les noms réservés de Windows sont remplacés, les caractères non ASCII sont conservés, et aucun modèle ne peut pointer hors du dossier des journaux ([f36583c](https://github.com/smodugno/MyTerm/commit/f36583c) a resserré cette règle pour Windows).
 - **Plain ou Raw.** Plain, c’est le texte tel que vous l’avez vu, sans séquences d’échappement et avec les retours chariot et retours arrière appliqués. Raw, c’est chaque octet.
 - **Horodatage** par ligne en ISO 8601, en heure locale ou en UTC.
 - **Rotation** vers un nouveau fichier après 10 Mo, 100 Mo ou 1 Go, toujours en fin de ligne, jamais au milieu.
@@ -34,4 +34,4 @@ Le terminal n’attend jamais le disque. La session confie la sortie à une file
 
 ## Pas encore fait
 
-Au 28 novembre 2026, les shells locaux sous Windows ne peuvent pas encore être journalisés ; la commande le dit. La journalisation n’a pas été vérifiée à l’exécution sous Windows ou Linux, un vrai disque plein n’a pas été testé (seulement une erreur injectée), et il n’existe pas encore de benchmark de performance sous forte sortie. Le fait d’imposer la journalisation sur les volets de production existe dans le code, mais aucun fichier de règles n’existe encore pour l’activer. État : TERM-014 dans [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+Au 28 novembre 2026, les shells locaux sous Windows ne peuvent pas encore être journalisés ; la commande le dit. La journalisation n’a pas été vérifiée à l’exécution sous Windows ou Linux, un vrai disque plein n’a pas été testé (seulement une erreur injectée), et il n’existe pas encore de benchmark de performance sous forte sortie. Le fait d’imposer la journalisation sur les volets de production existe dans le code, mais aucun fichier de règles n’existe encore pour l’activer. État : TERM-014 dans [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

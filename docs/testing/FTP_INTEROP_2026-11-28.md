@@ -3,7 +3,7 @@
 The owner approved testing the `crates/ftp` client against public FTP servers. Every run was **read-only**: an anonymous login, FEAT, PWD, a listing, SIZE and MDTM, and a download under 8 MiB checked against SIZE. Nothing was uploaded and no account credentials were used. The tool is `crates/ftp/examples/probe.rs`:
 
 ```bash
-cargo run -p myxterm-ftp --example probe -- <host> <tls|plain> <dir> [file-in-dir]
+cargo run -p MyTerm-ftp --example probe -- <host> <tls|plain> <dir> [file-in-dir]
 ```
 
 All runs were from macOS (dev host) over IPv4. Server software is inferred from the banner and behaviour only.

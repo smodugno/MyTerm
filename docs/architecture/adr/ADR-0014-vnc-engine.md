@@ -5,7 +5,7 @@ Status: **Accepted** · 2026-12-11 · feature PROTO-004 · builds on ADR-0009 (R
 
 ## Context
 VNC sessions open today in the operating system's viewer (macOS Screen Sharing, or whatever handles `vnc://`). The
-owner wants them in a MyXterm tab, like RDP (PROTO-003), with the same safety rules. The servers this project's users
+owner wants them in a MyTerm tab, like RDP (PROTO-003), with the same safety rules. The servers this project's users
 meet first are QEMU/libvirt consoles on lab KVM hosts (usually on the host's loopback, security None or a DES
 password) and Linux desktops (TigerVNC, x11vnc, wayvnc). macOS Screen Sharing needs Apple's own Diffie-Hellman
 security type (30) to sign in as an account.
@@ -29,26 +29,26 @@ marked otherwise; every test that depends on one cites it.
      on the path). Phase 2: Tight + JPEG, clipboard, RSA-AES, ContinuousUpdates/Fence.
    - Phase 1 clipboard: ServerCutText is drained (≤ 1 MiB) and dropped; ClientCutText is never sent.
 2. **Own client in three crates, the protocol in a helper process per tab.**
-   - `crates/rfb` (`myxterm-rfb`): the sans-IO RFB core. Bytes in, actions out; no socket, no clock, no thread.
+   - `crates/rfb` (`MyTerm-rfb`): the sans-IO RFB core. Bytes in, actions out; no socket, no clock, no thread.
      Handshake and security-policy state machine, VNC authentication (RustCrypto `des`), VeNCrypt negotiation,
      decoders writing into a caller-owned framebuffer, client message encoders. `#![forbid(unsafe_code)]` and
      `#![deny(clippy::arithmetic_side_effects)]` (checked arithmetic in the source, because `overflow-checks` is a
      per-workspace profile key that silently disappears in another root, VNC-ARCH-R2 M10); the profile override
      stays as a second line. Inflate through `miniz_oxide` directly (safe Rust), chosen explicitly rather than by
      feature unification of `flate2`; `zlib-rs` only if the ZRLE benchmark misses its budget.
-   - `crates/vnc` (`myxterm-vnc`): the app side, mirroring `myxterm-rdp`: the VNC pipe message set, `Sequence`,
-     keysym table, card text. It never parses server bytes. **The app must not link `myxterm-rfb`** (CI:
-     `cargo tree -p myxterm-desktop` has no `myxterm-rfb`).
-   - `engines/vnc-engine` (`myxterm-vnc-engine`): one helper process per VNC tab: tokio TCP, the TLS upgrade through
-     `myxterm-tlstrust` (scope `"vnc"`), the pipe loop. It is the only process that runs `myxterm-rfb` on server
+   - `crates/vnc` (`MyTerm-vnc`): the app side, mirroring `MyTerm-rdp`: the VNC pipe message set, `Sequence`,
+     keysym table, card text. It never parses server bytes. **The app must not link `MyTerm-rfb`** (CI:
+     `cargo tree -p MyTerm-desktop` has no `MyTerm-rfb`).
+   - `engines/vnc-engine` (`MyTerm-vnc-engine`): one helper process per VNC tab: tokio TCP, the TLS upgrade through
+     `MyTerm-tlstrust` (scope `"vnc"`), the pipe loop. It is the only process that runs `MyTerm-rfb` on server
      bytes. A process boundary is the only isolation that also covers abort, stack overflow and spins
      (RDP_EMBED_R1 B1). Built in the **main workspace and lockfile** (the crypto and TLS crate versions it needs are
-     the same in both lockfiles today), with `-p myxterm-vnc-engine` so the app's feature set is not unified into
+     the same in both lockfiles today), with `-p MyTerm-vnc-engine` so the app's feature set is not unified into
      it, and a `cargo tree -e features` check pinning what it links.
    - Crypto only from crates already in the graph: `des` (VNC auth), rustls via tlstrust (VeNCrypt X.509); phase 1b
      `aes`, `md-5` and a bignum crate (to be checked against the lockfile then). No new crypto code is written.
 3. **Shared remote-display crate first.** The protocol-neutral app-side parts of `crates/rdp` move to
-   `crates/remote-display` (`myxterm-remote-display`) before any VNC code, as its own PR: pipe framing primitives,
+   `crates/remote-display` (`MyTerm-remote-display`) before any VNC code, as its own PR: pipe framing primitives,
    the helper supervisor (generic over a `Protocol` trait), the bounded `Framebuffer` with `Damage`, and `Fit`.
    Dependencies stay `zeroize` and the Windows job crate (it is also compiled under the RDP helper's own lockfile).
    Each protocol keeps its message set, `Sequence`, cards, keyboard tables and security records. Follow-ups, each
@@ -180,7 +180,7 @@ marked otherwise; every test that depends on one cites it.
       first-byte timer is mandatory (TERM, then KILL). ssh's stderr is classified by whole fixed lines and shown only
       under Details; status 255 with empty stderr is "SSH server unreachable".
     - *Jump chains*: refused in the tab on Windows and in the portable layout (the `-J` child would use the user's
-      known_hosts, not MyXterm's); elsewhere allowed with the stated limit that hops follow the user's ssh config.
+      known_hosts, not MyTerm's); elsewhere allowed with the stated limit that hops follow the user's ssh config.
       A generated `-F` file that the `-J` child also reads is the follow-up for both tunnel runners.
     - *Kill*: ssh runs in its own process group (Unix) or a job object with kill-on-close (Windows); a test per OS
       proves no grandchild survives.
@@ -214,12 +214,12 @@ marked otherwise; every test that depends on one cites it.
     deadline, tunnel died). Every card has a defined initial focus and tab order.
 
 15. **The helper process** (step-3 gate VNC-ENGINE-R3, 2026-12-12).
-    - *Lifetime code is shared, not copied*: `crates/helper` (`myxterm-helper`, safe Rust, no tokio, never in the
+    - *Lifetime code is shared, not copied*: `crates/helper` (`MyTerm-helper`, safe Rust, no tokio, never in the
       app's tree) holds the stdin command thread and its exit sequence (Disconnect flag before queueing, a full
       queue retried for 2 s then the session given up, EOF → channel closed, 500 ms, abandon, 2 s, exit), the exit
       codes, core dumps off before stdin is read (Unix `RLIMIT_CORE = 0`, Linux `PR_SET_DUMPABLE = 0`), Linux
       `PR_SET_PDEATHSIG`, a panic hook that prints only the location and ends the process, the frame-strip writer and
-      the nonce helper. The memory ceiling is `crates/alloc-cap` (`myxterm-alloc-cap`, the helpers' only `unsafe`),
+      the nonce helper. The memory ceiling is `crates/alloc-cap` (`MyTerm-alloc-cap`, the helpers' only `unsafe`),
       whose limit is a constructor argument, so it holds from the first allocation. The RDP engine uses both.
     - *Certificates as RDP*: an untrusted or changed certificate ends the attempt (`CertUntrusted`, `CertChanged`
       are terminal; tlstrust is unchanged and never fails open). After "Trust" the app starts a new helper whose
@@ -244,7 +244,7 @@ marked otherwise; every test that depends on one cites it.
 ## Consequences
 - More code of our own (the handshake, five decoders, VeNCrypt and their tests: re-estimated after the handshake
   PR) in exchange for caller-side policy, in-place decoding, VeNCrypt and fuzzable parsing.
-- A second helper binary to package and sign next to `myxterm-rdp-engine` (zip, tar.gz and .app today; deb, rpm,
+- A second helper binary to package and sign next to `MyTerm-rdp-engine` (zip, tar.gz and .app today; deb, rpm,
   AppImage and MSI are open for both).
 - Residuals: on the TLS path the certificate verdict comes from the helper, which has parsed the server's version
   and security list before it; rustls keeps plaintext (X509Plain credentials) in its own buffers until encrypted.

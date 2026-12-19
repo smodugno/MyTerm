@@ -1,13 +1,13 @@
 ---
-title: MyXterm 0.1.1：终端有了滚动条
-slug: myxterm-0-1-1-terminal-scrollbar
+title: MyTerm 0.1.1：终端有了滚动条
+slug: MyTerm-0-1-1-terminal-scrollbar
 publish: 2026-12-07
 kind: announcement
-summary: 有用户反馈长输出没有滚动条，MyXterm 0.1.1 为终端加入了滚动条，并支持用 Shift+PgUp / Shift+PgDn 翻看回滚缓冲区。
+summary: 有用户反馈长输出没有滚动条，MyTerm 0.1.1 为终端加入了滚动条，并支持用 Shift+PgUp / Shift+PgDn 翻看回滚缓冲区。
 source: 356fec8ec573
 ---
 
-[MyXterm v0.1.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.1) 已发布在 GitHub 上。这是 [0.1.0](/news/myxterm-0-1-0) 之后的一次小更新：终端现在有了滚动条，Windows 上新开的标签页不再带着一段空白历史记录，滚动条滑块也能在按住拖动时一直跟随指针。感谢那位[在 issue #175 中报告缺少滚动条](https://github.com/adramelech/MyXterm/issues/175)的用户：输出超过一屏之后，既看不出自己滚到了哪里，也没有可以拖动的东西。
+[MyTerm v0.1.1](https://github.com/smodugno/MyTerm/releases/tag/v0.1.1) 已发布在 GitHub 上。这是 [0.1.0](/news/MyTerm-0-1-0) 之后的一次小更新：终端现在有了滚动条，Windows 上新开的标签页不再带着一段空白历史记录，滚动条滑块也能在按住拖动时一直跟随指针。感谢那位[在 issue #175 中报告缺少滚动条](https://github.com/smodugno/MyTerm/issues/175)的用户：输出超过一屏之后，既看不出自己滚到了哪里，也没有可以拖动的东西。
 
 ## 新增
 
@@ -18,7 +18,7 @@ source: 356fec8ec573
 
 ## 已修复
 
-- 输出超过一屏时没有滚动条，也没有可以向回翻看的键盘操作（[#175](https://github.com/adramelech/MyXterm/issues/175)）。
+- 输出超过一屏时没有滚动条，也没有可以向回翻看的键盘操作（[#175](https://github.com/smodugno/MyTerm/issues/175)）。
 - Windows 上新开的本地标签页在还没运行任何程序时就显示了一条满高的滚动条。原因是控制台在启动时清除空屏幕，终端因此在历史记录中留下了一个空白行。现在，只由空白行组成、且没有任何程序写入过的历史记录会被丢弃，所以在所有操作系统上，新标签页都没有历史记录（BUG-093）。
 - 当指针移动事件在没有按住按钮的情况下上报时（来自远程桌面会话和自动化工具的输入），拖动滚动条滑块没有任何效果，因为首次出现这样的移动就结束了拖动。现在滑块会一直跟随指针，直到松开按钮（BUG-094）。
 
@@ -33,6 +33,6 @@ source: 356fec8ec573
 
 ## 更新
 
-请从[下载页面](/download)获取 0.1.1。它免费开源，不需要账户，也没有遥测。请对照 `SHA256SUMS` 校验每个下载文件（[方法](/articles/is-myxterm-safe-to-install)）。
+请从[下载页面](/download)获取 0.1.1。它免费开源，不需要账户，也没有遥测。请对照 `SHA256SUMS` 校验每个下载文件（[方法](/articles/is-MyTerm-safe-to-install)）。
 
-终端里还缺了什么？请在 [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) 发起讨论，或者[提交 issue](https://github.com/adramelech/MyXterm/issues)。我们通常会在几小时内回复，最迟几天，像这次这样的修复有时当天就能发布。接下来的计划见[路线图](/roadmap)：内置的 VNC 标签页计划在下一个版本中推出。
+终端里还缺了什么？请在 [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) 发起讨论，或者[提交 issue](https://github.com/smodugno/MyTerm/issues)。我们通常会在几小时内回复，最迟几天，像这次这样的修复有时当天就能发布。接下来的计划见[路线图](/roadmap)：内置的 VNC 标签页计划在下一个版本中推出。

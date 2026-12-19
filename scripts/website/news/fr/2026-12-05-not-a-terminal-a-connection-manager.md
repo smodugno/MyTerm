@@ -1,13 +1,13 @@
 ---
-title: MyXterm n’est pas un émulateur de terminal, c’est un gestionnaire de connexions
+title: MyTerm n’est pas un émulateur de terminal, c’est un gestionnaire de connexions
 slug: not-a-terminal-a-connection-manager
 publish: 2026-12-05
 kind: announcement
-summary: Ghostty, iTerm2 et tmux améliorent le shell de votre ordinateur. MyXterm, comme MobaXterm, gère vos connexions vers beaucoup d’autres machines.
+summary: Ghostty, iTerm2 et tmux améliorent le shell de votre ordinateur. MyTerm, comme MobaXterm, gère vos connexions vers beaucoup d’autres machines.
 source: 02d47fc2bb29
 ---
 
-Ceux qui découvrent MyXterm demandent souvent comment il se situe par rapport à Ghostty, iTerm2, WezTerm, Windows Terminal ou tmux. Réponse courte : ce sont de bons outils, mais ils répondent à un autre problème. MyXterm appartient à une autre catégorie, celle de MobaXterm, SecureCRT et Royal TS.
+Ceux qui découvrent MyTerm demandent souvent comment il se situe par rapport à Ghostty, iTerm2, WezTerm, Windows Terminal ou tmux. Réponse courte : ce sont de bons outils, mais ils répondent à un autre problème. MyTerm appartient à une autre catégorie, celle de MobaXterm, SecureCRT et Royal TS.
 
 ## L’émulateur de terminal
 
@@ -15,11 +15,11 @@ Un émulateur de terminal affiche un shell sur votre propre ordinateur. Ghostty,
 
 ## Le multiplexeur
 
-tmux et GNU Screen découpent un terminal en fenêtres et en volets et gardent le shell actif après la déconnexion. Ils tournent en général sur le serveur lui-même. Ils fonctionnent aussi très bien dans MyXterm : ouvrez un onglet SSH et lancez tmux, comme partout ailleurs.
+tmux et GNU Screen découpent un terminal en fenêtres et en volets et gardent le shell actif après la déconnexion. Ils tournent en général sur le serveur lui-même. Ils fonctionnent aussi très bien dans MyTerm : ouvrez un onglet SSH et lancez tmux, comme partout ailleurs.
 
 ## Le gestionnaire de connexions
 
-Un gestionnaire de connexions part de l’autre bout : la liste des machines dont vous avez la charge. C’est ce que sont MobaXterm, SecureCRT et Royal TS, et c’est ce qu’est MyXterm. Dans MyXterm, vous trouvez :
+Un gestionnaire de connexions part de l’autre bout : la liste des machines dont vous avez la charge. C’est ce que sont MobaXterm, SecureCRT et Royal TS, et c’est ce qu’est MyTerm. Dans MyTerm, vous trouvez :
 
 - **Des sessions enregistrées.** Les hôtes sont rangés dans une arborescence avec des dossiers et dans une page Hosts où l’on peut chercher, qu’il y en ait dix ou dix mille. Chacun garde son protocole, son port, son utilisateur, sa clé et ses options.
 - **Plusieurs protocoles dans une seule fenêtre.** Terminaux SSH, Telnet et série, bureaux RDP et VNC, tous en onglets.
@@ -30,11 +30,11 @@ Un gestionnaire de connexions part de l’autre bout : la liste des machines don
 
 Un émulateur de terminal améliore votre shell local. Un gestionnaire de connexions vous aide à travailler sur beaucoup d’autres machines sans les confondre. Les ingénieurs réseau, sécurité et exploitation passent l’essentiel de leur journée dans le second type d’outil.
 
-MyXterm est gratuit et open source, pour macOS, Windows et Linux, sans édition payante. Si vous venez de MobaXterm, la [page de comparaison](/mobaxterm-alternative) montre ce qui est identique et ce qui manque encore. Les versions sont sur la [page de téléchargement](/download).
+MyTerm est gratuit et open source, pour macOS, Windows et Linux, sans édition payante. Si vous venez de MobaXterm, la [page de comparaison](/mobaxterm-alternative) montre ce qui est identique et ce qui manque encore. Les versions sont sur la [page de téléchargement](/download).
 
 ## Ajouté
 
-Rien dans ce billet : il explique ce qu’est MyXterm.
+Rien dans ce billet : il explique ce qu’est MyTerm.
 
 ## Corrigé
 
@@ -44,4 +44,4 @@ Rien dans ce billet.
 
 Ce billet n’apporte rien de nouveau dans l’application.
 
-Des questions ou des idées ? Ouvrez une discussion dans les [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) ou signalez un bug dans les [GitHub Issues](https://github.com/adramelech/MyXterm/issues) : vous pouvez compter sur une réponse et un correctif en quelques heures ou quelques jours.
+Des questions ou des idées ? Ouvrez une discussion dans les [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) ou signalez un bug dans les [GitHub Issues](https://github.com/smodugno/MyTerm/issues) : vous pouvez compter sur une réponse et un correctif en quelques heures ou quelques jours.

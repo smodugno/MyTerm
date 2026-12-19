@@ -206,7 +206,7 @@ pub fn set_notice(l: &Layout, n: &Notice) {
 /// The sibling folder next to an installed path where new and old copies wait (same volume: renames are atomic).
 pub fn sibling_area(install: &Path, id: &str) -> PathBuf {
     let parent = install.parent().unwrap_or(Path::new("."));
-    parent.join(format!(".myxterm-update-{}", safe(id)))
+    parent.join(format!(".MyTerm-update-{}", safe(id)))
 }
 
 /// Builds a swap plan for `(install path, staged new copy)` pairs: each new copy is moved next to its install
@@ -878,7 +878,7 @@ mod tests {
             .map(|it| {
                 (
                     it.install.clone(),
-                    e.layout.previous("1.2.4").join("MyXterm.app"),
+                    e.layout.previous("1.2.4").join("MyTerm.app"),
                     it.had_old,
                 )
             })

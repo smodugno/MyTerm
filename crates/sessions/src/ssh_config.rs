@@ -1,4 +1,4 @@
-//! Read-only OpenSSH client config import (SSH-011, v1.0 scope: one-way import; MyXterm never writes `~/.ssh/config`).
+//! Read-only OpenSSH client config import (SSH-011, v1.0 scope: one-way import; MyTerm never writes `~/.ssh/config`).
 //!
 //! Supported: `Host` blocks (an entry per concrete name; wildcard and negated patterns make no entry of their own, but
 //! their values apply to the hosts they match, as in OpenSSH), `HostName`, `User`, `Port`, `ProxyJump`, `ProxyCommand`
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Default)]
 pub struct Import {
     pub entries: Vec<Entry>,
-    /// Hosts not imported because MyXterm can't be sure how OpenSSH would reach them (a ProxyCommand that needs a
+    /// Hosts not imported because MyTerm can't be sure how OpenSSH would reach them (a ProxyCommand that needs a
     /// shell, a Match block it can't evaluate that sets the route, an invalid Port…): (name, reason). Importing them
     /// without that would connect around the jump host (issue #205), so they are left out and shown to the user.
     pub not_imported: Vec<(String, String)>,
@@ -384,7 +384,7 @@ fn expand_host_name(v: &str, alias: &str) -> Result<String, String> {
             Some('%') => out.push('%'),
             other => {
                 return Err(format!(
-                    "HostName uses %{} , which MyXterm doesn't expand",
+                    "HostName uses %{} , which MyTerm doesn't expand",
                     other.map(String::from).unwrap_or_default()
                 ));
             }
@@ -424,7 +424,7 @@ fn resolve(blocks: &[Block], alias: &str) -> Result<Resolved, String> {
                 } && d.sets_route_or_target());
                 if open {
                     return Err(format!(
-                        "a `Match {criterion}` block, which MyXterm can't evaluate, may set its jump host or address"
+                        "a `Match {criterion}` block, which MyTerm can't evaluate, may set its jump host or address"
                     ));
                 }
                 continue;
@@ -514,7 +514,7 @@ pub(crate) fn proxy_argv(line: &str) -> Result<Vec<String>, String> {
             }
             '|' | ';' | '&' | '<' | '>' | '$' | '`' | '\\' | '(' | ')' | '*' | '?' | '[' | ']'
             | '{' | '}' | '~' | '#' => {
-                return Err(format!("`{c}` needs a shell, and MyXterm never runs one"));
+                return Err(format!("`{c}` needs a shell, and MyTerm never runs one"));
             }
             c if c.is_ascii_whitespace() => {
                 if in_word {
@@ -630,7 +630,7 @@ impl Import {
 /// Imports `~/.ssh/config` if it exists.
 pub fn import_user_config() -> Import {
     let mut import = Import::default();
-    let Some(home) = myxterm_paths::home_dir() else {
+    let Some(home) = myterm_paths::home_dir() else {
         return import;
     };
     let path = home.join(".ssh/config");
@@ -787,7 +787,7 @@ Host *.lab * !nojump
 
     #[test]
     fn first_value_wins_and_includes_are_followed() {
-        let dir = std::env::temp_dir().join(format!("myxterm-sshcfg-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-sshcfg-{}", std::process::id()));
         let ssh = dir.join(".ssh/conf.d");
         std::fs::create_dir_all(&ssh).expect("mkdir");
         std::fs::write(ssh.join("lab.conf"), "Host lab-r1\n  HostName 192.0.2.10\n")
@@ -892,7 +892,7 @@ Host *.lab * !nojump
     #[test]
     fn an_include_inside_a_host_block_belongs_to_that_block() {
         // Fable B4.
-        let dir = std::env::temp_dir().join(format!("myxterm-sshcfg-b4-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-sshcfg-b4-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(".ssh")).expect("mkdir");
         std::fs::write(dir.join(".ssh/common.inc"), "ProxyJump incbastion\n").expect("write");
         std::fs::write(dir.join(".ssh/h.inc"), "Host *\n  ProxyJump none\n").expect("write");

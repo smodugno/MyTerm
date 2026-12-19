@@ -6,9 +6,9 @@
 mod ftp_mock;
 
 use ftp_mock::{Mock, Opts};
-use myxterm_files::ftp_signin::{FtpPassword, Remember, SignInError, sign_in};
-use myxterm_ftp::{Config, Security};
-use myxterm_vault::{CredentialStore, Destination, Error, MemoryStore, Secret};
+use myterm_files::ftp_signin::{FtpPassword, Remember, SignInError, sign_in};
+use myterm_ftp::{Config, Security};
+use myterm_vault::{CredentialStore, Destination, Error, MemoryStore, Secret};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -115,7 +115,7 @@ fn a_wrong_password_is_never_remembered() {
         ))
         .expect_err("530");
     assert!(
-        matches!(err, SignInError::Ftp(myxterm_ftp::Error::LoginFailed(_))),
+        matches!(err, SignInError::Ftp(myterm_ftp::Error::LoginFailed(_))),
         "{err:?}"
     );
     assert!(store.lock().unwrap().list().is_empty(), "nothing stored");
@@ -169,7 +169,7 @@ fn prod_never_remembers_or_releases_over_plain_ftp() {
     let id = {
         let mut s = store.lock().unwrap();
         s.remember(
-            &myxterm_vault::Remember {
+            &myterm_vault::Remember {
                 label: "x",
                 username: Some("tester"),
                 host: "127.0.0.1",
@@ -207,7 +207,7 @@ fn a_credential_without_the_flag_is_never_sent_over_plain_ftp() {
         .lock()
         .unwrap()
         .remember(
-            &myxterm_vault::Remember {
+            &myterm_vault::Remember {
                 label: "ssh only",
                 username: Some("tester"),
                 host: "127.0.0.1",
@@ -240,7 +240,7 @@ fn a_rejected_stored_password_is_marked_and_never_retried() {
         .lock()
         .unwrap()
         .remember(
-            &myxterm_vault::Remember {
+            &myterm_vault::Remember {
                 label: "stale",
                 username: Some("tester"),
                 host: "127.0.0.1",

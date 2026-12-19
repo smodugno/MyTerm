@@ -7,24 +7,24 @@ summary: Власні мітки середовищ, Change і Forget для з�
 source: e790c9a5a601
 ---
 
-Усе, що описано нижче, злито в основну гілку 3 грудня 2026 р., уже після того, як було зібрано [RC1](/news/release-candidate-1). Це є в найновішій попередній збірці [preview-1843de1](https://github.com/adramelech/MyXterm/releases/tag/preview-1843de1) і ввійде в RC2. RC2 готується й ще не вийшов. Два пункти попросили в [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions); дякуємо.
+Усе, що описано нижче, злито в основну гілку 3 грудня 2026 р., уже після того, як було зібрано [RC1](/news/release-candidate-1). Це є в найновішій попередній збірці [preview-1843de1](https://github.com/smodugno/MyTerm/releases/tag/preview-1843de1) і ввійде в RC2. RC2 готується й ще не вийшов. Два пункти попросили в [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions); дякуємо.
 
 ## Додано
 
-- **Власні мітки середовищ** ([#105](https://github.com/adramelech/MyXterm/pull/105), запит у [#86](https://github.com/adramelech/MyXterm/discussions/86)). **Settings → Hosts → Environment labels** додає мітки, як-от DEV, QA чи назва замовника, кожну з власним кольором і перемикачем **production-like**. Мітка «як продакшн» отримує всі запобіжники PROD: захист вставлення, жодного автоматичного перепідключення, смугу PROD. Сама мітка PROD лишається вбудованою. Якщо файл міток не вдається прочитати, кожна власна мітка вважається міткою «як продакшн», доки файл знову не прочитається, і про це повідомляє сповіщення.
-- **Змінити й забути збережений пароль** ([#101](https://github.com/adramelech/MyXterm/pull/101), запит у [#87](https://github.com/adramelech/MyXterm/discussions/87)). У редакторі сесії, у розділі **Sign in with**: **Change password…** відкриває два приховані поля, а **Forget password** потребує двох натискань і видаляє пароль зі сховища ключів ОС. У вікні Credentials кнопки названо так само.
-- **Option as Meta** на macOS (ліва, права або обидві клавіші Option) і **Alt as Meta** у Windows і Linux, типово вимкнено ([#106](https://github.com/adramelech/MyXterm/pull/106)).
-- **Move Tab Left** і **Move Tab Right** у меню Window на macOS ([#106](https://github.com/adramelech/MyXterm/pull/106)).
+- **Власні мітки середовищ** ([#105](https://github.com/smodugno/MyTerm/pull/105), запит у [#86](https://github.com/smodugno/MyTerm/discussions/86)). **Settings → Hosts → Environment labels** додає мітки, як-от DEV, QA чи назва замовника, кожну з власним кольором і перемикачем **production-like**. Мітка «як продакшн» отримує всі запобіжники PROD: захист вставлення, жодного автоматичного перепідключення, смугу PROD. Сама мітка PROD лишається вбудованою. Якщо файл міток не вдається прочитати, кожна власна мітка вважається міткою «як продакшн», доки файл знову не прочитається, і про це повідомляє сповіщення.
+- **Змінити й забути збережений пароль** ([#101](https://github.com/smodugno/MyTerm/pull/101), запит у [#87](https://github.com/smodugno/MyTerm/discussions/87)). У редакторі сесії, у розділі **Sign in with**: **Change password…** відкриває два приховані поля, а **Forget password** потребує двох натискань і видаляє пароль зі сховища ключів ОС. У вікні Credentials кнопки названо так само.
+- **Option as Meta** на macOS (ліва, права або обидві клавіші Option) і **Alt as Meta** у Windows і Linux, типово вимкнено ([#106](https://github.com/smodugno/MyTerm/pull/106)).
+- **Move Tab Left** і **Move Tab Right** у меню Window на macOS ([#106](https://github.com/smodugno/MyTerm/pull/106)).
 
 ## Виправлено
 
-- **Remember this password після помилки в паролі.** Якщо ви ставили позначку, вводили неправильний пароль, а потім правильний, нічого не зберігалося. Тепер позначка лишається й під час другої спроби ([#101](https://github.com/adramelech/MyXterm/pull/101)).
-- **Захист вставлення на PROD.** Одна команда, що закінчувалася розривом рядка, потрапляла просто в PROD-сесію й там виконувалася. Тепер PROD питає перед будь-яким вставленням із розривом рядка, хоч би якого виду він був ([#102](https://github.com/adramelech/MyXterm/pull/102)).
-- **RDP після зміни розміру.** Робочий стіл xrdp міг лишатися чорним після зміни розміру вкладки ([#97](https://github.com/adramelech/MyXterm/pull/97)).
-- **Великі файли через буфер обміну RDP.** Файл на 16 МБ так і не надходив, і жодної помилки не з’являлося. Тепер великі файли надходять, вкладка показує поступ, а в разі збою називає файл і причину ([#103](https://github.com/adramelech/MyXterm/pull/103)).
-- **Імена користувачів RDP із пробілами** або нелатинськими літерами, як-от обліковий запис Windows «John Smith», відхилялися ([#117](https://github.com/adramelech/MyXterm/pull/117)).
-- **Shift+F10** тепер доходить до програми в терміналі; **Cmd-клацання** по звичайній вебадресі спершу питає, чи відкривати її; якщо фільтр залишив один збережений хост, **Enter** відкриває його, якщо тільки це не PROD; закриття бездіяльної локальної оболонки більше не потребує підтвердження ([#106](https://github.com/adramelech/MyXterm/pull/106)).
-- Вікно About показує новий значок Trail ([#110](https://github.com/adramelech/MyXterm/pull/110)).
+- **Remember this password після помилки в паролі.** Якщо ви ставили позначку, вводили неправильний пароль, а потім правильний, нічого не зберігалося. Тепер позначка лишається й під час другої спроби ([#101](https://github.com/smodugno/MyTerm/pull/101)).
+- **Захист вставлення на PROD.** Одна команда, що закінчувалася розривом рядка, потрапляла просто в PROD-сесію й там виконувалася. Тепер PROD питає перед будь-яким вставленням із розривом рядка, хоч би якого виду він був ([#102](https://github.com/smodugno/MyTerm/pull/102)).
+- **RDP після зміни розміру.** Робочий стіл xrdp міг лишатися чорним після зміни розміру вкладки ([#97](https://github.com/smodugno/MyTerm/pull/97)).
+- **Великі файли через буфер обміну RDP.** Файл на 16 МБ так і не надходив, і жодної помилки не з’являлося. Тепер великі файли надходять, вкладка показує поступ, а в разі збою називає файл і причину ([#103](https://github.com/smodugno/MyTerm/pull/103)).
+- **Імена користувачів RDP із пробілами** або нелатинськими літерами, як-от обліковий запис Windows «John Smith», відхилялися ([#117](https://github.com/smodugno/MyTerm/pull/117)).
+- **Shift+F10** тепер доходить до програми в терміналі; **Cmd-клацання** по звичайній вебадресі спершу питає, чи відкривати її; якщо фільтр залишив один збережений хост, **Enter** відкриває його, якщо тільки це не PROD; закриття бездіяльної локальної оболонки більше не потребує підтвердження ([#106](https://github.com/smodugno/MyTerm/pull/106)).
+- Вікно About показує новий значок Trail ([#110](https://github.com/smodugno/MyTerm/pull/110)).
 
 ## Ще не перевірено
 
@@ -36,4 +36,4 @@ source: e790c9a5a601
 - копіювання великого файлу на сервер Windows (виправлення перемальовування для xrdp перевірено на справжньому xrdp у CI);
 - Option as Meta на справжній клавіатурі та імена користувачів RDP із пробілами у власному клієнті Windows і в Remmina.
 
-Пробували попередню збірку? Розкажіть у [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions), що працює, а що ні.
+Пробували попередню збірку? Розкажіть у [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions), що працює, а що ні.

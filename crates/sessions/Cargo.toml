@@ -1,14 +1,14 @@
 [package]
-name = "myxterm-sessions"
+name = "myterm-sessions"
 version = "0.1.0"
 publish = false
-description = "MyXterm saved sessions (TOML store) and read-only OpenSSH config import"
+description = "MyTerm saved sessions (TOML store) and read-only OpenSSH config import"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-myxterm-paths = { path = "../paths" }
+myterm-paths = { path = "../paths" }
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
 # SecureCRT XML export (SESS-008): streaming, never expands entities, MIT. Same version GPUI already pulls in (xcb, Linux).
@@ -19,5 +19,5 @@ csv = "1.3"
 serde_json = "1.0.157"
 
 [dev-dependencies]
-# APP-104 tests: name planted snapshots as myxterm-paths does (the version it uses).
+# APP-104 tests: name planted snapshots as myterm-paths does (the version it uses).
 sha2 = "0.10"

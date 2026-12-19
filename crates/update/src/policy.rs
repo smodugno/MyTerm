@@ -6,7 +6,7 @@
 //! - a policy that anybody but the administrator could have written → [`Loaded::Untrusted`]: ignored, with a
 //!   visible notice. On macOS and Linux the file and its folder must be owned by root and not group- or
 //!   world-writable. On Windows `%ProgramData%` lets standard users create folders, so the file there is never
-//!   trusted; Windows policy comes from `HKLM\SOFTWARE\Policies\MyXterm\Updates` (admin-only by default, and what
+//!   trusted; Windows policy comes from `HKLM\SOFTWARE\Policies\MyTerm\Updates` (admin-only by default, and what
 //!   Group Policy writes).
 
 use crate::source::Policy;
@@ -58,11 +58,11 @@ pub fn parse(text: &str) -> Result<Policy, String> {
 /// The policy file location for this OS (`None` on Windows: see the module docs).
 pub fn file_path() -> Option<PathBuf> {
     if cfg!(target_os = "macos") {
-        Some("/Library/Application Support/MyXterm/policy.toml".into())
+        Some("/Library/Application Support/MyTerm/policy.toml".into())
     } else if cfg!(windows) {
         None
     } else {
-        Some("/etc/myxterm/policy.toml".into())
+        Some("/etc/MyTerm/policy.toml".into())
     }
 }
 
@@ -143,12 +143,12 @@ pub fn load() -> Loaded {
 #[cfg(windows)]
 fn windows_policy() -> Loaded {
     let planted = std::env::var_os("ProgramData")
-        .map(|p| PathBuf::from(p).join("MyXterm").join("policy.toml"))
+        .map(|p| PathBuf::from(p).join("MyTerm").join("policy.toml"))
         .filter(|p| p.exists());
-    let Ok(key) = windows_registry::LOCAL_MACHINE.open(r"SOFTWARE\Policies\MyXterm\Updates") else {
+    let Ok(key) = windows_registry::LOCAL_MACHINE.open(r"SOFTWARE\Policies\MyTerm\Updates") else {
         return match planted {
             Some(p) => Loaded::Untrusted(format!(
-                "{} is ignored: on Windows the update policy is read from HKLM\\SOFTWARE\\Policies\\MyXterm\\Updates",
+                "{} is ignored: on Windows the update policy is read from HKLM\\SOFTWARE\\Policies\\MyTerm\\Updates",
                 p.display()
             )),
             None => Loaded::None,
@@ -172,7 +172,7 @@ fn windows_policy() -> Loaded {
     };
     match &p.checks {
         Some(c) if !matches!(c.as_str(), "off" | "manual" | "on") => Loaded::Damaged(format!(
-            "HKLM\\SOFTWARE\\Policies\\MyXterm\\Updates: Checks = {c:?} (use off, manual or on)"
+            "HKLM\\SOFTWARE\\Policies\\MyTerm\\Updates: Checks = {c:?} (use off, manual or on)"
         )),
         _ => Loaded::Ok(p),
     }
@@ -185,10 +185,10 @@ mod tests {
     #[test]
     fn the_updates_table_parses_and_other_tables_are_ignored() {
         let p = parse(
-            "[updates]\nmirrors = [\"https://mirror.corp.test/myxterm/\"]\nchecks = \"manual\"\nallow_previews = false\ncontact = \"it@corp\"\n[other]\nx = 1\n",
+            "[updates]\nmirrors = [\"https://mirror.corp.test/MyTerm/\"]\nchecks = \"manual\"\nallow_previews = false\ncontact = \"it@corp\"\n[other]\nx = 1\n",
         )
         .expect("ok");
-        assert_eq!(p.mirrors, ["https://mirror.corp.test/myxterm/"]);
+        assert_eq!(p.mirrors, ["https://mirror.corp.test/MyTerm/"]);
         assert_eq!(p.checks.as_deref(), Some("manual"));
         assert_eq!(p.allow_previews, Some(false));
         assert_eq!(parse("").expect("empty"), Policy::default());

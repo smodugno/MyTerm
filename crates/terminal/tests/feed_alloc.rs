@@ -5,7 +5,7 @@
 
 use alacritty_terminal::event::VoidListener;
 use alacritty_terminal::term::{Config, Term};
-use myxterm_terminal::{Feeder, LinkTable, Size};
+use myterm_terminal::{Feeder, LinkTable, Size};
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::sync::Arc;

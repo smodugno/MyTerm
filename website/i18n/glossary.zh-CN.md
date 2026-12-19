@@ -1,10 +1,10 @@
-# Simplified Chinese glossary for myxterm.org/zh-cn/
+# Simplified Chinese glossary for MyTerm.org/zh-cn/
 
 For translators and reviewers of website/i18n/zh-CN.toml (not created yet). The reader is a network engineer, sysadmin or SRE in Mainland China who knows the English terms and uses many of them in Chinese. Write for them, not word for word: a Chinese technical writer's sentence, 简体中文 as written in Mainland China (zh-CN), informal-polite 你 (Microsoft's Simplified Chinese style guide asks for 你, not 您), facts exactly as in the English source. The app glossary this file follows is `l10n/glossary/zh-CN.md` (with its sources); the app strings are in `l10n/app/zh-CN.toml`.
 
 ## Never translated
 
-- Product and company names: MyXterm, MobaXterm, Mobatek, PuTTY, SecureCRT, VanDyke, Termius, Royal TS / TSX,
+- Product and company names: MyTerm, MobaXterm, Mobatek, PuTTY, SecureCRT, VanDyke, Termius, Royal TS / TSX,
   Remote Desktop Manager, Devolutions, Tabby, Xshell, NetSarang, OpenSSH, GitHub (GitHub Releases, GitHub Actions,
   GitHub Discussions), Homebrew, MacPorts, Remmina, FreeRDP, TigerVNC, RealVNC, TightVNC, UltraVNC, 1Password,
   Bitwarden, KeePassXC, GNOME Keyring, KWallet, Secret Service, Wine, PlayOnMac, CrossOver, Zed, GPUI, Rust,
@@ -96,7 +96,7 @@ For translators and reviewers of website/i18n/zh-CN.toml (not created yet). The 
 
 On the comparison pages and everywhere else (the English rules in website/README.md apply in every language):
 
-- “免费版 MobaXterm”, “MobaXterm 免费版” (MyXterm is not a version of MobaXterm), “MobaXterm 克隆”, “MobaXterm 2”, “适用于 Mac/Linux 的 MobaXterm” as a description of MyXterm. Allowed: “适用于 Mac 的 MobaXterm 替代品”, and the question “有适用于 Mac 的 MobaXterm 吗？” answered with the sourced fact.
+- “免费版 MobaXterm”, “MobaXterm 免费版” (MyTerm is not a version of MobaXterm), “MobaXterm 克隆”, “MobaXterm 2”, “适用于 Mac/Linux 的 MobaXterm” as a description of MyTerm. Allowed: “适用于 Mac 的 MobaXterm 替代品”, and the question “有适用于 Mac 的 MobaXterm 吗？” answered with the sourced fact.
 - “最好”, “最快”, “第一”, “顶级”, “专业级” as a claim, and any claim the English page does not make. Chinese software marketing uses these freely (and Chinese advertising rules restrict them); the site does not.
 - Anything about how the text was produced.
 - Needless Latin where Chinese is settled: write 下载 (not download), 登录 (not 登陆), 功能 (not feature), 点击 (not click). Settled loanwords stay: Shell, Shell 脚本, commit, push, pull request, plugin, hash.

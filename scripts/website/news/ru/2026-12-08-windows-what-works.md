@@ -3,20 +3,20 @@ title: "Бесплатный SSH-клиент для Windows: 0.1.0"
 slug: windows-what-works
 publish: 2026-12-08
 kind: announcement
-summary: MyXterm 0.1.0 — бесплатный SSH-клиент с SFTP для Windows 10 и 11: MSI, zip или Scoop, вкладки PowerShell и WSL, RDP и что ещё не проверено.
+summary: MyTerm 0.1.0 — бесплатный SSH-клиент с SFTP для Windows 10 и 11: MSI, zip или Scoop, вкладки PowerShell и WSL, RDP и что ещё не проверено.
 image: assets/os/windows-hosts-dark.png
 image_alt: Страница Hosts в Windows 11 с сохранёнными сессиями с метками PROD, STG и LAB, тёмная тема.
 image_caption: Windows 11, 6 декабря 2026 года. Демонстрационные хосты с адресами для документации.
 source: c871430e8463
 ---
 
-MyXterm 0.1.0 — бесплатный SSH-клиент с открытым кодом и SFTP-браузером для Windows 10 и 11 на ПК с x64. Это краткая версия: что работает, как установить и что мы ещё не проверяли. Всё подробно, от вкладок WSL до COM-портов, — в новом руководстве [MyXterm в Windows](/articles/myxterm-on-windows).
+MyTerm 0.1.0 — бесплатный SSH-клиент с открытым кодом и SFTP-браузером для Windows 10 и 11 на ПК с x64. Это краткая версия: что работает, как установить и что мы ещё не проверяли. Всё подробно, от вкладок WSL до COM-портов, — в новом руководстве [MyTerm в Windows](/articles/MyTerm-on-windows).
 
 ## Установка
 
-- **Установщик:** `.msi` ставится для всех пользователей в `C:\Program Files\MyXterm` и обновляется поверх установленной версии. Для тихой установки: `msiexec /i <file>.msi /qn`.
-- **Переносимая версия:** `.zip` не требует ни установщика, ни прав администратора. Сессии, настройки и доверенные хосты хранятся в папке `data` рядом с `myxterm.exe`, поэтому программа работает и с флешки.
-- **Scoop:** `scoop bucket add myxterm https://github.com/adramelech/scoop-bucket`, затем `scoop install myxterm/myxterm`.
+- **Установщик:** `.msi` ставится для всех пользователей в `C:\Program Files\MyTerm` и обновляется поверх установленной версии. Для тихой установки: `msiexec /i <file>.msi /qn`.
+- **Переносимая версия:** `.zip` не требует ни установщика, ни прав администратора. Сессии, настройки и доверенные хосты хранятся в папке `data` рядом с `MyTerm.exe`, поэтому программа работает и с флешки.
+- **Scoop:** `scoop bucket add MyTerm https://github.com/smodugno/scoop-bucket`, затем `scoop install MyTerm/MyTerm`.
 - **Microsoft Store:** отправлено 4 декабря и всё ещё проходит сертификацию.
 
 Файлы для Windows пока не подписаны, поэтому SmartScreen показывает «Система Windows защитила ваш компьютер» (Windows protected your PC). Сверьте файл с `SHA256SUMS`, затем нажмите **Подробнее** (More info) и **Выполнить в любом случае** (Run anyway). Все файлы лежат на [странице загрузки](/download-windows).
@@ -46,4 +46,4 @@ MyXterm 0.1.0 — бесплатный SSH-клиент с открытым ко
 
 ## Расскажите нам
 
-Нашли проблему или у вас на ПК что-то работает иначе? Начните [обсуждение на GitHub](https://github.com/adramelech/MyXterm/discussions) или откройте [задачу (issue)](https://github.com/adramelech/MyXterm/issues). Большинство исправлений выходит в течение нескольких часов или дней.
+Нашли проблему или у вас на ПК что-то работает иначе? Начните [обсуждение на GitHub](https://github.com/smodugno/MyTerm/discussions) или откройте [задачу (issue)](https://github.com/smodugno/MyTerm/issues). Большинство исправлений выходит в течение нескольких часов или дней.

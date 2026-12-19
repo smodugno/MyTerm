@@ -1,4 +1,4 @@
-# MyXterm design research: reference sources
+# MyTerm design research: reference sources
 
 Card T3.0 · version 1.0
 

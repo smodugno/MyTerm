@@ -1,32 +1,32 @@
 ---
-title: "MobaXterm для Linux? MyXterm 0.1.0"
+title: "MobaXterm для Linux? MyTerm 0.1.0"
 slug: linux-what-works
 publish: 2026-12-09
 kind: announcement
-summary: MobaXterm працює лише у Windows. MyXterm 0.1.0 — безкоштовний SSH-клієнт із SFTP для Linux: .deb, .rpm або AppImage, Wayland і X11, serial.
+summary: MobaXterm працює лише у Windows. MyTerm 0.1.0 — безкоштовний SSH-клієнт із SFTP для Linux: .deb, .rpm або AppImage, Wayland і X11, serial.
 image: assets/os/linux-hosts-dark.png
 image_alt: Сторінка Hosts у Linux зі збереженими сесіями з мітками PROD, STG і LAB, темна тема.
 image_caption: Linux, 6 грудня 2026 року. Демонстраційні хости на адресах для документації.
 source: 408f6d5d92db
 ---
 
-MobaXterm — програма для Windows, у Linux вона не працює. MyXterm — безкоштовний аналог з відкритим кодом: SSH-клієнт із SFTP-оглядачем, а 0.1.0 працює на x64-стільницях Linux під Wayland або X11 із драйвером Vulkan. Ось що працює, як це встановити й що ще не протестовано. Подробиці, від правил вікон до групи `dialout`, — у новому посібнику [MyXterm у Linux](/articles/myxterm-on-linux).
+MobaXterm — програма для Windows, у Linux вона не працює. MyTerm — безкоштовний аналог з відкритим кодом: SSH-клієнт із SFTP-оглядачем, а 0.1.0 працює на x64-стільницях Linux під Wayland або X11 із драйвером Vulkan. Ось що працює, як це встановити й що ще не протестовано. Подробиці, від правил вікон до групи `dialout`, — у новому посібнику [MyTerm у Linux](/articles/MyTerm-on-linux).
 
 ## Встановлення
 
-- **Debian, Ubuntu, Mint, Pop!_OS:** `sudo apt install ./myxterm_<ver>_amd64.deb`. Залиште `./`, щоб apt використав локальний файл.
-- **Fedora, RHEL і сумісні, openSUSE:** `sudo dnf install ./myxterm-<ver>-1.x86_64.rpm` або `sudo zypper install` з тим самим файлом.
+- **Debian, Ubuntu, Mint, Pop!_OS:** `sudo apt install ./MyTerm_<ver>_amd64.deb`. Залиште `./`, щоб apt використав локальний файл.
+- **Fedora, RHEL і сумісні, openSUSE:** `sudo dnf install ./MyTerm-<ver>-1.x86_64.rpm` або `sudo zypper install` з тим самим файлом.
 - **Усюди інде:** AppImage (потрібен FUSE або `--appimage-extract-and-run`) чи переносний `.tar.gz`, що тримає свої дані в теці поруч із програмою.
 
 Пакети поки не підписані GPG; перевіряйте їх командою `sha256sum -c SHA256SUMS --ignore-missing`. Усі файли — на [сторінці завантаження](/download-linux).
 
-Щоночі CI встановлює, запускає, оновлює й видаляє пакети у свіжих контейнерах: `.deb` на Ubuntu 22.04, 24.04 і 26.04 та Debian 12, `.rpm` на Rocky Linux 9, AlmaLinux 9 і Fedora, а AppImage на Ubuntu 24.04. Вручну MyXterm запускали на стільниці GNOME в Ubuntu 26.04 під Wayland і X11.
+Щоночі CI встановлює, запускає, оновлює й видаляє пакети у свіжих контейнерах: `.deb` на Ubuntu 22.04, 24.04 і 26.04 та Debian 12, `.rpm` на Rocky Linux 9, AlmaLinux 9 і Fedora, а AppImage на Ubuntu 24.04. Вручну MyTerm запускали на стільниці GNOME в Ubuntu 26.04 під Wayland і X11.
 
 ## Що працює
 
 - **SSH** за замовчуванням через системний OpenSSH, тож `~/.ssh/config`, ваш агент і ключі працюють так само, як у терміналі. Хости з `~/.ssh/config` показано в бічній панелі. Вбудований рушій можна вибрати для кожної сесії окремо.
 - **Files і Commander:** SFTP на тому самому з’єднанні та копіювання у двох панелях між вашим комп’ютером і сервером.
-- **Паролі** в Secret Service: GNOME Keyring, KWallet або KeePassXC. Без нього MyXterm повідомляє про це й ніколи не переходить на файл.
+- **Паролі** в Secret Service: GNOME Keyring, KWallet або KeePassXC. Без нього MyTerm повідомляє про це й ніколи не переходить на файл.
 - **Serial-консолі:** один раз додайте себе до групи `dialout` (`uucp` в Arch) і увійдіть у систему знову.
 - **Віддалений робочий стіл** у вкладці (поки експериментальній), із xrdp і серверами Windows; Remmina або FreeRDP, якщо вам так зручніше. VNC відкривається в vncviewer або Remmina; вбудована вкладка VNC є на [дорожній карті](/roadmap).
 - **Сполучення клавіш** з Ctrl+Shift, як у GNOME Terminal.
@@ -48,4 +48,4 @@ MobaXterm — програма для Windows, у Linux вона не працю
 
 ## Розкажіть нам
 
-Користуєтеся іншим дистрибутивом чи стільницею? Розкажіть, як усе минуло. Створіть [GitHub Discussion](https://github.com/adramelech/MyXterm/discussions) або відкрийте [завдання (issue)](https://github.com/adramelech/MyXterm/issues); більшість виправлень виходить за години чи дні.
+Користуєтеся іншим дистрибутивом чи стільницею? Розкажіть, як усе минуло. Створіть [GitHub Discussion](https://github.com/smodugno/MyTerm/discussions) або відкрийте [завдання (issue)](https://github.com/smodugno/MyTerm/issues); більшість виправлень виходить за години чи дні.

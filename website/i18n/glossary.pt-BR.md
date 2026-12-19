@@ -1,4 +1,4 @@
-# Brazilian Portuguese glossary for myxterm.org/pt-br/
+# Brazilian Portuguese glossary for MyTerm.org/pt-br/
 
 For translators and reviewers of website/i18n/pt-BR.toml. The reader is a Brazilian network engineer, sysadmin or SRE
 who knows the English terms. Write for them, not word for word: a Brazilian technical writer's sentence, «você»,
@@ -7,7 +7,7 @@ prices as the vendor publishes them, written US$&nbsp;10, €&nbsp;49 (the amoun
 
 ## Never translated
 
-- Product and company names: MyXterm, MobaXterm, Mobatek, PuTTY, SecureCRT, VanDyke, Termius, Royal TS / TSX,
+- Product and company names: MyTerm, MobaXterm, Mobatek, PuTTY, SecureCRT, VanDyke, Termius, Royal TS / TSX,
   Remote Desktop Manager, Devolutions, Tabby, Xshell, NetSarang, OpenSSH, GitHub (GitHub Releases, GitHub Actions,
   GitHub Discussions), Homebrew, MacPorts, Remmina, FreeRDP, TigerVNC, RealVNC, TightVNC, UltraVNC, 1Password,
   Bitwarden, KeePassXC, GNOME Keyring, KWallet, Secret Service, Wine, PlayOnMac, CrossOver, Zed, GPUI, Rust,
@@ -18,7 +18,7 @@ prices as the vendor publishes them, written US$&nbsp;10, €&nbsp;49 (the amoun
 - Everything in `<code>`, `<kbd>`, `<pre>`: commands, paths, file names, keys, package names, feature IDs (APP-102).
 - Licence names: Apache-2.0, Apache License 2.0, MIT.
 - **The app's own UI labels**, because the app is in English: Hosts page, Sessions sidebar, Files dock, Commander,
-  menu commands (File → Import MobaXterm Sessions), "Connect to PROD", "MyXterm credential". Name the place in
+  menu commands (File → Import MobaXterm Sessions), "Connect to PROD", "MyTerm credential". Name the place in
   Portuguese around them: «página Hosts», «painel Files», «barra lateral Sessions».
 - Third-party UI labels: the label a Brazilian Portuguese system shows, e.g. «Mais informações» / «Executar assim
   mesmo» (SmartScreen), «Ajustes do Sistema» → «Privacidade e Segurança» → «Abrir Mesmo Assim» (macOS), «Gerenciador de
@@ -78,7 +78,7 @@ prices as the vendor publishes them, written US$&nbsp;10, €&nbsp;49 (the amoun
 The same rules as the English pages (website/README.md, "Search terms") and NAME_CHECK mitigation 2, in Portuguese.
 The `banned` patterns in pt-BR.toml enforce the first four.
 
-- «MobaXterm grátis», «MobaXterm gratuito», «clone do MobaXterm», «MobaXterm 2»: MyXterm is not a version of MobaXterm.
+- «MobaXterm grátis», «MobaXterm gratuito», «clone do MobaXterm», «MobaXterm 2»: MyTerm is not a version of MobaXterm.
 - «MobaXterm para Mac / para Linux» as a claim. Write «alternativa ao MobaXterm para Mac» or ask the question
   («Existe MobaXterm para Mac?»), as the FAQ does.
 - «o melhor cliente SSH», «a melhor alternativa», «mais rápido que …», «nº 1»: no superlatives without a source.

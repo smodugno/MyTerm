@@ -18,8 +18,8 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::task::{Context, Poll, Waker};
 
-use myxterm_remote_display::relay::{Flow, Violation};
-use myxterm_vnc::proto::{self, Command, Transport, tag};
+use myterm_remote_display::relay::{Flow, Violation};
+use myterm_vnc::proto::{self, Command, Transport, tag};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
 /// The helper's stdout, shared by the loop's events and the relay's wire events. Every frame is written whole within
@@ -240,7 +240,7 @@ impl AsyncWrite for RelayIo {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use myxterm_vnc::proto::{Event, Request, allowed};
+    use myterm_vnc::proto::{Event, Request, allowed};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     fn connect(transport: Transport) -> Command {

@@ -10,11 +10,11 @@ image_caption: La page Hosts dans le thème Light. Données de démonstration fi
 source: 89d61db96ba7
 ---
 
-Quand chaque ligne d’une liste porte une étiquette colorée, aucune ne ressort. Le 28 novembre 2026, MyXterm a changé l’apparence des environnements dans les listes et adouci son thème Light. La couleur qui compte le plus, le rouge de la production, a désormais moins de concurrence.
+Quand chaque ligne d’une liste porte une étiquette colorée, aucune ne ressort. Le 28 novembre 2026, MyTerm a changé l’apparence des environnements dans les listes et adouci son thème Light. La couleur qui compte le plus, le rouge de la production, a désormais moins de concurrence.
 
 ## Des listes plus calmes
 
-Le changement est arrivé dans [b21e3a0](https://github.com/adramelech/MyXterm/commit/b21e3a0). Dans la barre latérale, les cartes et la vue en liste de Hosts, et la liste des tunnels :
+Le changement est arrivé dans [b21e3a0](https://github.com/smodugno/MyTerm/commit/b21e3a0). Dans la barre latérale, les cartes et la vue en liste de Hosts, et la liste des tunnels :
 
 - **PROD garde sa plaque teintée.** C’est le seul environnement à la garder.
 - **Staging et lab deviennent un petit carré coloré plus un libellé gris**, alignés à droite dans une seule colonne, pour qu’ils s’alignent au lieu de former un bord irrégulier.
@@ -28,14 +28,14 @@ Là où la sécurité en dépend, rien n’a changé : la bande d’identité, 
 
 ## Un thème Light plus doux
 
-Le thème Light est environ 5 % plus sombre, sans surfaces d’un blanc pur et avec des cartes sans bordure ([e29c7ae](https://github.com/adramelech/MyXterm/commit/e29c7ae)). Le fond clair du terminal est passé de `#FCFCFA` à `#F0EFEB`, et sept couleurs ANSI vives ont été remplacées pour rester lisibles dessus ([2396081](https://github.com/adramelech/MyXterm/commit/2396081)).
+Le thème Light est environ 5 % plus sombre, sans surfaces d’un blanc pur et avec des cartes sans bordure ([e29c7ae](https://github.com/smodugno/MyTerm/commit/e29c7ae)). Le fond clair du terminal est passé de `#FCFCFA` à `#F0EFEB`, et sept couleurs ANSI vives ont été remplacées pour rester lisibles dessus ([2396081](https://github.com/smodugno/MyTerm/commit/2396081)).
 
 ## Le contraste est un test, pas une promesse
 
-MyXterm propose les thèmes Dark, Light, High contrast et Follow system depuis le 27 novembre ([0e22e30](https://github.com/adramelech/MyXterm/commit/0e22e30)). Les couleurs sont des rôles associés à chaque thème en un seul endroit, et un test vérifie chaque thème : 4,5:1 pour le texte (7:1 en contraste élevé) et 3:1 pour les bordures des contrôles.
+MyTerm propose les thèmes Dark, Light, High contrast et Follow system depuis le 27 novembre ([0e22e30](https://github.com/smodugno/MyTerm/commit/0e22e30)). Les couleurs sont des rôles associés à chaque thème en un seul endroit, et un test vérifie chaque thème : 4,5:1 pour le texte (7:1 en contraste élevé) et 3:1 pour les bordures des contrôles.
 
 Le nouveau travail a étendu ce test aux lignes survolées et sélectionnées, pour le texte, les marques d’environnement et les plaques. Il échoue sur les anciennes couleurs Light : la marque de staging sur une ligne survolée était à 2,89:1, sous la limite de 3:1. Il passe sur les nouvelles. Les quelques paires de couleurs exemptées sont nommées dans le test au lieu d’être ignorées en silence. Le schéma clair du terminal a sa propre vérification de contraste, qui fixe aussi le nouveau fond.
 
 ## Pas encore fait
 
-Au 28 novembre 2026, la fonction des thèmes (APP-002 dans [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml)) est en cours : des couleurs d’accent choisies et l’import de schémas de terminal sont encore prévus.
+Au 28 novembre 2026, la fonction des thèmes (APP-002 dans [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml)) est en cours : des couleurs d’accent choisies et l’import de schémas de terminal sont encore prévus.

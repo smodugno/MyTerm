@@ -340,7 +340,7 @@ pub fn validate_proxy_command(argv: &[String]) -> Result<(), String> {
 pub enum Engine {
     /// The system OpenSSH client in a PTY (reads `~/.ssh/config`; ControlMaster shares the connection with Files).
     System,
-    /// MyXterm's built-in engine (russh): in-pane sign-in cards and stored passwords.
+    /// MyTerm's built-in engine (russh): in-pane sign-in cards and stored passwords.
     Builtin,
 }
 
@@ -423,7 +423,7 @@ fn is_prefer(n: &RdpNla) -> bool {
     *n == RdpNla::Prefer
 }
 
-/// RDP / VNC settings (SESS-111). The client asks for the password itself: MyXterm never writes one to a file or a
+/// RDP / VNC settings (SESS-111). The client asks for the password itself: MyTerm never writes one to a file or a
 /// command line.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(from = "DesktopOptionsFile")]
@@ -438,7 +438,7 @@ pub struct DesktopOptions {
     /// FreeRDP clients only: accept the server certificate on first use (`/cert:tofu`). Off unless ticked.
     #[serde(default, skip_serializing_if = "is_false")]
     pub cert_tofu: bool,
-    /// RDP (PROTO-003): `Some(true)` always opens in a MyXterm tab, `Some(false)` always in the system client,
+    /// RDP (PROTO-003): `Some(true)` always opens in a MyTerm tab, `Some(false)` always in the system client,
     /// `None` follows the app setting "Open RDP sessions in a tab".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub embed: Option<bool>,
@@ -580,7 +580,7 @@ pub struct LogOptions {
     /// or `~/…` only as typed in this machine's editor (imports drop it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder: Option<String>,
-    /// File name template (`myxterm_sessionlog::expand`).
+    /// File name template (`myterm_sessionlog::expand`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -755,7 +755,7 @@ pub struct Entry {
     pub paste: PasteOptions,
     /// Terminal sessions (SSH, Mosh, Telnet, local shells outside Windows): the terminal type told to the server, as
     /// `TERM` or the SSH pty-req / telnet TTYPE answer (TERM-126). `None` = [`DEFAULT_TERM`]. Only the name sent
-    /// changes; MyXterm always emulates xterm. Checked by [`valid_term`]; written only when set.
+    /// changes; MyTerm always emulates xterm. Checked by [`valid_term`]; written only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub term: Option<String>,
     /// Place inside its folder when the user arranged that folder by hand (issue #228): sessions with a place come
@@ -770,7 +770,7 @@ pub struct Entry {
 pub const DEFAULT_TERM: &str = "xterm-256color";
 
 /// The terminal types offered as choices in the session editor (anything else is typed in "Other…"). `linux` is
-/// left out on purpose: MyXterm sends xterm key sequences, so `TERM=linux` would break function keys and Home/End.
+/// left out on purpose: MyTerm sends xterm key sequences, so `TERM=linux` would break function keys and Home/End.
 pub const TERM_CHOICES: [&str; 4] = [DEFAULT_TERM, "xterm", "vt220", "vt100"];
 
 /// A terminal type a session may send: 1–64 characters from `A–Z a–z 0–9 . _ + -`, starting with a letter or digit.
@@ -976,15 +976,15 @@ pub struct Store {
     entries: Vec<Entry>,
     /// Explicit folder paths (sorted, unique); see [`Store::folders`] for the union with implied ones.
     folders: Vec<Vec<String>>,
-    /// The file was written by a newer MyXterm: shown, never overwritten.
+    /// The file was written by a newer MyTerm: shown, never overwritten.
     read_only: bool,
     /// Every change is refused with this reason (a portable data folder on read-only media, APP-101).
     locked: Option<String>,
     /// Changes on every mutation (process-wide unique), so views can cache what they derive from the store.
     revision: u64,
     /// The file as this store last read or wrote it (F-SEC-1): a save first checks that nobody changed it since.
-    disk: myxterm_paths::store::Fingerprint,
-    /// The sessions and folders as last read or written: the common base when another MyXterm changed the file
+    disk: myterm_paths::store::Fingerprint,
+    /// The sessions and folders as last read or written: the common base when another MyTerm changed the file
     /// meanwhile and the two are merged.
     base: (Vec<Entry>, Vec<Vec<String>>),
     /// After a refused save ([`Error::Conflict`]): the file as it is now, taken over once the refused change is
@@ -992,7 +992,7 @@ pub struct Store {
     on_disk: Option<(
         Vec<Entry>,
         Vec<Vec<String>>,
-        myxterm_paths::store::Fingerprint,
+        myterm_paths::store::Fingerprint,
     )>,
 }
 
@@ -1048,7 +1048,7 @@ pub struct Undo {
     entries: Vec<Entry>,
     folders: Vec<Vec<String>>,
     /// The state right after the operation: undoing reverts only what the operation changed, so changes another
-    /// MyXterm made meanwhile (merged on save) stay.
+    /// MyTerm made meanwhile (merged on save) stay.
     after: (Vec<Entry>, Vec<Vec<String>>),
 }
 
@@ -1079,9 +1079,9 @@ pub enum Error {
     Parse(PathBuf, String),
     /// The operation was refused (name clash, bad name, impossible move); nothing was written.
     Invalid(String),
-    /// The file was written by a newer MyXterm and is never overwritten by this build.
+    /// The file was written by a newer MyTerm and is never overwritten by this build.
     ReadOnly(PathBuf),
-    /// Another MyXterm (or an edit by hand) changed the file since this one read it, and the change here clashes
+    /// Another MyTerm (or an edit by hand) changed the file since this one read it, and the change here clashes
     /// with that one (the same session edited on both sides, or edited there and deleted here). Nothing was written;
     /// the other change wins and this one is refused (F-SEC-1: never a silent overwrite).
     Conflict(String),
@@ -1095,7 +1095,7 @@ impl std::fmt::Display for Error {
             Error::Invalid(why) => f.write_str(why),
             Error::ReadOnly(p) => write!(
                 f,
-                "{} was saved by a newer MyXterm; it is shown read-only and not changed",
+                "{} was saved by a newer MyTerm; it is shown read-only and not changed",
                 p.display()
             ),
             Error::Conflict(why) => f.write_str(why),
@@ -1131,7 +1131,7 @@ impl Restore {
     /// `<name>.before-restore-<UTC time>`, never deleted; a missing file is refused. Returns where it was kept. The
     /// caller loads the file again.
     pub fn put_over(&self, path: &Path) -> std::io::Result<PathBuf> {
-        myxterm_paths::store::replace_keeping(path, &self.bytes)
+        myterm_paths::store::replace_keeping(path, &self.bytes)
     }
 
     /// The bytes that were checked: what [`Restore::put_over`] writes.
@@ -1159,7 +1159,7 @@ pub fn restore_candidate(path: &Path) -> Option<Restore> {
     if let Some(r) = bak_copy(path, sessions_in) {
         return Some(r);
     }
-    myxterm_paths::store::snapshots(path)
+    myterm_paths::store::snapshots(path)
         .ok()?
         .iter()
         .find_map(|s| snapshot_copy(s, sessions_in))
@@ -1183,7 +1183,7 @@ fn sessions_in(p: &Path, b: &[u8]) -> Option<usize> {
 /// Every copy of the store file `path` that `count` reads: the `.bak` first, then the daily snapshots whose checksum
 /// matches, newest first.
 pub fn copies(path: &Path, count: Count) -> Vec<Restore> {
-    let snapshots = myxterm_paths::store::snapshots(path).unwrap_or_default();
+    let snapshots = myterm_paths::store::snapshots(path).unwrap_or_default();
     bak_copy(path, count)
         .into_iter()
         .chain(snapshots.iter().filter_map(|s| snapshot_copy(s, count)))
@@ -1192,8 +1192,8 @@ pub fn copies(path: &Path, count: Count) -> Vec<Restore> {
 
 /// The `.bak` beside `path`, if `count` reads it.
 fn bak_copy(path: &Path, count: Count) -> Option<Restore> {
-    let bak = myxterm_paths::store::backup_path(path);
-    let bytes = myxterm_paths::store::read(&bak).ok()??;
+    let bak = myterm_paths::store::backup_path(path);
+    let bytes = myterm_paths::store::read(&bak).ok()??;
     let items = count(&bak, &bytes)?;
     let taken = std::fs::metadata(&bak).and_then(|m| m.modified()).ok();
     Some(Restore {
@@ -1205,8 +1205,8 @@ fn bak_copy(path: &Path, count: Count) -> Option<Restore> {
 }
 
 /// A daily snapshot, if its checksum matches and `count` reads it.
-fn snapshot_copy(s: &myxterm_paths::store::Snapshot, count: Count) -> Option<Restore> {
-    let bytes = myxterm_paths::store::read_snapshot(s).ok()?;
+fn snapshot_copy(s: &myterm_paths::store::Snapshot, count: Count) -> Option<Restore> {
+    let bytes = myterm_paths::store::read_snapshot(s).ok()?;
     let items = count(&s.path, &bytes)?;
     Some(Restore {
         from: RestoreFrom::Snapshot(s.path.clone()),
@@ -1217,15 +1217,15 @@ fn snapshot_copy(s: &myxterm_paths::store::Snapshot, count: Count) -> Option<Res
 }
 
 /// The directory of `sessions.toml`, `settings.toml`, `tunnels.toml`, `credentials.toml` and certificate pins:
-/// macOS `~/Library/Application Support/MyXterm`, Windows `%APPDATA%\MyXterm`, Linux `$XDG_CONFIG_HOME/myxterm`,
-/// or `<exe dir>/data/config` in portable mode. Resolved by `myxterm-paths` (APP-101), the only place that knows.
+/// macOS `~/Library/Application Support/MyTerm`, Windows `%APPDATA%\MyTerm`, Linux `$XDG_CONFIG_HOME/MyTerm`,
+/// or `<exe dir>/data/config` in portable mode. Resolved by `MyTerm-paths` (APP-101), the only place that knows.
 pub fn data_dir() -> Option<PathBuf> {
-    myxterm_paths::config_dir()
+    myterm_paths::config_dir()
 }
 
 /// Whether the data directory may be written (`Err(reason)`: a portable folder on read-only media).
 pub fn data_writable() -> Result<(), String> {
-    myxterm_paths::ensure_writable()
+    myterm_paths::ensure_writable()
 }
 
 fn new_id() -> String {
@@ -1243,7 +1243,7 @@ impl Store {
     pub fn load(path: impl Into<PathBuf>) -> Result<Store, Error> {
         let path = path.into();
         let bytes =
-            myxterm_paths::store::read_for_load(&path).map_err(|e| Error::Io(path.clone(), e))?;
+            myterm_paths::store::read_for_load(&path).map_err(|e| Error::Io(path.clone(), e))?;
         let file = match &bytes {
             Some(b) => parse_file(&path, b)?,
             None => File::default(),
@@ -1258,7 +1258,7 @@ impl Store {
             read_only: version > FILE_VERSION,
             locked: None,
             revision: next_revision(),
-            disk: myxterm_paths::store::Fingerprint::of(bytes.as_deref()),
+            disk: myterm_paths::store::Fingerprint::of(bytes.as_deref()),
             on_disk: None,
         })
     }
@@ -1268,7 +1268,7 @@ impl Store {
     /// time>`, never deleted. Returns the loaded store and where the damaged file is.
     pub fn restore(path: impl Into<PathBuf>, r: &Restore) -> Result<(Store, PathBuf), Error> {
         let path = path.into();
-        let kept = myxterm_paths::store::replace_damaged(&path, &r.bytes, |b| {
+        let kept = myterm_paths::store::replace_damaged(&path, &r.bytes, |b| {
             parse_file(&path, b).is_err()
         })
         .map_err(|e| Error::Io(path.clone(), e))?;
@@ -1280,7 +1280,7 @@ impl Store {
     /// missing file is refused. Returns the loaded store and where the previous file is.
     pub fn restore_over(path: impl Into<PathBuf>, r: &Restore) -> Result<(Store, PathBuf), Error> {
         let path = path.into();
-        let kept = myxterm_paths::store::replace_keeping(&path, &r.bytes)
+        let kept = myterm_paths::store::replace_keeping(&path, &r.bytes)
             .map_err(|e| Error::Io(path.clone(), e))?;
         Ok((Store::load(&path)?, kept))
     }
@@ -1306,7 +1306,7 @@ impl Store {
         }
     }
 
-    /// Whether the file came from a newer MyXterm (every change is refused with [`Error::ReadOnly`]).
+    /// Whether the file came from a newer MyTerm (every change is refused with [`Error::ReadOnly`]).
     pub fn read_only(&self) -> bool {
         self.read_only
     }
@@ -1747,21 +1747,21 @@ impl Store {
     }
 
     /// Restores the state before an operation, in one write. Only what the operation changed is reverted: changes
-    /// merged in from another MyXterm since then stay. Refused ([`Error::Conflict`]) when one of them touched the
+    /// merged in from another MyTerm since then stay. Refused ([`Error::Conflict`]) when one of them touched the
     /// same session.
     pub fn undo(&mut self, undo: Undo) -> Result<(), Error> {
         self.writable()?;
         let entries =
-            myxterm_paths::store::merge_keyed(&undo.after.0, &undo.entries, &self.entries, |e| {
+            myterm_paths::store::merge_keyed(&undo.after.0, &undo.entries, &self.entries, |e| {
                 e.id.as_str()
             })
             .map_err(|ids| {
                 Error::Conflict(format!(
-                    "Can't undo: {} changed since, in another MyXterm window or by hand.",
+                    "Can't undo: {} changed since, in another MyTerm window or by hand.",
                     self.names(&ids)
                 ))
             })?;
-        let folders = myxterm_paths::store::merge_set(&undo.after.1, &undo.folders, &self.folders);
+        let folders = myterm_paths::store::merge_set(&undo.after.1, &undo.folders, &self.folders);
         let redo = (
             std::mem::replace(&mut self.entries, entries),
             std::mem::replace(&mut self.folders, folders),
@@ -1801,8 +1801,8 @@ impl Store {
         Ok(removed)
     }
 
-    /// Writes the file (atomic, durable, 0600, previous version kept as `.bak`; `myxterm_paths::store`). If another
-    /// MyXterm changed the file since this store read or wrote it, both changes are merged by session id and folder
+    /// Writes the file (atomic, durable, 0600, previous version kept as `.bak`; `myterm_paths::store`). If another
+    /// MyTerm changed the file since this store read or wrote it, both changes are merged by session id and folder
     /// path and the store takes the merged state; a clash is refused with [`Error::Conflict`] and nothing is written.
     pub fn save(&mut self) -> Result<(), Error> {
         self.writable()?;
@@ -1810,12 +1810,12 @@ impl Store {
         let io = |e| Error::Io(path.clone(), e);
         let mut merged: Option<(Vec<Entry>, Vec<Vec<String>>)> = None;
         let mut clash = None;
-        let disk = myxterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
-            use myxterm_paths::store::OnDisk;
+        let disk = myterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
+            use myterm_paths::store::OnDisk;
             let theirs = match on_disk {
                 OnDisk::Unchanged | OnDisk::Changed(None) => None,
                 OnDisk::Changed(Some(b)) => {
-                    let fp = myxterm_paths::store::Fingerprint::of(Some(&b));
+                    let fp = myterm_paths::store::Fingerprint::of(Some(&b));
                     let file = parse_file(&path, &b).map_err(|e| {
                         Error::Conflict(format!(
                             "{} was changed outside this window and can't be read now ({e}); nothing was saved and the file was left as it is.",
@@ -1831,7 +1831,7 @@ impl Store {
             let (entries, folders) = match theirs {
                 None => (self.entries.clone(), self.folders.clone()),
                 Some(((t_entries, t_folders), fp)) => {
-                    let entries = myxterm_paths::store::merge_keyed(
+                    let entries = myterm_paths::store::merge_keyed(
                         &self.base.0,
                         &self.entries,
                         &t_entries,
@@ -1840,12 +1840,12 @@ impl Store {
                     .map_err(|ids| {
                         clash = Some((t_entries.clone(), t_folders.clone(), fp));
                         Error::Conflict(format!(
-                            "Not saved: {} was also changed in another MyXterm window (or by hand) at the same time. That version was kept; make the change again.",
+                            "Not saved: {} was also changed in another MyTerm window (or by hand) at the same time. That version was kept; make the change again.",
                             self.names(&ids)
                         ))
                     })?;
                     let folders =
-                        myxterm_paths::store::merge_set(&self.base.1, &self.folders, &t_folders);
+                        myterm_paths::store::merge_set(&self.base.1, &self.folders, &t_folders);
                     (entries, folders)
                 }
             };
@@ -1949,7 +1949,7 @@ fn file_text(entries: &[Entry], folders: &[Vec<String>]) -> Result<String, Strin
         sessions: entries.to_vec(),
     };
     let text = toml::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    let header = "# MyXterm saved sessions. No passwords or keys are stored here.\n\n";
+    let header = "# MyTerm saved sessions. No passwords or keys are stored here.\n\n";
     Ok(format!("{header}{text}"))
 }
 
@@ -2460,7 +2460,7 @@ mod tests {
 
     fn tmp(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "myxterm-sessions-test-{}-{name}",
+            "MyTerm-sessions-test-{}-{name}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);
@@ -2543,7 +2543,7 @@ mod tests {
         assert!(
             std::fs::read_to_string(&p)
                 .expect("read")
-                .starts_with("# MyXterm saved sessions")
+                .starts_with("# MyTerm saved sessions")
         );
     }
 
@@ -3155,7 +3155,7 @@ mod tests {
         );
     }
 
-    // ---------- F-SEC-1: two MyXterm windows (two processes) on one sessions.toml ----------
+    // ---------- F-SEC-1: two MyTerm windows (two processes) on one sessions.toml ----------
 
     fn named(s: &Store, name: &str) -> Entry {
         s.entries()
@@ -3293,7 +3293,7 @@ mod tests {
     }
 
     /// Group B R1 M6: what one save costs at 10,000 sessions now that it reads back, locks and syncs twice. Not a
-    /// gate (timing on a shared machine); run by hand: `cargo test -p myxterm-sessions --release -- --ignored
+    /// gate (timing on a shared machine); run by hand: `cargo test -p MyTerm-sessions --release -- --ignored
     /// --nocapture save_cost`.
     #[test]
     #[ignore]
@@ -3340,7 +3340,7 @@ mod tests {
 
     /// A daily snapshot of `p` with these bytes, named as the store names them.
     fn plant(p: &Path, stamp: &str, bytes: &[u8]) {
-        let dir = myxterm_paths::store::snapshot_dir(p).expect("snapshot dir");
+        let dir = myterm_paths::store::snapshot_dir(p).expect("snapshot dir");
         std::fs::create_dir_all(&dir).expect("mkdir");
         let name = format!("{stamp}-{}.toml", sha256_hex(bytes));
         std::fs::write(dir.join(name), bytes).expect("plant");
@@ -3362,7 +3362,7 @@ mod tests {
     fn a_damaged_file_is_offered_the_bak_and_restored_from_it() {
         let s = store_with("restore-bak", &[("one", &[], None), ("two", &[], None)]);
         let p = s.path().to_path_buf();
-        let bak = myxterm_paths::store::backup_path(&p);
+        let bak = myterm_paths::store::backup_path(&p);
         std::fs::write(&p, DAMAGED).expect("damage");
         assert!(matches!(Store::load(&p), Err(Error::Parse(..))));
         let r = restore_candidate(&p).expect("an offer");
@@ -3384,7 +3384,7 @@ mod tests {
         let p = tmp("restore-snapshot");
         std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
         std::fs::write(&p, DAMAGED).expect("damaged");
-        std::fs::write(myxterm_paths::store::backup_path(&p), DAMAGED).expect("bak");
+        std::fs::write(myterm_paths::store::backup_path(&p), DAMAGED).expect("bak");
         let good = one_session("restore-snapshot-source");
         plant(&p, "20261205T080000Z", &good);
         // Newer, with a good checksum, but a copy of a file that was already damaged.
@@ -3412,12 +3412,12 @@ mod tests {
         std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
         std::fs::write(&p, DAMAGED).expect("damaged");
         assert!(restore_candidate(&p).is_none(), "no copy at all");
-        std::fs::write(myxterm_paths::store::backup_path(&p), DAMAGED).expect("bak");
+        std::fs::write(myterm_paths::store::backup_path(&p), DAMAGED).expect("bak");
         plant(&p, "20261206T080000Z", DAMAGED);
         assert!(restore_candidate(&p).is_none(), "only damaged copies");
     }
 
-    /// A file that reads again by the time Restore is pressed (fixed by hand, or by another MyXterm) is left alone.
+    /// A file that reads again by the time Restore is pressed (fixed by hand, or by another MyTerm) is left alone.
     #[test]
     fn a_file_that_reads_again_is_not_restored_over() {
         let s = store_with("restore-fixed", &[("one", &[], None), ("two", &[], None)]);
@@ -3446,7 +3446,7 @@ mod tests {
         let current = std::fs::read(&p).expect("read");
         // The second save above took today's real snapshot (APP-104 step 1): only the planted ones below count here.
         let _ =
-            std::fs::remove_dir_all(myxterm_paths::store::snapshot_dir(&p).expect("snapshot dir"));
+            std::fs::remove_dir_all(myterm_paths::store::snapshot_dir(&p).expect("snapshot dir"));
         let older = one_session("restore-choices-source");
         plant(&p, "20261205T080000Z", &older);
         plant(&p, "20261206T080000Z", DAMAGED);

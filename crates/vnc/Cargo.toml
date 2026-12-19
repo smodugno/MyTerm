@@ -1,13 +1,13 @@
 [package]
-name = "myxterm-vnc"
+name = "myterm-vnc"
 version = "0.1.0"
 publish = false
-description = "MyXterm VNC sessions, app side (PROTO-004): the VNC helper's pipe message set, the order check (Sequence) and the session wrapper. Never parses server bytes and never links the RFB core: that is the myxterm-vnc-engine helper"
+description = "MyTerm VNC sessions, app side (PROTO-004): the VNC helper's pipe message set, the order check (Sequence) and the session wrapper. Never parses server bytes and never links the RFB core: that is the myterm-vnc-engine helper"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-myxterm-remote-display = { path = "../remote-display" }
-myxterm-tlstrust = { path = "../tlstrust" }
+myterm-remote-display = { path = "../remote-display" }
+myterm-tlstrust = { path = "../tlstrust" }
 zeroize = "1.7"

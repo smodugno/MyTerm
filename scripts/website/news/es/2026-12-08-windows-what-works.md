@@ -1,22 +1,22 @@
 ---
-title: "Cliente SSH gratis en Windows: MyXterm 0.1.0"
+title: "Cliente SSH gratis en Windows: MyTerm 0.1.0"
 slug: windows-what-works
 publish: 2026-12-08
 kind: announcement
-summary: MyXterm 0.1.0, cliente SSH gratis con SFTP para Windows 10 y 11: MSI, zip o Scoop, pestañas de PowerShell y WSL, RDP y lo que aún no está probado.
+summary: MyTerm 0.1.0, cliente SSH gratis con SFTP para Windows 10 y 11: MSI, zip o Scoop, pestañas de PowerShell y WSL, RDP y lo que aún no está probado.
 image: assets/os/windows-hosts-dark.png
 image_alt: La página Hosts en Windows 11 con sesiones guardadas etiquetadas PROD, STG y LAB, tema oscuro.
 image_caption: Windows 11, 6 de diciembre de 2026. Hosts de demostración con direcciones de documentación.
 source: c871430e8463
 ---
 
-MyXterm 0.1.0 es un cliente SSH gratuito y de código abierto, con navegador SFTP, para Windows 10 y 11 en equipos x64. Esta entrada es la versión corta: qué funciona, cómo instalarlo y qué todavía no hemos probado. Todo el detalle, desde las pestañas de WSL hasta los puertos COM, está en la nueva guía [MyXterm en Windows](/articles/myxterm-on-windows).
+MyTerm 0.1.0 es un cliente SSH gratuito y de código abierto, con navegador SFTP, para Windows 10 y 11 en equipos x64. Esta entrada es la versión corta: qué funciona, cómo instalarlo y qué todavía no hemos probado. Todo el detalle, desde las pestañas de WSL hasta los puertos COM, está en la nueva guía [MyTerm en Windows](/articles/MyTerm-on-windows).
 
 ## Instalación
 
-- **Instalador:** el `.msi` se instala para todos los usuarios en `C:\Program Files\MyXterm` y se actualiza en el mismo sitio. Para una instalación silenciosa: `msiexec /i <file>.msi /qn`.
-- **Portable:** el `.zip` no necesita instalador ni derechos de administrador. Las sesiones, los ajustes y los hosts de confianza se guardan en una carpeta `data` junto a `myxterm.exe`, así que también funciona desde una memoria USB.
-- **Scoop:** `scoop bucket add myxterm https://github.com/adramelech/scoop-bucket`, y después `scoop install myxterm/myxterm`.
+- **Instalador:** el `.msi` se instala para todos los usuarios en `C:\Program Files\MyTerm` y se actualiza en el mismo sitio. Para una instalación silenciosa: `msiexec /i <file>.msi /qn`.
+- **Portable:** el `.zip` no necesita instalador ni derechos de administrador. Las sesiones, los ajustes y los hosts de confianza se guardan en una carpeta `data` junto a `MyTerm.exe`, así que también funciona desde una memoria USB.
+- **Scoop:** `scoop bucket add MyTerm https://github.com/smodugno/scoop-bucket`, y después `scoop install MyTerm/MyTerm`.
 - **Microsoft Store:** enviado el 4 de diciembre y todavía en certificación.
 
 Los archivos para Windows aún no tienen firma de código, así que SmartScreen muestra «Windows protegió su PC». Hay que comprobar el archivo con `SHA256SUMS`, y luego elegir **Más información** y **Ejecutar de todas formas**. Todos los archivos están en la [página de descarga](/download-windows).
@@ -46,4 +46,4 @@ Cada versión desde 0.1.0-rc.1 se probó a mano en Windows 11 y Windows Server 2
 
 ## Cuéntenoslo
 
-¿Ha encontrado un problema, o algo que funciona de otra manera en su equipo? Abra una [GitHub Discussion](https://github.com/adramelech/MyXterm/discussions) o una [incidencia (issue)](https://github.com/adramelech/MyXterm/issues). La mayoría de las correcciones salen en horas o pocos días.
+¿Ha encontrado un problema, o algo que funciona de otra manera en su equipo? Abra una [GitHub Discussion](https://github.com/smodugno/MyTerm/discussions) o una [incidencia (issue)](https://github.com/smodugno/MyTerm/issues). La mayoría de las correcciones salen en horas o pocos días.

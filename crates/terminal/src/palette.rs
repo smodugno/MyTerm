@@ -41,7 +41,7 @@ impl Default for Palette {
 }
 
 impl Palette {
-    /// "MyXterm Night", the default. Original values (not derived from any published scheme), tuned on the app's
+    /// "MyTerm Night", the default. Original values (not derived from any published scheme), tuned on the app's
     /// TERMINAL plane `#0E0F12`: every ANSI colour except black is ≥ 4.5:1 on the background, bright black (comments,
     /// dim text) ≥ 3:1; asserted by `tests::*_contrast`. Black is raised just enough to read as a surface.
     pub fn dark() -> Palette {
@@ -81,7 +81,7 @@ impl Palette {
         }
     }
 
-    /// "MyXterm Day": light companion of [`Palette::dark`]. On a light background "white" can't be near-white and stay
+    /// "MyTerm Day": light companion of [`Palette::dark`]. On a light background "white" can't be near-white and stay
     /// readable, so white/bright white are mid and dark greys (≥ 4.5:1), like the other colours.
     pub fn light() -> Palette {
         Palette {
@@ -120,7 +120,7 @@ impl Palette {
         }
     }
 
-    /// "MyXterm Night HC": black background; every colour used as text, black and bright black included, is ≥ 7:1.
+    /// "MyTerm Night HC": black background; every colour used as text, black and bright black included, is ≥ 7:1.
     /// Black as a background stays a dark grey (white text on it ≥ 7:1); black as text is a mid grey (S13.01: it was
     /// #3A3A3A, 1.8:1, nearly invisible).
     pub fn high_contrast() -> Palette {
@@ -160,7 +160,7 @@ impl Palette {
         }
     }
 
-    /// "MyXterm Slate": a neutral, low-saturation dark scheme for long log reading (TERM-126). Original values: a
+    /// "MyTerm Slate": a neutral, low-saturation dark scheme for long log reading (TERM-126). Original values: a
     /// blue-grey plane (not black, so the pane edge shows against dark chrome); the six hues sit at OKLCH angles
     /// 27° (red), 150° (green), 80° (yellow), 255° (blue), 325° (magenta) and 205° (cyan) with low chroma, each
     /// solved for lightness against the background (≥ 5:1 normal, ≥ 7:1 bright) and hand-tuned. Red and green also
@@ -202,7 +202,7 @@ impl Palette {
         }
     }
 
-    /// "MyXterm Sand": a warm, low-glare light scheme for long sessions in bright rooms (TERM-126). Original values:
+    /// "MyTerm Sand": a warm, low-glare light scheme for long sessions in bright rooms (TERM-126). Original values:
     /// an off-white plane with a slight yellow cast (never pure white), a warm near-black foreground, and the same six
     /// OKLCH hue angles as [`Palette::slate`], darkened and desaturated until each holds ≥ 4.5:1 on the background.
     /// Yellow is an ochre (the colour that always fails on light); white and bright white are warm greys, as in Day.
@@ -246,7 +246,7 @@ impl Palette {
 }
 
 /// The bundled terminal colour schemes a user can pick in Settings → Terminal (TERM-126). Night, Day and Night HC are
-/// also what "Automatic" uses for the Dark, Light and High contrast themes. Every scheme is an original MyXterm one.
+/// also what "Automatic" uses for the Dark, Light and High contrast themes. Every scheme is an original MyTerm one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Scheme {
     Night,
@@ -283,11 +283,11 @@ impl Scheme {
     /// The name shown in Settings.
     pub fn name(self) -> &'static str {
         match self {
-            Scheme::Night => "MyXterm Night",
-            Scheme::Day => "MyXterm Day",
-            Scheme::NightHc => "MyXterm Night HC",
-            Scheme::Slate => "MyXterm Slate",
-            Scheme::Sand => "MyXterm Sand",
+            Scheme::Night => "MyTerm Night",
+            Scheme::Day => "MyTerm Day",
+            Scheme::NightHc => "MyTerm Night HC",
+            Scheme::Slate => "MyTerm Slate",
+            Scheme::Sand => "MyTerm Sand",
         }
     }
 
@@ -832,7 +832,7 @@ mod tests {
         let mut names = Vec::new();
         for s in Scheme::ALL {
             assert_eq!(Scheme::from_id(s.id()), Some(s));
-            assert!(s.name().starts_with("MyXterm "), "an original scheme");
+            assert!(s.name().starts_with("MyTerm "), "an original scheme");
             names.push(s.name());
         }
         names.sort_unstable();

@@ -87,7 +87,7 @@ regressions = ["REG-013", "REG-055"]
 id = "APP-008"
 criteria = """
 1. About opens as a tool tab (on macOS the app-menu "About" item opens the tab, not a sheet) and shows name, version, build commit and date, and update status; values equal docs/PROJECT_INFO.md and build metadata (generated-value test). [all]
-2. Credit "Developed by Pavel Stegnii", e-mail and https://myxterm.org are visible text with Copy; links open only on explicit click; the credit is still shown with a policy fixture that tries to hide it. [all]
+2. Credit "Developed by Pavel Stegnii", e-mail and https://MyTerm.org are visible text with Copy; links open only on explicit click; the credit is still shown with a policy fixture that tries to hide it. [all]
 3. "Copy version info" previews exactly the text it copies: version, commit, OS, arch, renderer, display scale/refresh; the home directory is redacted to ~; with fixture username/hostname/locale none of them appears in the copied text. [all]
 4. The third-party licenses viewer lists crates, fonts, icons and NOTICE; CI proves the build fails when the license list cannot be generated (deliberately broken metadata fixture). [all]
 5. Opening About makes zero network connections (socket test); "Check for updates" is disabled in offline mode and under policy; the states offline, update available, below min-safe, policy-managed, unsigned, pre-release and unofficial build each have a visual-regression snapshot. [all]
@@ -415,7 +415,7 @@ regressions = ["REG-028", "REG-038"]
 [[acceptance]]
 id = "SSH-008"
 criteria = """
-1. known_hosts interop: plain and hashed entries, [host]:port and markers are read; an entry written by MyXterm is accepted by OpenSSH (ssh -o UserKnownHostsFile=...) and vice versa. [all]
+1. known_hosts interop: plain and hashed entries, [host]:port and markers are read; an entry written by MyTerm is accepted by OpenSSH (ssh -o UserKnownHostsFile=...) and vice versa. [all]
 2. Unknown host: the first-use card shows the SHA256 fingerprint in monospace; accepting costs exactly +1 deliberate key; on PROD the card has no default button (UI_SPEC §5, §11). [all]
 3. Changed key: hard stop with Disconnect as default (1 step); no "accept once"; replace path floor 3 incl. typing the last 6 fingerprint characters (paste accepted), impossible in < 5 s, unavailable for pinned hosts; Enter-replay test cannot replace a key. [all]
 4. Terminal, SFTP, tunnels, jump hops and reconnects all verify against the same store; an unknown/changed key blocks each of them (REG-027). [all]
@@ -672,7 +672,7 @@ id = "SESS-004"
 criteria = """
 1. Paste-to-connect parser fixtures (ssh with -p -l -i -J -L/-R/-D -A -X/-Y -4/-6 -o, user@host, trailing command; ssh:// sftp:// telnet:// rdp:// vnc://; telnet host port; mosh user@host) give the expected "Interpreted as" fields; a matching saved session is offered first. [all]
 2. Safety rules (UI_SPEC §15): nothing connects on paste and no DNS/network traffic while typing (socket test); only the first line is parsed; ProxyCommand/LocalCommand/Match exec refused; StrictHostKeyChecking=no-style options ignored and listed; trailing command and -A unticked; embedded passwords dropped and absent from DB/keychain. [all]
-3. Crafted ssh:// and myxterm:// URIs and CLI arguments from the fuzz corpus cannot run commands or inject options (REG-033); the ssh:// handler registers on each OS (ambiguity: whether registration needs a user consent step per OS). [all]
+3. Crafted ssh:// and MyTerm:// URIs and CLI arguments from the fuzz corpus cannot run commands or inject options (REG-033); the ssh:// handler registers on each OS (ambiguity: whether registration needs a user consent step per OS). [all]
 4. steps: "Quick-connect new host" ceiling 3 (+1 deliberate key for first-use host key, no dialog before connecting); paste-to-connect ceiling 3, floor 1 explicit Enter. [all]
 5. "Copy as ssh command" output re-parses to the same session settings (round trip). [all]
 """

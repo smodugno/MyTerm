@@ -137,7 +137,7 @@ pub fn parse_xml(bytes: &[u8]) -> Result<Import, ImportError> {
 }
 
 /// Reads a SecureCRT configuration folder: either `Config` (containing `Sessions`) or the `Sessions` folder itself.
-/// Sub-folders become MyXterm folders; symlinks and non-`.ini` files are ignored; files are read in name order.
+/// Sub-folders become MyTerm folders; symlinks and non-`.ini` files are ignored; files are read in name order.
 pub fn parse_ini_dir(dir: &Path) -> Result<Import, ImportError> {
     let sessions = dir.join("Sessions");
     let root = if sessions.is_dir() {
@@ -433,7 +433,7 @@ fn protocol(p: &str) -> Result<(), (String, String)> {
         "ssh1" => {
             return Err((
                 "SSH1".into(),
-                "SSH-1 is obsolete and insecure; MyXterm connects with SSH-2 only".into(),
+                "SSH-1 is obsolete and insecure; MyTerm connects with SSH-2 only".into(),
             ));
         }
         "telnet" => {
@@ -528,7 +528,7 @@ fn session(b: &mut Builder, folder: &[String], name: &str, f: &Fields, password:
         .iter()
         .any(|k| f.get(k).is_some_and(|v| !v.trim().is_empty()))
     {
-        b.unsupported("private key path was not imported (choose the key again in MyXterm)");
+        b.unsupported("private key path was not imported (choose the key again in MyTerm)");
     }
     b.push(Entry {
         id,
@@ -632,8 +632,8 @@ mod tests {
             imp.unsupported_fields,
             vec![
                 "firewall / jump session setting (Firewall Name) was not imported (1 session)",
-                "private key path was not imported (choose the key again in MyXterm) (1 session)",
-                "saved passwords were not imported (enter them again in MyXterm's credentials) (2 sessions)",
+                "private key path was not imported (choose the key again in MyTerm) (1 session)",
+                "saved passwords were not imported (enter them again in MyTerm's credentials) (2 sessions)",
             ]
         );
         // Re-import gives the same ids.
@@ -735,7 +735,7 @@ mod tests {
 
     fn tmpdir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
-            "myxterm-securecrt-test-{}-{tag}",
+            "MyTerm-securecrt-test-{}-{tag}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&d);
@@ -815,7 +815,7 @@ mod tests {
     #[test]
     fn ini_dir_errors() {
         assert!(matches!(
-            parse_ini_dir(Path::new("/nonexistent/myxterm/securecrt")),
+            parse_ini_dir(Path::new("/nonexistent/MyTerm/securecrt")),
             Err(ImportError::Io(..))
         ));
         let d = tmpdir("big");

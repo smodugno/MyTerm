@@ -12,9 +12,9 @@
 
 use super::*;
 use crate::updates::{Indicator, OfferRow, Phase, Prepared, SheetAction, SheetButton};
-use myxterm_update::decision::Snooze;
-use myxterm_update::schedule::{Consent, Frequency, Trigger};
-use myxterm_update::target::Method;
+use myterm_update::decision::Snooze;
+use myterm_update::schedule::{Consent, Frequency, Trigger};
+use myterm_update::target::Method;
 use std::time::Duration;
 
 /// What the restart sheet is for.
@@ -34,18 +34,18 @@ pub(crate) struct UpdateSheet {
 pub(crate) const SHEET_CANCEL: ButtonKind = ButtonKind::Secondary;
 
 /// The fixed request shown under "What is sent" (verbatim).
-const WHAT_IS_SENT: &str = "GET /adramelech/MyXterm/releases/latest/download/latest.json HTTP/1.1\nHost: github.com\nUser-Agent: MyXterm-Update\nAccept: */*\nAccept-Encoding: identity\nConnection: close\n\n(the same for latest.json.minisig; redirects only to github.com, objects.githubusercontent.com and release-assets.githubusercontent.com, then myxterm.org. No cookies, no query string, no language, no version, no identifiers. With preview builds on, the release list at api.github.com is read first.)";
+const WHAT_IS_SENT: &str = "GET /smodugno/MyTerm/releases/latest/download/latest.json HTTP/1.1\nHost: github.com\nUser-Agent: MyTerm-Update\nAccept: */*\nAccept-Encoding: identity\nConnection: close\n\n(the same for latest.json.minisig; redirects only to github.com, objects.githubusercontent.com and release-assets.githubusercontent.com, then MyTerm.org. No cookies, no query string, no language, no version, no identifiers. With preview builds on, the release list at api.github.com is read first.)";
 
 /// What a check sends and to whom (the Updates page, which the disclosure's Details opens).
 const CHECK_DISCLOSURE: &str = "Fetches a small signed file from github.com. No identifiers, no version, no system details. GitHub sees your IP address, as with any download.";
 
 /// The disclosure toast (checks on by default).
-const CHECKS_ON: &str = "MyXterm checks GitHub for new versions at launch and once a day.";
+const CHECKS_ON: &str = "MyTerm checks GitHub for new versions at launch and once a day.";
 
 /// Under "Include preview builds" (BUG-051: a pre-release copy follows pre-releases until the user decides).
-const PREVIEWS_HELP: &str = "Release candidates and other pre-release builds, checked against the same MyXterm signature. On by default while this copy is itself a pre-release; a stable copy gets stable releases only unless you turn this on.";
+const PREVIEWS_HELP: &str = "Release candidates and other pre-release builds, checked against the same MyTerm signature. On by default while this copy is itself a pre-release; a stable copy gets stable releases only unless you turn this on.";
 
-fn local_time(t: myxterm_update::Secs) -> String {
+fn local_time(t: myterm_update::Secs) -> String {
     jiff::Timestamp::from_second(t)
         .map(|ts| {
             ts.to_zoned_datetime(jiff::tz::TimeZone::system())
@@ -80,14 +80,14 @@ impl Workspace {
         if let Some(l) = self.upd.layout().cloned() {
             cx.spawn(async move |_, cx| {
                 cx.background_executor()
-                    .timer(Duration::from_secs(myxterm_update::boot::ALIVE_SECS))
+                    .timer(Duration::from_secs(myterm_update::boot::ALIVE_SECS))
                     .await;
-                myxterm_update::boot::mark_started(&l);
+                myterm_update::boot::mark_started(&l);
             })
             .detach();
         }
-        let seed = std::process::id() as u64 ^ myxterm_update::now_secs() as u64;
-        let delay = myxterm_update::schedule::launch_delay(seed);
+        let seed = std::process::id() as u64 ^ myterm_update::now_secs() as u64;
+        let delay = myterm_update::schedule::launch_delay(seed);
         self.upd_timer = Some(cx.spawn(async move |ws, cx| {
             cx.background_executor().timer(delay).await;
             let _ = ws.update(cx, |ws, cx| ws.updates_run(Trigger::Launch, cx));
@@ -100,7 +100,7 @@ impl Workspace {
             self.upd_timer = None;
             return;
         };
-        let wait = (due - myxterm_update::now_secs()).clamp(60, 7 * 24 * 3600) as u64;
+        let wait = (due - myterm_update::now_secs()).clamp(60, 7 * 24 * 3600) as u64;
         self.upd_timer = Some(cx.spawn(async move |ws, cx| {
             cx.background_executor()
                 .timer(Duration::from_secs(wait))
@@ -190,7 +190,7 @@ impl Workspace {
                 return; // "Try again" first
             }
             let policy = self.upd.policy.clone();
-            let Some(permit) = myxterm_update::schedule::download_permit(self.upd.env()) else {
+            let Some(permit) = myterm_update::schedule::download_permit(self.upd.env()) else {
                 return;
             };
             let Some(staging) = self.upd.staging(&found.version().to_string()) else {
@@ -215,11 +215,11 @@ impl Workspace {
                 futures::channel::oneshot::channel::<Result<Prepared, String>>();
             let version = found.version().to_string();
             let spawned = std::thread::Builder::new()
-                .name("myxterm-update-download".into())
+                .name("MyTerm-update-download".into())
                 .spawn(move || {
                     let result = (|| {
                         let client =
-                            myxterm_update::net::Client::system().map_err(|e| e.to_string())?;
+                            myterm_update::net::Client::system().map_err(|e| e.to_string())?;
                         let mut last = std::time::Instant::now();
                         let mut progress = |n: u64| {
                             // At most once a second (DES-002 §5.3).
@@ -228,7 +228,7 @@ impl Workspace {
                                 let _ = tx.unbounded_send(Ok(Some(n)));
                             }
                         };
-                        let file = myxterm_update::check::download(
+                        let file = myterm_update::check::download(
                             &client,
                             &permit,
                             &found,
@@ -501,7 +501,7 @@ impl Workspace {
 
         // Status.
         let mut status: Vec<gpui::AnyElement> = Vec::new();
-        if let myxterm_update::policy::Loaded::Untrusted(why) = &u.policy_load {
+        if let myterm_update::policy::Loaded::Untrusted(why) = &u.policy_load {
             status.push(Self::upd_fact("Policy", why.clone()));
         }
         if let Some(why) = &u.unavailable {
@@ -534,7 +534,7 @@ impl Workspace {
             status.push(Self::upd_fact(
                 "Next check",
                 match u.next_due() {
-                    Some(t) => local_time(t.max(myxterm_update::now_secs())),
+                    Some(t) => local_time(t.max(myterm_update::now_secs())),
                     None => "Only when you ask".into(),
                 },
             ));
@@ -551,7 +551,7 @@ impl Workspace {
                 Phase::Idle => None,
                 Phase::Checking { since } => Some(format!(
                     "Checking… {} s",
-                    (myxterm_update::now_secs() - since).max(0)
+                    (myterm_update::now_secs() - since).max(0)
                 )),
                 Phase::Downloading { bytes, total } => Some(format!(
                     "Downloading {} of {}",
@@ -706,10 +706,10 @@ impl Workspace {
 
         // Previous version (revert, 14 days).
         if let Some(l) = u.layout()
-            && let Some(rec) = myxterm_update::boot::read_installed(l)
-            && myxterm_update::boot::can_revert(&rec, myxterm_update::now_secs())
+            && let Some(rec) = myterm_update::boot::read_installed(l)
+            && myterm_update::boot::can_revert(&rec, myterm_update::now_secs())
         {
-            let until = local_time(rec.at + myxterm_update::boot::KEEP);
+            let until = local_time(rec.at + myterm_update::boot::KEEP);
             let armed = u.revert_on_quit;
             page = page.child(Self::upd_section(
                 "Previous version",
@@ -751,7 +751,7 @@ impl Workspace {
                 ]),
             ));
         } else if u.unavailable.is_none()
-            && let Some(why) = myxterm_update::target::revert_unavailable(&u.kind)
+            && let Some(why) = myterm_update::target::revert_unavailable(&u.kind)
         {
             // BUG-062: an MSI update is Windows Installer's; say why there is no Revert instead of showing nothing.
             page = page.child(Self::upd_section(
@@ -810,7 +810,7 @@ impl Workspace {
         }
 
         // What is sent, and the keys.
-        let keys = match myxterm_update::keys::compiled() {
+        let keys = match myterm_update::keys::compiled() {
             Ok(a) => format!(
                 "Release key {} · root key {} (published in docs/release/UPDATE_KEYS.md)",
                 a.release.fingerprint(),
@@ -863,7 +863,7 @@ impl Workspace {
     #[cfg(feature = "update-checker")]
     fn updates_offer_rows(
         &self,
-        f: &myxterm_update::check::Found,
+        f: &myterm_update::check::Found,
         cx: &mut Context<Self>,
     ) -> Vec<gpui::AnyElement> {
         let r = &f.verified.release;
@@ -966,7 +966,7 @@ impl Workspace {
 
     /// Version, release date, size, and the verification line.
     #[cfg(feature = "update-checker")]
-    fn updates_offer_title(&self, f: &myxterm_update::check::Found) -> gpui::AnyElement {
+    fn updates_offer_title(&self, f: &myterm_update::check::Found) -> gpui::AnyElement {
         let r = &f.verified.release;
         let u = &self.upd;
         div()
@@ -982,7 +982,7 @@ impl Workspace {
             )
             .child(div().text_color(c(color::TEXT_SECONDARY)).child(format!(
                 "Released {} · you have {}{}",
-                myxterm_update::metadata::rfc3339(r.date)
+                myterm_update::metadata::rfc3339(r.date)
                     .get(..10)
                     .unwrap_or_default(),
                 about::version(),
@@ -995,7 +995,7 @@ impl Workspace {
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::OK))
                     .child(format!(
-                        "Signed by the MyXterm release key …{} · verified {} · source: {}",
+                        "Signed by the MyTerm release key …{} · verified {} · source: {}",
                         f.verified.signer.short,
                         u.state
                             .offer
@@ -1013,7 +1013,7 @@ impl Workspace {
     #[cfg(feature = "update-checker")]
     fn updates_offer_actions(
         &self,
-        f: &myxterm_update::check::Found,
+        f: &myterm_update::check::Found,
         failed_here: bool,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
@@ -1066,7 +1066,7 @@ impl Workspace {
                     });
             }
             Method::NotifyOnly { .. } => {
-                if let Some(cmd) = myxterm_update::target::notify_command(&u.kind, f.target()) {
+                if let Some(cmd) = myterm_update::target::notify_command(&u.kind, f.target()) {
                     let copy = cmd.clone();
                     actions = actions
                         .child(
@@ -1094,7 +1094,7 @@ impl Workspace {
                             )),
                         );
                 }
-                if myxterm_update::target::offers_browser_download(&u.kind)
+                if myterm_update::target::offers_browser_download(&u.kind)
                     && let Ok((url, _)) = f.download_url(&u.policy)
                 {
                     let s = url.to_string();
@@ -1164,7 +1164,7 @@ impl Workspace {
         let n = live.len();
         let prod_n = live
             .iter()
-            .filter(|p| p.env.as_deref().is_some_and(myxterm_sessions::is_prod_env))
+            .filter(|p| p.env.as_deref().is_some_and(myterm_sessions::is_prod_env))
             .count();
         let text = crate::close_sheet::sheet(&crate::close_sheet::Scope::Quit, &live);
         // BUG-064: tunnels, transfers and file operations stop too; the sheet says so.

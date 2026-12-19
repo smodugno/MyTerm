@@ -1,6 +1,6 @@
 # MobaXterm bug database (T1.2)
 
-Research date: 2026-11-27. Scope: public evidence of MobaXterm defects and pain points, each mapped to a MyXterm regression requirement. Machine-readable fragment: [`data/mobaxterm_bugs.toml`](data/mobaxterm_bugs.toml) (to be merged into `docs/bugs.toml`). Ranked pain points: [`USER_PAIN_POINTS.md`](USER_PAIN_POINTS.md).
+Research date: 2026-11-27. Scope: public evidence of MobaXterm defects and pain points, each mapped to a MyTerm regression requirement. Machine-readable fragment: [`data/mobaxterm_bugs.toml`](data/mobaxterm_bugs.toml) (to be merged into `docs/bugs.toml`). Ranked pain points: [`USER_PAIN_POINTS.md`](USER_PAIN_POINTS.md).
 
 ## Method and limits
 
@@ -47,7 +47,7 @@ Total records: **140**
 | REG-030 | Agent and key-source consent | A disabled agent, Pageant bridge or agent-forwarding option is never queried or used; toggling it off takes effect for new and reconnected sessions. | MOBA-045, MOBA-046 |
 | REG-031 | Crypto correctness known-answer tests | Signature, KEX and cipher paths pass known-answer and interop tests (RSA-SHA2 padding, RFC 6979 or random ECDSA nonces incl. P-521) with and without CPU crypto acceleration. | MOBA-052, MOBA-053, MOBA-054 |
 | REG-032 | Secret hygiene in memory and at rest | Keys and passwords are zeroized after use; anything stored is in the OS keychain only, with no deterministic ciphertext and no reversible app-level encryption. | MOBA-055, MOBA-056, MOBA-057 |
-| REG-033 | URI handler and launch-argument injection | Crafted myxterm:// links, .session files or CLI arguments cannot run commands or inject options; unknown targets are refused and nothing is shell-interpolated. | MOBA-058, MOBA-059 |
+| REG-033 | URI handler and launch-argument injection | Crafted MyTerm:// links, .session files or CLI arguments cannot run commands or inject options; unknown targets are refused and nothing is shell-interpolated. | MOBA-058, MOBA-059 |
 | REG-034 | Embedded listeners secure by default | Built-in servers and forwarders (X11, TFTP/FTP/Telnet if any, gateway forwards) are off by default, bind loopback, require auth/access control and are root-jailed against path traversal. | MOBA-063, MOBA-064, MOBA-065, MOBA-066 |
 | REG-035 | Windows library loading and installer hardening (windows only) | The app, helpers and installer load libraries only from safe directories, never from CWD or user-writable paths, and install/uninstall actions cannot be hijacked for privilege escalation. | MOBA-067, MOBA-068 |
 | REG-036 | Paste and clipboard safety | Multi-line or large pastes ask before sending (also in broadcast), are chunked with backpressure, honour bracketed paste, never freeze when the clipboard owner hangs, and the clipboard changes only on explicit copy. | MOBA-088, MOBA-089, MOBA-090, MOBA-091, MOBA-093, MOBA-094, MOBA-095 |
@@ -263,7 +263,7 @@ Total records: **140**
 - Actual: Other features blocked while SFTP connected/downloaded/changed directory (vendor made SFTP asynchronous in 6.6).
 - Possible root cause: SFTP I/O on the UI thread.
 - Known workaround: Upgrade.
-- MyXterm prevention: All file-browser I/O on cancellable async tasks off the UI thread; UI never awaits remote I/O.
+- MyTerm prevention: All file-browser I/O on cancellable async tasks off the UI thread; UI never awaits remote I/O.
 - Regression test: REG-002 (Slow SFTP blocks UI); test status: not implemented
 
 ### MOBA-002
@@ -279,7 +279,7 @@ Total records: **140**
 - Actual: MobaXterm froze.
 - Possible root cause: Unhandled auth-failure state in the SFTP connection path.
 - Known workaround: Upgrade; disable SSH browser.
-- MyXterm prevention: Explicit SFTP state machine with terminal error states; auth failure is a state, not a hang.
+- MyTerm prevention: Explicit SFTP state machine with terminal error states; auth failure is a state, not a hang.
 - Regression test: REG-001 (SFTP initialization freeze); test status: not implemented
 
 ### MOBA-003
@@ -295,7 +295,7 @@ Total records: **140**
 - Actual: Session freezes for seconds, keystrokes dropped; whole window shows busy cursor. One user reported setting SSH-browser type to None stopped startup freezes (single report).
 - Possible root cause: Suspected coupling between SSH browser and terminal (user speculation).
 - Known workaround: Set SSH-browser type to None (reported by one user).
-- MyXterm prevention: Terminal input path independent of SFTP; input queue never drops bytes.
+- MyTerm prevention: Terminal input path independent of SFTP; input queue never drops bytes.
 - Regression test: REG-001 (SFTP initialization freeze); test status: not implemented
 
 ### MOBA-004
@@ -311,7 +311,7 @@ Total records: **140**
 - Actual: Screen freezes; restarting the session fixes it temporarily; another user saw the whole window hang with a wait cursor.
 - Possible root cause: Unknown.
 - Known workaround: Restart session.
-- MyXterm prevention: Per-session tasks with panic isolation; UI thread never blocks on a session.
+- MyTerm prevention: Per-session tasks with panic isolation; UI thread never blocks on a session.
 - Regression test: REG-015 (Session isolation); test status: not implemented
 
 ### MOBA-005
@@ -327,7 +327,7 @@ Total records: **140**
 - Actual: Browser blank indefinitely; uploads at 0 %; switching SFTP to SCP did not help the reporter.
 - Possible root cause: Unknown.
 - Known workaround: None reported working.
-- MyXterm prevention: Visible SFTP state (connecting/ready/failed + reason) with timeouts; transfers fail loudly.
+- MyTerm prevention: Visible SFTP state (connecting/ready/failed + reason) with timeouts; transfers fail loudly.
 - Regression test: REG-001 (SFTP initialization freeze); test status: not implemented
 
 ### MOBA-006
@@ -343,7 +343,7 @@ Total records: **140**
 - Actual: Left SFTP panel disconnects while the terminal stays connected; vendor support suggested switching to SCP mode (per poster).
 - Possible root cause: Separate SFTP connection without its own keepalive.
 - Known workaround: Switch SSH-browser type to SCP (enhanced speed).
-- MyXterm prevention: SFTP as a channel on the terminal's transport (when allowed), sharing keepalive and lifecycle.
+- MyTerm prevention: SFTP as a channel on the terminal's transport (when allowed), sharing keepalive and lifecycle.
 - Regression test: REG-006 (Network interruption); test status: not implemented
 
 ### MOBA-007
@@ -359,7 +359,7 @@ Total records: **140**
 - Actual: Upload failed.
 - Possible root cause: Race between SFTP init and transfer start.
 - Known workaround: Wait before uploading.
-- MyXterm prevention: Transfers queue until the SFTP state machine reaches Ready.
+- MyTerm prevention: Transfers queue until the SFTP state machine reaches Ready.
 - Regression test: REG-001 (SFTP initialization freeze); test status: not implemented
 
 ### MOBA-008
@@ -375,7 +375,7 @@ Total records: **140**
 - Actual: Browser showed empty entries.
 - Possible root cause: Browser needed an extra channel the server refused; error not surfaced.
 - Known workaround: Upgrade.
-- MyXterm prevention: Detect channel-open refusal and show a specific SFTP-unavailable state.
+- MyTerm prevention: Detect channel-open refusal and show a specific SFTP-unavailable state.
 - Regression test: REG-017 (SFTP unavailable); test status: not implemented
 
 ### MOBA-009
@@ -391,7 +391,7 @@ Total records: **140**
 - Actual: MobaXterm froze.
 - Possible root cause: Archive enumeration on UI thread.
 - Known workaround: Upgrade.
-- MyXterm prevention: No blocking I/O in UI handlers; archive browsing is not a P0 feature and must be async if added.
+- MyTerm prevention: No blocking I/O in UI handlers; archive browsing is not a P0 feature and must be async if added.
 - Regression test: REG-002 (Slow SFTP blocks UI); test status: not implemented
 
 ### MOBA-010
@@ -407,7 +407,7 @@ Total records: **140**
 - Actual: Application froze.
 - Possible root cause: Teardown ordering between terminal and follower.
 - Known workaround: Upgrade.
-- MyXterm prevention: Deterministic teardown order with cancellation; browser holds no lock on terminal.
+- MyTerm prevention: Deterministic teardown order with cancellation; browser holds no lock on terminal.
 - Regression test: REG-015 (Session isolation); test status: not implemented
 
 ### MOBA-011
@@ -423,7 +423,7 @@ Total records: **140**
 - Actual: Close delayed with a transfer-in-progress message.
 - Possible root cause: Transfer state not cleaned up on completion.
 - Known workaround: Upgrade.
-- MyXterm prevention: Bounded-time teardown; transfer registry is authoritative.
+- MyTerm prevention: Bounded-time teardown; transfer registry is authoritative.
 - Regression test: REG-057 (Deterministic teardown); test status: not implemented
 
 ### MOBA-012
@@ -439,7 +439,7 @@ Total records: **140**
 - Actual: File sometimes truncated, apparently without error.
 - Possible root cause: Size taken from lstat of link rather than target (inferred).
 - Known workaround: Upgrade; download the target path.
-- MyXterm prevention: Stat the resolved target; verify bytes received == size; never report success on short read.
+- MyTerm prevention: Stat the resolved target; verify bytes received == size; never report success on short read.
 - Regression test: REG-003 (File corruption); test status: not implemented
 
 ### MOBA-013
@@ -455,7 +455,7 @@ Total records: **140**
 - Actual: Possible file corruption.
 - Possible root cause: Line-ending conversion bug.
 - Known workaround: Use binary mode.
-- MyXterm prevention: Binary-only transfers by default; any conversion opt-in and checksummed.
+- MyTerm prevention: Binary-only transfers by default; any conversion opt-in and checksummed.
 - Regression test: REG-003 (File corruption); test status: not implemented
 
 ### MOBA-014
@@ -471,7 +471,7 @@ Total records: **140**
 - Actual: Wrong handling of size > 4 GB.
 - Possible root cause: 32-bit size field.
 - Known workaround: Use SFTP mode.
-- MyXterm prevention: u64 sizes everywhere; >4 GiB fixtures in CI.
+- MyTerm prevention: u64 sizes everywhere; >4 GiB fixtures in CI.
 - Regression test: REG-045 (Transfer metadata fidelity); test status: not implemented
 
 ### MOBA-015
@@ -487,7 +487,7 @@ Total records: **140**
 - Actual: Permissions lost.
 - Possible root cause: Attribute-setting call overwrote mode.
 - Known workaround: Upgrade.
-- MyXterm prevention: Set attributes with explicit field masks; fixture checks mode+mtime.
+- MyTerm prevention: Set attributes with explicit field masks; fixture checks mode+mtime.
 - Regression test: REG-045 (Transfer metadata fidelity); test status: not implemented
 
 ### MOBA-016
@@ -503,7 +503,7 @@ Total records: **140**
 - Actual: Upload got stuck.
 - Possible root cause: Unknown (attribute step blocked queue).
 - Known workaround: Disable preserve dates.
-- MyXterm prevention: Per-file attribute failure is reported, never blocks the queue.
+- MyTerm prevention: Per-file attribute failure is reported, never blocks the queue.
 - Regression test: REG-045 (Transfer metadata fidelity); test status: not implemented
 
 ### MOBA-017
@@ -519,7 +519,7 @@ Total records: **140**
 - Actual: Wrong year shown; leap-day bug; error for paths over 128 characters.
 - Possible root cause: Ad-hoc date parsing of ls output; fixed buffers.
 - Known workaround: Upgrade.
-- MyXterm prevention: Use SFTP attrs (not ls parsing); property tests for dates; no fixed path buffers.
+- MyTerm prevention: Use SFTP attrs (not ls parsing); property tests for dates; no fixed path buffers.
 - Regression test: REG-045 (Transfer metadata fidelity); test status: not implemented
 
 ### MOBA-018
@@ -535,7 +535,7 @@ Total records: **140**
 - Actual: They were skipped.
 - Possible root cause: Recursive walker only created dirs for files.
 - Known workaround: Upgrade.
-- MyXterm prevention: Tree fixtures include empty dirs.
+- MyTerm prevention: Tree fixtures include empty dirs.
 - Regression test: REG-045 (Transfer metadata fidelity); test status: not implemented
 
 ### MOBA-019
@@ -551,7 +551,7 @@ Total records: **140**
 - Actual: Freeze.
 - Possible root cause: Path normalisation loop.
 - Known workaround: Upgrade.
-- MyXterm prevention: Fuzzed path normalisation with termination guarantees.
+- MyTerm prevention: Fuzzed path normalisation with termination guarantees.
 - Regression test: REG-016 (Path handling); test status: not implemented
 
 ### MOBA-020
@@ -567,7 +567,7 @@ Total records: **140**
 - Actual: Incorrect behaviour (vendor changed to merge contents).
 - Possible root cause: Undefined overwrite semantics.
 - Known workaround: Upgrade.
-- MyXterm prevention: Explicit conflict policy (ask/skip/overwrite/rename) per transfer.
+- MyTerm prevention: Explicit conflict policy (ask/skip/overwrite/rename) per transfer.
 - Regression test: REG-016 (Path handling); test status: not implemented
 
 ### MOBA-021
@@ -583,7 +583,7 @@ Total records: **140**
 - Actual: Reviewer says the panel sometimes struggles with large files.
 - Possible root cause: Unknown.
 - Known workaround: Use a dedicated SFTP client.
-- MyXterm prevention: Pipelined SFTP with bounded buffers; resume; throughput benchmark in CI.
+- MyTerm prevention: Pipelined SFTP with bounded buffers; resume; throughput benchmark in CI.
 - Regression test: REG-002 (Slow SFTP blocks UI); test status: not implemented
 
 ### MOBA-022
@@ -599,7 +599,7 @@ Total records: **140**
 - Actual: Some users reported download issues; HPC sites recommend 23.5.
 - Possible root cause: Unknown regression.
 - Known workaround: Use 23.5.
-- MyXterm prevention: Transfer regression suite against MFA test server in CI.
+- MyTerm prevention: Transfer regression suite against MFA test server in CI.
 - Regression test: REG-003 (File corruption); test status: not implemented
 
 ### MOBA-023
@@ -615,7 +615,7 @@ Total records: **140**
 - Actual: Browser followed the other terminal.
 - Possible root cause: Follower keyed by session name, not connection.
 - Known workaround: Upgrade.
-- MyXterm prevention: Browser bound to connection ID + host + identity; shown in identity strip.
+- MyTerm prevention: Browser bound to connection ID + host + identity; shown in identity strip.
 - Regression test: REG-026 (File browser identity binding); test status: not implemented
 
 ### MOBA-024
@@ -631,7 +631,7 @@ Total records: **140**
 - Actual: Only the first session was followed.
 - Possible root cause: Same class as previous entry (regression).
 - Known workaround: Upgrade.
-- MyXterm prevention: Same as above; regression test with duplicate sessions.
+- MyTerm prevention: Same as above; regression test with duplicate sessions.
 - Regression test: REG-026 (File browser identity binding); test status: not implemented
 
 ### MOBA-025
@@ -647,7 +647,7 @@ Total records: **140**
 - Actual: Browser stays at A's path and resumes syncing after leaving B; answer suggests configuring A as a jump host.
 - Possible root cause: Browser is a separate connection to A; terminal prompt changes are not a reliable host signal.
 - Known workaround: Configure A as jump host for B.
-- MyXterm prevention: Never infer host from prompt text; browser labelled with its bound host; uploads blocked if the user targets a different host.
+- MyTerm prevention: Never infer host from prompt text; browser labelled with its bound host; uploads blocked if the user targets a different host.
 - Regression test: REG-026 (File browser identity binding); test status: not implemented
 
 ### MOBA-026
@@ -663,7 +663,7 @@ Total records: **140**
 - Actual: SFTP/follow broke until output was redirected to /dev/null.
 - Possible root cause: Follow relies on parsing or injecting into shell output.
 - Known workaround: Redirect login-script output.
-- MyXterm prevention: No command injection into the user's shell; cwd tracking only via OSC 7 or explicit opt-in shell integration.
+- MyTerm prevention: No command injection into the user's shell; cwd tracking only via OSC 7 or explicit opt-in shell integration.
 - Regression test: REG-026 (File browser identity binding); test status: not implemented
 
 ### MOBA-027
@@ -679,7 +679,7 @@ Total records: **140**
 - Actual: Browser sometimes empty.
 - Possible root cause: Stale async responses applied to the wrong view.
 - Known workaround: Upgrade; run cd . to refresh.
-- MyXterm prevention: Responses tagged with session+request generation; stale ones dropped.
+- MyTerm prevention: Responses tagged with session+request generation; stale ones dropped.
 - Regression test: REG-004 (Rapid tab switching); test status: not implemented
 
 ### MOBA-028
@@ -695,7 +695,7 @@ Total records: **140**
 - Actual: Follow misbehaved.
 - Possible root cause: Shared command channel interference (inferred).
 - Known workaround: Disable monitoring.
-- MyXterm prevention: Monitoring uses its own channel; no shared parsing state.
+- MyTerm prevention: Monitoring uses its own channel; no shared parsing state.
 - Regression test: REG-004 (Rapid tab switching); test status: not implemented
 
 ### MOBA-029
@@ -711,7 +711,7 @@ Total records: **140**
 - Actual: Vendor documents that view may not update; workaround is running cd . .
 - Possible root cause: Design limitation.
 - Known workaround: Run cd . .
-- MyXterm prevention: Generation-tagged state; refresh on focus without user action.
+- MyTerm prevention: Generation-tagged state; refresh on focus without user action.
 - Regression test: REG-004 (Rapid tab switching); test status: not implemented
 
 ### MOBA-030
@@ -727,7 +727,7 @@ Total records: **140**
 - Actual: Terminal and file browser each authenticate; second MFA push/prompt required.
 - Possible root cause: Browser uses a separate SSH connection.
 - Known workaround: Switch SSH-browser type to SCP or None; uncheck SFTP browser.
-- MyXterm prevention: One transport per session; SFTP as a channel on it; auth broker prompts once.
+- MyTerm prevention: One transport per session; SFTP as a channel on it; auth broker prompts once.
 - Regression test: REG-008 (Duplicate authentication); test status: not implemented
 
 ### MOBA-031
@@ -743,7 +743,7 @@ Total records: **140**
 - Actual: Up to three authenticated connections (terminal, listing, transfer); each folder change can start another MFA request.
 - Possible root cause: Per-operation connections.
 - Known workaround: Use version 23.5 / SCP mode per site guidance.
-- MyXterm prevention: Connection reuse; regression test counts auth prompts per session.
+- MyTerm prevention: Connection reuse; regression test counts auth prompts per session.
 - Regression test: REG-008 (Duplicate authentication); test status: not implemented
 
 ### MOBA-032
@@ -759,7 +759,7 @@ Total records: **140**
 - Actual: Operations hang; prompts may be waiting behind other windows.
 - Possible root cause: Auth prompts are separate top-level windows.
 - Known workaround: Look for hidden prompt windows.
-- MyXterm prevention: In-pane prompts owned by the connection; never a hidden modal.
+- MyTerm prevention: In-pane prompts owned by the connection; never a hidden modal.
 - Regression test: REG-043 (Authentication prompt visibility); test status: not implemented
 
 ### MOBA-033
@@ -775,7 +775,7 @@ Total records: **140**
 - Actual: Asked twice.
 - Possible root cause: Two consumers of the key without shared unlock.
 - Known workaround: Upgrade.
-- MyXterm prevention: Single auth broker caches unlocked key for the connection attempt.
+- MyTerm prevention: Single auth broker caches unlocked key for the connection attempt.
 - Regression test: REG-008 (Duplicate authentication); test status: not implemented
 
 ### MOBA-034
@@ -791,7 +791,7 @@ Total records: **140**
 - Actual: Password decrypted incorrectly and asked twice; prompt shown with no auth required.
 - Possible root cause: Credential decode/dispatch bugs.
 - Known workaround: Upgrade.
-- MyXterm prevention: Auth broker test matrix incl. proxies.
+- MyTerm prevention: Auth broker test matrix incl. proxies.
 - Regression test: REG-008 (Duplicate authentication); test status: not implemented
 
 ### MOBA-035
@@ -807,7 +807,7 @@ Total records: **140**
 - Actual: Prompts overlapped.
 - Possible root cause: Concurrent modal windows.
 - Known workaround: Upgrade.
-- MyXterm prevention: One prompt at a time per connection, in-pane.
+- MyTerm prevention: One prompt at a time per connection, in-pane.
 - Regression test: REG-043 (Authentication prompt visibility); test status: not implemented
 
 ### MOBA-036
@@ -823,7 +823,7 @@ Total records: **140**
 - Actual: Freeze.
 - Possible root cause: Broadcast input fed into blocking prompts.
 - Known workaround: Upgrade.
-- MyXterm prevention: Broadcast never targets panes in auth state; prompts are per connection.
+- MyTerm prevention: Broadcast never targets panes in auth state; prompts are per connection.
 - Regression test: REG-043 (Authentication prompt visibility); test status: not implemented
 
 ### MOBA-037
@@ -839,7 +839,7 @@ Total records: **140**
 - Actual: Dialog behind fullscreen RDP or main window.
 - Possible root cause: Z-order/owner window bugs.
 - Known workaround: Upgrade; Alt+Tab.
-- MyXterm prevention: In-pane prompts; no unowned modals.
+- MyTerm prevention: In-pane prompts; no unowned modals.
 - Regression test: REG-043 (Authentication prompt visibility); test status: not implemented
 
 ### MOBA-038
@@ -855,7 +855,7 @@ Total records: **140**
 - Actual: Characters shown unmasked.
 - Possible root cause: Masking tied to visible window state.
 - Known workaround: Upgrade.
-- MyXterm prevention: Masking is a property of the prompt, independent of window state.
+- MyTerm prevention: Masking is a property of the prompt, independent of window state.
 - Regression test: REG-029 (Secret input masking); test status: not implemented
 
 ### MOBA-039
@@ -871,7 +871,7 @@ Total records: **140**
 - Actual: A hardcoded/canceled password was sent to the server; cancel did not abort correctly.
 - Possible root cause: Fallthrough on cancel path.
 - Known workaround: Upgrade.
-- MyXterm prevention: Cancel is a typed outcome that closes the transport; test asserts no auth packet after cancel.
+- MyTerm prevention: Cancel is a typed outcome that closes the transport; test asserts no auth packet after cancel.
 - Regression test: REG-028 (Authentication cancel safety); test status: not implemented
 
 ### MOBA-040
@@ -887,7 +887,7 @@ Total records: **140**
 - Actual: Switched to SCP.
 - Possible root cause: Heuristic MFA detection.
 - Known workaround: Upgrade.
-- MyXterm prevention: No heuristics on auth method; reuse the transport.
+- MyTerm prevention: No heuristics on auth method; reuse the transport.
 - Regression test: REG-008 (Duplicate authentication); test status: not implemented
 
 ### MOBA-041
@@ -903,7 +903,7 @@ Total records: **140**
 - Actual: SFTP auth issues.
 - Possible root cause: Offering too many identities (MaxAuthTries).
 - Known workaround: Upgrade.
-- MyXterm prevention: Offer only configured identity first; IdentitiesOnly-like behaviour; clear 'too many auth failures' diagnostics.
+- MyTerm prevention: Offer only configured identity first; IdentitiesOnly-like behaviour; clear 'too many auth failures' diagnostics.
 - Regression test: REG-007 (SSH agent recovery); test status: not implemented
 
 ### MOBA-042
@@ -919,7 +919,7 @@ Total records: **140**
 - Actual: Terminal works; parallel browser does not (user experience).
 - Possible root cause: Bastion allows one session per approval; client opens a second.
 - Known workaround: Use a separate transfer tool.
-- MyXterm prevention: Reuse one transport; bastion profile disables extra connections.
+- MyTerm prevention: Reuse one transport; bastion profile disables extra connections.
 - Regression test: REG-008 (Duplicate authentication); test status: not implemented
 
 ### MOBA-043
@@ -935,7 +935,7 @@ Total records: **140**
 - Actual: Agent failure.
 - Possible root cause: Buffer/size limit in agent protocol code.
 - Known workaround: Upgrade.
-- MyXterm prevention: Agent tests with 4096/8192-bit RSA, ed25519, ECDSA, FIDO.
+- MyTerm prevention: Agent tests with 4096/8192-bit RSA, ed25519, ECDSA, FIDO.
 - Regression test: REG-007 (SSH agent recovery); test status: not implemented
 
 ### MOBA-044
@@ -951,7 +951,7 @@ Total records: **140**
 - Actual: Requests failed.
 - Possible root cause: Agent protocol interop bug.
 - Known workaround: Upgrade.
-- MyXterm prevention: Agent interop tests against OpenSSH ssh-add/ssh.
+- MyTerm prevention: Agent interop tests against OpenSSH ssh-add/ssh.
 - Regression test: REG-007 (SSH agent recovery); test status: not implemented
 
 ### MOBA-045
@@ -967,7 +967,7 @@ Total records: **140**
 - Actual: Keys requested from Pageant anyway (bug recurred in 25.4).
 - Possible root cause: Agent probe ignored settings.
 - Known workaround: Upgrade.
-- MyXterm prevention: Agent use gated by explicit setting; test asserts no agent socket/pipe opened.
+- MyTerm prevention: Agent use gated by explicit setting; test asserts no agent socket/pipe opened.
 - Regression test: REG-030 (Agent and key-source consent); test status: not implemented
 
 ### MOBA-046
@@ -983,7 +983,7 @@ Total records: **140**
 - Actual: Forwarding still active.
 - Possible root cause: Stale setting propagation.
 - Known workaround: Upgrade.
-- MyXterm prevention: Forwarding off by default; per-session; test on server side for SSH_AUTH_SOCK.
+- MyTerm prevention: Forwarding off by default; per-session; test on server side for SSH_AUTH_SOCK.
 - Regression test: REG-030 (Agent and key-source consent); test status: not implemented
 
 ### MOBA-047
@@ -999,7 +999,7 @@ Total records: **140**
 - Actual: Agent not restarted.
 - Possible root cause: Stale pid/socket files.
 - Known workaround: Upgrade.
-- MyXterm prevention: Agent socket ownership checks and stale cleanup on start.
+- MyTerm prevention: Agent socket ownership checks and stale cleanup on start.
 - Regression test: REG-007 (SSH agent recovery); test status: not implemented
 
 ### MOBA-048
@@ -1015,7 +1015,7 @@ Total records: **140**
 - Actual: Agent process quit.
 - Possible root cause: UI wiring.
 - Known workaround: Upgrade.
-- MyXterm prevention: Agent lifecycle separate from its UI.
+- MyTerm prevention: Agent lifecycle separate from its UI.
 - Regression test: REG-007 (SSH agent recovery); test status: not implemented
 
 ### MOBA-049
@@ -1031,7 +1031,7 @@ Total records: **140**
 - Actual: Session closed after auth.
 - Possible root cause: Regression in 9.2.
 - Known workaround: Upgrade.
-- MyXterm prevention: Agent + browser combination in matrix tests.
+- MyTerm prevention: Agent + browser combination in matrix tests.
 - Regression test: REG-007 (SSH agent recovery); test status: not implemented
 
 ### MOBA-050
@@ -1047,7 +1047,7 @@ Total records: **140**
 - Actual: SFTP connected without verifying the host key.
 - Possible root cause: Auxiliary connection bypassed verification.
 - Known workaround: Upgrade.
-- MyXterm prevention: One host-key verifier shared by every connection type; MITM test for each.
+- MyTerm prevention: One host-key verifier shared by every connection type; MITM test for each.
 - Regression test: REG-027 (Host-key verification on every connection); test status: not implemented
 
 ### MOBA-051
@@ -1063,7 +1063,7 @@ Total records: **140**
 - Actual: Mismatched keys used.
 - Possible root cause: Multiple stores.
 - Known workaround: Upgrade.
-- MyXterm prevention: Single known-hosts store; imports are explicit and reviewed.
+- MyTerm prevention: Single known-hosts store; imports are explicit and reviewed.
 - Regression test: REG-027 (Host-key verification on every connection); test status: not implemented
 
 ### MOBA-052
@@ -1079,7 +1079,7 @@ Total records: **140**
 - Actual: Biased nonce allows private-key recovery from ~60 signatures (PuTTY-derived code).
 - Possible root cause: Inherited PuTTY nonce generation.
 - Known workaround: Upgrade and rotate P-521 keys.
-- MyXterm prevention: Use vetted crypto crates only; KAT + statistical nonce tests.
+- MyTerm prevention: Use vetted crypto crates only; KAT + statistical nonce tests.
 - Regression test: REG-031 (Crypto correctness known-answer tests); test status: not implemented
 
 ### MOBA-053
@@ -1095,7 +1095,7 @@ Total records: **140**
 - Actual: Padding wrong, occasional auth failures.
 - Possible root cause: Incorrect length handling.
 - Known workaround: Upgrade.
-- MyXterm prevention: KAT vectors with leading-zero signatures.
+- MyTerm prevention: KAT vectors with leading-zero signatures.
 - Regression test: REG-031 (Crypto correctness known-answer tests); test status: not implemented
 
 ### MOBA-054
@@ -1111,7 +1111,7 @@ Total records: **140**
 - Actual: Connection failures.
 - Possible root cause: Accelerated path bug.
 - Known workaround: Upgrade.
-- MyXterm prevention: CI runs crypto tests with acceleration forced on and off.
+- MyTerm prevention: CI runs crypto tests with acceleration forced on and off.
 - Regression test: REG-031 (Crypto correctness known-answer tests); test status: not implemented
 
 ### MOBA-055
@@ -1127,7 +1127,7 @@ Total records: **140**
 - Actual: Keys/passphrases remained in memory.
 - Possible root cause: No zeroization.
 - Known workaround: Upgrade.
-- MyXterm prevention: zeroize on drop for all secret types; memory-scan test.
+- MyTerm prevention: zeroize on drop for all secret types; memory-scan test.
 - Regression test: REG-032 (Secret hygiene in memory and at rest); test status: not implemented
 
 ### MOBA-056
@@ -1143,7 +1143,7 @@ Total records: **140**
 - Actual: Identical ciphertext reveals reuse.
 - Possible root cause: Static IV.
 - Known workaround: Upgrade and re-save passwords.
-- MyXterm prevention: No app-level encryption; OS keychain only.
+- MyTerm prevention: No app-level encryption; OS keychain only.
 - Regression test: REG-032 (Secret hygiene in memory and at rest); test status: not implemented
 
 ### MOBA-057
@@ -1159,7 +1159,7 @@ Total records: **140**
 - Actual: Credentials in registry/ini; public module dumps and attempts to decrypt them.
 - Possible root cause: App-managed reversible storage.
 - Known workaround: Use master password; prefer keys.
-- MyXterm prevention: Keychain only; never write secrets to config or exports.
+- MyTerm prevention: Keychain only; never write secrets to config or exports.
 - Regression test: REG-032 (Secret hygiene in memory and at rest); test status: not implemented
 
 ### MOBA-058
@@ -1175,7 +1175,7 @@ Total records: **140**
 - Actual: Arbitrary command execution.
 - Possible root cause: Unsanitised argument passing.
 - Known workaround: Upgrade.
-- MyXterm prevention: Typed URI parser; allow-list; structured args.
+- MyTerm prevention: Typed URI parser; allow-list; structured args.
 - Regression test: REG-033 (URI handler and launch-argument injection); test status: not implemented
 
 ### MOBA-059
@@ -1191,7 +1191,7 @@ Total records: **140**
 - Actual: Command injection.
 - Possible root cause: Same class.
 - Known workaround: Upgrade.
-- MyXterm prevention: Only open URIs referencing existing saved sessions or validated host strings.
+- MyTerm prevention: Only open URIs referencing existing saved sessions or validated host strings.
 - Regression test: REG-033 (URI handler and launch-argument injection); test status: not implemented
 
 ### MOBA-060
@@ -1207,7 +1207,7 @@ Total records: **140**
 - Actual: Buffer overflow, possible code execution.
 - Possible root cause: Fixed-size buffer.
 - Known workaround: Upgrade; don't open untrusted session files.
-- MyXterm prevention: Memory-safe parser; fuzz import formats.
+- MyTerm prevention: Memory-safe parser; fuzz import formats.
 - Regression test: REG-025 (Untrusted import files); test status: not implemented
 
 ### MOBA-061
@@ -1223,7 +1223,7 @@ Total records: **140**
 - Actual: Windows GUI hangs.
 - Possible root cause: One SetWindowText per sequence.
 - Known workaround: Upgrade.
-- MyXterm prevention: Coalesce/rate-limit title updates per frame.
+- MyTerm prevention: Coalesce/rate-limit title updates per frame.
 - Regression test: REG-014 (Malicious terminal sequences); test status: not implemented
 
 ### MOBA-062
@@ -1239,7 +1239,7 @@ Total records: **140**
 - Actual: Memory corruption risk.
 - Possible root cause: Inherited PuTTY terminal code.
 - Known workaround: Upgrade.
-- MyXterm prevention: Fuzz VT parser; bounds-checked grid ops.
+- MyTerm prevention: Fuzz VT parser; bounds-checked grid ops.
 - Regression test: REG-014 (Malicious terminal sequences); test status: not implemented
 
 ### MOBA-063
@@ -1255,7 +1255,7 @@ Total records: **140**
 - Actual: Remote command execution possible.
 - Possible root cause: Access control off by default.
 - Known workaround: Upgrade.
-- MyXterm prevention: Loopback-only, cookie-authenticated, off by default.
+- MyTerm prevention: Loopback-only, cookie-authenticated, off by default.
 - Regression test: REG-034 (Embedded listeners secure by default); test status: not implemented
 
 ### MOBA-064
@@ -1271,7 +1271,7 @@ Total records: **140**
 - Actual: Commands run without login (per CVE record).
 - Possible root cause: Insecure default.
 - Known workaround: Don't run the server.
-- MyXterm prevention: Don't ship unauthenticated servers; if any, loopback + auth.
+- MyTerm prevention: Don't ship unauthenticated servers; if any, loopback + auth.
 - Regression test: REG-034 (Embedded listeners secure by default); test status: not implemented
 
 ### MOBA-065
@@ -1287,7 +1287,7 @@ Total records: **140**
 - Actual: Files outside root retrieved.
 - Possible root cause: No path jail.
 - Known workaround: Upgrade.
-- MyXterm prevention: Canonicalise and jail; traversal fuzz tests.
+- MyTerm prevention: Canonicalise and jail; traversal fuzz tests.
 - Regression test: REG-034 (Embedded listeners secure by default); test status: not implemented
 
 ### MOBA-066
@@ -1303,7 +1303,7 @@ Total records: **140**
 - Actual: Bound on any adapter.
 - Possible root cause: Default bind address.
 - Known workaround: Upgrade.
-- MyXterm prevention: Loopback default; explicit opt-in for others with warning.
+- MyTerm prevention: Loopback default; explicit opt-in for others with warning.
 - Regression test: REG-034 (Embedded listeners secure by default); test status: not implemented
 
 ### MOBA-067
@@ -1319,7 +1319,7 @@ Total records: **140**
 - Actual: Loaded (CVE-2026-25866, CVE-2026-6421, CVE-2026-11879, CVE-2026-11967 per vendor notes).
 - Possible root cause: Unsafe DLL search order.
 - Known workaround: Upgrade.
-- MyXterm prevention: SetDefaultDllDirectories, signed binaries, no CWD loading.
+- MyTerm prevention: SetDefaultDllDirectories, signed binaries, no CWD loading.
 - Regression test: REG-035 (Windows library loading and installer hardening); test status: not implemented
 
 ### MOBA-068
@@ -1335,7 +1335,7 @@ Total records: **140**
 - Actual: Console popup abuse for LPE.
 - Possible root cause: Custom action spawning a console.
 - Known workaround: Upgrade.
-- MyXterm prevention: No interactive custom actions in installer.
+- MyTerm prevention: No interactive custom actions in installer.
 - Regression test: REG-035 (Windows library loading and installer hardening); test status: not implemented
 
 ### MOBA-069
@@ -1351,7 +1351,7 @@ Total records: **140**
 - Actual: Shipped Heartbleed-era OpenSSL, Shellshock bash, OpenSSH CVE-2016-0777/0778, curl CVE-2023-38545 until updated.
 - Possible root cause: Large bundled Cygwin/userland.
 - Known workaround: Upgrade.
-- MyXterm prevention: Minimal bundle; cargo audit/deny gate; SBOM.
+- MyTerm prevention: Minimal bundle; cargo audit/deny gate; SBOM.
 - Regression test: REG-056 (Dependency vulnerability gate); test status: not implemented
 
 ### MOBA-070
@@ -1367,7 +1367,7 @@ Total records: **140**
 - Actual: Crash / wrong values.
 - Possible root cause: Parsing untrusted text output.
 - Known workaround: Disable monitoring.
-- MyXterm prevention: Treat remote output as untrusted; fuzz parsers; bounded fields.
+- MyTerm prevention: Treat remote output as untrusted; fuzz parsers; bounded fields.
 - Regression test: REG-014 (Malicious terminal sequences); test status: not implemented
 
 ### MOBA-071
@@ -1383,7 +1383,7 @@ Total records: **140**
 - Actual: Legacy mode failed; incorrect message; assertion with dh-group14-sha1.
 - Possible root cause: Algorithm negotiation edge cases.
 - Known workaround: Upgrade.
-- MyXterm prevention: Legacy-server Docker matrix in CI.
+- MyTerm prevention: Legacy-server Docker matrix in CI.
 - Regression test: REG-039 (Legacy SSH interoperability); test status: not implemented
 
 ### MOBA-072
@@ -1399,7 +1399,7 @@ Total records: **140**
 - Actual: 'no matching key exchange method' with modern clients.
 - Possible root cause: Old firmware.
 - Known workaround: Enable legacy algorithms per host.
-- MyXterm prevention: Per-host legacy profile with warning, never global.
+- MyTerm prevention: Per-host legacy profile with warning, never global.
 - Regression test: REG-039 (Legacy SSH interoperability); test status: not implemented
 
 ### MOBA-073
@@ -1415,7 +1415,7 @@ Total records: **140**
 - Actual: Ignored/wrong.
 - Possible root cause: VT gaps.
 - Known workaround: Upgrade.
-- MyXterm prevention: VT conformance tests (vttest/esctest).
+- MyTerm prevention: VT conformance tests (vttest/esctest).
 - Regression test: REG-005 (Terminal resizing); test status: not implemented
 
 ### MOBA-074
@@ -1431,7 +1431,7 @@ Total records: **140**
 - Actual: Residual text, truncated lines, lost characters.
 - Possible root cause: Grid reflow/damage bugs.
 - Known workaround: Upgrade.
-- MyXterm prevention: Damage-tracked renderer tests across resize/minimize.
+- MyTerm prevention: Damage-tracked renderer tests across resize/minimize.
 - Regression test: REG-005 (Terminal resizing); test status: not implemented
 
 ### MOBA-075
@@ -1447,7 +1447,7 @@ Total records: **140**
 - Actual: Bad redraw.
 - Possible root cause: Wrap-pending state handling.
 - Known workaround: Upgrade.
-- MyXterm prevention: Wrap-pending conformance tests.
+- MyTerm prevention: Wrap-pending conformance tests.
 - Regression test: REG-005 (Terminal resizing); test status: not implemented
 
 ### MOBA-076
@@ -1463,7 +1463,7 @@ Total records: **140**
 - Actual: No effect.
 - Possible root cause: Layout bug.
 - Known workaround: Upgrade.
-- MyXterm prevention: Overlays never change terminal size; resize propagated by layout engine.
+- MyTerm prevention: Overlays never change terminal size; resize propagated by layout engine.
 - Regression test: REG-005 (Terminal resizing); test status: not implemented
 
 ### MOBA-077
@@ -1479,7 +1479,7 @@ Total records: **140**
 - Actual: Freeze.
 - Possible root cause: Console resize deadlock.
 - Known workaround: Upgrade.
-- MyXterm prevention: ConPTY resize off UI thread; test on Windows CI.
+- MyTerm prevention: ConPTY resize off UI thread; test on Windows CI.
 - Regression test: REG-019 (Windows PTY compatibility); test status: not implemented
 
 ### MOBA-078
@@ -1495,7 +1495,7 @@ Total records: **140**
 - Actual: Garbled output / broken tty.
 - Possible root cause: Modes not reset on abnormal exit.
 - Known workaround: Run reset.
-- MyXterm prevention: Pane resets modes on transport death.
+- MyTerm prevention: Pane resets modes on transport death.
 - Regression test: REG-053 (Terminal mode reset after abnormal exit); test status: not implemented
 
 ### MOBA-079
@@ -1511,7 +1511,7 @@ Total records: **140**
 - Actual: Failures with Unicode paths, garbled fields, title detection failing.
 - Possible root cause: Narrow-string APIs.
 - Known workaround: Use ASCII paths.
-- MyXterm prevention: UTF-8/wide APIs throughout; non-ASCII fixtures on all OSes.
+- MyTerm prevention: UTF-8/wide APIs throughout; non-ASCII fixtures on all OSes.
 - Regression test: REG-042 (Unicode in UI fields, names and titles); test status: not implemented
 
 ### MOBA-080
@@ -1527,7 +1527,7 @@ Total records: **140**
 - Actual: Wrong/unrecorded keys; AltGr stuck in RDP.
 - Possible root cause: Keyboard translation gaps.
 - Known workaround: Upgrade.
-- MyXterm prevention: Layout matrix tests.
+- MyTerm prevention: Layout matrix tests.
 - Regression test: REG-040 (Keyboard input mapping matrix); test status: not implemented
 
 ### MOBA-081
@@ -1543,7 +1543,7 @@ Total records: **140**
 - Actual: Broken keys.
 - Possible root cause: Keymap gaps.
 - Known workaround: Upgrade.
-- MyXterm prevention: Key-sequence golden tests per TERM mode.
+- MyTerm prevention: Key-sequence golden tests per TERM mode.
 - Regression test: REG-040 (Keyboard input mapping matrix); test status: not implemented
 
 ### MOBA-082
@@ -1559,7 +1559,7 @@ Total records: **140**
 - Actual: Keys sent to terminal; Ctrl detected as stuck; detached window closed.
 - Possible root cause: Event routing.
 - Known workaround: Upgrade.
-- MyXterm prevention: Focus/event routing tests; consumed events never forwarded.
+- MyTerm prevention: Focus/event routing tests; consumed events never forwarded.
 - Regression test: REG-040 (Keyboard input mapping matrix); test status: not implemented
 
 ### MOBA-083
@@ -1575,7 +1575,7 @@ Total records: **140**
 - Actual: 0x08 sent; some apps treat it as Ctrl+H.
 - Possible root cause: Default Backspace mapping.
 - Known workaround: Change backspace setting in MobaXterm.
-- MyXterm prevention: Default DEL; per-session option; golden test.
+- MyTerm prevention: Default DEL; per-session option; golden test.
 - Regression test: REG-040 (Keyboard input mapping matrix); test status: not implemented
 
 ### MOBA-084
@@ -1591,7 +1591,7 @@ Total records: **140**
 - Actual: Fails by default (terminal uses other paste keys).
 - Possible root cause: Ctrl+V reserved for terminal.
 - Known workaround: Configure manager to send Shift+Insert.
-- MyXterm prevention: Platform-standard paste shortcut available by default.
+- MyTerm prevention: Platform-standard paste shortcut available by default.
 - Regression test: REG-040 (Keyboard input mapping matrix); test status: not implemented
 
 ### MOBA-085
@@ -1607,7 +1607,7 @@ Total records: **140**
 - Actual: Wrong layout until X11 keyboard setting changed.
 - Possible root cause: X server keymap not auto-detected.
 - Known workaround: Settings > X11 > Keyboard.
-- MyXterm prevention: Auto-detect keymap.
+- MyTerm prevention: Auto-detect keymap.
 - Regression test: REG-040 (Keyboard input mapping matrix); test status: not implemented
 
 ### MOBA-086
@@ -1623,7 +1623,7 @@ Total records: **140**
 - Actual: Needs Terminal > Features settings change.
 - Possible root cause: Defaults.
 - Known workaround: Change terminal settings.
-- MyXterm prevention: Sane mouse defaults; tmux in CI matrix.
+- MyTerm prevention: Sane mouse defaults; tmux in CI matrix.
 - Regression test: REG-041 (Mouse reporting override); test status: not implemented
 
 ### MOBA-087
@@ -1639,7 +1639,7 @@ Total records: **140**
 - Actual: Selection and history scroll stopped working.
 - Possible root cause: App enabled mouse/alt-screen modes.
 - Known workaround: App-side setting.
-- MyXterm prevention: Always-available modifier override.
+- MyTerm prevention: Always-available modifier override.
 - Regression test: REG-041 (Mouse reporting override); test status: not implemented
 
 ### MOBA-088
@@ -1655,7 +1655,7 @@ Total records: **140**
 - Actual: Potential freeze.
 - Possible root cause: Synchronous clipboard read on UI thread.
 - Known workaround: Upgrade.
-- MyXterm prevention: Clipboard reads async with timeout.
+- MyTerm prevention: Clipboard reads async with timeout.
 - Regression test: REG-036 (Paste and clipboard safety); test status: not implemented
 
 ### MOBA-089
@@ -1671,7 +1671,7 @@ Total records: **140**
 - Actual: Dialog froze; not restored after app switch.
 - Possible root cause: Modal per target.
 - Known workaround: Upgrade.
-- MyXterm prevention: Single broadcast-aware confirmation, in-pane.
+- MyTerm prevention: Single broadcast-aware confirmation, in-pane.
 - Regression test: REG-036 (Paste and clipboard safety); test status: not implemented
 
 ### MOBA-090
@@ -1687,7 +1687,7 @@ Total records: **140**
 - Actual: Crash risk; pipe overflow (size limit removed, chunking added).
 - Possible root cause: Unbounded write.
 - Known workaround: Upgrade.
-- MyXterm prevention: Chunked writes with flow control.
+- MyTerm prevention: Chunked writes with flow control.
 - Regression test: REG-036 (Paste and clipboard safety); test status: not implemented
 
 ### MOBA-091
@@ -1703,7 +1703,7 @@ Total records: **140**
 - Actual: Bracketed-paste markers broke it.
 - Possible root cause: Bracketed paste sent when not requested.
 - Known workaround: Type password.
-- MyXterm prevention: Bracketed paste only when DECSET 2004 active.
+- MyTerm prevention: Bracketed paste only when DECSET 2004 active.
 - Regression test: REG-036 (Paste and clipboard safety); test status: not implemented
 
 ### MOBA-092
@@ -1719,7 +1719,7 @@ Total records: **140**
 - Actual: Paste went to another terminal; MultiExec paste missed some.
 - Possible root cause: Focus tracking across windows.
 - Known workaround: Upgrade.
-- MyXterm prevention: Input routed by focused pane ID; identity strip visible.
+- MyTerm prevention: Input routed by focused pane ID; identity strip visible.
 - Regression test: REG-011 (RDP keyboard focus); test status: not implemented
 
 ### MOBA-093
@@ -1735,7 +1735,7 @@ Total records: **140**
 - Actual: Clipboard flushed / unavailable messages.
 - Possible root cause: Clipboard misuse.
 - Known workaround: Upgrade.
-- MyXterm prevention: Clipboard writes only on explicit copy.
+- MyTerm prevention: Clipboard writes only on explicit copy.
 - Regression test: REG-036 (Paste and clipboard safety); test status: not implemented
 
 ### MOBA-094
@@ -1751,7 +1751,7 @@ Total records: **140**
 - Actual: Clipboard locked.
 - Possible root cause: Clipboard handle held open.
 - Known workaround: Upgrade.
-- MyXterm prevention: Short-lived clipboard access.
+- MyTerm prevention: Short-lived clipboard access.
 - Regression test: REG-036 (Paste and clipboard safety); test status: not implemented
 
 ### MOBA-095
@@ -1767,7 +1767,7 @@ Total records: **140**
 - Actual: Newline inserted.
 - Possible root cause: No input sanitising.
 - Known workaround: Upgrade.
-- MyXterm prevention: Trim/validate single-line fields.
+- MyTerm prevention: Trim/validate single-line fields.
 - Regression test: REG-036 (Paste and clipboard safety); test status: not implemented
 
 ### MOBA-096
@@ -1783,7 +1783,7 @@ Total records: **140**
 - Actual: High memory use.
 - Possible root cause: Leak/unbounded buffers.
 - Known workaround: Restart app.
-- MyXterm prevention: 24 h soak test with memory bound.
+- MyTerm prevention: 24 h soak test with memory bound.
 - Regression test: REG-037 (Long-uptime memory soak); test status: not implemented
 
 ### MOBA-097
@@ -1799,7 +1799,7 @@ Total records: **140**
 - Actual: Complete freeze; poster feels it happens sooner with heavier use.
 - Possible root cause: Unknown (possible leak).
 - Known workaround: Restart.
-- MyXterm prevention: Soak tests; watchdog for UI-thread stalls.
+- MyTerm prevention: Soak tests; watchdog for UI-thread stalls.
 - Regression test: REG-037 (Long-uptime memory soak); test status: not implemented
 
 ### MOBA-098
@@ -1815,7 +1815,7 @@ Total records: **140**
 - Actual: High CPU.
 - Possible root cause: Busy loop.
 - Known workaround: Upgrade.
-- MyXterm prevention: Event-driven waits; idle CPU test.
+- MyTerm prevention: Event-driven waits; idle CPU test.
 - Regression test: REG-038 (Idle and waiting-state CPU); test status: not implemented
 
 ### MOBA-099
@@ -1831,7 +1831,7 @@ Total records: **140**
 - Actual: Vendor states terminal CPU use was greatly decreased in 20.0.
 - Possible root cause: Rendering/polling.
 - Known workaround: Upgrade.
-- MyXterm prevention: Render on damage only; idle 0 %.
+- MyTerm prevention: Render on damage only; idle 0 %.
 - Regression test: REG-038 (Idle and waiting-state CPU); test status: not implemented
 
 ### MOBA-100
@@ -1847,7 +1847,7 @@ Total records: **140**
 - Actual: Remaining sessions disconnected.
 - Possible root cause: Shared gateway refcount bug.
 - Known workaround: Upgrade.
-- MyXterm prevention: Refcounted jump transports with isolation tests.
+- MyTerm prevention: Refcounted jump transports with isolation tests.
 - Regression test: REG-015 (Session isolation); test status: not implemented
 
 ### MOBA-101
@@ -1863,7 +1863,7 @@ Total records: **140**
 - Actual: Duplicate closed.
 - Possible root cause: Shared ownership.
 - Known workaround: Upgrade.
-- MyXterm prevention: Same as above.
+- MyTerm prevention: Same as above.
 - Regression test: REG-015 (Session isolation); test status: not implemented
 
 ### MOBA-102
@@ -1879,7 +1879,7 @@ Total records: **140**
 - Actual: Race condition.
 - Possible root cause: Shared connection state.
 - Known workaround: Upgrade.
-- MyXterm prevention: Per-session state machines; loom/stress tests.
+- MyTerm prevention: Per-session state machines; loom/stress tests.
 - Regression test: REG-015 (Session isolation); test status: not implemented
 
 ### MOBA-103
@@ -1895,7 +1895,7 @@ Total records: **140**
 - Actual: Reconnect failed.
 - Possible root cause: Reconnect ignored hop chain.
 - Known workaround: Upgrade.
-- MyXterm prevention: Reconnect walks the hop chain.
+- MyTerm prevention: Reconnect walks the hop chain.
 - Regression test: REG-006 (Network interruption); test status: not implemented
 
 ### MOBA-104
@@ -1911,7 +1911,7 @@ Total records: **140**
 - Actual: Scrollback erased.
 - Possible root cause: Terminal recreated.
 - Known workaround: Upgrade.
-- MyXterm prevention: Reconnect reuses the pane's grid.
+- MyTerm prevention: Reconnect reuses the pane's grid.
 - Regression test: REG-006 (Network interruption); test status: not implemented
 
 ### MOBA-105
@@ -1927,7 +1927,7 @@ Total records: **140**
 - Actual: Disconnected (PuTTY survived per poster).
 - Possible root cause: Unknown (keepalive timing on resume).
 - Known workaround: Use tmux; keepalive.
-- MyXterm prevention: Sleep/wake state handling; no aggressive keepalive on resume.
+- MyTerm prevention: Sleep/wake state handling; no aggressive keepalive on resume.
 - Regression test: REG-018 (Sleep and wake); test status: not implemented
 
 ### MOBA-106
@@ -1943,7 +1943,7 @@ Total records: **140**
 - Actual: Drops; needed restart; toggling helped temporarily.
 - Possible root cause: Unknown; server ClientAlive settings may dominate.
 - Known workaround: Restart after change.
-- MyXterm prevention: Settings hot-apply; keepalive per session.
+- MyTerm prevention: Settings hot-apply; keepalive per session.
 - Regression test: REG-006 (Network interruption); test status: not implemented
 
 ### MOBA-107
@@ -1959,7 +1959,7 @@ Total records: **140**
 - Actual: Possible freeze.
 - Possible root cause: Teardown/start race.
 - Known workaround: Upgrade.
-- MyXterm prevention: Restart = teardown + fresh state machine.
+- MyTerm prevention: Restart = teardown + fresh state machine.
 - Regression test: REG-006 (Network interruption); test status: not implemented
 
 ### MOBA-108
@@ -1975,7 +1975,7 @@ Total records: **140**
 - Actual: Crash.
 - Possible root cause: Stale handles after resume.
 - Known workaround: Upgrade.
-- MyXterm prevention: Sleep/wake tests for tunnels.
+- MyTerm prevention: Sleep/wake tests for tunnels.
 - Regression test: REG-018 (Sleep and wake); test status: not implemented
 
 ### MOBA-109
@@ -1991,7 +1991,7 @@ Total records: **140**
 - Actual: Did not reconnect.
 - Possible root cause: Reconnect state bug.
 - Known workaround: Upgrade.
-- MyXterm prevention: Tunnel state machine with bounded backoff.
+- MyTerm prevention: Tunnel state machine with bounded backoff.
 - Regression test: REG-012 (Tunnel lifecycle); test status: not implemented
 
 ### MOBA-110
@@ -2007,7 +2007,7 @@ Total records: **140**
 - Actual: Double start; stuck quit; app left pending.
 - Possible root cause: No idempotent start/cancel.
 - Known workaround: Upgrade.
-- MyXterm prevention: Idempotent start/stop; cancel tokens; orphan check.
+- MyTerm prevention: Idempotent start/stop; cancel tokens; orphan check.
 - Regression test: REG-012 (Tunnel lifecycle); test status: not implemented
 
 ### MOBA-111
@@ -2023,7 +2023,7 @@ Total records: **140**
 - Actual: Compatibility issues; assertion; index issue.
 - Possible root cause: Shared mutable state.
 - Known workaround: Upgrade.
-- MyXterm prevention: Property tests over tunnel lists.
+- MyTerm prevention: Property tests over tunnel lists.
 - Regression test: REG-012 (Tunnel lifecycle); test status: not implemented
 
 ### MOBA-112
@@ -2039,7 +2039,7 @@ Total records: **140**
 - Actual: Browser/SFTP/session failures in these combos.
 - Possible root cause: Internal loopback plumbing and resolver assumptions.
 - Known workaround: Upgrade.
-- MyXterm prevention: No internal loopback hops; topology test matrix.
+- MyTerm prevention: No internal loopback hops; topology test matrix.
 - Regression test: REG-054 (Network topology matrix); test status: not implemented
 
 ### MOBA-113
@@ -2055,7 +2055,7 @@ Total records: **140**
 - Actual: Failed.
 - Possible root cause: Credential lookup per hop.
 - Known workaround: Upgrade.
-- MyXterm prevention: Per-hop identity model.
+- MyTerm prevention: Per-hop identity model.
 - Regression test: REG-054 (Network topology matrix); test status: not implemented
 
 ### MOBA-114
@@ -2071,7 +2071,7 @@ Total records: **140**
 - Actual: Failed; server errors; arrow keys blocked.
 - Possible root cause: Integration gaps.
 - Known workaround: Upgrade.
-- MyXterm prevention: X11 forwarding matrix tests.
+- MyTerm prevention: X11 forwarding matrix tests.
 - Regression test: REG-046 (X11 forwarding); test status: not implemented
 
 ### MOBA-115
@@ -2087,7 +2087,7 @@ Total records: **140**
 - Actual: Auth error.
 - Possible root cause: Cookie belongs to login user.
 - Known workaround: xauth add cookie for target user.
-- MyXterm prevention: Diagnose cookie mismatch and show fix.
+- MyTerm prevention: Diagnose cookie mismatch and show fix.
 - Regression test: REG-046 (X11 forwarding); test status: not implemented
 
 ### MOBA-116
@@ -2103,7 +2103,7 @@ Total records: **140**
 - Actual: Cannot open display (TCP display vs socket cookie).
 - Possible root cause: Snap confinement.
 - Known workaround: Per blog: adjust xauth entries.
-- MyXterm prevention: Doc + diagnostic.
+- MyTerm prevention: Doc + diagnostic.
 - Regression test: REG-046 (X11 forwarding); test status: not implemented
 
 ### MOBA-117
@@ -2119,7 +2119,7 @@ Total records: **140**
 - Actual: Copy didn't work (under investigation by that project).
 - Possible root cause: Unknown; may be app-side.
 - Known workaround: Use OSC 52.
-- MyXterm prevention: Support OSC 52 (opt-in, size-limited) and X11 selection bridging.
+- MyTerm prevention: Support OSC 52 (opt-in, size-limited) and X11 selection bridging.
 - Regression test: REG-046 (X11 forwarding); test status: not implemented
 
 ### MOBA-118
@@ -2135,7 +2135,7 @@ Total records: **140**
 - Actual: Focus lost; taskbar flashing.
 - Possible root cause: Focus management.
 - Known workaround: Click into window.
-- MyXterm prevention: No background event moves focus.
+- MyTerm prevention: No background event moves focus.
 - Regression test: REG-011 (RDP keyboard focus); test status: not implemented
 
 ### MOBA-119
@@ -2151,7 +2151,7 @@ Total records: **140**
 - Actual: Wrong resolution / DPI not adapted / display glitches.
 - Possible root cause: DPI handling.
 - Known workaround: Upgrade.
-- MyXterm prevention: High-DPI matrix.
+- MyTerm prevention: High-DPI matrix.
 - Regression test: REG-021 (High-DPI environments); test status: not implemented
 
 ### MOBA-120
@@ -2167,7 +2167,7 @@ Total records: **140**
 - Actual: Session closed; resolution not applied; wrong size.
 - Possible root cause: Resize/reconnect logic.
 - Known workaround: Upgrade.
-- MyXterm prevention: RDP resize tests.
+- MyTerm prevention: RDP resize tests.
 - Regression test: REG-011 (RDP keyboard focus); test status: not implemented
 
 ### MOBA-121
@@ -2183,7 +2183,7 @@ Total records: **140**
 - Actual: Fullscreen wrong; off-screen detached windows; editor on wrong monitor.
 - Possible root cause: Saved geometry not validated.
 - Known workaround: Reset layout.
-- MyXterm prevention: Clamp geometry to current monitors.
+- MyTerm prevention: Clamp geometry to current monitors.
 - Regression test: REG-049 (Window placement across monitor changes); test status: not implemented
 
 ### MOBA-122
@@ -2199,7 +2199,7 @@ Total records: **140**
 - Actual: Copy lost.
 - Possible root cause: Deferred write.
 - Known workaround: Upgrade.
-- MyXterm prevention: Atomic, immediate persistence (WAL).
+- MyTerm prevention: Atomic, immediate persistence (WAL).
 - Regression test: REG-013 (Configuration persistence); test status: not implemented
 
 ### MOBA-123
@@ -2215,7 +2215,7 @@ Total records: **140**
 - Actual: Lost.
 - Possible root cause: Storage bug.
 - Known workaround: Upgrade.
-- MyXterm prevention: Keychain round-trip tests per protocol.
+- MyTerm prevention: Keychain round-trip tests per protocol.
 - Regression test: REG-022 (Credential storage unavailable); test status: not implemented
 
 ### MOBA-124
@@ -2231,7 +2231,7 @@ Total records: **140**
 - Actual: Problems; poor detection of non-writable config.
 - Possible root cause: No locking.
 - Known workaround: Upgrade.
-- MyXterm prevention: File locking + clear error states.
+- MyTerm prevention: File locking + clear error states.
 - Regression test: REG-013 (Configuration persistence); test status: not implemented
 
 ### MOBA-125
@@ -2247,7 +2247,7 @@ Total records: **140**
 - Actual: Sessions gone after restart (single report).
 - Possible root cause: Unknown.
 - Known workaround: Export sessions.
-- MyXterm prevention: Persistence tests.
+- MyTerm prevention: Persistence tests.
 - Regression test: REG-013 (Configuration persistence); test status: not implemented
 
 ### MOBA-126
@@ -2263,7 +2263,7 @@ Total records: **140**
 - Actual: Saved passwords lost and macro steps blanked; old ini restore didn't bring them back (poster cites vendor support).
 - Possible root cause: Macros encrypted with master key.
 - Known workaround: None.
-- MyXterm prevention: Encrypt only secrets; reset never touches non-secret data.
+- MyTerm prevention: Encrypt only secrets; reset never touches non-secret data.
 - Regression test: REG-048 (Vault reset preserves non-secret data); test status: not implemented
 
 ### MOBA-127
@@ -2279,7 +2279,7 @@ Total records: **140**
 - Actual: Prompted at every startup; change blocked; prompt with none set.
 - Possible root cause: State logic.
 - Known workaround: Upgrade.
-- MyXterm prevention: Vault state machine tests.
+- MyTerm prevention: Vault state machine tests.
 - Regression test: REG-048 (Vault reset preserves non-secret data); test status: not implemented
 
 ### MOBA-128
@@ -2295,7 +2295,7 @@ Total records: **140**
 - Actual: Options applied to defaults; proxy/user not reset.
 - Possible root cause: Shared mutable settings.
 - Known workaround: Upgrade.
-- MyXterm prevention: Layered settings with tests.
+- MyTerm prevention: Layered settings with tests.
 - Regression test: REG-055 (Settings scope isolation); test status: not implemented
 
 ### MOBA-129
@@ -2311,7 +2311,7 @@ Total records: **140**
 - Actual: Failed.
 - Possible root cause: Escaping.
 - Known workaround: Upgrade.
-- MyXterm prevention: Fuzzed importers with round-trip.
+- MyTerm prevention: Fuzzed importers with round-trip.
 - Regression test: REG-025 (Untrusted import files); test status: not implemented
 
 ### MOBA-130
@@ -2327,7 +2327,7 @@ Total records: **140**
 - Actual: Didn't work.
 - Possible root cause: Format.
 - Known workaround: Upgrade.
-- MyXterm prevention: Standard export with integrity check.
+- MyTerm prevention: Standard export with integrity check.
 - Regression test: REG-013 (Configuration persistence); test status: not implemented
 
 ### MOBA-131
@@ -2343,7 +2343,7 @@ Total records: **140**
 - Actual: Broken (vendor fix).
 - Possible root cause: Temp files keyed by filename.
 - Known workaround: Upgrade.
-- MyXterm prevention: Temp keyed by host+identity+path.
+- MyTerm prevention: Temp keyed by host+identity+path.
 - Regression test: REG-044 (Remote-edit identity); test status: not implemented
 
 ### MOBA-132
@@ -2359,7 +2359,7 @@ Total records: **140**
 - Actual: Rename popup; potential issues.
 - Possible root cause: Edit-session tracking.
 - Known workaround: Upgrade.
-- MyXterm prevention: Same + conflict detection.
+- MyTerm prevention: Same + conflict detection.
 - Regression test: REG-044 (Remote-edit identity); test status: not implemented
 
 ### MOBA-133
@@ -2375,7 +2375,7 @@ Total records: **140**
 - Actual: Wrong speed shown; COM pattern lost.
 - Possible root cause: UI state.
 - Known workaround: Upgrade.
-- MyXterm prevention: Serial settings round-trip tests.
+- MyTerm prevention: Serial settings round-trip tests.
 - Regression test: REG-047 (Serial device lifecycle); test status: not implemented
 
 ### MOBA-134
@@ -2391,7 +2391,7 @@ Total records: **140**
 - Actual: Session dead; port renumbered.
 - Possible root cause: OS assigns new COM.
 - Known workaround: Reopen on new port.
-- MyXterm prevention: Detect removal, match by USB serial number.
+- MyTerm prevention: Detect removal, match by USB serial number.
 - Regression test: REG-047 (Serial device lifecycle); test status: not implemented
 
 ### MOBA-135
@@ -2407,7 +2407,7 @@ Total records: **140**
 - Actual: Not delivered on some chipsets.
 - Possible root cause: Driver/chipset.
 - Known workaround: Use native port or other adapter.
-- MyXterm prevention: Break with duration control and failure reporting.
+- MyTerm prevention: Break with duration control and failure reporting.
 - Regression test: REG-047 (Serial device lifecycle); test status: not implemented
 
 ### MOBA-136
@@ -2423,7 +2423,7 @@ Total records: **140**
 - Actual: Old removed, new missing.
 - Possible root cause: Installer sequencing.
 - Known workaround: Reinstall.
-- MyXterm prevention: Verify-then-swap update.
+- MyTerm prevention: Verify-then-swap update.
 - Regression test: REG-052 (Update integrity); test status: not implemented
 
 ### MOBA-137
@@ -2439,7 +2439,7 @@ Total records: **140**
 - Actual: Pro overwritten by Home (package-manifest issue).
 - Possible root cause: Shared package identity.
 - Known workaround: Exclude from winget.
-- MyXterm prevention: Single edition; channel pinning.
+- MyTerm prevention: Single edition; channel pinning.
 - Regression test: REG-052 (Update integrity); test status: not implemented
 
 ### MOBA-138
@@ -2455,7 +2455,7 @@ Total records: **140**
 - Actual: Always outdated.
 - Possible root cause: Version compare.
 - Known workaround: Ignore.
-- MyXterm prevention: Signed metadata + semver compare tests.
+- MyTerm prevention: Signed metadata + semver compare tests.
 - Regression test: REG-052 (Update integrity); test status: not implemented
 
 ### MOBA-139
@@ -2471,7 +2471,7 @@ Total records: **140**
 - Actual: Capped; Professional removes caps.
 - Possible root cause: Licensing.
 - Known workaround: Buy Professional.
-- MyXterm prevention: Everything free, no caps.
+- MyTerm prevention: Everything free, no caps.
 - Regression test: REG-050 (No artificial limits at scale); test status: not implemented
 
 ### MOBA-140
@@ -2487,5 +2487,5 @@ Total records: **140**
 - Actual: Windows only (Wine/VM workarounds).
 - Possible root cause: Product scope.
 - Known workaround: Other tools.
-- MyXterm prevention: Native on all three OSes.
+- MyTerm prevention: Native on all three OSes.
 - Regression test: REG-051 (Cross-platform feature parity); test status: not implemented

@@ -4,7 +4,7 @@
 //! session, each with its own certificate (named in the PDU).
 //!
 //! What is followed (RDP_REDIRECT_R1): only during a connected session that signed in with NLA, at most
-//! `myxterm_rdp::sequence::MAX_HANDOVERS` times, only a redirection of exactly GNOME's shape (load-balance info,
+//! `myterm_rdp::sequence::MAX_HANDOVERS` times, only a redirection of exactly GNOME's shape (load-balance info,
 //! user name, one-time password marked for RDSTLS, redirection GUID, target certificate, nothing that names another
 //! computer). The helper reconnects to the address it is already connected to (never re-resolved), asks for RDSTLS,
 //! and accepts only the certificate the PDU named (handshake signature verified as for any pin). Nothing from it
@@ -64,7 +64,7 @@ const ALLOWED: F = REQUIRED
 pub struct Refused(pub String);
 
 /// Takes the one-time credentials out of `pdu` (the PDU keeps no copy of the password or GUID) and checks it is a
-/// handover MyXterm follows.
+/// handover MyTerm follows.
 pub fn handover(mut pdu: ServerRedirectionPdu) -> Result<Handover, Refused> {
     // Move the secrets out first, so they are wiped whatever is refused below.
     let password = Zeroizing::new(pdu.password.take().unwrap_or_default());
@@ -78,14 +78,14 @@ pub fn handover(mut pdu: ServerRedirectionPdu) -> Result<Handover, Refused> {
         | F::CLIENT_TSV_URL;
     if flags.intersects(names_elsewhere) || pdu.target_net_address.is_some() {
         return Err(Refused(
-            "the server asked to continue on another computer (it named a target address); MyXterm only follows \
+            "the server asked to continue on another computer (it named a target address); MyTerm only follows \
              a handover to the computer it is connected to"
                 .into(),
         ));
     }
     if flags.intersects(F::SMARTCARD_LOGON | F::DOMAIN) || pdu.domain.is_some() {
         return Err(Refused(
-            "the redirection asks for a domain or smart-card sign-in, which MyXterm doesn't follow"
+            "the redirection asks for a domain or smart-card sign-in, which MyTerm doesn't follow"
                 .into(),
         ));
     }
@@ -99,7 +99,7 @@ pub fn handover(mut pdu: ServerRedirectionPdu) -> Result<Handover, Refused> {
     let unknown = flags.difference(ALLOWED);
     if !unknown.is_empty() {
         return Err(Refused(format!(
-            "the redirection carries flags MyXterm doesn't know (0x{:08x})",
+            "the redirection carries flags MyTerm doesn't know (0x{:08x})",
             unknown.bits()
         )));
     }
@@ -159,7 +159,7 @@ pub fn handover(mut pdu: ServerRedirectionPdu) -> Result<Handover, Refused> {
         username,
         guid,
         password,
-        certificate_sha256: myxterm_tlstrust::sha256_fingerprint(&element.data),
+        certificate_sha256: myterm_tlstrust::sha256_fingerprint(&element.data),
     })
 }
 
@@ -275,7 +275,7 @@ pub fn hex(bytes: &[u8], max: usize) -> String {
     s.join(" ")
 }
 
-/// Debug builds only: appends one line to the RDP debug log (`<temp dir>/myxterm-rdp-debug.log`; the helper's
+/// Debug builds only: appends one line to the RDP debug log (`<temp dir>/MyTerm-rdp-debug.log`; the helper's
 /// environment is allow-listed, so the temp dir is the system default). Called only for frames that carry no secret
 /// (licensing-phase frames that are not a redirection). Failures are ignored.
 pub fn debug_log(line: &str) {
@@ -283,7 +283,7 @@ pub fn debug_log(line: &str) {
         return;
     }
     use std::io::Write as _;
-    let path = std::env::temp_dir().join("myxterm-rdp-debug.log");
+    let path = std::env::temp_dir().join("MyTerm-rdp-debug.log");
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -438,7 +438,7 @@ mod tests {
         assert_eq!(h.username.as_str(), "someone");
         assert_eq!(
             h.certificate_sha256,
-            myxterm_tlstrust::sha256_fingerprint(&der)
+            myterm_tlstrust::sha256_fingerprint(&der)
         );
         assert!(!format!("{h:?}").contains("one-time"));
     }

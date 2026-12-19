@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Консоль Cisco з Mac: USB-консольний кабель | MyXterm</title>
-  <meta name="description" content="Консоль Cisco з Mac: яким USB-консольним кабелям потрібен драйвер, як знайти /dev/cu.*, 9600 8N1, BREAK і журнал у screen, і те саме в MyXterm.">
+  <title>Консоль Cisco з Mac: USB-консольний кабель | MyTerm</title>
+  <meta name="description" content="Консоль Cisco з Mac: яким USB-консольним кабелям потрібен драйвер, як знайти /dev/cu.*, 9600 8N1, BREAK і журнал у screen, і те саме в MyTerm.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -14,46 +14,46 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/uk/articles/cisco-console-mac-usb-serial">
+  <link rel="canonical" href="https://MyTerm.org/uk/articles/cisco-console-mac-usb-serial">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/cisco-console-mac-usb-serial">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="uk_UA">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Консоль Cisco з Mac: USB-консольний кабель | MyXterm">
-  <meta property="og:description" content="Консоль Cisco з Mac: яким USB-консольним кабелям потрібен драйвер, як знайти /dev/cu.*, 9600 8N1, BREAK і журнал у screen, і те саме в MyXterm.">
-  <meta property="og:url" content="https://myxterm.org/uk/articles/cisco-console-mac-usb-serial">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:title" content="Консоль Cisco з Mac: USB-консольний кабель | MyTerm">
+  <meta property="og:description" content="Консоль Cisco з Mac: яким USB-консольним кабелям потрібен драйвер, як знайти /dev/cu.*, 9600 8N1, BREAK і журнал у screen, і те саме в MyTerm.">
+  <meta property="og:url" content="https://MyTerm.org/uk/articles/cisco-console-mac-usb-serial">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm на Mac: SSH-сесія, розділена на дві панелі, поруч із панеллю Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm на Mac: SSH-сесія, розділена на дві панелі, поруч із панеллю Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Консоль Cisco з Mac: USB-консольний кабель | MyXterm">
-  <meta name="twitter:description" content="Консоль Cisco з Mac: яким USB-консольним кабелям потрібен драйвер, як знайти /dev/cu.*, 9600 8N1, BREAK і журнал у screen, і те саме в MyXterm.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
+  <meta name="twitter:title" content="Консоль Cisco з Mac: USB-консольний кабель | MyTerm">
+  <meta name="twitter:description" content="Консоль Cisco з Mac: яким USB-консольним кабелям потрібен драйвер, як знайти /dev/cu.*, 9600 8N1, BREAK і журнал у screen, і те саме в MyTerm.">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статті MyTerm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Консоль Cisco з Mac", "item": "https://myxterm.org/uk/articles/cisco-console-mac-usb-serial"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Консоль Cisco з Mac: USB-консольний кабель, налаштування й безкоштовний термінал", "description": "Консоль Cisco з Mac: яким USB-консольним кабелям потрібен драйвер, як знайти /dev/cu.*, 9600 8N1, BREAK і журнал у screen, і те саме в MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/cisco-console-mac-usb-serial", "image": "https://myxterm.org/assets/og-card.png"}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Які налаштування консолі для комутатора чи маршрутизатора Cisco?", "acceptedAnswer": {"@type": "Answer", "text": "9600 бод, 8 бітів даних, без парності, 1 стоповий біт і без керування потоком, коротко 9600 8N1. Якщо вивід нечитабельний, імовірно, на пристрої встановлено іншу швидкість: спробуйте 115200."}}, {"@type": "Question", "name": "Чи потрібен драйвер для USB-консольного кабелю на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Це залежить від чипа в кабелі. macOS містить драйвер Apple для чипів FTDI, а Cisco каже, що її власним USB-консольним портам на Mac драйвер не потрібен. Кабелям Prolific PL2303 потрібен безкоштовний застосунок Prolific PL2303 Serial з Mac App Store, а чипам Silicon Labs — драйвер Silicon Labs."}}, {"@type": "Question", "name": "Чи є PuTTY для Mac для serial-консолі?", "acceptedAnswer": {"@type": "Answer", "text": "Команда PuTTY не випускає версії для Mac і сумнівається, що колись випустить. На Mac ту саму роботу виконує вбудована команда screen: введіть у «Терміналі» screen, назву порту й швидкість."}}, {"@type": "Question", "name": "Як надіслати BREAK з Mac?", "acceptedAnswer": {"@type": "Answer", "text": "У screen натисніть Ctrl-A, а потім B. У MyXterm serial-вкладка має кнопку Send BREAK і клавіатурне скорочення. Інші термінальні програми мають власну клавішу; Cisco публікує їх таблицю."}}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://MyTerm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://MyTerm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Консоль Cisco з Mac", "item": "https://MyTerm.org/uk/articles/cisco-console-mac-usb-serial"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Консоль Cisco з Mac: USB-консольний кабель, налаштування й безкоштовний термінал", "description": "Консоль Cisco з Mac: яким USB-консольним кабелям потрібен драйвер, як знайти /dev/cu.*, 9600 8N1, BREAK і журнал у screen, і те саме в MyTerm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/uk/"}, "mainEntityOfPage": "https://MyTerm.org/uk/articles/cisco-console-mac-usb-serial", "image": "https://MyTerm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Які налаштування консолі для комутатора чи маршрутизатора Cisco?", "acceptedAnswer": {"@type": "Answer", "text": "9600 бод, 8 бітів даних, без парності, 1 стоповий біт і без керування потоком, коротко 9600 8N1. Якщо вивід нечитабельний, імовірно, на пристрої встановлено іншу швидкість: спробуйте 115200."}}, {"@type": "Question", "name": "Чи потрібен драйвер для USB-консольного кабелю на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Це залежить від чипа в кабелі. macOS містить драйвер Apple для чипів FTDI, а Cisco каже, що її власним USB-консольним портам на Mac драйвер не потрібен. Кабелям Prolific PL2303 потрібен безкоштовний застосунок Prolific PL2303 Serial з Mac App Store, а чипам Silicon Labs — драйвер Silicon Labs."}}, {"@type": "Question", "name": "Чи є PuTTY для Mac для serial-консолі?", "acceptedAnswer": {"@type": "Answer", "text": "Команда PuTTY не випускає версії для Mac і сумнівається, що колись випустить. На Mac ту саму роботу виконує вбудована команда screen: введіть у «Терміналі» screen, назву порту й швидкість."}}, {"@type": "Question", "name": "Як надіслати BREAK з Mac?", "acceptedAnswer": {"@type": "Answer", "text": "У screen натисніть Ctrl-A, а потім B. У MyTerm serial-вкладка має кнопку Send BREAK і клавіатурне скорочення. Інші термінальні програми мають власну клавішу; Cisco публікує їх таблицю."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти до вмісту</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/uk/">MyXterm</a>
+      <a class="wordmark" href="/uk/">MyTerm</a>
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
           <li><a href="/uk/docs/">Документація</a></li>
@@ -62,13 +62,13 @@
           <li><a href="/uk/faq">FAQ</a></li>
           <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/articles/cisco-console-mac-usb-serial" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/cisco-console-mac-usb-serial" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/cisco-console-mac-usb-serial" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/cisco-console-mac-usb-serial" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/cisco-console-mac-usb-serial" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/cisco-console-mac-usb-serial" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/zh-cn/articles/cisco-console-mac-usb-serial" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,9 +82,9 @@
         <p><strong>Коротко.</strong> Щоб відкрити консоль Cisco з Mac, підключіть консольний кабель, знайдіть порт командою <code>ls /dev/cu.*</code> і виконайте в «Терміналі» (Terminal) <code>screen /dev/cu.usbserial-XXXX 9600</code>. Налаштування: 9600&nbsp;бод, 8 бітів даних, без парності, 1 стоповий біт, без керування потоком. macOS має власний драйвер для кабелів FTDI; чипам Prolific і Silicon Labs потрібен драйвер від виробника чипа. У <code>screen</code> Ctrl-A, потім B надсилає BREAK, а Ctrl-A, потім H починає журнал.</p>
       </div>
 
-      <p>Для консолі Cisco з Mac потрібні три речі: кабель, з чипом якого macOS уміє працювати, правильна назва порту й термінальна програма. Найбільше часу зазвичай іде на першу. У цій статті ми пройдемо всі три кроки з тим, що вже є в macOS, а потім покажемо те саме в MyXterm, разом із тим, чого ми ще не тестували.</p>
+      <p>Для консолі Cisco з Mac потрібні три речі: кабель, з чипом якого macOS уміє працювати, правильна назва порту й термінальна програма. Найбільше часу зазвичай іде на першу. У цій статті ми пройдемо всі три кроки з тим, що вже є в macOS, а потім покажемо те саме в MyTerm, разом із тим, чого ми ще не тестували.</p>
 
-      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#cable">Кабель і його чип</a></li><li><a href="#port">Як знайти порт</a></li><li><a href="#screen">Підключення через screen</a></li><li><a href="#settings">9600 8N1</a></li><li><a href="#break">BREAK</a></li><li><a href="#log">Журнал сесії</a></li><li><a href="#myxterm">У MyXterm</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#cable">Кабель і його чип</a></li><li><a href="#port">Як знайти порт</a></li><li><a href="#screen">Підключення через screen</a></li><li><a href="#settings">9600 8N1</a></li><li><a href="#break">BREAK</a></li><li><a href="#log">Журнал сесії</a></li><li><a href="#MyTerm">У MyTerm</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
 
       <h2 id="cable">Кабель і чип усередині нього</h2>
       <p>Дістатися до консольного порту з Mac можна двома способами. Класичний&nbsp;— світло-блакитний rollover-кабель із роз’ємом RJ-45, підключений через USB-serial-адаптер, або цільний консольний кабель USB–RJ-45. Новіший&nbsp;— USB-консольний порт на самому пристрої (Mini-B на старіших моделях, USB-C на нових), для якого потрібен лише звичайний USB-кабель.</p>
@@ -125,8 +125,8 @@
       <pre data-i18n="skip"><code>screen -L /dev/cu.usbserial-A1B2C3 9600</code></pre>
       <p>Журнал містить усе, що вивів пристрій. Після <code>show running-config</code> там будуть хеші паролів і SNMP-спільноти (communities), тож зберігайте файл так само обережно, як саму конфігурацію.</p>
 
-      <h2 id="myxterm">Те саме в MyXterm</h2>
-      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— поточний стабільний реліз. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
+      <h2 id="MyTerm">Те саме в MyTerm</h2>
+      <p data-i18n="fact">MyTerm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— поточний стабільний реліз. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
       <p data-i18n="fact">У ньому є тип сесії serial, тож консоль відкривається у вкладці поруч із вашими SSH-сесіями <span class="st st-partial">частково</span> <span class="id">SER-001</span>. Що є сьогодні <a class="src" href="#s-mx-serial">[8]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>Список портів.</strong> Редактор сесії показує послідовні порти з їхніми USB-ідентифікаторами виробника й продукту та назвою продукту. На macOS він пропонує лише пристрої <code>/dev/cu.*</code>. Автоматичного виявлення під час підключення кабелю (hot-plug) ще немає: після підключення натисніть Refresh.</li>
@@ -135,8 +135,8 @@
         <li><strong>Журнали.</strong> Serial-сесія має ту саму сторінку Logging, що й SSH-сесія: автоматичний запуск, шаблон імені файлу, позначка часу в кожному рядку. Записується лише те, що надсилає пристрій, і ніколи те, що вводите ви <span class="st st-partial">частково</span> <span class="id">TERM-014</span>.</li>
         <li><strong>Файли.</strong> ZMODEM працює в serial-вкладці для пристроїв, які його підтримують <span class="st st-partial">частково</span> <span class="id">XFER-101</span>.</li>
       </ul>
-      <p data-i18n="fact"><strong>Що ми не тестували.</strong> Serial перевіряли на парі віртуальних портів на macOS, а не з реальним USB-адаптером і не з реальним пристроєм Cisco. Чи доходить BREAK до пристрою, журналювання в serial-вкладці, а також serial у Windows і Linux не перевірено. Затримку вставлення для повільних консолей <span class="st st-planned">заплановано</span> <span class="id">TERM-104</span>, а XMODEM немає. Поки це тестування не завершено, перевіреним інструментом залишається <code>screen</code>. Якщо ви спробуєте MyXterm на реальному обладнанні, будь ласка, <a href="https://github.com/adramelech/MyXterm/issues">розкажіть нам, що вийшло</a>.</p>
-      <p class="actions"><a class="btn btn-primary" href="/uk/download-macos">Завантажити MyXterm для Mac</a> <a class="btn" href="/uk/docs/guides/network-engineer-ssh-serial-telnet">Посібник для мережевих інженерів</a></p>
+      <p data-i18n="fact"><strong>Що ми не тестували.</strong> Serial перевіряли на парі віртуальних портів на macOS, а не з реальним USB-адаптером і не з реальним пристроєм Cisco. Чи доходить BREAK до пристрою, журналювання в serial-вкладці, а також serial у Windows і Linux не перевірено. Затримку вставлення для повільних консолей <span class="st st-planned">заплановано</span> <span class="id">TERM-104</span>, а XMODEM немає. Поки це тестування не завершено, перевіреним інструментом залишається <code>screen</code>. Якщо ви спробуєте MyTerm на реальному обладнанні, будь ласка, <a href="https://github.com/smodugno/MyTerm/issues">розкажіть нам, що вийшло</a>.</p>
+      <p class="actions"><a class="btn btn-primary" href="/uk/download-macos">Завантажити MyTerm для Mac</a> <a class="btn" href="/uk/docs/guides/network-engineer-ssh-serial-telnet">Посібник для мережевих інженерів</a></p>
       <p>У <a href="/uk/docs/guides/network-engineer-ssh-serial-telnet">посібнику для мережевих інженерів</a> описано те, що буває після консолі: Telnet, старі алгоритми SSH, пейджери й передавання файлів на пристрій.</p>
 
       <h2 id="faq">Поширені запитання</h2>
@@ -154,11 +154,11 @@
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-cc-4">
         <h3 id="faq-cc-4">Як надіслати BREAK з Mac?</h3>
-        <p>У screen натисніть Ctrl-A, а потім B. У MyXterm serial-вкладка має кнопку Send BREAK і клавіатурне скорочення. Інші термінальні програми мають власну клавішу; Cisco публікує їх таблицю.</p>
+        <p>У screen натисніть Ctrl-A, а потім B. У MyTerm serial-вкладка має кнопку Send BREAK і клавіатурне скорочення. Інші термінальні програми мають власну клавішу; Cisco публікує їх таблицю.</p>
       </section>
 
       <h2 id="sources">Джерела</h2>
-      <p data-i18n="fact" class="small muted">Усе прочитано 4&nbsp;грудня 2026&nbsp;р. Виробники змінюють свої сторінки й драйвери; перевірте джерело, перш ніж на нього покладатися. Статуси MyXterm взято з <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> того самого дня; <q>частково</q> означає, що функція працює в застосунку, але ще не відповідає всім критеріям приймання.</p>
+      <p data-i18n="fact" class="small muted">Усе прочитано 4&nbsp;грудня 2026&nbsp;р. Виробники змінюють свої сторінки й драйвери; перевірте джерело, перш ніж на нього покладатися. Статуси MyTerm взято з <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a> того самого дня; <q>частково</q> означає, що функція працює в застосунку, але ще не відповідає всім критеріям приймання.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-cisco-term">Cisco, Troubleshoot and Apply Correct Terminal Emulator Settings for Console Connections: <a href="https://www.cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html">cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html</a></li>
         <li id="s-cisco-usb">Cisco C9350 Series Smart Switches Hardware Installation Guide, розділ Access the CLI through the console port: <a href="https://www.cisco.com/c/en/us/td/docs/switches/lan/cisco9350/hig/c9350-smart-hig/configuring-the-switch/accessing-the-cli-through-the-console-port.html">cisco.com/c/en/us/td/docs/switches/lan/cisco9350/hig/c9350-smart-hig/configuring-the-switch/accessing-the-cli-through-the-console-port.html</a></li>
@@ -167,7 +167,7 @@
         <li id="s-cisco-break">Cisco, Possible Key Combinations for Break Sequence During Password Recovery: <a href="https://www.cisco.com/E-Learning/bulk/public/tac/cim/cib/using_cisco_ios_software/linked/breakkey.htm">cisco.com/E-Learning/bulk/public/tac/cim/cib/using_cisco_ios_software/linked/breakkey.htm</a></li>
         <li id="s-screen">Посібник GNU Screen (tty-вікна, <code>break</code>, <code>log</code>, <code>-L</code>, <code>kill</code>): <a href="https://www.gnu.org/software/screen/manual/screen.html">gnu.org/software/screen/manual/screen.html</a></li>
         <li id="s-putty-faq">FAQ PuTTY, A.3.2 (версія для Mac): <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html">chiark.greenend.org.uk/~sgtatham/putty/faq.html</a></li>
-        <li id="s-mx-serial">Підтримка serial у MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/serial/src/lib.rs">crates/serial/src/lib.rs</a>, запис <q>Serial and Telnet sessions</q> у <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a> і SER-001 у <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
+        <li id="s-mx-serial">Підтримка serial у MyTerm: <a href="https://github.com/smodugno/MyTerm/blob/main/crates/serial/src/lib.rs">crates/serial/src/lib.rs</a>, запис <q>Serial and Telnet sessions</q> у <a href="https://github.com/smodugno/MyTerm/blob/main/CHANGELOG.md">CHANGELOG.md</a> і SER-001 у <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a></li>
       </ol>
       <p class="updated">Оновлено <time datetime="2026-12-05">05.12.2026</time></p>
       </article>
@@ -200,11 +200,11 @@
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Репозиторій</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Релізи</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Політика безпеки</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -215,8 +215,8 @@
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyTerm · Ліцензія <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Rust і Cargo&nbsp;— торговельні марки Rust Foundation. Docker&nbsp;— торговельна марка Docker, Inc.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
       <p class="updated footer-updated">Оновлено <time datetime="2026-12-05">05.12.2026</time></p>

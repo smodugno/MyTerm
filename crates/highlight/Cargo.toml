@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-highlight"
+name = "myterm-highlight"
 version = "0.1.0"
 publish = false
-description = "MyXterm keyword highlighting (TERM-015): rule sets and a rules file, matched per terminal line as a decoration only"
+description = "MyTerm keyword highlighting (TERM-015): rule sets and a rules file, matched per terminal line as a decoration only"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -13,4 +13,4 @@ regex = "1"
 
 [dev-dependencies]
 # The bundled terminal schemes, so the contrast guard covers every scheme a user can pick (TERM-126).
-myxterm-terminal = { path = "../terminal" }
+myterm-terminal = { path = "../terminal" }

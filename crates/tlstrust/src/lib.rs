@@ -369,7 +369,7 @@ impl fmt::Display for BuildError {
 
 impl std::error::Error for BuildError {}
 
-/// One per connection (FTPS: per session, shared by its data connections). Holds the rustls config with MyXterm's
+/// One per connection (FTPS: per session, shared by its data connections). Holds the rustls config with MyTerm's
 /// verifier and reports why a handshake failed.
 pub struct TlsTrust {
     pub config: Arc<ClientConfig>,
@@ -441,7 +441,7 @@ impl TlsTrust {
 }
 
 /// Plain words for a handshake the server ended. A bare "received fatal alert: HandshakeFailure" reads like a
-/// client bug; in practice (seen on a public server) it means the server offers nothing MyXterm accepts: TLS 1.2+
+/// client bug; in practice (seen on a public server) it means the server offers nothing MyTerm accepts: TLS 1.2+
 /// with a modern cipher, or no certificate is set up at all.
 pub fn describe_handshake_io_error(e: &std::io::Error) -> String {
     use rustls::AlertDescription as A;
@@ -452,7 +452,7 @@ pub fn describe_handshake_io_error(e: &std::io::Error) -> String {
         Some(rustls::Error::AlertReceived(
             alert @ (A::HandshakeFailure | A::ProtocolVersion | A::InsufficientSecurity),
         )) => format!(
-            "the server ended the TLS handshake ({alert:?}). It offers no TLS version or cipher MyXterm accepts \
+            "the server ended the TLS handshake ({alert:?}). It offers no TLS version or cipher MyTerm accepts \
              (TLS 1.2 or newer with a current cipher), or it has no certificate set up. No password was sent"
         ),
         _ => e.to_string(),

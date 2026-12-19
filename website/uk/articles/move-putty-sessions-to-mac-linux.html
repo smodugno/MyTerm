@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Перенести сесії PuTTY на Mac або Linux | MyXterm</title>
-  <meta name="description" content="Як експортувати сесії PuTTY з реєстру Windows, перетворити їх на ~/.ssh/config, а ключі .ppk — у формат OpenSSH, або імпортувати файл .reg у MyXterm.">
+  <title>Перенести сесії PuTTY на Mac або Linux | MyTerm</title>
+  <meta name="description" content="Як експортувати сесії PuTTY з реєстру Windows, перетворити їх на ~/.ssh/config, а ключі .ppk — у формат OpenSSH, або імпортувати файл .reg у MyTerm.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -14,46 +14,46 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/uk/articles/move-putty-sessions-to-mac-linux">
+  <link rel="canonical" href="https://MyTerm.org/uk/articles/move-putty-sessions-to-mac-linux">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/move-putty-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/move-putty-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/move-putty-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/move-putty-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/move-putty-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/move-putty-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/move-putty-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/move-putty-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/move-putty-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/move-putty-sessions-to-mac-linux">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="uk_UA">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Перенести сесії PuTTY на Mac або Linux | MyXterm">
-  <meta property="og:description" content="Як експортувати сесії PuTTY з реєстру Windows, перетворити їх на ~/.ssh/config, а ключі .ppk — у формат OpenSSH, або імпортувати файл .reg у MyXterm.">
-  <meta property="og:url" content="https://myxterm.org/uk/articles/move-putty-sessions-to-mac-linux">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:title" content="Перенести сесії PuTTY на Mac або Linux | MyTerm">
+  <meta property="og:description" content="Як експортувати сесії PuTTY з реєстру Windows, перетворити їх на ~/.ssh/config, а ключі .ppk — у формат OpenSSH, або імпортувати файл .reg у MyTerm.">
+  <meta property="og:url" content="https://MyTerm.org/uk/articles/move-putty-sessions-to-mac-linux">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm на Mac: SSH-сесія, розділена на дві панелі, поруч із панеллю Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm на Mac: SSH-сесія, розділена на дві панелі, поруч із панеллю Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Перенести сесії PuTTY на Mac або Linux | MyXterm">
-  <meta name="twitter:description" content="Як експортувати сесії PuTTY з реєстру Windows, перетворити їх на ~/.ssh/config, а ключі .ppk — у формат OpenSSH, або імпортувати файл .reg у MyXterm.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
+  <meta name="twitter:title" content="Перенести сесії PuTTY на Mac або Linux | MyTerm">
+  <meta name="twitter:description" content="Як експортувати сесії PuTTY з реєстру Windows, перетворити їх на ~/.ssh/config, а ключі .ppk — у формат OpenSSH, або імпортувати файл .reg у MyTerm.">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статті MyTerm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Перенесення сесій PuTTY", "item": "https://myxterm.org/uk/articles/move-putty-sessions-to-mac-linux"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як перенести сесії PuTTY на Mac або Linux", "description": "Як експортувати сесії PuTTY з реєстру Windows, перетворити їх на ~/.ssh/config, а ключі .ppk — у формат OpenSSH, або імпортувати файл .reg у MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/move-putty-sessions-to-mac-linux", "image": "https://myxterm.org/assets/og-card.png"}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Де PuTTY зберігає сесії?", "acceptedAnswer": {"@type": "Answer", "text": "У Windows — у реєстрі, у розділі HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions. У Linux та інших Unix-системах — у теці ~/.putty/sessions, по одному файлу на сесію."}}, {"@type": "Question", "name": "Як експортувати сесії PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Виконайте reg export HKCU\\Software\\SimonTatham\\PuTTY\\Sessions putty-sessions.reg у «Командному рядку» Windows або експортуйте цей розділ у «Редакторі реєстру». Результат — текстовий файл з одним блоком на кожну сесію."}}, {"@type": "Question", "name": "Чи можна користуватися сесіями PuTTY на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Не напряму: команда PuTTY не випускає версії для Mac, а в macOS немає реєстру. Перепишіть кожну сесію як блок Host у ~/.ssh/config для вбудованої команди ssh або імпортуйте експортований файл у клієнт, який уміє його читати, наприклад MyXterm."}}, {"@type": "Question", "name": "Як конвертувати ключ .ppk у формат OpenSSH?", "acceptedAnswer": {"@type": "Answer", "text": "У PuTTYgen у Windows завантажте ключ і виберіть Conversions, Export OpenSSH key. У Linux або на Mac виконайте puttygen mykey.ppk -O private-openssh -o my-openssh-key."}}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://MyTerm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://MyTerm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Перенесення сесій PuTTY", "item": "https://MyTerm.org/uk/articles/move-putty-sessions-to-mac-linux"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Як перенести сесії PuTTY на Mac або Linux", "description": "Як експортувати сесії PuTTY з реєстру Windows, перетворити їх на ~/.ssh/config, а ключі .ppk — у формат OpenSSH, або імпортувати файл .reg у MyTerm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/uk/"}, "mainEntityOfPage": "https://MyTerm.org/uk/articles/move-putty-sessions-to-mac-linux", "image": "https://MyTerm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Де PuTTY зберігає сесії?", "acceptedAnswer": {"@type": "Answer", "text": "У Windows — у реєстрі, у розділі HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions. У Linux та інших Unix-системах — у теці ~/.putty/sessions, по одному файлу на сесію."}}, {"@type": "Question", "name": "Як експортувати сесії PuTTY?", "acceptedAnswer": {"@type": "Answer", "text": "Виконайте reg export HKCU\\Software\\SimonTatham\\PuTTY\\Sessions putty-sessions.reg у «Командному рядку» Windows або експортуйте цей розділ у «Редакторі реєстру». Результат — текстовий файл з одним блоком на кожну сесію."}}, {"@type": "Question", "name": "Чи можна користуватися сесіями PuTTY на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Не напряму: команда PuTTY не випускає версії для Mac, а в macOS немає реєстру. Перепишіть кожну сесію як блок Host у ~/.ssh/config для вбудованої команди ssh або імпортуйте експортований файл у клієнт, який уміє його читати, наприклад MyTerm."}}, {"@type": "Question", "name": "Як конвертувати ключ .ppk у формат OpenSSH?", "acceptedAnswer": {"@type": "Answer", "text": "У PuTTYgen у Windows завантажте ключ і виберіть Conversions, Export OpenSSH key. У Linux або на Mac виконайте puttygen mykey.ppk -O private-openssh -o my-openssh-key."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти до вмісту</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/uk/">MyXterm</a>
+      <a class="wordmark" href="/uk/">MyTerm</a>
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
           <li><a href="/uk/docs/">Документація</a></li>
@@ -62,13 +62,13 @@
           <li><a href="/uk/faq">FAQ</a></li>
           <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/articles/move-putty-sessions-to-mac-linux" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/move-putty-sessions-to-mac-linux" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/move-putty-sessions-to-mac-linux" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/move-putty-sessions-to-mac-linux" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/move-putty-sessions-to-mac-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/move-putty-sessions-to-mac-linux" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/zh-cn/articles/move-putty-sessions-to-mac-linux" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,9 +82,9 @@
         <p><strong>Коротко.</strong> PuTTY зберігає сесії в реєстрі Windows, у розділі <code>HKEY_CURRENT_USER\Software\SimonTatham\PuTTY\Sessions</code>. Щоб перенести сесії PuTTY на Mac або Linux, експортуйте цей розділ командою <code>reg export</code>, скопіюйте файл <code>.reg</code> і ваші ключі, а потім перепишіть кожну сесію як блок <code>Host</code> у <code>~/.ssh/config</code>. Ключі <code>.ppk</code> спершу конвертуйте у формат OpenSSH за допомогою PuTTYgen. Паролів переносити не доведеться: PuTTY їх ніколи не зберігав.</p>
       </div>
 
-      <p>Після років роботи з PuTTY залишаються довгий список збережених сесій і тека ключів <code>.ppk</code>, і ні те, ні інше на Mac не відкривається. У цій статті показано, де лежать ці дані, як їх дістати, як перетворити їх на те, що розуміє команда <code>ssh</code> у macOS і Linux, і що імпортер MyXterm переносить, а що ні.</p>
+      <p>Після років роботи з PuTTY залишаються довгий список збережених сесій і тека ключів <code>.ppk</code>, і ні те, ні інше на Mac не відкривається. У цій статті показано, де лежать ці дані, як їх дістати, як перетворити їх на те, що розуміє команда <code>ssh</code> у macOS і Linux, і що імпортер MyTerm переносить, а що ні.</p>
 
-      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#where">Де PuTTY зберігає сесії</a></li><li><a href="#export">Як їх експортувати</a></li><li><a href="#config">Перетворення в ~/.ssh/config</a></li><li><a href="#keys">Конвертація ключів .ppk</a></li><li><a href="#hostkeys">Ключі хостів, serial, Telnet</a></li><li><a href="#myxterm">Імпорт у MyXterm</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#where">Де PuTTY зберігає сесії</a></li><li><a href="#export">Як їх експортувати</a></li><li><a href="#config">Перетворення в ~/.ssh/config</a></li><li><a href="#keys">Конвертація ключів .ppk</a></li><li><a href="#hostkeys">Ключі хостів, serial, Telnet</a></li><li><a href="#MyTerm">Імпорт у MyTerm</a></li><li><a href="#faq">Питання й відповіді</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
 
       <h2 id="where">Де PuTTY зберігає свої сесії</h2>
       <ul data-i18n="fact">
@@ -140,17 +140,17 @@ chmod 600 ~/.ssh/core</code></pre>
       <p><strong>Ключі хостів.</strong> Ключі, які прийняв PuTTY, залишаються в реєстрі. На новій машині <code>ssh</code> запитає про кожен хост під час першого підключення. Не відповідайте «yes» за звичкою: порівняйте показаний відбиток із тим, який повідомляє сам сервер або пристрій.</p>
       <p><strong>Сесії serial і Telnet.</strong> У <code>~/.ssh/config</code> для них немає місця. Запишіть порт, швидкість і налаштування лінії та створіть їх заново в терміналі, яким користуєтеся; про serial ідеться в статті <a href="/uk/articles/cisco-console-mac-usb-serial">Консоль Cisco з Mac</a>.</p>
 
-      <h2 id="myxterm">Імпорт сесій PuTTY у MyXterm</h2>
-      <p data-i18n="fact">MyXterm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— поточний стабільний реліз. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
-      <p data-i18n="fact">Якщо вам зручніше мати список сесій із теками, а не конфігураційний файл, MyXterm читає експорт напряму <span class="st st-partial">частково</span> <span class="id">SESS-006</span>. Запустіть <q>Import from PuTTY…</q> (палітра команд або Import на сторінці Hosts) і виберіть файл <code>.reg</code>, а в Linux&nbsp;— теку <code>~/.putty/sessions</code> <a class="src" href="#s-mx-putty">[6]</a>.</p>
+      <h2 id="MyTerm">Імпорт сесій PuTTY у MyTerm</h2>
+      <p data-i18n="fact">MyTerm&nbsp;— безкоштовний менеджер підключень і термінал з відкритим вихідним кодом (Apache-2.0) для macOS, Linux і Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— поточний стабільний реліз. Збірки для macOS підписані й нотаризовані; збірки для Windows і Linux ще не підписані.</strong></p>
+      <p data-i18n="fact">Якщо вам зручніше мати список сесій із теками, а не конфігураційний файл, MyTerm читає експорт напряму <span class="st st-partial">частково</span> <span class="id">SESS-006</span>. Запустіть <q>Import from PuTTY…</q> (палітра команд або Import на сторінці Hosts) і виберіть файл <code>.reg</code>, а в Linux&nbsp;— теку <code>~/.putty/sessions</code> <a class="src" href="#s-mx-putty">[6]</a>.</p>
       <ul data-i18n="fact">
         <li><strong>Імпортується:</strong> SSH-сесії з хостом, портом, користувачем, шляхом до файлу ключа, стисненням, переадресацією X11 і агента, keepalive і віддаленою командою. Сесія з ім’ям <code>Folder/Name</code> потрапляє в цю теку. Повторний імпорт того самого файлу не створює дублікатів.</li>
         <li><strong>Повідомляється, але не застосовується:</strong> налаштування проксі й переадресації портів. Шлях до <code>.ppk</code> зберігається з позначкою, що ключ треба конвертувати, а шлях до ключа з Windows, побачений на іншій системі, позначається, щоб ви могли вказати нове розташування ключа.</li>
         <li><strong>Пропускається з підрахунком:</strong> сесії Telnet, serial, raw, Rlogin і SUPDUP. Їх ви створюєте заново вручну.</li>
-        <li><strong>Ніколи не читаються:</strong> паролі (у PuTTY їх немає) і ключі хостів. MyXterm просить перевірити кожен ключ хоста під час першого підключення.</li>
+        <li><strong>Ніколи не читаються:</strong> паролі (у PuTTY їх немає) і ключі хостів. MyTerm просить перевірити кожен ключ хоста під час першого підключення.</li>
       </ul>
-      <p data-i18n="fact"><strong>Чого ще немає.</strong> Імпортер не читає реєстр Windows напряму, тож і у Windows спершу потрібно експортувати файл. Читання ключів <code>.ppk</code> не тестувалося; конвертуйте їх, як описано вище. Імпортер протестовано на модульних тестових даних (експорти реєстру в UTF-16 і ANSI, структура теки в Unix, пошкоджені вхідні дані), але ще не на великому реальному експорті PuTTY. Якщо щось не перенеслося, будь ласка, <a href="https://github.com/adramelech/MyXterm/issues">створіть завдання (issue)</a> без імен хостів.</p>
-      <p class="actions"><a class="btn btn-primary" href="/uk/download">Завантажити MyXterm</a> <a class="btn" href="/uk/putty-alternative">Порівняння PuTTY і MyXterm</a></p>
+      <p data-i18n="fact"><strong>Чого ще немає.</strong> Імпортер не читає реєстр Windows напряму, тож і у Windows спершу потрібно експортувати файл. Читання ключів <code>.ppk</code> не тестувалося; конвертуйте їх, як описано вище. Імпортер протестовано на модульних тестових даних (експорти реєстру в UTF-16 і ANSI, структура теки в Unix, пошкоджені вхідні дані), але ще не на великому реальному експорті PuTTY. Якщо щось не перенеслося, будь ласка, <a href="https://github.com/smodugno/MyTerm/issues">створіть завдання (issue)</a> без імен хостів.</p>
+      <p class="actions"><a class="btn btn-primary" href="/uk/download">Завантажити MyTerm</a> <a class="btn" href="/uk/putty-alternative">Порівняння PuTTY і MyTerm</a></p>
 
       <h2 id="faq">Поширені запитання</h2>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-pm-1">
@@ -163,7 +163,7 @@ chmod 600 ~/.ssh/core</code></pre>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-pm-3">
         <h3 id="faq-pm-3">Чи можна користуватися сесіями PuTTY на Mac?</h3>
-        <p>Не напряму: команда PuTTY не випускає версії для Mac, а в macOS немає реєстру. Перепишіть кожну сесію як блок Host у ~/.ssh/config для вбудованої команди ssh або імпортуйте експортований файл у клієнт, який уміє його читати, наприклад MyXterm.</p>
+        <p>Не напряму: команда PuTTY не випускає версії для Mac, а в macOS немає реєстру. Перепишіть кожну сесію як блок Host у ~/.ssh/config для вбудованої команди ssh або імпортуйте експортований файл у клієнт, який уміє його читати, наприклад MyTerm.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-pm-4">
         <h3 id="faq-pm-4">Як конвертувати ключ .ppk у формат OpenSSH?</h3>
@@ -171,14 +171,14 @@ chmod 600 ~/.ssh/core</code></pre>
       </section>
 
       <h2 id="sources">Джерела</h2>
-      <p data-i18n="fact" class="small muted">Усе прочитано 4&nbsp;грудня 2026&nbsp;р. Статуси MyXterm взято з <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> того самого дня; <q>частково</q> означає, що функція працює в застосунку, але ще не відповідає всім критеріям приймання.</p>
+      <p data-i18n="fact" class="small muted">Усе прочитано 4&nbsp;грудня 2026&nbsp;р. Статуси MyTerm взято з <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a> того самого дня; <q>частково</q> означає, що функція працює в застосунку, але ще не відповідає всім критеріям приймання.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-putty-ch4">Посібник PuTTY, §&nbsp;4.1.2 (збережені сесії в реєстрі): <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter4.html</a></li>
         <li id="s-putty-faq">FAQ PuTTY, A.2.2 (паролі), A.3.2 (версія для Mac), A.5.2 (де зберігаються дані): <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html">chiark.greenend.org.uk/~sgtatham/putty/faq.html</a></li>
         <li id="s-ssh-config">OpenSSH, сторінка посібника <code>ssh_config</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
         <li id="s-putty-ch8">Посібник PuTTY, §&nbsp;8.2.15 (закриті ключі в інших форматах): <a href="https://the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter8.html">the.earth.li/~sgtatham/putty/latest/htmldoc/Chapter8.html</a></li>
         <li id="s-puttygen">Сторінка посібника <code>puttygen</code> з пакета putty-tools у Debian: <a href="https://manpages.debian.org/trixie/putty-tools/puttygen.1.en.html">manpages.debian.org/trixie/putty-tools/puttygen.1.en.html</a></li>
-        <li id="s-mx-putty">Імпортер PuTTY у MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/putty.rs">crates/sessions/src/putty.rs</a> і SESS-006 у <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
+        <li id="s-mx-putty">Імпортер PuTTY у MyTerm: <a href="https://github.com/smodugno/MyTerm/blob/main/crates/sessions/src/putty.rs">crates/sessions/src/putty.rs</a> і SESS-006 у <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a></li>
       </ol>
       <p class="updated">Оновлено <time datetime="2026-12-05">05.12.2026</time></p>
       </article>
@@ -211,11 +211,11 @@ chmod 600 ~/.ssh/core</code></pre>
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Репозиторій</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Релізи</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Політика безпеки</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -226,8 +226,8 @@ chmod 600 ~/.ssh/core</code></pre>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyTerm · Ліцензія <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Rust і Cargo&nbsp;— торговельні марки Rust Foundation. Docker&nbsp;— торговельна марка Docker, Inc.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
       <p class="updated footer-updated">Оновлено <time datetime="2026-12-05">05.12.2026</time></p>

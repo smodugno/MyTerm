@@ -24,7 +24,7 @@ opt-level = 3
 # The RFB core parses server bytes: integer overflow panics there in every build, not only in debug (ADR-0014). The
 # source also denies unchecked arithmetic (clippy::arithmetic_side_effects), because a profile key like this one does
 # not travel to another workspace root (VNC-ARCH-R2 M10).
-[profile.release.package.myxterm-rfb]
+[profile.release.package.myterm-rfb]
 overflow-checks = true
 
 # Everyday local runs (`cargo xtask run`): optimized, but thin local LTO, parallel codegen and incremental,
@@ -38,14 +38,14 @@ debug = "line-tables-only"
 split-debuginfo = "unpacked"
 
 # russh carried as a vendored, verifiable copy with one patch (consumer-driven SSH flow control, F-COR-1 / ADR-0004
-# point 5): third_party/russh = the crates.io tarball named in scripts/vendor/russh.env + third_party/russh/myxterm.patch
+# point 5): third_party/russh = the crates.io tarball named in scripts/vendor/russh.env + third_party/russh/MyTerm.patch
 # (CI: `scripts/vendor/russh.sh check`). Keep the version equal to the one in Cargo.lock, or this patch is not used.
 [patch.crates-io]
 russh = { path = "third_party/russh" }
 
 # GPUI's Windows backend carried as a vendored, verifiable copy with one patch (issue #277: aliased glyphs when Windows
 # font smoothing is off): third_party/gpui_windows = crates/gpui_windows of Zed at the revision in
-# scripts/vendor/gpui_windows.env + third_party/gpui_windows/myxterm.patch (CI: `scripts/vendor/gpui_windows.sh check`).
+# scripts/vendor/gpui_windows.env + third_party/gpui_windows/MyTerm.patch (CI: `scripts/vendor/gpui_windows.sh check`).
 # Keep that revision equal to the gpui revision in apps/desktop/Cargo.toml (the check enforces it).
 [patch."https://github.com/zed-industries/zed"]
 gpui_windows = { path = "third_party/gpui_windows" }

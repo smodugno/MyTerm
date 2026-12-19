@@ -47,7 +47,7 @@ tabs, cold; save them under a new name with Save workspace.
 ## Restore last session
 
 **Settings → Workspaces → Restore last session on start** (off by default) reopens the tabs you had, cold. While it is
-on, MyXterm keeps them in `last-session.toml` (including unsaved hosts and local folders), updated a few seconds after
+on, MyTerm keeps them in `last-session.toml` (including unsaved hosts and local folders), updated a few seconds after
 the tabs change and when you quit. Turning it off deletes that file. **Connect restored tabs automatically** (off) lets
 the eligible tabs connect by themselves, four at a time; PROD never does.
 

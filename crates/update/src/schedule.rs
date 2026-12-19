@@ -1,6 +1,6 @@
 //! When a check may run (UPDATE_SYSTEM.md "Consent and timing"). Pure: every time is passed in.
 //!
-//! - **On by default** (owner decision 2026-12-12): a copy that updates through MyXterm itself (not preset by policy
+//! - **On by default** (owner decision 2026-12-12): a copy that updates through MyTerm itself (not preset by policy
 //!   or packaging: [`Environment::default_on`]) checks while the user hasn't chosen ([`Consent::Undecided`]); the
 //!   first such launch shows a one-line disclosure with "Turn off". An explicit Off is never flipped. Where policy or
 //!   packaging decides, Undecided still means no automatic checks. A manual "Check now" is the user asking, so it is
@@ -136,7 +136,7 @@ pub struct Environment {
     pub policy_off: bool,
     /// The checker isn't in this build, or there are no signing keys.
     pub unavailable: bool,
-    /// Automatic checks are on unless the user turned them off: this copy updates through MyXterm, not through a
+    /// Automatic checks are on unless the user turned them off: this copy updates through MyTerm, not through a
     /// package manager, the Store or Flatpak, and no policy sets checks (owner decision 2026-12-12). With it, an
     /// unanswered [`Consent::Undecided`] schedules like [`Consent::On`]. `false` (the default) keeps the old rule:
     /// nothing automatic until the user says yes.

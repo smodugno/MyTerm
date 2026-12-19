@@ -1,7 +1,7 @@
 //! The main window's size, position and maximized / full-screen state across runs (issue #212, BUG-102).
 //!
-//! - Kept in `window.toml` in the data folder (`myxterm-paths`, so portable copies keep it beside the program and the
-//!   Store build in its own folder). View state only: no hosts, no secrets. Demo mode and `MYXTERM_WINDOW` (layout
+//! - Kept in `window.toml` in the data folder (`MyTerm-paths`, so portable copies keep it beside the program and the
+//!   Store build in its own folder). View state only: no hosts, no secrets. Demo mode and `myterm_WINDOW` (layout
 //!   checks) neither read nor write it.
 //! - Written about a second after the window stops moving or resizing (each change restarts the wait; nothing runs
 //!   while the window is still), off the UI thread, and once more at quit if a change is still waiting.
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// The window opens at this size without a saved one (or `MYXTERM_WINDOW`).
+/// The window opens at this size without a saved one (or `myterm_WINDOW`).
 pub const DEFAULT_SIZE: (f32, f32) = (1180.0, 760.0);
 /// The window's minimum size (`WindowOptions::window_min_size`); a saved size below it is not ours.
 pub const MIN_SIZE: (f32, f32) = (480.0, 300.0);
@@ -108,7 +108,7 @@ pub fn parse(text: &str) -> Option<Saved> {
 
 pub fn to_text(s: &Saved) -> String {
     format!(
-        "# MyXterm window size and position (rewritten when the window moves)\n\n{}",
+        "# MyTerm window size and position (rewritten when the window moves)\n\n{}",
         toml::to_string(s).unwrap_or_default()
     )
 }
@@ -214,7 +214,7 @@ fn fit(r: Rect, area: Rect) -> Rect {
     }
 }
 
-/// Where the window opens, given what was saved (or `MYXTERM_WINDOW`'s size as `requested`) and the displays
+/// Where the window opens, given what was saved (or `myterm_WINDOW`'s size as `requested`) and the displays
 /// connected now. `chrome`: [`Chrome::platform`].
 pub fn place(
     saved: Option<&Saved>,
@@ -419,14 +419,14 @@ fn push_normal(normals: &mut Vec<Normal>, r: Rect, at: std::time::Instant) {
 
 /// Where `window.toml` lives; `None` = nothing is read or written in this run.
 fn path() -> Option<PathBuf> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() || std::env::var_os("MYXTERM_WINDOW").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() || std::env::var_os("myterm_WINDOW").is_some() {
         return None;
     }
-    path_in(myxterm_paths::layout())
+    path_in(myterm_paths::layout())
 }
 
 /// `window.toml` in `layout`'s config folder (a portable copy: `<exe dir>/data/config/window.toml`).
-fn path_in(layout: &myxterm_paths::Layout) -> Option<PathBuf> {
+fn path_in(layout: &myterm_paths::Layout) -> Option<PathBuf> {
     layout.config_dir().map(|d| d.join(FILE))
 }
 
@@ -438,7 +438,7 @@ pub fn load() -> Option<Saved> {
 }
 
 fn read_file(path: &std::path::Path) -> Option<Saved> {
-    let bytes = myxterm_paths::store::read(path).ok()??;
+    let bytes = myterm_paths::store::read(path).ok()??;
     parse(std::str::from_utf8(&bytes).ok()?)
 }
 
@@ -464,8 +464,8 @@ pub fn defer(mode: Option<Mode>) {
 }
 
 fn write(path: &std::path::Path, s: &Saved) -> std::io::Result<()> {
-    myxterm_paths::ensure_writable().map_err(std::io::Error::other)?;
-    myxterm_paths::store::write_atomic(path, to_text(s).as_bytes(), false)
+    myterm_paths::ensure_writable().map_err(std::io::Error::other)?;
+    myterm_paths::store::write_atomic(path, to_text(s).as_bytes(), false)
 }
 
 /// The main window's record while the app runs (owned by the workspace).
@@ -609,7 +609,7 @@ impl Tracker {
                 Ok(()) => {
                     let _ = view.update(cx, |v, _| this(v).written = Some(s));
                 }
-                Err(e) => eprintln!("myxterm: couldn't remember the window size: {e}"),
+                Err(e) => eprintln!("MyTerm: couldn't remember the window size: {e}"),
             }
         }));
     }
@@ -627,7 +627,7 @@ impl Tracker {
         if let Some((path, s)) = self.pending() {
             match write(&path, &s) {
                 Ok(()) => self.written = Some(s),
-                Err(e) => eprintln!("myxterm: couldn't remember the window size: {e}"),
+                Err(e) => eprintln!("MyTerm: couldn't remember the window size: {e}"),
             }
         }
     }
@@ -1168,7 +1168,7 @@ mod tests {
             }),
             MIN_SIZE
         );
-        // MYXTERM_WINDOW asks for a size: kept where it fits, shrunk (not to 90 %) where it doesn't.
+        // myterm_WINDOW asks for a size: kept where it fits, shrunk (not to 90 %) where it doesn't.
         let screens = [Screen {
             id: None,
             visible: laptop,
@@ -1197,16 +1197,16 @@ mod tests {
     /// room for the title bar), and a maximized one maximized.
     #[test]
     fn a_portable_copy_writes_window_toml_beside_the_program_and_reads_it_back() {
-        use myxterm_paths::{Layout, MARKER, Os, Probe};
-        let root = std::env::temp_dir().join(format!("myxterm-wg-portable-{}", std::process::id()));
+        use myterm_paths::{Layout, MARKER, Os, Probe};
+        let root = std::env::temp_dir().join(format!("MyTerm-wg-portable-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let bin = root.join("MyXterm");
+        let bin = root.join("MyTerm");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::write(bin.join(MARKER), b"").unwrap();
         let exe = bin.join(if cfg!(windows) {
-            "myxterm.exe"
+            "MyTerm.exe"
         } else {
-            "myxterm"
+            "MyTerm"
         });
         std::fs::write(&exe, b"").unwrap();
         let none = |_: &str| None;

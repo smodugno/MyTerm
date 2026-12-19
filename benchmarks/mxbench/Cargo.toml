@@ -2,7 +2,7 @@
 name = "mxbench"
 version = "0.1.0"
 publish = false
-description = "MyXterm benchmark harness: corpora, in-terminal throughput, resource sampling, result comparison"
+description = "MyTerm benchmark harness: corpora, in-terminal throughput, resource sampling, result comparison"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

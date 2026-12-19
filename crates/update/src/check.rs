@@ -89,7 +89,7 @@ impl Found {
             || t.url.port() != 443
             || !t.url.target().starts_with(&prefix)
         {
-            return Err("the release's download address is not a MyXterm release on GitHub".into());
+            return Err("the release's download address is not a MyTerm release on GitHub".into());
         }
         Ok((
             t.url.clone(),
@@ -158,7 +158,7 @@ impl fmt::Display for Failure {
 pub enum Outcome {
     UpToDate {
         latest: Version,
-        /// This copy's version (for the wording: "MyXterm 0.1.0-rc.5 is up to date").
+        /// This copy's version (for the wording: "MyTerm 0.1.0-rc.5 is up to date").
         installed: Version,
         source: String,
         /// Root-signed key rotation accepted in this file: persist it even though nothing is offered.
@@ -192,16 +192,16 @@ pub fn up_to_date_text(installed: &Version, latest: &Version) -> String {
     }
     match version::compare(installed, latest) {
         std::cmp::Ordering::Less => {
-            format!("MyXterm {installed} is up to date (newest release: {latest}). Verified.")
+            format!("MyTerm {installed} is up to date (newest release: {latest}). Verified.")
         }
-        _ => format!("MyXterm {installed} is up to date. Verified."),
+        _ => format!("MyTerm {installed} is up to date. Verified."),
     }
 }
 
 /// The "Last check" line when no source has update information (BUG-059): calm, never "not found".
 pub fn nothing_published_text(installed: &Version, previews: bool) -> String {
     if previews {
-        format!("MyXterm {installed} is up to date: no release is published yet.")
+        format!("MyTerm {installed} is up to date: no release is published yet.")
     } else if version::is_prerelease(installed) || version::is_unversioned(installed) {
         "No stable release yet. Release candidates come with Include preview builds.".into()
     } else {
@@ -318,7 +318,7 @@ pub fn begin(
 /// Sources are tried in order. A signed answer from any of them ends the check. When none answers, the result is the
 /// most telling failure, not merely the last one: a "not found" from a later fallback (the stable `latest.json`, the
 /// website) must not hide why an earlier source failed (BUG-060: a failed release-list request to api.github.com was
-/// reported as "github.com, myxterm.org: no update information there (not found)"). When every public source says
+/// reported as "github.com, MyTerm.org: no update information there (not found)"). When every public source says
 /// "not found", nothing is published on this channel: [`Outcome::NothingPublished`], not an error (BUG-059).
 pub fn check(client: &Client, permit: &Permit, ctx: &Context, state: &State, now: Secs) -> Outcome {
     let plan = source::plan(&ctx.policy, ctx.previews);
@@ -565,7 +565,7 @@ mod tests {
             os: Os::Macos,
             arch: Arch::Arm64,
             kind: InstallKind::MacApp {
-                bundle: "/Applications/MyXterm.app".into(),
+                bundle: "/Applications/MyTerm.app".into(),
             },
             anchors: w.anchors.clone(),
             policy,
@@ -769,7 +769,7 @@ mod tests {
         );
         assert!(out_text(&out).contains("Do not install from this source"));
         assert!(
-            !s.resolved().contains(&"myxterm.org".to_string()),
+            !s.resolved().contains(&"MyTerm.org".to_string()),
             "no fallback after a signature failure"
         );
         // A missing signature file is rejected too (never "unsigned is fine").
@@ -817,7 +817,7 @@ mod tests {
         let Outcome::Available(f) = out else {
             panic!("{out:?}")
         };
-        assert_eq!(f.source, "myxterm.org");
+        assert_eq!(f.source, "MyTerm.org");
     }
 
     #[test]
@@ -826,10 +826,10 @@ mod tests {
         let meta = sample("1.4.0-rc.1", "preview");
         let sig = w.release.sign(meta.as_bytes());
         let api = r#"[{"tag_name":"v1.4.0-rc.1","draft":false,"prerelease":true,"assets":[
-            {"name":"latest.json","browser_download_url":"https://github.com/adramelech/MyXterm/releases/download/v1.4.0-rc.1/latest.json"},
-            {"name":"latest.json.minisig","browser_download_url":"https://github.com/adramelech/MyXterm/releases/download/v1.4.0-rc.1/latest.json.minisig"}]}]"#;
+            {"name":"latest.json","browser_download_url":"https://github.com/smodugno/MyTerm/releases/download/v1.4.0-rc.1/latest.json"},
+            {"name":"latest.json.minisig","browser_download_url":"https://github.com/smodugno/MyTerm/releases/download/v1.4.0-rc.1/latest.json.minisig"}]}]"#;
         let s = Server::start(move |r| match r.path.as_str() {
-            "/repos/adramelech/MyXterm/releases" => Reply::chunked(api.as_bytes().to_vec()),
+            "/repos/smodugno/MyTerm/releases" => Reply::chunked(api.as_bytes().to_vec()),
             p if p.ends_with("v1.4.0-rc.1/latest.json") => Reply::ok(meta.clone().into_bytes()),
             p if p.ends_with("v1.4.0-rc.1/latest.json.minisig") => {
                 Reply::ok(sig.clone().into_bytes())
@@ -851,7 +851,7 @@ mod tests {
         assert!(
             s.requests()
                 .iter()
-                .any(|r| r.starts_with("GET /repos/adramelech/MyXterm/releases HTTP/1.1"))
+                .any(|r| r.starts_with("GET /repos/smodugno/MyTerm/releases HTTP/1.1"))
         );
     }
 
@@ -866,7 +866,7 @@ mod tests {
             files.insert(format!("v{rc}/latest.json.minisig"), sig.into_bytes());
         }
         let entry = |tag: &str, signed: bool| {
-            let base = format!("https://github.com/adramelech/MyXterm/releases/download/{tag}");
+            let base = format!("https://github.com/smodugno/MyTerm/releases/download/{tag}");
             let files = if signed {
                 format!(
                     r#"{{"name":"latest.json","browser_download_url":"{base}/latest.json"}},{{"name":"latest.json.minisig","browser_download_url":"{base}/latest.json.minisig"}}"#
@@ -885,7 +885,7 @@ mod tests {
             entry("v0.1.0-rc.2", true)
         );
         Server::start(move |r| {
-            if r.path == "/repos/adramelech/MyXterm/releases" {
+            if r.path == "/repos/smodugno/MyTerm/releases" {
                 return Reply::chunked(api.clone().into_bytes());
             }
             match r.path.rsplit_once("/download/") {
@@ -982,7 +982,7 @@ mod tests {
             }
         }
         let entry = |tag: &str, prerelease: bool| {
-            let base = format!("https://github.com/adramelech/MyXterm/releases/download/{tag}");
+            let base = format!("https://github.com/smodugno/MyTerm/releases/download/{tag}");
             format!(
                 r#"{{"tag_name":"{tag}","draft":false,"prerelease":{prerelease},"assets":[{{"name":"latest.json","browser_download_url":"{base}/latest.json"}},{{"name":"latest.json.minisig","browser_download_url":"{base}/latest.json.minisig"}}]}}"#
             )
@@ -996,7 +996,7 @@ mod tests {
                 .join(",")
         );
         Server::start(move |r| {
-            if r.path == "/repos/adramelech/MyXterm/releases" {
+            if r.path == "/repos/smodugno/MyTerm/releases" {
                 return Reply::chunked(api.clone().into_bytes());
             }
             match r.path.rsplit_once("/download/") {
@@ -1236,7 +1236,7 @@ mod tests {
             &w,
             "0.1.0-rc.4",
             Policy {
-                mirrors: vec!["https://mirror.corp.test/myxterm/".into()],
+                mirrors: vec!["https://mirror.corp.test/MyTerm/".into()],
                 ..Policy::default()
             },
             false,
@@ -1267,14 +1267,14 @@ mod tests {
         assert_eq!(
             last_text(&out),
             (
-                "MyXterm 0.1.0-rc.4 is up to date. Verified.".to_string(),
+                "MyTerm 0.1.0-rc.4 is up to date. Verified.".to_string(),
                 true
             )
         );
 
         // The release list is rate-limited (403 with X-RateLimit-Remaining: 0); the other URLs are 404 as today.
         let limited = Server::start(|r| {
-            if r.path == "/repos/adramelech/MyXterm/releases" {
+            if r.path == "/repos/smodugno/MyTerm/releases" {
                 Reply::status(403).header("X-RateLimit-Remaining", "0")
             } else {
                 Reply::status(404)
@@ -1302,11 +1302,11 @@ mod tests {
             reqs.iter()
                 .any(|r| r.contains("/releases/latest/download/latest.json"))
         );
-        assert!(limited.resolved().iter().any(|h| h == "myxterm.org"));
+        assert!(limited.resolved().iter().any(|h| h == "MyTerm.org"));
 
         // Any other failure of the release list is reported the same way.
         let down = Server::start(|r| {
-            if r.path == "/repos/adramelech/MyXterm/releases" {
+            if r.path == "/repos/smodugno/MyTerm/releases" {
                 Reply::status(502)
             } else {
                 Reply::status(404)
@@ -1407,7 +1407,7 @@ mod tests {
         });
         let c = client(&s, ProxyMode::Direct);
         let policy = Policy {
-            mirrors: vec!["https://mirror.corp.test/myxterm/".into()],
+            mirrors: vec!["https://mirror.corp.test/MyTerm/".into()],
             ..Policy::default()
         };
         let out = check(
@@ -1428,7 +1428,7 @@ mod tests {
         let s = signed_server(&w, "1.3.0", |_| None);
         let c = client(&s, ProxyMode::Direct);
         let policy = Policy {
-            mirrors: vec!["https://mirror.corp.test/myxterm/".into()],
+            mirrors: vec!["https://mirror.corp.test/MyTerm/".into()],
             ..Policy::default()
         };
         let Outcome::Available(f) = check(
@@ -1443,7 +1443,7 @@ mod tests {
         let (url, allow) = f.download_url(&cx_mirror_policy()).expect("url");
         assert_eq!(
             url.to_string(),
-            "https://mirror.corp.test/myxterm/myxterm-macos-arm64-v1.3.0.zip"
+            "https://mirror.corp.test/MyTerm/MyTerm-macos-arm64-v1.3.0.zip"
         );
         assert_eq!(allow, ["mirror.corp.test"]);
         assert!(s.resolved().iter().all(|h| h == "mirror.corp.test"));
@@ -1451,7 +1451,7 @@ mod tests {
 
     fn cx_mirror_policy() -> Policy {
         Policy {
-            mirrors: vec!["https://mirror.corp.test/myxterm/".into()],
+            mirrors: vec!["https://mirror.corp.test/MyTerm/".into()],
             ..Policy::default()
         }
     }

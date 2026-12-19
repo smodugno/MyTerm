@@ -22,9 +22,9 @@ On a trusted machine (ideally offline), with [minisign](https://jedisct1.github.
 minisign`, `apt install minisign`, or the official release):
 
 ```sh
-mkdir -p ~/myxterm-keys && cd ~/myxterm-keys
-minisign -G -p root.pub    -s root.key    -c "MyXterm root key"      # choose a strong, separate password
-minisign -G -p release.pub -s release.key -c "MyXterm release key"   # another strong password
+mkdir -p ~/MyTerm-keys && cd ~/MyTerm-keys
+minisign -G -p root.pub    -s root.key    -c "MyTerm root key"      # choose a strong, separate password
+minisign -G -p release.pub -s release.key -c "MyTerm release key"   # another strong password
 ```
 
 Each `.pub` file is two lines: `untrusted comment: minisign public key <ID>` and the key line starting with `RW`.
@@ -42,7 +42,7 @@ workflows). The same applies to any later change of these files or of `RELEASE_K
 - shows both fingerprints on the Updates page (Signing keys). Publish the same fingerprints on the website and in
   the release notes so users can compare them.
 
-`cargo test -p myxterm-update` keeps passing: the test `the_committed_key_files_are_placeholders_until_the_owner_adds_keys`
+`cargo test -p MyTerm-update` keeps passing: the test `the_committed_key_files_are_placeholders_until_the_owner_adds_keys`
 checks that the app trusts exactly what the files hold.
 
 ## 3. Sign each release
@@ -58,26 +58,26 @@ job that builds nothing.
 
 ```sh
 mkdir v0.5.0 && cd v0.5.0
-gh release download v0.5.0 --repo adramelech/MyXterm      # every package, SHA256SUMS and latest.json
+gh release download v0.5.0 --repo smodugno/MyTerm      # every package, SHA256SUMS and latest.json
 # Check what you sign: each package was built by release-build.yml at this tag ...
-for f in myxterm* MyXterm*; do
-  gh attestation verify "$f" --repo adramelech/MyXterm \
-    --signer-workflow adramelech/MyXterm/.github/workflows/release-build.yml --source-ref refs/tags/v0.5.0
+for f in MyTerm* MyTerm*; do
+  gh attestation verify "$f" --repo smodugno/MyTerm \
+    --signer-workflow smodugno/MyTerm/.github/workflows/release-build.yml --source-ref refs/tags/v0.5.0
 done
 # ... and latest.json names exactly these files with their SHA-256 and size, version 0.5.0, this tag's URLs.
 # (update-sign.yml's prepare job does these checks automatically; run it without the secrets to get the report.)
-minisign -S -s ~/myxterm-keys/release.key -m latest.json -t "myxterm latest.json v0.5.0"
+minisign -S -s ~/MyTerm-keys/release.key -m latest.json -t "MyTerm latest.json v0.5.0"
 minisign -V -p crates/update/keys/release.pub -m latest.json      # verify before uploading
-gh release upload v0.5.0 latest.json.minisig --repo adramelech/MyXterm
+gh release upload v0.5.0 latest.json.minisig --repo smodugno/MyTerm
 ```
 
 Then publish the release. Stable clients read `releases/latest/download/latest.json` (GitHub's "latest" release, never
 a pre-release); clients with "Include preview builds" on read the newest release through the releases API. A
 pre-release tag (`v1.3.0-rc.1`) produces `"channel": "preview"`, a plain one `"stable"`.
 
-After publishing a `v*` release, run `gh workflow run update-casks.yml -R adramelech/homebrew-tap` (or wait up to 6 h)
-so the Homebrew casks `myxterm` (newest stable) and `myxterm@rc` (newest including pre-releases) pick it up. The tap's
-workflow hashes `myxterm-macos-arm64-<tag>.dmg` (and, when the release has it, `myxterm-macos-x86_64-<tag>.dmg`, for the
+After publishing a `v*` release, run `gh workflow run update-casks.yml -R smodugno/homebrew-tap` (or wait up to 6 h)
+so the Homebrew casks `MyTerm` (newest stable) and `MyTerm@rc` (newest including pre-releases) pick it up. The tap's
+workflow hashes `MyTerm-macos-arm64-<tag>.dmg` (and, when the release has it, `MyTerm-macos-x86_64-<tag>.dmg`, for the
 cask's `on_intel` block) and checks each against the release's `SHA256SUMS`; it never uses preview builds.
 
 **Fallback: sign in CI** (`.github/workflows/update-sign.yml`, started by hand with the tag). It has no build steps
@@ -105,16 +105,16 @@ Not verified yet: minisign reading the password from standard input on the runne
 ## 4. Mirrors and firewalls
 
 A check fetches `latest.json` and `latest.json.minisig` (GET, no cookies, no query string, `User-Agent:
-MyXterm-Update`) from `github.com`, following redirects only to `objects.githubusercontent.com` and
-`release-assets.githubusercontent.com` (at most 3 hops), then `myxterm.org`. With previews on, `api.github.com` is
+MyTerm-Update`) from `github.com`, following redirects only to `objects.githubusercontent.com` and
+`release-assets.githubusercontent.com` (at most 3 hops), then `MyTerm.org`. With previews on, `api.github.com` is
 read first. Downloads come from the same hosts.
 
-Organisations can serve the identical signed files from a mirror: `[updates] mirrors = ["https://mirror.corp/myxterm/"]`
-in the machine policy file (macOS `/Library/Application Support/MyXterm/policy.toml`, Linux `/etc/myxterm/policy.toml`;
+Organisations can serve the identical signed files from a mirror: `[updates] mirrors = ["https://mirror.corp/MyTerm/"]`
+in the machine policy file (macOS `/Library/Application Support/MyTerm/policy.toml`, Linux `/etc/MyTerm/policy.toml`;
 the file and its folder must be **owned by root and not writable by group or others**, or the file is ignored with a
-notice on the Updates page). On Windows the policy is read from the registry, `HKLM\SOFTWARE\Policies\MyXterm\Updates`
+notice on the Updates page). On Windows the policy is read from the registry, `HKLM\SOFTWARE\Policies\MyTerm\Updates`
 (what Group Policy writes; only administrators can change it): `Mirrors` (multi-string, or one string separated by
-`;`), `Checks` (string), `AllowPreviews` (DWORD 0/1), `Contact` (string). A `%ProgramData%\MyXterm\policy.toml` is
+`;`), `Checks` (string), `AllowPreviews` (DWORD 0/1), `Contact` (string). A `%ProgramData%\MyTerm\policy.toml` is
 ignored there (standard users can create it) and the Updates page says so. The mirror folder holds `latest.json`,
 `latest.json.minisig` and the package files under their release names. **A configured mirror never falls back to the
 public internet**, for checks and for downloads (the download address is decided from the policy in force when the
@@ -129,8 +129,8 @@ with that reason and never connects directly. Use `HTTPS_PROXY=http://host:port`
 1. Generate a new release key pair (step 1).
 2. Write the rotation statement, with `N` one higher than the current sequence (the first key is 0):
    ```sh
-   printf 'myxterm-release-key-rotation-v1\nseq: N\nkey: RW…new key line…\n' > rotation.txt
-   minisign -S -s ~/myxterm-keys/root.key -m rotation.txt -t "myxterm release key rotation N"
+   printf 'MyTerm-release-key-rotation-v1\nseq: N\nkey: RW…new key line…\n' > rotation.txt
+   minisign -S -s ~/MyTerm-keys/root.key -m rotation.txt -t "MyTerm release key rotation N"
    ```
 3. From then on, every `latest.json` carries the statement until all users run a build with the new key compiled in:
    `"key_rotations": [{ "statement": "<rotation.txt text>", "signature": "<rotation.txt.minisig text>" }]`, and is

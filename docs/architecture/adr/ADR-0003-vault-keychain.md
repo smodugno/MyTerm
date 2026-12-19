@@ -3,15 +3,15 @@
 Status: **Accepted for P0** · 2026-11-27 · design review: DES-005 (VAULT_SESSION_EDITOR_R1)
 
 ## Decision
-- New crate `crates/vault` (`myxterm-vault`, `#![forbid(unsafe_code)]`). It has a `SecretStore` trait with one real backend per OS and **no file fallback anywhere**.
-- The service name is `org.myxterm.MyXterm` for release builds. Debug builds and runs with `MYXTERM_DEV_KEYCHAIN=1` use `org.myxterm.MyXterm.dev`, so development never touches real items.
+- New crate `crates/vault` (`MyTerm-vault`, `#![forbid(unsafe_code)]`). It has a `SecretStore` trait with one real backend per OS and **no file fallback anywhere**.
+- The service name is `org.MyTerm.MyTerm` for release builds. Debug builds and runs with `MyTerm_DEV_KEYCHAIN=1` use `org.MyTerm.MyTerm.dev`, so development never touches real items.
 - Backends:
 
   | OS | Type | Crate | Item layout |
   |---|---|---|---|
-  | macOS | `KeychainStore` | `security-framework` | Generic password. Service = the service name; account = the opaque credential id; label `MyXterm credential <id>` (no hostnames). Explicitly **non-synchronizable** (no iCloud Keychain). |
-  | Windows | `CredentialManagerStore` | `windows-native-keyring-store` + `keyring-core` | `CRED_TYPE_GENERIC`, target `org.myxterm.MyXterm/<id>`, `CRED_PERSIST_LOCAL_MACHINE` (this user on this machine; never `ENTERPRISE`/roaming). |
-  | Linux | `SecretServiceStore` | `secret-service` (blocking API, pure-Rust zbus, DH-encrypted session) | Collection `default`; attributes `{application: <service>, id}`; label `MyXterm credential <id>`. No provider, no session bus, or no default collection gives `Error::Unavailable`: the UI explains it, and nothing is written to a file. |
+  | macOS | `KeychainStore` | `security-framework` | Generic password. Service = the service name; account = the opaque credential id; label `MyTerm credential <id>` (no hostnames). Explicitly **non-synchronizable** (no iCloud Keychain). |
+  | Windows | `CredentialManagerStore` | `windows-native-keyring-store` + `keyring-core` | `CRED_TYPE_GENERIC`, target `org.MyTerm.MyTerm/<id>`, `CRED_PERSIST_LOCAL_MACHINE` (this user on this machine; never `ENTERPRISE`/roaming). |
+  | Linux | `SecretServiceStore` | `secret-service` (blocking API, pure-Rust zbus, DH-encrypted session) | Collection `default`; attributes `{application: <service>, id}`; label `MyTerm credential <id>`. No provider, no session bus, or no default collection gives `Error::Unavailable`: the UI explains it, and nothing is written to a file. |
   | Other OSes | `Unsupported` | none | Always fails with a clear error. |
 
   `MemoryStore` is for tests.
@@ -56,8 +56,8 @@ Status: **Accepted for P0** · 2026-11-27 · design review: DES-005 (VAULT_SESSI
 - **Parent pid via `sysctl(KERN_PROC_PID)` / `proc_pidinfo`.** These need `unsafe` or the bindgen-built `libproc`. We use `/bin/ps -o ppid= -p <pid>` instead: structured args, a SIP-protected absolute path, an empty environment, a few milliseconds per prompt. On Linux we read `/proc/<pid>/stat`. The peer helper is blocked on the socket during the lookup, so its pid can't be reused.
 
 ## Verification status
-- macOS: unit tests pass, and the opt-in real-store tests (`MYXTERM_TEST_KEYCHAIN=1`) pass on the dev Mac (2026-11-27). No access prompt appeared, and no item was left behind.
-- Windows and Linux: `cargo check -p myxterm-vault --all-targets` for `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu` is clean locally. **Neither has run.**
+- macOS: unit tests pass, and the opt-in real-store tests (`MyTerm_TEST_KEYCHAIN=1`) pass on the dev Mac (2026-11-27). No access prompt appeared, and no item was left behind.
+- Windows and Linux: `cargo check -p MyTerm-vault --all-targets` for `x86_64-pc-windows-msvc` and `x86_64-unknown-linux-gnu` is clean locally. **Neither has run.**
   - CI must run the unit tests on both.
   - CI should also run the opt-in real-store test: Windows runners have Credential Manager; Linux needs `gnome-keyring` plus a D-Bus session (`dbus-run-session`) and an unlocked default collection.
 
@@ -98,11 +98,11 @@ Status: **Accepted for P0**, partial; revised after design review VAULT-102-R1 (
   - `keepassxc-cli show -s -a password <db> <entry>`
 
   Each value is one argv element, and there is no shell anywhere.
-- **Master passwords.** MyXterm never handles a provider's master password:
+- **Master passwords.** MyTerm never handles a provider's master password:
   - 1Password unlocks through its desktop app.
-  - Bitwarden needs a `BW_SESSION` that existed when MyXterm started. It is read once into a `Secret`, passed only to `bw`, and blanked for every other child: local shells, ssh, tunnels, Files and tools.
+  - Bitwarden needs a `BW_SESSION` that existed when MyTerm started. It is read once into a `Secret`, passed only to `bw`, and blanked for every other child: local shells, ssh, tunnels, Files and tools.
   - KeePassXC's database password comes from a one-time masked prompt. It is written to the child's stdin and wiped, never put in argv or the environment.
-- **Windows: disabled.** Killing a CLI together with the helpers it starts needs a Job Object, which needs `unsafe`, and every MyXterm crate forbids `unsafe`.
+- **Windows: disabled.** Killing a CLI together with the helpers it starts needs a Job Object, which needs `unsafe`, and every MyTerm crate forbids `unsafe`.
 
 ### What a confirmed CLI receives (corrected)
 A confirmed CLI is **fully trusted with that provider's vault**:
@@ -118,12 +118,12 @@ It can return any value, stall, or print text. The scope still decides *where* a
 | **A planted or replaced executable** (another local user, a writable `PATH` entry, a swapped symlink target). | **Lookup:** the vendors' standard install folders first, then absolute `PATH` entries only. Windows names are exact (`keepassxc-cli.exe`; never the GUI `keepassxc.exe`). **Checks:** the file, every folder above it and every folder above the link must be owned by the current user or root and must not be group- or world-writable. A root-owned sticky folder such as `/tmp` is allowed only further up, never as the file's own folder. **Pin:** the identity (found path, canonical path, executed path, owner, device, inode, size, mtime) is pinned. The program is never searched for again on its own; a vanished file is an error. **Confirmation:** before its first run, the user sees the program, where it was found and its owner, and confirms once. The confirmation is stored in the OS keychain (item `trust.<provider>`). It is not a secret, but it is integrity-relevant. Any change blocks the run and asks again. Signature checks (Apple team id, Authenticode) are P1. |
 | **Environment injection** (`NODE_OPTIONS` into the Node-based `bw`, `LD_PRELOAD`, `DYLD_*`, `OP_CONNECT_*`, debug switches). | `env_clear`, then an exact-name allowlist. `PATH` is rebuilt from the executable's folders, the vendor's checked standard folders and the system folders; the inherited `PATH` is never used. `LC_MESSAGES=C` and `LANGUAGE=C` are set, and `LC_ALL` is dropped. The working directory is `/`. |
 | **stdout handling.** | Zeroizing, never-reallocating buffer, capped at 4 KiB. Exactly one trailing newline is trimmed; any other newline or control character rejects the value. Never logged. |
-| **stderr as an injection channel or a redaction oracle.** | `Display` of every provider error is MyXterm's own text. CLI text is kept apart (`CliText`): unsafe characters removed (controls, bidi, zero-width, BOM, soft hyphen, tags), at most 300 characters. If it contains the typed password or any line of the output, it is withheld whole. The UI shows it only in a collapsed "What the CLI printed" block, and it is never logged. Bitwarden "locked" is decided by a `bw status` probe, not by wording. |
+| **stderr as an injection channel or a redaction oracle.** | `Display` of every provider error is MyTerm's own text. CLI text is kept apart (`CliText`): unsafe characters removed (controls, bidi, zero-width, BOM, soft hyphen, tags), at most 300 characters. If it contains the typed password or any line of the output, it is withheld whole. The UI shows it only in a collapsed "What the CLI printed" block, and it is never logged. Bitwarden "locked" is decided by a `bw status` probe, not by wording. |
 | **Hung CLI, helpers, pid reuse.** | Timeout (60 s; 10 s for probes) plus cancel. On Unix the CLI runs in its own process group. The group is killed on timeout, cancel or overflow, but only while the CLI is unreaped: macOS has no `waitid(WNOWAIT)`, so we never `killpg` after a reap. After the CLI exits, helpers that hold our pipes get 250 ms, then our ends are closed. A helper that left or outlived the group keeps running; that is the vendor's design, and we only stop reading. Pipes are read with `poll` on the worker thread, so no reader threads can leak. |
 | **Record tampering** (same-user code rewrites the keychain item to point at another item or host). | The scope is required and checked before any fetch. The consent card names the reference and host before a fetch. The durable fix is VAULT-002: record authentication with a key from the master password. |
 
 ### Remaining exposure
-- `BW_SESSION` stays in MyXterm's own environment block. Removing it needs `unsafe` `remove_var`; children never inherit it.
+- `BW_SESSION` stays in MyTerm's own environment block. Removing it needs `unsafe` `remove_var`; children never inherit it.
 - `std::process` copies the env value it is given into an unwiped buffer.
 - argv (vault/item names, item UUID, database and entry paths) is visible to other local users through the process list.
 

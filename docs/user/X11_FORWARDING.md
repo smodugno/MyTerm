@@ -8,13 +8,13 @@ Turn on **X11 forwarding** in a session's Advanced settings to open graphical pr
 - **A local X server.** macOS: [XQuartz](https://www.xquartz.org). Right after installing it, start XQuartz once (the
   pane offers **Start XQuartz**, also in the palette) and reconnect, or log out and back in.
   Windows: VcXsrv, X410 or another X server listening on `localhost:0`. Linux: your desktop session already has one
-  (Xorg, or XWayland under Wayland); inside WSL, WSLg. A native Windows MyXterm can't reach WSLg's X server.
+  (Xorg, or XWayland under Wayland); inside WSL, WSLg. A native Windows MyTerm can't reach WSLg's X server.
 - **On the server:** `X11Forwarding yes` in `sshd_config` and the `xauth` program installed.
 - **For untrusted forwarding (the default):** the `xauth` program on this computer too (XQuartz and Linux desktops
   include it; on Windows look for `xauth.exe` in the VcXsrv folder).
 
 When no X server is found the session still connects; the pane says why X11 isn't forwarded. On macOS, when `DISPLAY`
-isn't set (before your first login after installing XQuartz), MyXterm uses the lowest `/tmp/.X11-unix/X<n>` that is a
+isn't set (before your first login after installing XQuartz), MyTerm uses the lowest `/tmp/.X11-unix/X<n>` that is a
 socket you own and that answers; another user's socket is never used. With system OpenSSH that socket is reached the
 same way as `DISPLAY=:0` in a shell would (OpenSSH has no owner check of its own).
 
@@ -30,13 +30,13 @@ same way as `DISPLAY=:0` in a shell would (OpenSSH has no owner check of its own
 Sessions saved by earlier versions with X11 forwarding on are untrusted now. With the system OpenSSH engine they may
 have been trusted before, because some distributions (Debian, Ubuntu) default `ForwardX11Trusted` to `yes`.
 
-## What MyXterm checks
+## What MyTerm checks
 
 - Built-in engine: the server gets a random cookie, never the real one. Each X connection from the server must present
-  that cookie in its first packet before MyXterm even connects to your X server; then the real cookie (from your
+  that cookie in its first packet before MyTerm even connects to your X server; then the real cookie (from your
   Xauthority file, or the one `xauth` generated) is sent instead. X connections the server opens without being asked,
   after the shell has ended, or beyond 32 at a time are refused. A Unix X socket owned by another user is refused.
-- System OpenSSH: MyXterm passes `-o ForwardX11=yes -o ForwardX11Trusted=yes|no` and `DISPLAY`; each mode gets its own
+- System OpenSSH: MyTerm passes `-o ForwardX11=yes -o ForwardX11Trusted=yes|no` and `DISPLAY`; each mode gets its own
   shared connection, so an untrusted tab never rides a trusted one.
 
 Tested end to end on Linux in CI: both engines against a real OpenSSH server and a real Xvfb display, untrusted and

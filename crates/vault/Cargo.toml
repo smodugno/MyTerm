@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-vault"
+name = "myterm-vault"
 version = "0.1.0"
 publish = false
-description = "MyXterm secrets: OS keychain store, named credentials metadata, SSH_ASKPASS broker, external password-manager sources"
+description = "MyTerm secrets: OS keychain store, named credentials metadata, SSH_ASKPASS broker, external password-manager sources"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -13,7 +13,7 @@ toml = "0.9"
 zeroize = "1.9"
 getrandom = "0.3"
 # Atomic, durable, private writes of credentials.toml with a change check against a second instance (F-SEC-1).
-myxterm-paths = { path = "../paths" }
+myterm-paths = { path = "../paths" }
 
 [target.'cfg(unix)'.dependencies]
 subtle = "2.6"

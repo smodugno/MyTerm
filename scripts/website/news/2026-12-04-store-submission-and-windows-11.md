@@ -1,17 +1,17 @@
 ---
-title: MyXterm goes to the Microsoft Store, and RC5 meets Windows 11
+title: MyTerm goes to the Microsoft Store, and RC5 meets Windows 11
 slug: store-submission-and-windows-11
 publish: 2026-12-04
 kind: announcement
-summary: MyXterm 0.1.0-rc.5 is submitted to the Microsoft Store and awaits review. We also tested RC5 by hand on Windows 11: what works and what we are fixing.
+summary: MyTerm 0.1.0-rc.5 is submitted to the Microsoft Store and awaits review. We also tested RC5 by hand on Windows 11: what works and what we are fixing.
 ---
 
-On 4 December 2026 we submitted [MyXterm 0.1.0-rc.5](/news/release-candidate-5) to the Microsoft Store. Microsoft's review (certification) usually takes one to three business days; we'll post again when the listing is live. Until then, Windows users can use the `.msi` or the portable `.zip` from the [download page](/download).
+On 4 December 2026 we submitted [MyTerm 0.1.0-rc.5](/news/release-candidate-5) to the Microsoft Store. Microsoft's review (certification) usually takes one to three business days; we'll post again when the listing is live. Until then, Windows users can use the `.msi` or the portable `.zip` from the [download page](/download).
 
 ## Why a Store version
 
 - **No SmartScreen warning.** Our Windows files are not code-signed yet, so Windows warns about the `.msi`; Microsoft signs Store packages on delivery.
-- **Updates by Windows.** Windows installs and updates it like any other Store app; MyXterm's own update check is off there. Like every MyXterm build, it is free and needs no account.
+- **Updates by Windows.** Windows installs and updates it like any other Store app; MyTerm's own update check is off there. Like every MyTerm build, it is free and needs no account.
 - **Same app.** Built by the same CI from the same commit as the GitHub release.
 
 The listing's screenshots come from the real Windows build, with made-up hosts and documentation addresses:
@@ -34,17 +34,17 @@ RC5 went through two rounds of manual tests on our new test machine with Windows
 - **Clipboard over Remote Desktop.** Cyrillic text goes both ways between a Mac and Windows intact.
 - **Themes.** Dark, Light and High contrast; maximise, restore and the Windows 11 snap layouts (Win+Z).
 - **Export.** Terminal output saved as text and as HTML.
-- **Memory.** MyXterm itself used about 15 MB with no tabs and 149 MB with 30 PowerShell tabs, at 0% CPU when idle; the quit dialog counted all 30 sessions.
+- **Memory.** MyTerm itself used about 15 MB with no tabs and 149 MB with 30 PowerShell tabs, at 0% CPU when idle; the quit dialog counted all 30 sessions.
 - **Uninstalling.** **Settings › Apps** removes the program and keeps your saved sessions.
 
 The built-in Remote Desktop client also signed in to Windows 11 with Network Level Authentication (NLA) for the first time.
 
 ### What we found and are fixing for RC6
 
-- **Remote Desktop sign-in card:** Tab didn't move between the user name and password fields; when a server needs NLA and no password was typed, the fields disappeared; a saved credential could be named "RDP RDP …". Fixed ([#138](https://github.com/adramelech/MyXterm/pull/138)).
-- **SSH:** if a session's key file doesn't exist, MyXterm silently asks for a password instead of saying the file is missing.
+- **Remote Desktop sign-in card:** Tab didn't move between the user name and password fields; when a server needs NLA and no password was typed, the fields disappeared; a saved credential could be named "RDP RDP …". Fixed ([#138](https://github.com/smodugno/MyTerm/pull/138)).
+- **SSH:** if a session's key file doesn't exist, MyTerm silently asks for a password instead of saying the file is missing.
 - **Files panel:** when renaming a file, Ctrl+A doesn't select the old name, so the new name is added to it.
-- **Title bar:** on Windows it follows the Windows light or dark mode, not MyXterm's theme.
+- **Title bar:** on Windows it follows the Windows light or dark mode, not MyTerm's theme.
 
 ### Not tested yet
 
@@ -53,4 +53,4 @@ The built-in Remote Desktop client also signed in to Windows 11 with Network Lev
 - Narrator beyond the basics, and 60 tabs (the test machine has 4 GB of memory).
 - X11 forwarding and Remote Desktop to another computer from inside Windows.
 
-Found something? Tell us in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions).
+Found something? Tell us in [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions).

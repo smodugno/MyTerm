@@ -6,13 +6,13 @@
 #[path = "../../ssh/tests/support/mod.rs"]
 mod support;
 
-use myxterm_ssh::{AgentSource, Answer, KnownHosts, PromptKind, PromptKindTag, Secret};
-use myxterm_sshterm::{
+use myterm_ssh::{AgentSource, Answer, KnownHosts, PromptKind, PromptKindTag, Secret};
+use myterm_sshterm::{
     Ask, Card, CredentialPlan, Failure, HardStop, Hop, JumpCredential, ProxyCredential,
     RememberOffer, RememberSlot, Reply, Request, SignIn, Target, UiBroker, Vault,
 };
-use myxterm_terminal::{Palette, Session, Size};
-use myxterm_vault::{Credential, CredentialStore, Kind, MemoryStore, Secret as VaultSecret};
+use myterm_terminal::{Palette, Session, Size};
+use myterm_vault::{Credential, CredentialStore, Kind, MemoryStore, Secret as VaultSecret};
 use russh::MethodKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -188,10 +188,10 @@ const SIZE: Size = Size {
 };
 
 /// Connects with the engine directly (no Session) on the shared runtime.
-fn connect(t: &Target, broker: Arc<UiBroker>) -> myxterm_ssh::Result<myxterm_ssh::Connection> {
-    myxterm_sshterm::runtime()
+fn connect(t: &Target, broker: Arc<UiBroker>) -> myterm_ssh::Result<myterm_ssh::Connection> {
+    myterm_sshterm::runtime()
         .unwrap()
-        .block_on(myxterm_ssh::connect(t.connect_config(), broker))
+        .block_on(myterm_ssh::connect(t.connect_config(), broker))
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -250,8 +250,8 @@ impl Vault for Counting {
     fn release_to(
         &self,
         id: &str,
-        to: &myxterm_vault::Destination<'_>,
-    ) -> Result<myxterm_vault::Release, myxterm_vault::Error> {
+        to: &myterm_vault::Destination<'_>,
+    ) -> Result<myterm_vault::Release, myterm_vault::Error> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         self.inner.release_to(id, to)
     }
@@ -270,7 +270,7 @@ fn shell_echo_resize_and_password_card_through_a_session_grid() {
     let t = target(&server, "alice", known_hosts(dir.path(), &server));
     let (broker, rx) = UiBroker::new(&t, None, None);
     let log = pane(rx, type_password(CANARY));
-    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let spec = myterm_sshterm::stream_spec(&t, broker, (100, 30));
     let mut session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
 
     wait_for("shell", || server.count("shell") == 1);
@@ -323,7 +323,7 @@ fn a_remote_command_replaces_the_login_shell() {
     t.command = Some("sudo -i".into());
     let (broker, rx) = UiBroker::new(&t, None, None);
     let _log = pane(rx, type_password(CANARY));
-    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let spec = myterm_sshterm::stream_spec(&t, broker, (100, 30));
     let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
 
     wait_for("the command ran", || {
@@ -350,7 +350,7 @@ fn a_refused_remote_command_says_how_to_get_the_shell() {
     t.command = Some("refuse".into());
     let (broker, rx) = UiBroker::new(&t, None, None);
     let _log = pane(rx, type_password(CANARY));
-    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let spec = myterm_sshterm::stream_spec(&t, broker, (100, 30));
     let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
     wait_for("refused", || session.exit_reason().is_some());
     let reason = session.exit_reason().unwrap();
@@ -377,7 +377,7 @@ fn changed_host_key_is_a_hard_stop_with_nothing_sent() {
     let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
     let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
     let log = pane(rx, type_password(RIGHT));
-    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let spec = myterm_sshterm::stream_spec(&t, broker, (100, 30));
     let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
 
     wait_for("disconnected", || session.exit_reason().is_some());
@@ -418,7 +418,7 @@ fn closing_the_pane_while_a_card_waits_cancels_the_connect() {
     let dir = tempfile::tempdir().unwrap();
     let t = target(&server, "alice", dir.path().join("empty_known_hosts"));
     let (broker, mut rx) = UiBroker::new(&t, None, None);
-    let spec = myxterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let spec = myterm_sshterm::stream_spec(&t, broker, (100, 30));
     let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
     // The first-use host-key card arrives; the pane goes away without answering.
     let card = loop {
@@ -466,7 +466,7 @@ fn trust_and_save_appends_the_key_and_the_stored_password_waits_for_the_next_con
     let saved = KnownHosts::load(&[kh]).unwrap();
     assert_eq!(
         saved.check("127.0.0.1", server.port(), &server.host_key),
-        myxterm_ssh::HostKeyCheck::Known
+        myterm_ssh::HostKeyCheck::Known
     );
 
     // Next connection: the key is known now, so the stored password goes out by itself, once.
@@ -1140,7 +1140,7 @@ fn external_source_is_not_fetched_at_sign_in() {
         reads: AtomicUsize::new(0),
     });
     let mut p = plan(&id, None);
-    p.external = Some(myxterm_vault::ProviderKind::KeePassXc);
+    p.external = Some(myterm_vault::ProviderKind::KeePassXc);
     let (broker, rx) = UiBroker::new(&t, Some(p), Some(counting.clone()));
     let log = pane(rx, type_password(RIGHT));
     connect(&t, broker).expect("manual");
@@ -1301,17 +1301,17 @@ fn a_prod_jump_host_never_gets_an_any_host_credential() {
 
 // Proxy sign-in with a stored credential (SSH-010, SSH_PROXIES_R1 B6).
 
-fn proxy_server() -> myxterm_ssh::ProxyServer {
-    myxterm_ssh::ProxyServer {
-        kind: myxterm_ssh::ProxyKind::Socks5,
+fn proxy_server() -> myterm_ssh::ProxyServer {
+    myterm_ssh::ProxyServer {
+        kind: myterm_ssh::ProxyKind::Socks5,
         host: "proxy.lab".into(),
         port: 1080,
         auth: None,
     }
 }
 
-fn fetch(auth: &myxterm_ssh::ProxyAuth) -> Result<String, String> {
-    myxterm_sshterm::runtime()
+fn fetch(auth: &myterm_ssh::ProxyAuth) -> Result<String, String> {
+    myterm_sshterm::runtime()
         .unwrap()
         .block_on((auth.password)())
         .map(|p| p.to_string())
@@ -1347,7 +1347,7 @@ fn proxy_credentials_need_a_scope_and_the_right_user() {
     assert!(e.contains("is for user ana"), "{e}");
     // A password-manager source is not used yet.
     let mut ext = cred(true);
-    ext.plan.external = Some(myxterm_vault::ProviderKind::OnePassword);
+    ext.plan.external = Some(myterm_vault::ProviderKind::OnePassword);
     assert!(b.proxy_auth(ext, None, &proxy_server()).is_err());
     // The right user and scope: released once, under the proxy host's scope.
     let auth = b.proxy_auth(cred(true), None, &proxy_server()).unwrap();

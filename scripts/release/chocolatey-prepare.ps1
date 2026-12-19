@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 
 if ($Tag -notmatch '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?)$') { throw "not a release tag: '$Tag' (expected vX.Y.Z or vX.Y.Z-pre)" }
 $version = $Matches[1]
-$msi = "myxterm-windows-x86_64-$Tag.msi"
+$msi = "MyTerm-windows-x86_64-$Tag.msi"
 
 $hash = $null
 foreach ($line in Get-Content -LiteralPath $Sha256Sums) {
@@ -31,12 +31,12 @@ function Set-Once([string] $path, [string] $pattern, [string] $replacement) {
   [IO.File]::WriteAllText($path, [regex]::Replace($text, $pattern, $replacement), [Text.UTF8Encoding]::new($false))
 }
 
-$nuspec = Join-Path $root 'myxterm.nuspec'
+$nuspec = Join-Path $root 'MyTerm.nuspec'
 Set-Once $nuspec '<version>[^<]*</version>' "<version>$version</version>"
-Set-Once $nuspec '<releaseNotes>[^<]*</releaseNotes>' "<releaseNotes>https://github.com/adramelech/MyXterm/releases/tag/$Tag</releaseNotes>"
+Set-Once $nuspec '<releaseNotes>[^<]*</releaseNotes>' "<releaseNotes>https://github.com/smodugno/MyTerm/releases/tag/$Tag</releaseNotes>"
 
 $install = Join-Path $root 'tools/chocolateyinstall.ps1'
-Set-Once $install "url64bit(\s*)= '[^']*'" "url64bit`$1= 'https://github.com/adramelech/MyXterm/releases/download/$Tag/$msi'"
+Set-Once $install "url64bit(\s*)= '[^']*'" "url64bit`$1= 'https://github.com/smodugno/MyTerm/releases/download/$Tag/$msi'"
 Set-Once $install "checksum64(\s*)= '[^']*'" "checksum64`$1= '$hash'"
 
-Write-Output "Chocolatey package: myxterm $version, $msi, sha256 $hash"
+Write-Output "Chocolatey package: MyTerm $version, $msi, sha256 $hash"

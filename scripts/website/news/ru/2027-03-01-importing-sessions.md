@@ -6,15 +6,15 @@ summary: Импорт сессий из MobaXterm, PuTTY, SecureCRT и ~/.ssh/co
 source: 6a28b11e1131
 ---
 
-Никто не сменит терминал, если для этого придётся заново вбивать двести хостов. Импорт в MyXterm есть с первых дней. В этой публикации — что он читает и, что не менее важно, чего не читает.
+Никто не сменит терминал, если для этого придётся заново вбивать двести хостов. Импорт в MyTerm есть с первых дней. В этой публикации — что он читает и, что не менее важно, чего не читает.
 
 ## ~/.ssh/config
 
-С 27 ноября 2026 г. боковая панель показывает хосты из вашего `~/.ssh/config` отдельной группой ([9555bb6](https://github.com/adramelech/MyXterm/commit/9555bb6)). Это представление только для чтения: MyXterm никогда не пишет в этот файл.
+С 27 ноября 2026 г. боковая панель показывает хосты из вашего `~/.ssh/config` отдельной группой ([9555bb6](https://github.com/smodugno/MyTerm/commit/9555bb6)). Это представление только для чтения: MyTerm никогда не пишет в этот файл.
 
 ## MobaXterm
 
-Команда Import MobaXterm Sessions… в меню или Import на странице Hosts читает экспорт `.mxtsessions` или файл `MobaXterm.ini`. Разборщик появился 27 ноября ([6001002](https://github.com/adramelech/MyXterm/commit/6001002)), команда импорта — в тот же день ([a18d5de](https://github.com/adramelech/MyXterm/commit/a18d5de)).
+Команда Import MobaXterm Sessions… в меню или Import на странице Hosts читает экспорт `.mxtsessions` или файл `MobaXterm.ini`. Разборщик появился 27 ноября ([6001002](https://github.com/smodugno/MyTerm/commit/6001002)), команда импорта — в тот же день ([a18d5de](https://github.com/smodugno/MyTerm/commit/a18d5de)).
 
 - Переносит SSH-сессии вместе с папками и SSH-шлюзами. Понимает экранирование MobaXterm и текст в старых кодовых страницах Windows.
 - **Никогда не читает пароли**, даже если они есть в файле.
@@ -23,7 +23,7 @@ source: 6a28b11e1131
 
 ## PuTTY и SecureCRT
 
-Оба импортёра появились 27 ноября ([413e398](https://github.com/adramelech/MyXterm/commit/413e398)), а вечером того же дня получили пункты меню (Import PuTTY Sessions… и Import SecureCRT Sessions…, плюс выбор источника на странице Hosts, [c850b28](https://github.com/adramelech/MyXterm/commit/c850b28)).
+Оба импортёра появились 27 ноября ([413e398](https://github.com/smodugno/MyTerm/commit/413e398)), а вечером того же дня получили пункты меню (Import PuTTY Sessions… и Import SecureCRT Sessions…, плюс выбор источника на странице Hosts, [c850b28](https://github.com/smodugno/MyTerm/commit/c850b28)).
 
 - **PuTTY:** экспорт `.reg` (UTF-16 или UTF-8, включая старые файлы REGEDIT4) и папка `~/.putty/sessions` в Linux. Читаются хост, порт, пользователь, файл ключа, сжатие, X11, проброс агента, keepalive и удалённая команда. Соглашение PuTTY «Папка/Имя» превращается в папки. О настройках прокси и путях к `.ppk` или ключам Windows сообщается отдельно, чтобы вы знали, что поправить вручную.
 - **SecureCRT:** XML-экспорт и дерево `Config/Sessions/*.ini`. Сохранённые пароли подсчитываются и упоминаются в отчёте, но никогда не расшифровываются и не сохраняются. Читатель XML отклоняет объявления DOCTYPE и не раскрывает сущности, поэтому враждебный экспорт не сможет применить классические XML-трюки.
@@ -41,6 +41,6 @@ source: 6a28b11e1131
 - Импорт из PuTTY и SecureCRT ещё не проверяли на экспорте из настоящих программ.
 - Чтения сессий PuTTY прямо из реестра Windows и предварительного просмотра перед импортом пока нет.
 - Сессии не-SSH (RDP, VNC, Telnet, serial) ни из одного из этих инструментов не импортируются.
-- **Royal TS запланирован, работа не начата.** Письменное сравнение оценило, что потребуется для импорта. План — переносить подключения и имена учётных данных, но никогда не пароли ([ROYAL_TSX_GAP_2026-11-28.md](https://github.com/adramelech/MyXterm/blob/main/docs/research/ROYAL_TSX_GAP_2026-11-28.md)).
+- **Royal TS запланирован, работа не начата.** Письменное сравнение оценило, что потребуется для импорта. План — переносить подключения и имена учётных данных, но никогда не пароли ([ROYAL_TSX_GAP_2026-11-28.md](https://github.com/smodugno/MyTerm/blob/main/docs/research/ROYAL_TSX_GAP_2026-11-28.md)).
 
-Статус: SESS-005, SESS-006 и SESS-008 в [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+Статус: SESS-005, SESS-006 и SESS-008 в [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

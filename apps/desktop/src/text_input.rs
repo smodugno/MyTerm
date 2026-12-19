@@ -1,6 +1,6 @@
 //! Single-line text field: selection, clipboard, IME (marked text), mouse selection.
 //!
-//! Adapted from GPUI's `examples/input.rs` (Zed Industries, Apache-2.0, rev 46375fb), restyled with MyXterm tokens,
+//! Adapted from GPUI's `examples/input.rs` (Zed Industries, Apache-2.0, rev 46375fb), restyled with MyTerm tokens,
 //! made single-line safe (control characters dropped, length capped) and emitting [`InputEvent::Changed`].
 
 use std::ops::Range;

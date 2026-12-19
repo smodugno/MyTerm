@@ -1,10 +1,10 @@
 # Plain session-log converter with soft wraps (BUG-049)
 
-**Probe:** `cargo test --profile fast -p myxterm-sessionlog --lib plain_throughput -- --ignored --nocapture`
+**Probe:** `cargo test --profile fast -p MyTerm-sessionlog --lib plain_throughput -- --ignored --nocapture`
 (`crates/sessionlog/src/plain.rs`, module `throughput`). It feeds three 32 MiB corpora to `PlainText` in 64 KiB
 chunks (the PTY read size) at a width of 120 columns and counts the text emitted. Each figure is the median of 3 runs; "after" gives the medians of two sessions (before and after the final clippy edits).
 
-**Where this runs:** on the log's writer thread (`myxterm-log-write`), never on the PTY / SSH read path: the I/O thread
+**Where this runs:** on the log's writer thread (`MyTerm-log-write`), never on the PTY / SSH read path: the I/O thread
 only appends each chunk to the bounded queue (`Tap::observe`, unchanged apart from one relaxed atomic load for the
 pane width; `tests/tap_alloc.rs` still shows it allocates nothing in steady state). The converter has to keep up with
 output, or the queue overflows into a reported `Overflow` failure (`QUEUE_CAP`).

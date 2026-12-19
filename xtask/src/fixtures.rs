@@ -14,16 +14,16 @@ pub fn run(root: &Path, action: &str) -> Result<String, String> {
             let client = generated.join("client_ed25519");
             let ca = generated.join("user_ca");
             if !client.exists() {
-                keygen(&client, "myxterm-fixture-client")?;
+                keygen(&client, "MyTerm-fixture-client")?;
             }
             if !ca.exists() {
-                keygen(&ca, "myxterm-fixture-user-ca")?;
+                keygen(&ca, "MyTerm-fixture-user-ca")?;
             }
             // Sign the client key as a user certificate for the `tester` principal (valid 52 weeks).
             let status = Command::new("ssh-keygen")
                 .args(["-q", "-s"])
                 .arg(&ca)
-                .args(["-I", "myxterm-fixture-tester", "-n", "tester", "-V", "+52w"])
+                .args(["-I", "MyTerm-fixture-tester", "-n", "tester", "-V", "+52w"])
                 .arg(client.with_extension("pub"))
                 .status()
                 .map_err(|e| format!("ssh-keygen: {e}"))?;

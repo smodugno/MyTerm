@@ -1,6 +1,6 @@
 <div align="center">
 
-# MyXterm
+# MyTerm
 
 **A free, open-source SSH client and connection manager for macOS, Windows and Linux.**
 Saved sessions, tabbed terminals, SFTP, tunnels, serial consoles, Telnet, RDP/VNC launchers and a network toolbox in
@@ -8,56 +8,56 @@ one keyboard-first app, built so you always know which host your keystrokes go t
 alternative that also runs natively on Mac and Linux.
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![CI](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/ci.yml)
-[![Security](https://github.com/adramelech/MyXterm/actions/workflows/security.yml/badge.svg)](https://github.com/adramelech/MyXterm/actions/workflows/security.yml)
+[![CI](https://github.com/smodugno/MyTerm/actions/workflows/ci.yml/badge.svg)](https://github.com/smodugno/MyTerm/actions/workflows/ci.yml)
+[![Security](https://github.com/smodugno/MyTerm/actions/workflows/security.yml/badge.svg)](https://github.com/smodugno/MyTerm/actions/workflows/security.yml)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to/)
 ![Status: stable release v0.1.3](https://img.shields.io/badge/status-stable%20v0.1.3-green.svg)
 ![Rust 1.100](https://img.shields.io/badge/rust-1.100-dea584.svg)
 
-![MyXterm connection manager: the Hosts page with saved SSH hosts tagged PROD, STG and LAB, dark theme](docs/screenshots/hosts-dark.png)
+![MyTerm connection manager: the Hosts page with saved SSH hosts tagged PROD, STG and LAB, dark theme](docs/screenshots/hosts-dark.png)
 
 </div>
 
-> **Status: [v0.1.3](https://github.com/adramelech/MyXterm/releases/tag/v0.1.3) is the latest stable release** (0.1.3 fixes the Windows 10 1809 window and adds a font picker, your own terminal colours, opt-in Ctrl+C / Ctrl+V, a remembered layout and VNC in a MyXterm tab).
-> MyXterm runs day to day on macOS (Apple Silicon); Intel Macs have their own package (`myxterm-macos-x86_64-<tag>.dmg`). Builds for Windows, macOS and Linux are on
-> [GitHub Releases](https://github.com/adramelech/MyXterm/releases) and the
-> [download page](https://myxterm.org/download), or build from source. **macOS builds are signed with Developer ID and
+> **Status: [v0.1.3](https://github.com/smodugno/MyTerm/releases/tag/v0.1.3) is the latest stable release** (0.1.3 fixes the Windows 10 1809 window and adds a font picker, your own terminal colours, opt-in Ctrl+C / Ctrl+V, a remembered layout and VNC in a MyTerm tab).
+> MyTerm runs day to day on macOS (Apple Silicon); Intel Macs have their own package (`MyTerm-macos-x86_64-<tag>.dmg`). Builds for Windows, macOS and Linux are on
+> [GitHub Releases](https://github.com/smodugno/MyTerm/releases) and the
+> [download page](https://MyTerm.org/download), or build from source. **macOS builds are signed with Developer ID and
 > notarized by Apple**, so they open without the "Open Anyway" step; on a Mac, `brew install --cask
-> adramelech/tap/myxterm` installs it. Windows and Linux builds are not code-signed yet, so Windows SmartScreen may
+> smodugno/tap/MyTerm` installs it. Windows and Linux builds are not code-signed yet, so Windows SmartScreen may
 > warn. Releases are tested by hand on macOS, Windows 11 and Ubuntu Linux, and the Linux packages are install-tested in
 > CI on 10 distributions. Stable is not finished: the [known limitations](CHANGELOG.md#known-limitations) of 0.1.x
 > include an Intel Mac package only started in CI (not tried by hand), no external security audit yet and partial X11 forwarding.
 > The Hosts, palette and editor screenshots use synthetic demo data (RFC 5737 documentation addresses); the live
 > sessions are the project's own lab machines.
 
-**Homebrew (macOS):** `brew install --cask adramelech/tap/myxterm` installs the newest stable release
-(`brew upgrade --cask myxterm` updates it). Testers of later release candidates can use
-`brew install --cask adramelech/tap/myxterm@rc` instead. The casks are built from the `v*` releases on GitHub (never
+**Homebrew (macOS):** `brew install --cask smodugno/tap/MyTerm` installs the newest stable release
+(`brew upgrade --cask MyTerm` updates it). Testers of later release candidates can use
+`brew install --cask smodugno/tap/MyTerm@rc` instead. The casks are built from the `v*` releases on GitHub (never
 from preview builds).
 
 **Scoop (Windows):**
 
 ```powershell
-scoop bucket add myxterm https://github.com/adramelech/scoop-bucket
-scoop install myxterm/myxterm
+scoop bucket add MyTerm https://github.com/smodugno/scoop-bucket
+scoop install MyTerm/MyTerm
 ```
 
-This is the portable `.zip`, unpacked and updated by Scoop (`scoop update myxterm`). It is not code-signed yet; Scoop
-checks the download against the release's SHA-256. Your data is in `~\scoop\persist\myxterm\data` and survives
-updates; `scoop uninstall --purge myxterm` removes it together with the program. `myxterm/myxterm-rc` follows the
+This is the portable `.zip`, unpacked and updated by Scoop (`scoop update MyTerm`). It is not code-signed yet; Scoop
+checks the download against the release's SHA-256. Your data is in `~\scoop\persist\MyTerm\data` and survives
+updates; `scoop uninstall --purge MyTerm` removes it together with the program. `MyTerm/MyTerm-rc` follows the
 newest release, release candidates included, for testers. The bucket is
-[adramelech/scoop-bucket](https://github.com/adramelech/scoop-bucket).
+[smodugno/scoop-bucket](https://github.com/smodugno/scoop-bucket).
 
-**AUR (Arch Linux):** `yay -S myxterm` (or any AUR helper) builds the tagged release from source. The
-[`myxterm` package](https://aur.archlinux.org/packages/myxterm) is maintained by a community member, not by this
+**AUR (Arch Linux):** `yay -S MyTerm` (or any AUR helper) builds the tagged release from source. The
+[`MyTerm` package](https://aur.archlinux.org/packages/MyTerm) is maintained by a community member, not by this
 project; its in-app update check is compiled out because pacman delivers updates.
 
-## Why MyXterm
+## Why MyTerm
 
 Network, security and systems engineers spend all day in terminals, often on production devices. The tools they use
 are often Windows-only or paid. Some are slow or cluttered. Others are unsafe in small ways that cause outages: a file
 browser showing a different host from the terminal, the same MFA prompt twice, a frozen tab, chaos at 100 tabs.
-MyXterm's goals are:
+MyTerm's goals are:
 
 - **Safe by design.** Every remote pane has an identity strip that can't be hidden: host, hops, environment. Production
   is marked by more than colour. Selecting a PROD host says "Connect to PROD" out loud. Host-key changes are a hard stop,
@@ -70,7 +70,7 @@ MyXterm's goals are:
 
 ## Free forever
 
-MyXterm is and will remain **free and open source** under the [Apache License 2.0](LICENSE). There are no paid
+MyTerm is and will remain **free and open source** under the [Apache License 2.0](LICENSE). There are no paid
 editions, premium features, license keys, subscriptions, ads, mandatory accounts or telemetry. Companies get every
 feature, enterprise ones included.
 
@@ -78,7 +78,7 @@ feature, enterprise ones included.
 
 | | |
 |---|---|
-| ![SSH session with the Files panel: a split terminal on a Linux host beside the SFTP browser at /etc](website/assets/remote/ssh-files.png) | ![Remote Desktop to Windows 11 in a MyXterm tab, with MyXterm running inside it](website/assets/remote/rdp-windows.png) |
+| ![SSH session with the Files panel: a split terminal on a Linux host beside the SFTP browser at /etc](website/assets/remote/ssh-files.png) | ![Remote Desktop to Windows 11 in a MyTerm tab, with MyTerm running inside it](website/assets/remote/rdp-windows.png) |
 | **SSH and SFTP side by side**: the Files panel is bound to the session's host and login | **Remote Desktop in a tab**: the built-in RDP client, here a Windows 11 desktop |
 | ![Commander: this Mac's Applications folder and a Linux server's /var/log side by side](website/assets/remote/ssh-commander.png) | ![New host key card with the key type, the SHA256 fingerprint and Trust and save, Trust once, Cancel](docs/screenshots/hostkey-dark.png) |
 | **Commander**: two panels, F5 copies over SCP/SFTP, copies are verified | **Host keys**: the first connection shows the fingerprint; there is no default button |
@@ -90,10 +90,10 @@ feature, enterprise ones included.
 | **Command palette**: hosts and commands; Enter on a PROD host says "Connect to PROD" | **Session editor**: SSH, Mosh, Telnet, Serial, RDP, VNC, Local; the equivalent `ssh` command as you type |
 | ![Hosts page, light theme](docs/screenshots/hosts-light.png) | ![High-contrast theme](docs/screenshots/hosts-high-contrast.png) |
 | **Light theme**: soft paper planes, colour reserved for production | **High contrast**: outlines instead of tints |
-| ![MyXterm on a Linux desktop, seen over Remote Desktop: Multi-input sends the typing to both panes](website/assets/remote/rdp-linux.png) | ![Settings](docs/screenshots/settings-dark.png) |
+| ![MyTerm on a Linux desktop, seen over Remote Desktop: Multi-input sends the typing to both panes](website/assets/remote/rdp-linux.png) | ![Settings](docs/screenshots/settings-dark.png) |
 | **Multi-input**: one keyboard, several panes, with a banner while it is on | **Settings**: searchable, local only, nothing synced |
 
-Windows and Linux screenshots are on the [download pages](https://myxterm.org/download).
+Windows and Linux screenshots are on the [download pages](https://MyTerm.org/download).
 
 ## What works today
 
@@ -142,7 +142,7 @@ Each item works on macOS today. Most are partial against their full spec
 - SSH tunnels (local / remote / SOCKS) with conflict detection. Listeners bind to loopback by default.
 - Serial consoles, Telnet (marked unencrypted), mosh.
 - Run command on hosts: one command on many SSH hosts with a preview, a canary host first and PROD last.
-- RDP sessions open in a built-in MyXterm tab by default, and the system's RDP app stays an option; VNC opens in the
+- RDP sessions open in a built-in MyTerm tab by default, and the system's RDP app stays an option; VNC opens in the
   system client. A system client never gets a password on its command line.
 - Network toolbox: ping, traceroute, DNS lookup, TCP port check, Wake-on-LAN.
 - FTP/FTPS: the protocol core and transfer engine are in (explicit TLS only, no downgrade, injection-safe); the app
@@ -153,7 +153,7 @@ Each item works on macOS today. Most are partial against their full spec
 - A command bar that can be pinned or hidden, menus generated from one command table, a command palette.
 - Searchable settings, toasts, JetBrains Mono bundled.
 - An update check, on by default (a small signed file from GitHub at launch and once a day; no identifiers; turn it off in Settings; downloading and installing stay your choice); portable mode for the Windows `.zip` and the Linux `.tar.gz` (on macOS: a
-  `MyXterm.portable` file next to `MyXterm.app`, see [where MyXterm keeps your files](docs/user/DATA_LOCATIONS.md)).
+  `MyTerm.portable` file next to `MyTerm.app`, see [where MyTerm keeps your files](docs/user/DATA_LOCATIONS.md)).
 
 See the [roadmap](ROADMAP.md) for what's next: workspaces, snippets and macros, FTP/FTPS in the app, signed releases
 and signed update metadata.
@@ -163,9 +163,9 @@ and signed update metadata.
 You need Rust **1.100** (`rustup` picks it up from `rust-toolchain.toml`).
 
 ```bash
-git clone https://github.com/adramelech/MyXterm.git
-cd MyXterm
-cargo run --release -p myxterm-desktop
+git clone https://github.com/smodugno/MyTerm.git
+cd MyTerm
+cargo run --release -p MyTerm-desktop
 ```
 
 - **macOS**: Xcode command-line tools.
@@ -174,7 +174,7 @@ cargo run --release -p myxterm-desktop
 - **Windows**: MSVC build tools (Visual Studio 2022 "Desktop development with C++"). CI builds on Windows; a manual
   run on Windows has not been checked yet.
 
-Try it without touching your own data: `MYXTERM_DEMO=1 cargo run -p myxterm-desktop` loads a synthetic inventory and
+Try it without touching your own data: `MyTerm_DEMO=1 cargo run -p MyTerm-desktop` loads a synthetic inventory and
 saves nothing. More detail, including the developer gate, is in [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md).
 
 ## How it's built
@@ -190,7 +190,7 @@ saves nothing. More detail, including the developer gate, is in [docs/BUILD_GUID
   decisions are recorded as ADRs. Every change passes `scripts/gate.sh`: fmt, clippy `-D warnings`, tests, `cargo deny` and gitleaks.
 - **AI-assisted:** much of the code is written with AI coding assistants. Every change still goes through a pull request
   with CI on Windows, macOS and Linux, about half the code is tests, and dependencies are checked with `cargo deny` and
-  `cargo audit`. Nothing is taken from MobaXterm (it is closed source; MyXterm only reads its exported session files).
+  `cargo audit`. Nothing is taken from MobaXterm (it is closed source; MyTerm only reads its exported session files).
   Third-party code is limited to the open dependencies in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and two
   vendored crates in [`third_party/`](third_party/) (russh, gpui_windows), whose patches are checked against upstream in CI.
 
@@ -204,7 +204,7 @@ no real hostnames or credentials in issues, ever), the [Code of Conduct](CODE_OF
 
 ## Author
 
-Developed by **Pavel Stegnii** · p.s.adramelech@gmail.com · [myxterm.org](https://myxterm.org)
+Developed by **Pavel Stegnii** · p.s.smodugno@gmail.com · [MyTerm.org](https://MyTerm.org)
 
-MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. Third-party licences are listed in
+MyTerm is an independent project and is not affiliated with Mobatek or MobaXterm. Third-party licences are listed in
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

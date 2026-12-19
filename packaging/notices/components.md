@@ -2,15 +2,15 @@
 
 | Component | Licence | Where it is | Notes |
 |---|---|---|---|
-| JetBrains Mono 2.304 (Regular, Medium, Bold) | SIL Open Font License 1.1 | embedded in `myxterm` on every platform | default terminal and mono UI font; unmodified, from the official release `JetBrainsMono-2.304.zip` (github.com/JetBrains/JetBrainsMono); full licence text below |
-| russh 0.65.4 (Rust crate), **modified** | Apache-2.0 | linked into `myxterm` (the built-in SSH client) | a copy of the crates.io crate with MyXterm's change to SSH window adjustment, kept in `third_party/russh`; the change is `third_party/russh/myxterm.patch`, described in `third_party/russh/MYXTERM_PATCH.md`, and every modified file says so; © 2016 Pierre-Étienne Meunier and the russh contributors (github.com/Eugeny/russh); attribution in `NOTICE`; it is also in the crates list below |
+| JetBrains Mono 2.304 (Regular, Medium, Bold) | SIL Open Font License 1.1 | embedded in `MyTerm` on every platform | default terminal and mono UI font; unmodified, from the official release `JetBrainsMono-2.304.zip` (github.com/JetBrains/JetBrainsMono); full licence text below |
+| russh 0.65.4 (Rust crate), **modified** | Apache-2.0 | linked into `MyTerm` (the built-in SSH client) | a copy of the crates.io crate with MyTerm's change to SSH window adjustment, kept in `third_party/russh`; the change is `third_party/russh/MyTerm.patch`, described in `third_party/russh/MyTerm_PATCH.md`, and every modified file says so; © 2016 Pierre-Étienne Meunier and the russh contributors (github.com/Eugeny/russh); attribution in `NOTICE`; it is also in the crates list below |
 | libxkbcommon-x11 | MIT | shared library in the Linux portable archive (`lib/`) and the AppImage (`usr/lib/`) only | unmodified, as packaged in AlmaLinux 9; absent on a stock Ubuntu desktop; full licence text below and in `lib/licenses/` |
 | libxcb-xkb (part of libxcb) | X11 (MIT) | shared library in the Linux portable archive (`lib/`) and the AppImage (`usr/lib/`) only | unmodified, as packaged in AlmaLinux 9; needed by libxkbcommon-x11; full licence text below and in `lib/licenses/` |
-| Tango `utilities-terminal` icon | public domain | the AppImage only (its file icon) | from the Tango Desktop Project's icon theme, released into the public domain; a placeholder until MyXterm has its own logo |
-| Rust standard library (`std`, `core`, `alloc` and the crates they are built from) | MIT OR Apache-2.0 (used under Apache-2.0) | linked into `myxterm`, `myxterm-vnc-engine` and `myxterm-rdp-engine` | © The Rust Project contributors (rust-lang.org); the Apache-2.0 text is in the crates section below |
+| Tango `utilities-terminal` icon | public domain | the AppImage only (its file icon) | from the Tango Desktop Project's icon theme, released into the public domain; a placeholder until MyTerm has its own logo |
+| Rust standard library (`std`, `core`, `alloc` and the crates they are built from) | MIT OR Apache-2.0 (used under Apache-2.0) | linked into `MyTerm`, `MyTerm-vnc-engine` and `MyTerm-rdp-engine` | © The Rust Project contributors (rust-lang.org); the Apache-2.0 text is in the crates section below |
 | Microsoft Visual C++ runtime (static) | Microsoft Visual Studio licence terms (redistributable code) | linked into the Windows binaries only | so the program starts on a Windows without the Visual C++ redistributable |
 
-The interface icons (`apps/desktop/assets/icons/`) and the Windows application icon are part of MyXterm itself
+The interface icons (`apps/desktop/assets/icons/`) and the Windows application icon are part of MyTerm itself
 (Apache-2.0, see `LICENSE`).
 
 Policy (enforced in CI by `deny.toml` and `about.toml`): only permissive licences (Apache-2.0, MIT, BSD, ISC, Zlib,

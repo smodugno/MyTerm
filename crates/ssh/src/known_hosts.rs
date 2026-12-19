@@ -18,7 +18,7 @@ use std::fmt;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-/// Serialises every writer of known_hosts files in this process ([`KnownHosts::add`], [`remove_lines`]). Other MyXterm
+/// Serialises every writer of known_hosts files in this process ([`KnownHosts::add`], [`remove_lines`]). Other MyTerm
 /// processes are kept out by an exclusive lock on a **sidecar lock file** next to the real known_hosts file
 /// ([`WriteLock`]), never on known_hosts itself: Windows byte-range locks are mandatory, so locking known_hosts made the
 /// unlocked connect-path read fail with ERROR_LOCK_VIOLATION (BUG-001, REG-063, KNOWN_HOSTS_LOCK_R1).
@@ -35,7 +35,7 @@ use std::path::{Path, PathBuf};
 ///   runs is detected by re-reading the file just before the rename (the removal then refuses, nothing changes); a
 ///   few-microsecond window between that check and the rename remains, the same window `ssh-keygen -R` has against
 ///   `ssh`. A line written by another tool inside that window is lost: usually a host line (the host is back to first
-///   use), but in principle also a just-added `@revoked` line or a just-made removal by another tool. MyXterm itself
+///   use), but in principle also a just-added `@revoked` line or a just-made removal by another tool. MyTerm itself
 ///   never loses a line this way: its own writers serialise on the sidecar lock.
 static WRITERS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -487,7 +487,7 @@ impl KnownHosts {
     /// Refuses unless the host is currently **unknown** for this key, re-checked under the writers' lock: a recorded
     /// different key (Changed), `@revoked`, `@cert-authority` or an unreadable entry for the host is an error, so this can
     /// never turn a hard stop into Known. The exact key already recorded is [`AddOutcome::AlreadyKnown`]. Writers in this
-    /// process are serialised, and other MyXterm processes wait on the sidecar lock file (OpenSSH itself does not lock).
+    /// process are serialised, and other MyTerm processes wait on the sidecar lock file (OpenSSH itself does not lock).
     /// known_hosts itself is never locked, so readers are never blocked.
     ///
     /// This is a separate, explicit call on purpose: connecting never writes to known_hosts by itself. Replacing a changed
@@ -819,7 +819,7 @@ fn sibling(real: &Path, prefix: &str, suffix: &str) -> io::Result<PathBuf> {
 }
 
 /// The writers' lock for one known_hosts file: the in-process [`WRITERS`] mutex plus an exclusive OS lock on
-/// `.<name>.myxterm-lock` beside the real file. The lock file is created once (0600 on Unix) and never renamed or
+/// `.<name>.MyTerm-lock` beside the real file. The lock file is created once (0600 on Unix) and never renamed or
 /// deleted (deleting it would let two writers lock two different files). It holds no data. Released on drop.
 struct WriteLock {
     _file: std::fs::File,
@@ -829,7 +829,7 @@ struct WriteLock {
 impl WriteLock {
     fn acquire(real: &Path) -> io::Result<WriteLock> {
         let guard = WRITERS.lock().unwrap_or_else(|p| p.into_inner());
-        let lock_path = sibling(real, ".", ".myxterm-lock")?;
+        let lock_path = sibling(real, ".", ".MyTerm-lock")?;
         let mut opts = std::fs::OpenOptions::new();
         opts.read(true).write(true).create(true).truncate(false);
         #[cfg(unix)]
@@ -866,7 +866,7 @@ impl WriteLock {
                 Err(std::fs::TryLockError::WouldBlock) => {
                     return Err(io::Error::new(
                         io::ErrorKind::WouldBlock,
-                        "another MyXterm window is still writing known_hosts; nothing was changed (try again)",
+                        "another MyTerm window is still writing known_hosts; nothing was changed (try again)",
                     ));
                 }
                 Err(std::fs::TryLockError::Error(e)) => return Err(e),
@@ -1143,7 +1143,7 @@ mod tests {
         let mut names: Vec<String> = std::fs::read_dir(dir)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|n| !n.ends_with(".myxterm-lock"))
+            .filter(|n| !n.ends_with(".MyTerm-lock"))
             .collect();
         names.sort();
         names
@@ -1827,7 +1827,7 @@ mod tests {
         );
     }
 
-    /// BUG-001: while a writer holds the writers' lock (another MyXterm window saving a host, the key manager removing
+    /// BUG-001: while a writer holds the writers' lock (another MyTerm window saving a host, the key manager removing
     /// one), readers still read: known_hosts itself is never locked.
     #[test]
     fn readers_are_never_blocked_by_the_writers_lock() {
@@ -1846,7 +1846,7 @@ mod tests {
         assert_eq!(reader.join().unwrap(), HostKeyCheck::Known);
         drop(held);
         // The lock file sits beside the real file and holds nothing.
-        let lock = dir.path().join(".known_hosts.myxterm-lock");
+        let lock = dir.path().join(".known_hosts.MyTerm-lock");
         assert_eq!(std::fs::metadata(&lock).unwrap().len(), 0);
     }
 
@@ -1936,7 +1936,7 @@ mod tests {
         assert!(KnownHostsFile::load(&path).unwrap().lines.is_empty());
     }
 
-    /// R1 K2: the sidecar lock is a real OS lock (held here through a second handle, as another MyXterm process would
+    /// R1 K2: the sidecar lock is a real OS lock (held here through a second handle, as another MyTerm process would
     /// hold it), writers wait for it, and a lock that is never released fails with a clear error instead of hanging.
     #[test]
     fn writers_wait_a_bounded_time_for_another_process_lock() {
@@ -1944,7 +1944,7 @@ mod tests {
         let path = dir.path().join("known_hosts");
         std::fs::write(&path, format!("a {ED_A}\nb {ED_B}\n")).unwrap();
         let real = std::fs::canonicalize(&path).unwrap();
-        let lock_path = sibling(&real, ".", ".myxterm-lock").unwrap();
+        let lock_path = sibling(&real, ".", ".MyTerm-lock").unwrap();
         let other = std::fs::OpenOptions::new()
             .read(true)
             .write(true)

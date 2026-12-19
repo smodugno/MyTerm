@@ -701,7 +701,7 @@ fn spawn_ssh(ctx: &Ctx) -> std::io::Result<Child> {
         .stderr(Stdio::piped())
         // Never pop up a GUI askpass (OpenSSH 8.4+); BatchMode already refuses terminal prompts.
         .env("SSH_ASKPASS_REQUIRE", "never")
-        // Never inherit a Bitwarden session key from MyXterm's launch environment (VAULT-102 F10).
+        // Never inherit a Bitwarden session key from MyTerm's launch environment (VAULT-102 F10).
         .env_remove("BW_SESSION");
     #[cfg(unix)]
     {
@@ -914,7 +914,7 @@ fn classify_line(line: &str, bind: &str, port: u16, kind: Kind) -> Option<(Strin
     {
         return Some((
             "the server's host key isn't trusted yet (or it changed): open an SSH session to that server once, check \
-             the fingerprint MyXterm shows and save it, then start the tunnel again"
+             the fingerprint MyTerm shows and save it, then start the tunnel again"
                 .into(),
             true,
         ));

@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-telnet"
+name = "myterm-telnet"
 version = "0.1.0"
 publish = false
-description = "MyXterm telnet client: RFC 854 IAC parsing, option negotiation (SGA, ECHO, TTYPE, NAWS, BINARY), TCP transport"
+description = "MyTerm telnet client: RFC 854 IAC parsing, option negotiation (SGA, ECHO, TTYPE, NAWS, BINARY), TCP transport"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

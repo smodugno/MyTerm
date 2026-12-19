@@ -1,15 +1,15 @@
-//! A MyXterm backup of the saved sessions (SESS-007): one TOML file with the sessions, every folder (empty ones
+//! A MyTerm backup of the saved sessions (SESS-007): one TOML file with the sessions, every folder (empty ones
 //! too) and the custom environment labels, exactly as they are: the same ids, settings and tags, so restoring it on
 //! another computer, or on a clean profile, gives back the same sessions.
 //!
-//! - The file is `sessions.toml`'s own format plus the labels of `environments.toml` and a `myxterm_backup` marker.
+//! - The file is `sessions.toml`'s own format plus the labels of `environments.toml` and a `myterm_backup` marker.
 //! - **No secrets** (REG-032): sessions hold only the id of a named credential; the secret stays in the OS keychain
 //!   and is not in the backup. On another computer such sessions ask for the password until the credential exists.
 //! - **Restore replaces** `sessions.toml` and `environments.toml`. Each file as it is now is kept beside it as
 //!   `<name>.before-restore-<UTC time>`, never deleted (REG-013: every write is atomic, so an interrupted restore
 //!   leaves the previous file in place). Labels go first, so restored sessions never meet a missing production-like
 //!   label; if the sessions can't be written the previous labels are put back.
-//! - **Untrusted input** (REG-025): over [`MAX_BACKUP_BYTES`], not UTF-8, not a MyXterm backup, from a newer MyXterm,
+//! - **Untrusted input** (REG-025): over [`MAX_BACKUP_BYTES`], not UTF-8, not a MyTerm backup, from a newer MyTerm,
 //!   an invalid label, an empty or repeated session id or more than [`MAX_SESSIONS`] sessions: refused whole.
 
 use crate::env_labels::{EnvLabel, EnvLabels};
@@ -29,7 +29,7 @@ const BACKUP_VERSION: u32 = 1;
 #[serde(deny_unknown_fields)]
 struct BackupFile {
     #[serde(default)]
-    myxterm_backup: Option<u32>,
+    myterm_backup: Option<u32>,
     /// The sessions file format of the sessions in it.
     #[serde(default)]
     version: u32,
@@ -60,7 +60,7 @@ pub struct Restored {
 /// The backup text of `store` (its sessions and explicit folders) and `labels`.
 pub fn export_text(store: &Store, labels: &EnvLabels) -> Result<String, String> {
     let file = BackupFile {
-        myxterm_backup: Some(BACKUP_VERSION),
+        myterm_backup: Some(BACKUP_VERSION),
         version: FILE_VERSION,
         labels: labels.labels().to_vec(),
         folders: store
@@ -71,7 +71,7 @@ pub fn export_text(store: &Store, labels: &EnvLabels) -> Result<String, String> 
         sessions: store.entries.clone(),
     };
     let text = toml::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    let header = "# MyXterm backup: saved sessions, folders and environment labels. No passwords or keys: \
+    let header = "# MyTerm backup: saved sessions, folders and environment labels. No passwords or keys: \
                   credentials stay in the system's credential store.\n\n";
     Ok(format!("{header}{text}"))
 }
@@ -100,25 +100,25 @@ pub fn parse_bytes(bytes: &[u8]) -> Result<Backup, String> {
     let text = std::str::from_utf8(bytes).map_err(|_| "the file isn't UTF-8 text".to_string())?;
     let file: BackupFile = toml::from_str(text).map_err(|e| {
         format!(
-            "not a MyXterm backup: {}",
+            "not a MyTerm backup: {}",
             e.message().lines().next().unwrap_or("unreadable")
         )
     })?;
-    match file.myxterm_backup {
+    match file.myterm_backup {
         Some(BACKUP_VERSION) => {}
         Some(v) => {
             return Err(format!(
-                "backup format {v} (this MyXterm reads format {BACKUP_VERSION})"
+                "backup format {v} (this MyTerm reads format {BACKUP_VERSION})"
             ));
         }
         None => {
             return Err(
-                "not a MyXterm backup (made with Export a backup of all sessions)".to_string(),
+                "not a MyTerm backup (made with Export a backup of all sessions)".to_string(),
             );
         }
     }
     if file.version > FILE_VERSION {
-        return Err("made by a newer MyXterm: update MyXterm to restore it".to_string());
+        return Err("made by a newer MyTerm: update MyTerm to restore it".to_string());
     }
     if file.sessions.len() > MAX_SESSIONS {
         return Err(format!("more than {MAX_SESSIONS} sessions"));
@@ -151,12 +151,12 @@ pub fn parse_bytes(bytes: &[u8]) -> Result<Backup, String> {
 /// Puts `bytes` in place of `path`: the file there now is kept beside it (returned), or a missing file is written.
 fn put(path: &Path, bytes: &[u8]) -> std::io::Result<Option<PathBuf>> {
     match std::fs::symlink_metadata(path) {
-        Ok(_) => myxterm_paths::store::replace_keeping(path, bytes).map(Some),
+        Ok(_) => myterm_paths::store::replace_keeping(path, bytes).map(Some),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
                 std::fs::create_dir_all(dir)?;
             }
-            myxterm_paths::store::write_atomic(path, bytes, false).map(|()| None)
+            myterm_paths::store::write_atomic(path, bytes, false).map(|()| None)
         }
         Err(e) => Err(e),
     }
@@ -183,7 +183,7 @@ pub fn restore(sessions: &Path, labels: &Path, b: &Backup) -> Result<Restored, S
             // The sessions stay as they were: so do the labels.
             let back = match &label_kept {
                 Some(k) => std::fs::read(k)
-                    .and_then(|bytes| myxterm_paths::store::write_atomic(labels, &bytes, false)),
+                    .and_then(|bytes| myterm_paths::store::write_atomic(labels, &bytes, false)),
                 None if labels.exists() => std::fs::remove_file(labels),
                 None => Ok(()),
             };
@@ -206,7 +206,7 @@ mod tests {
 
     fn dir(name: &str) -> PathBuf {
         let d =
-            std::env::temp_dir().join(format!("myxterm-backup-test-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("MyTerm-backup-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).expect("mkdir");
         d
@@ -337,13 +337,13 @@ mod tests {
         let refused = |bytes: &[u8]| parse_bytes(bytes).expect_err("refused");
         assert!(refused(b"\xff\xfe").contains("UTF-8"));
         assert!(refused(&vec![b'#'; MAX_BACKUP_BYTES + 1]).contains("larger"));
-        assert!(refused(b"version = 1\n").contains("not a MyXterm backup"));
-        assert!(refused(b"myxterm_backup = 2\n").contains("format 2"));
+        assert!(refused(b"version = 1\n").contains("not a MyTerm backup"));
+        assert!(refused(b"myterm_backup = 2\n").contains("format 2"));
         assert!(
-            refused(format!("myxterm_backup = 1\nversion = {}\n", FILE_VERSION + 1).as_bytes())
+            refused(format!("myterm_backup = 1\nversion = {}\n", FILE_VERSION + 1).as_bytes())
                 .contains("newer")
         );
-        assert!(refused(b"myxterm_backup = 1\nevil = 1\n").contains("not a MyXterm backup"));
+        assert!(refused(b"myterm_backup = 1\nevil = 1\n").contains("not a MyTerm backup"));
         let dup = good.replacen("[[session]]", "[[session]]\nid = \"x\"\nname = \"a\"\nhost = \"h\"\n\n[[session]]\nid = \"x\"\nname = \"b\"\nhost = \"h\"\n\n[[session]]", 1);
         assert!(refused(dup.as_bytes()).contains("twice"));
         let bad_label = good.replace("name = \"QA\"", "name = \"prod\"");

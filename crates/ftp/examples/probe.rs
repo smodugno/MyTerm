@@ -1,13 +1,13 @@
 //! Read-only interop probe against a real FTP/FTPS server, anonymous login only.
 //!
 //! ```text
-//! cargo run -p myxterm-ftp --example probe -- <host> <tls|plain> <dir> [file-in-dir]
+//! cargo run -p MyTerm-ftp --example probe -- <host> <tls|plain> <dir> [file-in-dir]
 //! ```
 //!
 //! Connects, prints FEAT-derived caps and PWD, lists `dir`, and if `file` is given runs SIZE, MDTM and a capped
 //! RETR, then checks the downloaded length against SIZE. It never writes to the server.
 
-use myxterm_ftp::{Config, Credentials, Security, Session};
+use myterm_ftp::{Config, Credentials, Security, Session};
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -49,7 +49,7 @@ async fn run(
     security: Security,
     dir: &str,
     file: Option<&str>,
-) -> Result<(), myxterm_ftp::Error> {
+) -> Result<(), myterm_ftp::Error> {
     let config = Config::new(host, security);
     let t = Instant::now();
     let mut s = Session::connect(&config, &Credentials::Anonymous).await?;

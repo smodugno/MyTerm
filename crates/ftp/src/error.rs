@@ -37,7 +37,7 @@ pub enum Error {
     LoginFailed(ReplyText),
     #[error(
         "the server refused AUTH TLS ({0}); the connection was closed before the password was sent. \
-         MyXterm never falls back to unencrypted FTP"
+         MyTerm never falls back to unencrypted FTP"
     )]
     TlsRefused(ReplyText),
     #[error(

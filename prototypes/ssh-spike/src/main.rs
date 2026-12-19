@@ -1,4 +1,4 @@
-//! THROWAWAY T2.4 spike: russh 0.65 against the MyXterm SSH fixtures (test-infrastructure/ssh).
+//! THROWAWAY T2.4 spike: russh 0.65 against the MyTerm SSH fixtures (test-infrastructure/ssh).
 //! Host keys are accepted blindly HERE ONLY because these are local test containers; product code must
 //! verify against known_hosts (SSH-008). Run: `cargo xtask ssh-fixtures up`, then `cargo run --release` in this dir.
 

@@ -150,7 +150,7 @@ impl Out {
         Ok(())
     }
 
-    /// `=== MyXterm log · session "x" · ops@h:22 · started 2026-11-30T14:03:07+01:00 ===` (plain logs with headers).
+    /// `=== MyTerm log · session "x" · ops@h:22 · started 2026-11-30T14:03:07+01:00 ===` (plain logs with headers).
     fn header_line(&mut self, mark: Mark) -> io::Result<()> {
         let Some(label) = self.header.clone() else {
             return Ok(());
@@ -166,7 +166,7 @@ impl Out {
             }
         };
         self.end_partial_line()?;
-        let line = format!("=== MyXterm log · {label} · {what} ===\n");
+        let line = format!("=== MyTerm log · {label} · {what} ===\n");
         self.put(line.as_bytes())
     }
 
@@ -174,7 +174,7 @@ impl Out {
         if self.header.is_none() || self.file.is_none() {
             return Ok(());
         }
-        let line = format!("=== MyXterm log · ended {} ===\n", self.stamps.now_text());
+        let line = format!("=== MyTerm log · ended {} ===\n", self.stamps.now_text());
         self.end_partial_line()?;
         self.put(line.as_bytes())
     }

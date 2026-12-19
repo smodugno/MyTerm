@@ -1,6 +1,6 @@
 # ZMODEM output filter on the parse path (XFER-101)
 
-**Probe:** `cargo test --profile fast -p myxterm-zmodem --test hot_path -- --ignored --nocapture`.
+**Probe:** `cargo test --profile fast -p MyTerm-zmodem --test hot_path -- --ignored --nocapture`.
 Each corpus (plain listing text ~0.85 MiB, colour-heavy output ~0.67 MiB, 1 MiB pseudo-random bytes with a ZDLE about
 every 256 bytes) is fed 16 times in 64 KiB chunks into alacritty's VT parser and a 120x40 `Term`, with and without the
 idle ZMODEM filter in front. Three alternating runs each; the median is shown.

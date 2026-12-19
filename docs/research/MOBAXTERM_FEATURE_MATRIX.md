@@ -49,7 +49,7 @@ All pages were fetched as HTML text on 2026-11-27. No binaries were downloaded o
 - **Source URL:** the page that documents the feature. "changelog vX.Y" means the entry in the changelog on download-home-edition.html, which gives the version that introduced or changed the feature.
 - **Our feature ID:** an existing `docs/features.toml` ID, or a **new** ID (numbered from 101 per prefix, defined in the TOML fragment). "—" means won't do, with the reason given.
 - **Proposed tier:** the existing tier for existing IDs (unchanged here; see the tier-review notes at the end), or the proposed tier for new IDs.
-- **Platforms:** MobaXterm itself only runs on Windows. The column says how the capability maps onto macOS, Windows and Linux for MyXterm.
+- **Platforms:** MobaXterm itself only runs on Windows. The column says how the capability maps onto macOS, Windows and Linux for MyTerm.
 
 ## Inventory by area
 
@@ -62,7 +62,7 @@ All pages were fetched as HTML text on 2026-11-27. No binaries were downloaded o
 | 3 | No background internet connections without consent | Home + Pro | [mobaxterm.mobatek.net/documentation.html#6_1](https://mobaxterm.mobatek.net/documentation.html#6_1) | APP-011 | P0 | All three |
 | 4 | Updates only via manual 'Check for updates' menu entry (no automatic check) | Home + Pro | [mobaxterm.mobatek.net/documentation.html#6_1](https://mobaxterm.mobatek.net/documentation.html#6_1) | UPD-001 | P0 | All three; we offer opt-in signed checks |
 | 5 | Integrity check of bundled CygUtils archive before unpacking (CVE fix) | Home + Pro | [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html) · changelog v26.5 | UPD-001 | P0 | All three (signed artifacts) |
-| 6 | Home edition capped at 12 saved sessions (Pro unlimited) | Home + Pro | [mobaxterm.mobatek.net/download.html](https://mobaxterm.mobatek.net/download.html) | SESS-001 | P0 | All three; no cap in MyXterm |
+| 6 | Home edition capped at 12 saved sessions (Pro unlimited) | Home + Pro | [mobaxterm.mobatek.net/download.html](https://mobaxterm.mobatek.net/download.html) | SESS-001 | P0 | All three; no cap in MyTerm |
 | 7 | Configuration file location selectable (-i: local path, UNC share or HTTP URL); persistent home directory | Home + Pro | [mobaxterm.mobatek.net/documentation.html#6_7](https://mobaxterm.mobatek.net/documentation.html#6_7) | APP-103 | P1 (new) | All three |
 | 8 | Automatic configuration backups (last 16 versions kept, verified writes) | Home + Pro | [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html) · changelog v7.1, v9.2, v10.7 | APP-104 | P0 (new) | All three |
 | 9 | Export/import whole configuration as one file (.mobaconf), selectable parts, optional password | Home + Pro | [blog.mobatek.net/post/mobaxterm-restore-settings/](https://blog.mobatek.net/post/mobaxterm-restore-settings/) | SESS-007 | P0 | All three |
@@ -217,7 +217,7 @@ All pages were fetched as HTML text on 2026-11-27. No binaries were downloaded o
 | 128 | Agent auth and agent forwarding toggles per session | Home + Pro | [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html) · changelog v22.2 | SSH-017 | P0 | All three |
 | 129 | OpenSSH certificates: CA-signed user key, separate cert file, host CA public key | Home + Pro | [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html) · changelog v21.1, v25.1 | SSH-006 | P0 | All three |
 | 130 | Smart-card certificate auth via Microsoft CryptoAPI + smart-card manager (no FIDO / PKCS#11) | Home + Pro | [blog.mobatek.net/post/mobaxterm-use-smartcards/](https://blog.mobatek.net/post/mobaxterm-use-smartcards/) · also changelog v26.4 | SSH-105 | P1 (new) | PKCS#11 all three; CAPI/CNG Windows; CryptoTokenKit macOS |
-| 131 | FIDO/sk keys only through external SK-SSH-Agent (not natively) | Home + Pro | [blog.mobatek.net/post/mobaxterm-use-smartcards/](https://blog.mobatek.net/post/mobaxterm-use-smartcards/) · also changelog v26.1 | SSH-007 | P0 | All three; native in MyXterm |
+| 131 | FIDO/sk keys only through external SK-SSH-Agent (not natively) | Home + Pro | [blog.mobatek.net/post/mobaxterm-use-smartcards/](https://blog.mobatek.net/post/mobaxterm-use-smartcards/) · also changelog v26.1 | SSH-007 | P0 | All three; native in MyTerm |
 | 132 | Expert SSH settings: protocol version, sortable KEX/host-key/cipher lists, AES-GCM, hmac-sha2-512 | Home + Pro | [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html) · changelog v22.2, v23.2, v23.5 | SSH-106 | P0 (new) | All three |
 | 133 | Post-quantum key exchange: NTRU Prime and ML-KEM | Home + Pro | [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html) · changelog v23.2, v25.2 | SSH-106 | P0 (new) | All three |
 | 134 | Legacy algorithm opt-in (AllowLegacyAlgos INI), 'chokes on full KEXINIT', Cisco Winadj workaround | Home + Pro | [mobaxterm.mobatek.net/download-home-edition.html](https://mobaxterm.mobatek.net/download-home-edition.html) · changelog v8.5, v9.0, v25.4 | SSH-015 | P0 | All three |
@@ -419,7 +419,7 @@ All pages were fetched as HTML text on 2026-11-27. No binaries were downloaded o
 
 New P0 IDs to merge before the v1 freeze: APP-102 installers, APP-104 config backups, TERM-102 emulation baseline, TERM-103 font zoom/geometry, TERM-104 paste pacing, TERM-105 close guards, TERM-107 plain-text URL detection, TERM-109 bell, TERM-111 shell auto-detect, SAFE-101 paste risk analysis, SSH-101 startup command, SSH-106 algorithm ordering + post-quantum, SESS-104 open-state in tree, SESS-106 duplicate tab, VAULT-101 named credentials, XFER-102 transfer conflict policy.
 
-Existing IDs with **no MobaXterm counterpart** (21, where MyXterm already plans to go further): APP-005, APP-006, APP-008, APP-010, UPD-002, TERM-008 (OSC 8), TERM-011 (OSC 7), TERM-013 (screen reader), TERM-017 (identity strip), TERM-018 (parser fuzzing), SSH-011 (OpenSSH config import), XFER-002 (verified transfers), TUN-002, SESS-005, SAFE-001 (production safety), AUTO-002 (run-on-N with diff), TOOL-002 (10 GB log viewer), APPL-001, INC-001, REC-001 (recording/replay), AI-001.
+Existing IDs with **no MobaXterm counterpart** (21, where MyTerm already plans to go further): APP-005, APP-006, APP-008, APP-010, UPD-002, TERM-008 (OSC 8), TERM-011 (OSC 7), TERM-013 (screen reader), TERM-017 (identity strip), TERM-018 (parser fuzzing), SSH-011 (OpenSSH config import), XFER-002 (verified transfers), TUN-002, SESS-005, SAFE-001 (production safety), AUTO-002 (run-on-N with diff), TOOL-002 (10 GB log viewer), APPL-001, INC-001, REC-001 (recording/replay), AI-001.
 
 ## Tier-review notes for T1.2 (no tiers changed here)
 
@@ -431,8 +431,8 @@ Existing IDs with **no MobaXterm counterpart** (21, where MyXterm already plans 
 
 ## Notable MobaXterm gaps and limitations to beat
 
-1. **Windows-only.** macOS/Linux only through Wine or CrossOver (changelog v20.4). MyXterm is native on all three (APP-001).
-2. **Paywalled caps and licence limits.** Home allows 12 sessions, 2 tunnels and 4 macros, and the daemons stop after 360 s (download.html). Company deployment needs Pro (license.html). MyXterm is free with no caps (ENGINEERING_RULES §3).
+1. **Windows-only.** macOS/Linux only through Wine or CrossOver (changelog v20.4). MyTerm is native on all three (APP-001).
+2. **Paywalled caps and licence limits.** Home allows 12 sessions, 2 tunnels and 4 macros, and the daemons stop after 360 s (download.html). Company deployment needs Pro (license.html). MyTerm is free with no caps (ENGINEERING_RULES §3).
 3. **Host-key change handling.** The official FAQ tells users to delete the whole `~/.ssh/known_hosts` when a host key changes (documentation.html#6_8). We stop hard and offer a per-host review/replace flow (SSH-008).
 4. **Auth workarounds that weaken servers.** The FAQ suggests re-enabling `PasswordAuthentication` on the server so that the SSH browser and saved passwords work with keyboard-interactive servers (documentation.html#6_8). With our auth broker and shared transport, the user signs in once per connection (SSH-013).
 5. **File browser follows the terminal by guessing.** "Follow SSH path" is labelled experimental and fails on old Unix systems (documentation.html#4_1). We bind the browser to an explicit identity and track the path via OSC 7 (SFTP-003, TERM-011).

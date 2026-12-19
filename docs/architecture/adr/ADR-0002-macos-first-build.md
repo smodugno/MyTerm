@@ -5,7 +5,7 @@ Status: **Accepted for v0.1** (owner asked for a first working macOS version, 20
 ## Decision
 - **UI:** GPUI pinned to Zed rev `46375fbf…` with `runtime_shaders` (no Metal Toolchain needed). This is the native-stack candidate the bake-off already ranks
   first; the v0.1 app *is* the prototype for gates 3 (screen reader), 4 (IME), 7 (latency, idle, no-GPU) and 8 (design spike).
-- **Engine:** `alacritty_terminal` 0.26 behind our own `myxterm-terminal` interface (`Session`, `Snapshot`), because it's a complete, well-tested VT
+- **Engine:** `alacritty_terminal` 0.26 behind our own `MyTerm-terminal` interface (`Session`, `Snapshot`), because it's a complete, well-tested VT
   implementation with a PTY event loop for macOS/Linux/Windows. ADR-0001's compact grid replaces it behind the same interface before v1.0.
 - **SSH in v0.1:** quick connect launches the **system OpenSSH** client with structured arguments (`--` before the destination, validated user/host,
   first pasted line only, no `-o`), and the identity strip says "system OpenSSH (reported)". The russh transport, auth broker and Files panel come in M06/M08.

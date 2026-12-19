@@ -1,4 +1,4 @@
-//! MyXterm native SSH client engine (M06, ADR-0004), built on `russh`.
+//! MyTerm native SSH client engine (M06, ADR-0004), built on `russh`.
 //!
 //! ```text
 //! connect(ConnectConfig, Arc<impl Broker>) -> Connection

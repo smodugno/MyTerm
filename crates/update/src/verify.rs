@@ -10,7 +10,7 @@
 //!
 //! A rotation statement is a minisign-signed text:
 //! ```text
-//! myxterm-release-key-rotation-v1
+//! MyTerm-release-key-rotation-v1
 //! seq: 2
 //! key: RWQ…base64 public key…
 //! ```
@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// First line of a rotation statement.
-pub const ROTATION_HEADER: &str = "myxterm-release-key-rotation-v1";
+pub const ROTATION_HEADER: &str = "MyTerm-release-key-rotation-v1";
 /// Allowed clock skew before a signing date counts as "in the future".
 pub const CLOCK_SKEW: Secs = 10 * 60;
 
@@ -61,7 +61,7 @@ impl KeyState {
     }
 }
 
-/// Who signed, for the verification line ("Signed by the MyXterm release key `…1234`").
+/// Who signed, for the verification line ("Signed by the MyTerm release key `…1234`").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Signer {
     pub fingerprint: String,
@@ -109,11 +109,11 @@ impl fmt::Display for VerifyError {
             VerifyError::BadSignature => write!(f, "the update signature is invalid"),
             VerifyError::RotationNotRootSigned => write!(
                 f,
-                "a signing-key change in the update data is not signed by the MyXterm root key"
+                "a signing-key change in the update data is not signed by the MyTerm root key"
             ),
             VerifyError::KeyRecordDamaged => write!(
                 f,
-                "this computer's record of the update signing key is damaged; checks resume when the update data carries a key statement signed by the MyXterm root key"
+                "this computer's record of the update signing key is damaged; checks resume when the update data carries a key statement signed by the MyTerm root key"
             ),
             VerifyError::RotationMalformed(why) => {
                 write!(f, "a signing-key change is malformed: {why}")
@@ -488,7 +488,7 @@ pub(crate) mod tests {
             Err(VerifyError::UnknownKey)
         );
         // Malformed statements are errors, not silently skipped.
-        let bad = "myxterm-release-key-rotation-v1\nseq: x\n".to_string();
+        let bad = "MyTerm-release-key-rotation-v1\nseq: x\n".to_string();
         let m = with_rotations(&[(bad.clone(), w.root.sign(bad.as_bytes()))]);
         assert!(matches!(
             verify(

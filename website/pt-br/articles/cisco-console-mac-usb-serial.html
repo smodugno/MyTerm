@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Console Cisco no Mac: configurar o cabo USB serial | MyXterm</title>
-  <meta name="description" content="Console Cisco no Mac: quais cabos USB serial precisam de driver, como achar o /dev/cu.*, 9600 8N1, BREAK e log com o screen, e o mesmo no MyXterm.">
+  <title>Console Cisco no Mac: configurar o cabo USB serial | MyTerm</title>
+  <meta name="description" content="Console Cisco no Mac: quais cabos USB serial precisam de driver, como achar o /dev/cu.*, 9600 8N1, BREAK e log com o screen, e o mesmo no MyTerm.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -14,46 +14,46 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/pt-br/articles/cisco-console-mac-usb-serial">
+  <link rel="canonical" href="https://MyTerm.org/pt-br/articles/cisco-console-mac-usb-serial">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/cisco-console-mac-usb-serial">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/cisco-console-mac-usb-serial">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/cisco-console-mac-usb-serial">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Console Cisco no Mac: configurar o cabo USB serial | MyXterm">
-  <meta property="og:description" content="Console Cisco no Mac: quais cabos USB serial precisam de driver, como achar o /dev/cu.*, 9600 8N1, BREAK e log com o screen, e o mesmo no MyXterm.">
-  <meta property="og:url" content="https://myxterm.org/pt-br/articles/cisco-console-mac-usb-serial">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:title" content="Console Cisco no Mac: configurar o cabo USB serial | MyTerm">
+  <meta property="og:description" content="Console Cisco no Mac: quais cabos USB serial precisam de driver, como achar o /dev/cu.*, 9600 8N1, BREAK e log com o screen, e o mesmo no MyTerm.">
+  <meta property="og:url" content="https://MyTerm.org/pt-br/articles/cisco-console-mac-usb-serial">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm no Mac: uma sessão SSH dividida em dois painéis ao lado do painel Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm no Mac: uma sessão SSH dividida em dois painéis ao lado do painel Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Console Cisco no Mac: configurar o cabo USB serial | MyXterm">
-  <meta name="twitter:description" content="Console Cisco no Mac: quais cabos USB serial precisam de driver, como achar o /dev/cu.*, 9600 8N1, BREAK e log com o screen, e o mesmo no MyXterm.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="Artigos do MyXterm" href="/articles.xml">
+  <meta name="twitter:title" content="Console Cisco no Mac: configurar o cabo USB serial | MyTerm">
+  <meta name="twitter:description" content="Console Cisco no Mac: quais cabos USB serial precisam de driver, como achar o /dev/cu.*, 9600 8N1, BREAK e log com o screen, e o mesmo no MyTerm.">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Artigos do MyTerm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Início", "item": "https://myxterm.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Artigos", "item": "https://myxterm.org/pt-br/articles/"}, {"@type": "ListItem", "position": 3, "name": "Console Cisco no Mac", "item": "https://myxterm.org/pt-br/articles/cisco-console-mac-usb-serial"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Console Cisco no Mac: cabo USB serial, configurações e um terminal grátis", "description": "Console Cisco no Mac: quais cabos USB serial precisam de driver, como achar o /dev/cu.*, 9600 8N1, BREAK e log com o screen, e o mesmo no MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/pt-br/"}, "mainEntityOfPage": "https://myxterm.org/pt-br/articles/cisco-console-mac-usb-serial", "image": "https://myxterm.org/assets/og-card.png"}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Quais são as configurações de console de um switch ou roteador Cisco?", "acceptedAnswer": {"@type": "Answer", "text": "9600 baud, 8 bits de dados, sem paridade, 1 stop bit e sem controle de fluxo, o que se escreve 9600 8N1. Se a saída estiver ilegível, o equipamento provavelmente está configurado com outra velocidade: tente 115200 em seguida."}}, {"@type": "Question", "name": "Preciso de driver para um cabo de console USB no Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Depende do chip do cabo. O macOS inclui o driver da Apple para chips FTDI, e a Cisco diz que as suas próprias portas de console USB não precisam de nenhum no Mac. Cabos Prolific PL2303 precisam do app grátis PL2303 Serial da Prolific, na Mac App Store, e chips Silicon Labs precisam do driver da Silicon Labs."}}, {"@type": "Question", "name": "Existe PuTTY para Mac para console serial?", "acceptedAnswer": {"@type": "Answer", "text": "A equipe do PuTTY não publica versão para Mac e diz duvidar que um dia publique. No Mac, o comando screen integrado faz o mesmo trabalho: digite screen, o nome da porta e a velocidade no Terminal."}}, {"@type": "Question", "name": "Como envio um BREAK a partir de um Mac?", "acceptedAnswer": {"@type": "Answer", "text": "No screen, pressione Ctrl-A e depois B. No MyXterm, uma aba serial tem um botão Send BREAK e um atalho de teclado. Outros programas de terminal têm a sua própria tecla; a Cisco publica uma tabela com elas."}}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Início", "item": "https://MyTerm.org/pt-br/"}, {"@type": "ListItem", "position": 2, "name": "Artigos", "item": "https://MyTerm.org/pt-br/articles/"}, {"@type": "ListItem", "position": 3, "name": "Console Cisco no Mac", "item": "https://MyTerm.org/pt-br/articles/cisco-console-mac-usb-serial"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Console Cisco no Mac: cabo USB serial, configurações e um terminal grátis", "description": "Console Cisco no Mac: quais cabos USB serial precisam de driver, como achar o /dev/cu.*, 9600 8N1, BREAK e log com o screen, e o mesmo no MyTerm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/pt-br/"}, "mainEntityOfPage": "https://MyTerm.org/pt-br/articles/cisco-console-mac-usb-serial", "image": "https://MyTerm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Quais são as configurações de console de um switch ou roteador Cisco?", "acceptedAnswer": {"@type": "Answer", "text": "9600 baud, 8 bits de dados, sem paridade, 1 stop bit e sem controle de fluxo, o que se escreve 9600 8N1. Se a saída estiver ilegível, o equipamento provavelmente está configurado com outra velocidade: tente 115200 em seguida."}}, {"@type": "Question", "name": "Preciso de driver para um cabo de console USB no Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Depende do chip do cabo. O macOS inclui o driver da Apple para chips FTDI, e a Cisco diz que as suas próprias portas de console USB não precisam de nenhum no Mac. Cabos Prolific PL2303 precisam do app grátis PL2303 Serial da Prolific, na Mac App Store, e chips Silicon Labs precisam do driver da Silicon Labs."}}, {"@type": "Question", "name": "Existe PuTTY para Mac para console serial?", "acceptedAnswer": {"@type": "Answer", "text": "A equipe do PuTTY não publica versão para Mac e diz duvidar que um dia publique. No Mac, o comando screen integrado faz o mesmo trabalho: digite screen, o nome da porta e a velocidade no Terminal."}}, {"@type": "Question", "name": "Como envio um BREAK a partir de um Mac?", "acceptedAnswer": {"@type": "Answer", "text": "No screen, pressione Ctrl-A e depois B. No MyTerm, uma aba serial tem um botão Send BREAK e um atalho de teclado. Outros programas de terminal têm a sua própria tecla; a Cisco publica uma tabela com elas."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "O Google Analytics está ativado neste navegador.", "analytics_off": "Você desativou: o Google Analytics está desligado neste navegador.", "analytics_gpc": "O seu navegador envia o Global Privacy Control, então o Google Analytics está desligado.", "analytics_opt_out": "Desativar a análise", "analytics_opt_in": "Reativar a análise"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Pular para o conteúdo</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/pt-br/">MyXterm</a>
+      <a class="wordmark" href="/pt-br/">MyTerm</a>
       <nav class="site-nav" aria-label="Principal">
         <ul>
           <li><a href="/pt-br/docs/">Documentação</a></li>
@@ -62,13 +62,13 @@
           <li><a href="/pt-br/faq">Perguntas</a></li>
           <li><a href="/pt-br/roadmap">Roadmap</a></li>
           <li><a href="/pt-br/news">Novidades</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Tema: sistema" title="Tema: sistema" data-label-light="Tema: claro" data-label-dark="Tema: escuro"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Idioma: Português (Brasil) PT-BR"><span class="lang-name" lang="pt-BR">Português (Brasil)</span><span class="lang-code" aria-hidden="true">PT-BR</span></summary><nav aria-label="Idioma"><a class="lang-link" href="/articles/cisco-console-mac-usb-serial" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/cisco-console-mac-usb-serial" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/cisco-console-mac-usb-serial" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/cisco-console-mac-usb-serial" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/ru/articles/cisco-console-mac-usb-serial" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/cisco-console-mac-usb-serial" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/articles/cisco-console-mac-usb-serial" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/pt-br/download">Baixar</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Tema: sistema" title="Tema: sistema" data-label-light="Tema: claro" data-label-dark="Tema: escuro"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Menu principal (celular)"><a href="/pt-br/docs/">Documentação</a><a href="/pt-br/articles/">Artigos</a><a href="/pt-br/alternatives">Comparação</a><a href="/pt-br/faq">Perguntas</a><a href="/pt-br/roadmap">Roadmap</a><a href="/pt-br/news">Novidades</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Tema: sistema" title="Tema: sistema" data-label-light="Tema: claro" data-label-dark="Tema: escuro"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,9 +82,9 @@
         <p><strong>Resposta curta.</strong> Para acessar o console Cisco no Mac, conecte o cabo de console, encontre a porta com <code>ls /dev/cu.*</code> e rode <code>screen /dev/cu.usbserial-XXXX 9600</code> no Terminal. As configurações são 9600 baud, 8 bits de dados, sem paridade, 1 stop bit e sem controle de fluxo. O macOS tem driver próprio para cabos FTDI; chips Prolific e Silicon Labs precisam do driver do fabricante do chip. No <code>screen</code>, Ctrl-A e depois B envia um BREAK, e Ctrl-A e depois H inicia um log.</p>
       </div>
 
-      <p>Um console Cisco no Mac precisa de três coisas: um cabo com um chip que o macOS reconheça, o nome certo da porta e um programa de terminal. A primeira é onde vai a maior parte do tempo. Este artigo passa pelas três com o que já vem no macOS e depois mostra o mesmo trabalho no MyXterm, incluindo o que ainda não testamos.</p>
+      <p>Um console Cisco no Mac precisa de três coisas: um cabo com um chip que o macOS reconheça, o nome certo da porta e um programa de terminal. A primeira é onde vai a maior parte do tempo. Este artigo passa pelas três com o que já vem no macOS e depois mostra o mesmo trabalho no MyTerm, incluindo o que ainda não testamos.</p>
 
-      <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#cable">O cabo e o chip</a></li><li><a href="#port">Encontrar a porta</a></li><li><a href="#screen">Conectar com o screen</a></li><li><a href="#settings">9600 8N1</a></li><li><a href="#break">BREAK</a></li><li><a href="#log">Gravar o log da sessão</a></li><li><a href="#myxterm">No MyXterm</a></li><li><a href="#faq">Perguntas frequentes</a></li><li><a href="#sources">Fontes</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="Nesta página"><strong>Nesta página</strong><ul><li><a href="#cable">O cabo e o chip</a></li><li><a href="#port">Encontrar a porta</a></li><li><a href="#screen">Conectar com o screen</a></li><li><a href="#settings">9600 8N1</a></li><li><a href="#break">BREAK</a></li><li><a href="#log">Gravar o log da sessão</a></li><li><a href="#MyTerm">No MyTerm</a></li><li><a href="#faq">Perguntas frequentes</a></li><li><a href="#sources">Fontes</a></li></ul></nav>
 
       <h2 id="cable">O cabo e o chip dentro dele</h2>
       <p>Há duas formas de chegar a uma porta de console a partir de um Mac. A clássica é o cabo rollover azul-claro com conector RJ-45, ligado por um adaptador USB serial ou feito como um único cabo de console USB para RJ-45. A mais nova é a porta de console USB do próprio equipamento (Mini-B nos modelos mais antigos, USB-C nos recentes), que só precisa de um cabo USB comum.</p>
@@ -125,8 +125,8 @@
       <pre data-i18n="skip"><code>screen -L /dev/cu.usbserial-A1B2C3 9600</code></pre>
       <p>O log guarda tudo o que o equipamento imprimiu. Depois de um <code>show running-config</code>, isso inclui hashes de senha e communities SNMP, então guarde o arquivo com o mesmo cuidado que a própria configuração.</p>
 
-      <h2 id="myxterm">O mesmo trabalho no MyXterm</h2>
-      <p data-i18n="fact">O MyXterm é um gerenciador de conexões e terminal grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data> é o release estável atual. Os builds para macOS são assinados e notarizados; os builds para Windows e Linux ainda não têm assinatura de código.</strong></p>
+      <h2 id="MyTerm">O mesmo trabalho no MyTerm</h2>
+      <p data-i18n="fact">O MyTerm é um gerenciador de conexões e terminal grátis e de código aberto (Apache-2.0) para macOS, Linux e Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data> é o release estável atual. Os builds para macOS são assinados e notarizados; os builds para Windows e Linux ainda não têm assinatura de código.</strong></p>
       <p data-i18n="fact">Ele tem um tipo de sessão serial, então um console fica em uma aba ao lado das suas sessões SSH <span class="st st-partial">parcial</span> <span class="id">SER-001</span>. O que existe hoje <a class="src" href="#s-mx-serial">[8]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>Lista de portas.</strong> O editor de sessões lista as portas seriais com os IDs de fabricante e de produto USB e o nome do produto. No macOS, ele oferece só os dispositivos <code>/dev/cu.*</code>. Ainda não há detecção de hot-plug: pressione Refresh depois de conectar o cabo.</li>
@@ -135,8 +135,8 @@
         <li><strong>Logs.</strong> Uma sessão serial tem a mesma página Logging de uma sessão SSH: início automático, um modelo de nome de arquivo, um timestamp em cada linha. Só o que o equipamento envia é gravado, nunca o que você digita <span class="st st-partial">parcial</span> <span class="id">TERM-014</span>.</li>
         <li><strong>Arquivos.</strong> O ZMODEM funciona em uma aba serial com equipamentos que o oferecem <span class="st st-partial">parcial</span> <span class="id">XFER-101</span>.</li>
       </ul>
-      <p data-i18n="fact"><strong>O que não testamos.</strong> O serial foi testado em um par de portas virtuais no macOS, não com um adaptador USB real e não com um equipamento Cisco real. Se um BREAK chega a um equipamento, o log em uma aba serial e o serial no Windows e no Linux não foram verificados. Um atraso de colagem para consoles lentos está <span class="st st-planned">planejado</span> <span class="id">TERM-104</span>, e o XMODEM não está disponível. Até esses testes serem feitos, o <code>screen</code> é a ferramenta comprovada. Se você testar o MyXterm em hardware real, <a href="https://github.com/adramelech/MyXterm/issues">conte para nós o que aconteceu</a>.</p>
-      <p class="actions"><a class="btn btn-primary" href="/pt-br/download-macos">Baixar o MyXterm para Mac</a> <a class="btn" href="/pt-br/docs/guides/network-engineer-ssh-serial-telnet">Guia para engenheiros de redes</a></p>
+      <p data-i18n="fact"><strong>O que não testamos.</strong> O serial foi testado em um par de portas virtuais no macOS, não com um adaptador USB real e não com um equipamento Cisco real. Se um BREAK chega a um equipamento, o log em uma aba serial e o serial no Windows e no Linux não foram verificados. Um atraso de colagem para consoles lentos está <span class="st st-planned">planejado</span> <span class="id">TERM-104</span>, e o XMODEM não está disponível. Até esses testes serem feitos, o <code>screen</code> é a ferramenta comprovada. Se você testar o MyTerm em hardware real, <a href="https://github.com/smodugno/MyTerm/issues">conte para nós o que aconteceu</a>.</p>
+      <p class="actions"><a class="btn btn-primary" href="/pt-br/download-macos">Baixar o MyTerm para Mac</a> <a class="btn" href="/pt-br/docs/guides/network-engineer-ssh-serial-telnet">Guia para engenheiros de redes</a></p>
       <p>O <a href="/pt-br/docs/guides/network-engineer-ssh-serial-telnet">guia para engenheiros de redes</a> cobre o que vem depois do console: Telnet, algoritmos SSH antigos, pagers e como levar arquivos para um equipamento.</p>
 
       <h2 id="faq">Perguntas frequentes</h2>
@@ -154,11 +154,11 @@
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-cc-4">
         <h3 id="faq-cc-4">Como envio um BREAK a partir de um Mac?</h3>
-        <p>No screen, pressione Ctrl-A e depois B. No MyXterm, uma aba serial tem um botão Send BREAK e um atalho de teclado. Outros programas de terminal têm a sua própria tecla; a Cisco publica uma tabela com elas.</p>
+        <p>No screen, pressione Ctrl-A e depois B. No MyTerm, uma aba serial tem um botão Send BREAK e um atalho de teclado. Outros programas de terminal têm a sua própria tecla; a Cisco publica uma tabela com elas.</p>
       </section>
 
       <h2 id="sources">Fontes</h2>
-      <p data-i18n="fact" class="small muted">Tudo lido em 4 de dezembro de 2026. Os fornecedores mudam suas páginas e drivers; confira a fonte antes de confiar nela. Os status do MyXterm vêm do <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> no mesmo dia; <q>parcial</q> significa que funciona no aplicativo, mas ainda não atende a todos os critérios de aceitação.</p>
+      <p data-i18n="fact" class="small muted">Tudo lido em 4 de dezembro de 2026. Os fornecedores mudam suas páginas e drivers; confira a fonte antes de confiar nela. Os status do MyTerm vêm do <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a> no mesmo dia; <q>parcial</q> significa que funciona no aplicativo, mas ainda não atende a todos os critérios de aceitação.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-cisco-term">Cisco, Troubleshoot and Apply Correct Terminal Emulator Settings for Console Connections: <a href="https://www.cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html">cisco.com/c/en/us/support/docs/dial-access/asynchronous-connections/9321-terminal-settings.html</a></li>
         <li id="s-cisco-usb">Cisco C9350 Series Smart Switches Hardware Installation Guide, Access the CLI through the console port: <a href="https://www.cisco.com/c/en/us/td/docs/switches/lan/cisco9350/hig/c9350-smart-hig/configuring-the-switch/accessing-the-cli-through-the-console-port.html">cisco.com/c/en/us/td/docs/switches/lan/cisco9350/hig/c9350-smart-hig/configuring-the-switch/accessing-the-cli-through-the-console-port.html</a></li>
@@ -167,7 +167,7 @@
         <li id="s-cisco-break">Cisco, Possible Key Combinations for Break Sequence During Password Recovery: <a href="https://www.cisco.com/E-Learning/bulk/public/tac/cim/cib/using_cisco_ios_software/linked/breakkey.htm">cisco.com/E-Learning/bulk/public/tac/cim/cib/using_cisco_ios_software/linked/breakkey.htm</a></li>
         <li id="s-screen">Manual do GNU Screen (janelas tty, <code>break</code>, <code>log</code>, <code>-L</code>, <code>kill</code>): <a href="https://www.gnu.org/software/screen/manual/screen.html">gnu.org/software/screen/manual/screen.html</a></li>
         <li id="s-putty-faq">FAQ do PuTTY, A.3.2 (versão para Mac): <a href="https://www.chiark.greenend.org.uk/~sgtatham/putty/faq.html">chiark.greenend.org.uk/~sgtatham/putty/faq.html</a></li>
-        <li id="s-mx-serial">Suporte serial do MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/serial/src/lib.rs">crates/serial/src/lib.rs</a>, a entrada <q>Serial and Telnet sessions</q> no <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a> e o SER-001 no <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
+        <li id="s-mx-serial">Suporte serial do MyTerm: <a href="https://github.com/smodugno/MyTerm/blob/main/crates/serial/src/lib.rs">crates/serial/src/lib.rs</a>, a entrada <q>Serial and Telnet sessions</q> no <a href="https://github.com/smodugno/MyTerm/blob/main/CHANGELOG.md">CHANGELOG.md</a> e o SER-001 no <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a></li>
       </ol>
       <p class="updated">Última atualização: <time datetime="2026-12-05">05/12/2026</time></p>
       </article>
@@ -200,11 +200,11 @@
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Repositório</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussões</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Política de segurança</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Repositório</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Issues</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Discussões</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Releases</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Política de segurança</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -215,8 +215,8 @@
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii e colaboradores do MyXterm · Licenciado sob <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">O MyXterm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
+      <p>© 2026 Pavel Stegnii e colaboradores do MyTerm · Licenciado sob <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Desenvolvido por Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">O MyTerm é um projeto independente e não tem vínculo com a Mobatek nem com o MobaXterm. MobaXterm é uma marca registrada da Mobatek. Este site usa o Google Analytics, que define cookies, para contar visitas (<a href="/pt-br/privacy#analytics">privacidade e desativação</a>); as páginas de download e de releases também consultam a API pública do GitHub para obter a lista de releases.</p>
       <p>Rust e Cargo são marcas registradas da Rust Foundation. Docker é uma marca registrada da Docker, Inc.</p>
       <p>Apple e macOS são marcas registradas da Apple Inc. Windows é uma marca registrada da Microsoft Corporation. Linux é uma marca registrada de Linus Torvalds. Ícones da Apple e do Linux do <a href="https://simpleicons.org/">Simple Icons</a> (CC0); o ícone do Windows é uma janela genérica desenhada para este site.</p>
       <p class="updated footer-updated">Última atualização: <time datetime="2026-12-05">05/12/2026</time></p>

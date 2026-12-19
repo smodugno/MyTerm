@@ -4,7 +4,7 @@
 
 mod support;
 
-use myxterm_ssh::{
+use myterm_ssh::{
     AgentSource, ConnectConfig, Error, HopConfig, KnownHosts, Proxy, ProxyAuth, ProxyKind,
     ProxyServer, connect,
 };
@@ -17,7 +17,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use zeroize::Zeroizing;
 
-const FIXTURE: &str = env!("CARGO_BIN_EXE_myxterm-proxy-fixture");
+const FIXTURE: &str = env!("CARGO_BIN_EXE_MyTerm-proxy-fixture");
 
 type Events = Arc<Mutex<Vec<String>>>;
 
@@ -489,7 +489,7 @@ async fn proxy_command_that_fails_is_a_proxy_error_and_leaves_no_child() {
         HopConfig::new("127.0.0.1", 9, "tester"),
         &kh,
         Proxy::Command(vec![
-            "/nonexistent/myxterm-no-such-proxy".into(),
+            "/nonexistent/MyTerm-no-such-proxy".into(),
             "%h".into(),
         ]),
     );
@@ -529,7 +529,7 @@ async fn echo() -> u16 {
     port
 }
 
-/// The system-OpenSSH helper (`myxterm --proxy-connect`, same code): bytes go both ways through each proxy kind, and
+/// The system-OpenSSH helper (`MyTerm --proxy-connect`, same code): bytes go both ways through each proxy kind, and
 /// the helper exits when ssh closes its stdin.
 #[tokio::test]
 async fn stdio_helper_tunnels_both_ways_and_exits_on_eof() {
@@ -590,7 +590,7 @@ async fn stdio_helper_tunnels_both_ways_and_exits_on_eof() {
 }
 
 /// System OpenSSH interop: `ssh -o ProxyCommand=<helper> connect ... %h %p` (the string the desktop app builds, with
-/// the fixture standing in for the MyXterm binary: same `stdio_main`) reaches the in-process server through each proxy
+/// the fixture standing in for the MyTerm binary: same `stdio_main`) reaches the in-process server through each proxy
 /// kind, via OpenSSH's own `$SHELL -c exec`. Skipped where no `ssh` client is installed.
 #[cfg(unix)]
 #[tokio::test]
@@ -662,12 +662,12 @@ async fn system_openssh_uses_the_proxy_connect_helper() {
 
 /// The system engine's user ProxyCommand (R1 B5): `<helper> exec <hex argv> %h %p`, run the way OpenSSH runs it
 /// (`$SHELL -c "exec ..."`) under every shell on this machine, csh and tcsh included. Words with `!`, `!!`, `!#:n`,
-/// backticks, `$(...)`, quotes and backslashes reach the program literally, `%r` is MyXterm's own user name (with a
+/// backticks, `$(...)`, quotes and backslashes reach the program literally, `%r` is MyTerm's own user name (with a
 /// backslash), and nothing else runs.
 #[cfg(unix)]
 #[tokio::test]
 async fn proxy_exec_argv_survives_every_shell() {
-    use myxterm_ssh::proxy::{encode_argv, fill_user};
+    use myterm_ssh::proxy::{encode_argv, fill_user};
     let target = echo().await;
     let d = tempfile::tempdir().unwrap();
     let canary = d.path().join("pwned");
@@ -758,7 +758,7 @@ async fn proxy_exec_argv_survives_every_shell() {
 /// The helper refuses a tampered or option-looking argv and hostile %h/%p values.
 #[test]
 fn proxy_exec_refuses_bad_input() {
-    use myxterm_ssh::proxy::{encode_argv, exec_argv};
+    use myterm_ssh::proxy::{encode_argv, exec_argv};
     let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
     let hex = encode_argv(&s(&["nc", "%h", "%p"])).unwrap();
     assert_eq!(
@@ -786,7 +786,7 @@ fn proxy_exec_refuses_bad_input() {
 #[cfg(unix)]
 #[tokio::test]
 async fn system_openssh_runs_a_proxy_command_through_proxy_exec() {
-    use myxterm_ssh::proxy::encode_argv;
+    use myterm_ssh::proxy::encode_argv;
     use std::os::unix::fs::PermissionsExt;
     let Some(ssh) = [
         "/usr/bin/ssh",

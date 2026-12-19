@@ -1,8 +1,8 @@
-//! MyXterm desktop app (v0.1, macOS first). GPUI shell around `myxterm-terminal` sessions.
+//! MyTerm desktop app (v0.1, macOS first). GPUI shell around `MyTerm-terminal` sessions.
 
 #![forbid(unsafe_code)]
 // Windows: a GUI program, so no console window opens beside the app (seen on a lab Windows Server). Debug builds
-// keep the console for logs. `--version` still prints when stdout is redirected (CI, `myxterm --version > f`).
+// keep the console for logs. `--version` still prints when stdout is redirected (CI, `MyTerm --version > f`).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod about;
@@ -70,7 +70,7 @@ use gpui_platform::application;
 use workspace::Workspace;
 
 actions!(
-    myxterm,
+    MyTerm,
     [
         Quit,
         NewTab,
@@ -162,7 +162,7 @@ actions!(
 
 // Select tab N (1–8; 9 = last), like Terminal.app and browsers.
 actions!(
-    myxterm,
+    MyTerm,
     [
         SelectTab1, SelectTab2, SelectTab3, SelectTab4, SelectTab5, SelectTab6, SelectTab7,
         SelectTab8, SelectTab9
@@ -347,8 +347,8 @@ fn menus(cx: &mut App) {
     // The macOS menu bar is generated from the same command table as the command bar, the in-window menus and the
     // palette (DES-006 F: one table, so they can never disagree).
     let cmds = palette::commands();
-    let mut menus = vec![Menu::new("MyXterm").items([
-        MenuItem::action("About MyXterm", OpenAbout),
+    let mut menus = vec![Menu::new("MyTerm").items([
+        MenuItem::action("About MyTerm", OpenAbout),
         MenuItem::action("Check for Updates…", CheckForUpdates),
         MenuItem::separator(),
         // macOS convention: Settings… (⌘,) lives in the app menu, too (it stays in Tools for the other OSes' menus).
@@ -356,7 +356,7 @@ fn menus(cx: &mut App) {
         MenuItem::separator(),
         MenuItem::os_submenu("Services", SystemMenuType::Services),
         MenuItem::separator(),
-        MenuItem::action("Quit MyXterm", Quit),
+        MenuItem::action("Quit MyTerm", Quit),
     ])];
     for name in palette::MENUS {
         if name == "Help" {
@@ -390,12 +390,12 @@ fn window_menu() -> Vec<MenuItem> {
     ]
 }
 
-/// Where the main window opens: `MYXTERM_WINDOW` (layout checks, centred), else where it was when the app last ran
+/// Where the main window opens: `myterm_WINDOW` (layout checks, centred), else where it was when the app last ran
 /// (issue #212), checked against the displays connected now, else centred at a size that fits the primary display
 /// with its title bar on screen (issue #221). See `window_geometry`.
 fn initial_window(cx: &App) -> (WindowBounds, Option<gpui::DisplayId>) {
     use window_geometry as wg;
-    let requested = parse_window_size(std::env::var("MYXTERM_WINDOW").ok().as_deref());
+    let requested = parse_window_size(std::env::var("myterm_WINDOW").ok().as_deref());
     let displays = cx.displays();
     let primary_id = cx.primary_display().map(|d| d.id());
     let screens: Vec<wg::Screen> = displays
@@ -441,7 +441,7 @@ fn initial_window(cx: &App) -> (WindowBounds, Option<gpui::DisplayId>) {
     (bounds, p.screen.map(|i| displays[i].id()))
 }
 
-/// `MYXTERM_WINDOW=WIDTHxHEIGHT` in logical px (used to check narrow-window layouts); anything unparsable or below the
+/// `myterm_WINDOW=WIDTHxHEIGHT` in logical px (used to check narrow-window layouts); anything unparsable or below the
 /// minimum window size is ignored.
 fn parse_window_size(v: Option<&str>) -> Option<(f32, f32)> {
     let (w, h) = v?.trim().split_once(['x', 'X'])?;
@@ -453,29 +453,29 @@ fn parse_window_size(v: Option<&str>) -> Option<(f32, f32)> {
     .then_some((w, h))
 }
 
-/// Process start, for `MYXTERM_TRACE_STARTUP=1` (prints time to the first Workspace render on stderr).
+/// Process start, for `myterm_TRACE_STARTUP=1` (prints time to the first Workspace render on stderr).
 pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
 /// The update notice of this start ("Updated to …", a rollback, a failed swap), handed to the window.
-pub static EARLY_NOTICE: std::sync::Mutex<Option<myxterm_update::boot::Notice>> =
+pub static EARLY_NOTICE: std::sync::Mutex<Option<myterm_update::boot::Notice>> =
     std::sync::Mutex::new(None);
 
 /// The report of the last run, if that run ended with a panic on its main thread: handed to the window, which
-/// says so once (no network, nothing sent; see `myxterm_paths::crash`).
+/// says so once (no network, nothing sent; see `myterm_paths::crash`).
 pub static CRASH_NOTICE: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mutex::new(None);
 
 /// Crash reports stay on this computer (`<logs>/crash-reports`). Takes the last run's note first, then installs the
 /// panic hook for this run.
 fn crash_reports() {
-    let Some(dir) = myxterm_paths::crash::dir() else {
+    let Some(dir) = myterm_paths::crash::dir() else {
         return;
     };
     if let Ok(mut n) = CRASH_NOTICE.lock() {
-        *n = myxterm_paths::crash::take_pending(&dir);
+        *n = myterm_paths::crash::take_pending(&dir);
     }
-    myxterm_paths::crash::install(
+    myterm_paths::crash::install(
         dir,
-        myxterm_paths::crash::Build {
+        myterm_paths::crash::Build {
             app: about::NAME,
             version: about::version().to_string(),
             commit: about::commit().to_string(),
@@ -484,23 +484,23 @@ fn crash_reports() {
 }
 
 fn main() {
-    // The system-OpenSSH engine's askpass helper (VAULT-101): ssh runs `myxterm "<prompt>"` with MYXTERM_ASKPASS_*
+    // The system-OpenSSH engine's askpass helper (VAULT-101): ssh runs `MyTerm "<prompt>"` with myterm_ASKPASS_*
     // set. It asks the pane over its private socket, or reads ssh's own terminal; no window, no store, no logging.
     #[cfg(unix)]
-    if let Some(code) = myxterm_vault::askpass::helper_main() {
+    if let Some(code) = myterm_vault::askpass::helper_main() {
         std::process::exit(code);
     }
-    // The system-OpenSSH engine's ProxyCommand helper (SSH-010): `myxterm --proxy-connect <socks5|http> <proxy-host>
+    // The system-OpenSSH engine's ProxyCommand helper (SSH-010): `MyTerm --proxy-connect <socks5|http> <proxy-host>
     // <proxy-port> <host> <port>` relays stdio through the proxy. No window, no session store, no secrets.
     if std::env::args().nth(1).as_deref() == Some("--proxy-connect") {
         let args: Vec<String> = std::env::args().skip(2).collect();
-        std::process::exit(myxterm_ssh::proxy::stdio_main(&args));
+        std::process::exit(myterm_ssh::proxy::stdio_main(&args));
     }
-    // ... and its ProxyCommand runner: `myxterm --proxy-exec <hex argv> <host> <port>` starts the decoded argv with
+    // ... and its ProxyCommand runner: `MyTerm --proxy-exec <hex argv> <host> <port>` starts the decoded argv with
     // no shell (SSH_PROXIES_R1 B5).
     if std::env::args().nth(1).as_deref() == Some("--proxy-exec") {
         let args: Vec<String> = std::env::args().skip(2).collect();
-        std::process::exit(myxterm_ssh::proxy::exec_main(&args));
+        std::process::exit(myterm_ssh::proxy::exec_main(&args));
     }
     STARTED.get_or_init(std::time::Instant::now);
     // Before any session or thread: lift the inherited open-file limit (macOS apps from Finder get 256, BUG-045).
@@ -509,8 +509,8 @@ fn main() {
     #[cfg(unix)]
     ssh_tab::note_startup_exe();
     // Read a Bitwarden session key from the launch environment once into a wiped buffer (VAULT-102 F10); children
-    // never inherit it (see myxterm_vault::external::CHILD_ENV_BLANK).
-    myxterm_vault::external::capture_launch_session();
+    // never inherit it (see myterm_vault::external::CHILD_ENV_BLANK).
+    myterm_vault::external::capture_launch_session();
     // Prints and exits before any window or GPU work: CI's launch smoke check (the binary loads and links) on every OS.
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("{} {} ({})", about::NAME, about::version(), about::commit());
@@ -518,7 +518,7 @@ fn main() {
     }
     // Where this copy keeps its files (APP-101): CI checks the portable zip and tarball with it on every OS.
     if std::env::args().nth(1).as_deref() == Some("--paths") {
-        let l = myxterm_paths::layout();
+        let l = myterm_paths::layout();
         let show =
             |p: Option<&std::path::Path>| p.map_or_else(|| "-".into(), |p| p.display().to_string());
         println!(
@@ -548,7 +548,7 @@ fn main() {
         println!(
             "known_hosts: {}",
             l.known_hosts().map_or_else(
-                || show(myxterm_ssh::default_known_hosts().as_deref()),
+                || show(myterm_ssh::default_known_hosts().as_deref()),
                 |p| p.display().to_string()
             )
         );
@@ -588,7 +588,7 @@ fn main() {
         .run(|cx: &mut App| {
             // Bundled mono font before the first frame measures any text. A failure only means the per-OS fallback.
             if let Err(e) = cx.text_system().add_fonts(assets::fonts()) {
-                eprintln!("myxterm: couldn't load the bundled font, using the system mono: {e}");
+                eprintln!("MyTerm: couldn't load the bundled font, using the system mono: {e}");
             }
             bindings(cx);
             text_input::bind_keys(cx);
@@ -606,7 +606,7 @@ fn main() {
                 window_bounds: Some(bounds),
                 display_id,
                 titlebar: Some(TitlebarOptions {
-                    title: Some("MyXterm".into()),
+                    title: Some("MyTerm".into()),
                     // macOS: content under a transparent title bar, traffic lights in the command bar row. Windows
                     // and Linux keep the OS title bar (DES-006 B1: a hidden one has no caption buttons and no
                     // drag region unless the app draws them).
@@ -621,7 +621,7 @@ fn main() {
                     px(window_geometry::MIN_SIZE.1),
                 )),
                 // Linux: Wayland app_id and X11 WM_CLASS. Must equal the installed desktop file's name
-                // (packaging/linux/org.myxterm.MyXterm.desktop) so docks and task switchers group the window under it.
+                // (packaging/linux/org.MyTerm.MyTerm.desktop) so docks and task switchers group the window under it.
                 app_id: Some(about::APP_ID.into()),
                 ..Default::default()
             };
@@ -854,7 +854,7 @@ mod tests {
         assert!(checked >= 1, "Settings is checked");
     }
 
-    /// The chords of S14.01, S5.02 and BUG-048 exactly as Linux (X11, logged with MYXTERM_DEBUG_KEYS on rc.4) and
+    /// The chords of S14.01, S5.02 and BUG-048 exactly as Linux (X11, logged with myterm_DEBUG_KEYS on rc.4) and
     /// Windows report them reach their app action, in a terminal too, so the terminal never sees them as keys. Fails
     /// while `ctrl-<` matches nothing (the key then falls through to the shell as "<"), or while split, Move tab, BREAK
     /// and Send password need Alt+Shift (BUG-048: with grp:alt_shift_toggle that pair switches the layout instead).
@@ -1061,7 +1061,7 @@ mod tests {
             ),
             ("tab-rename", super::tab_menu::RENAME_SHORTCUT, "RenameTab"),
         ] {
-            shown.push((id.into(), label, format!("myxterm::{action}")));
+            shown.push((id.into(), label, format!("MyTerm::{action}")));
         }
         for (id, label, action) in shown {
             let typed: &'static str = chord(label).leak();

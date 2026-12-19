@@ -1,4 +1,4 @@
-# MyXterm Performance Budget
+# MyTerm Performance Budget
 
 Status: **APPROVED 2026-11-27** (maintainer decision). Changing a target requires an ADR with measurements.
 Source: design review PERF-001 (§3 has full methodology per row)

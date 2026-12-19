@@ -13,7 +13,7 @@
 //!
 //! A panic on the thread that called [`install`] (the app's main thread) ends the app unless something catches it:
 //! the hook then leaves a `pending` note naming the report, [`clean_exit`] removes it again when the app quits
-//! normally after all, and the next start takes it with [`take_pending`] to show "MyXterm closed unexpectedly".
+//! normally after all, and the next start takes it with [`take_pending`] to show "MyTerm closed unexpectedly".
 //! A panic on any other thread is caught at its task boundary (one pane, one transfer); its report is written, with
 //! no note. A crash that isn't a panic (abort, a signal, the OS killing the process) leaves no report.
 
@@ -472,8 +472,8 @@ mod tests {
         assert_eq!(thread_kind(Some("tunnel prod-db to 10.0.0.5")), "tunnel");
         assert_eq!(thread_kind(Some("files core-sw1.corp")), "files");
         assert_eq!(
-            thread_kind(Some("myxterm-stream-read")),
-            "myxterm-stream-read"
+            thread_kind(Some("MyTerm-stream-read")),
+            "MyTerm-stream-read"
         );
         assert_eq!(thread_kind(Some("a/b@c")), "abc");
         assert_eq!(thread_kind(None), "unnamed");
@@ -483,7 +483,7 @@ mod tests {
     fn report(backtrace: &str) -> String {
         Report {
             build: &Build {
-                app: "MyXterm",
+                app: "MyTerm",
                 version: "0.1.0".into(),
                 commit: "abc1234".into(),
             },
@@ -500,7 +500,7 @@ mod tests {
     #[test]
     fn a_report_says_what_it_is_and_stays_under_the_size_cap() {
         let r = report("0: frame\n");
-        assert!(r.starts_with("MyXterm crash report\n"));
+        assert!(r.starts_with("MyTerm crash report\n"));
         assert!(r.contains("never sends it anywhere"));
         assert!(r.contains("time: 2026-12-02T10:11:12Z\n"));
         assert!(r.contains("version: 0.1.0 (abc1234)\n"));

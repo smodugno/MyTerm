@@ -1,4 +1,4 @@
-//! MyXterm FTP / FTPS client protocol core (PROTO-006, FTP_COMMANDER_R1 step 3, first slice).
+//! MyTerm FTP / FTPS client protocol core (PROTO-006, FTP_COMMANDER_R1 step 3, first slice).
 //!
 //! Protocol only: no UI, no vault, no integrity layer (temp names, verification and commit policy live above this
 //! crate, R1 Q1). Decision for an own client instead of `suppaftp`: ADR-0007.
@@ -113,7 +113,7 @@ impl Config {
 pub struct Password(Zeroizing<Vec<u8>>);
 
 impl Password {
-    /// Takes ownership without copying (from `myxterm_vault::Secret` bytes, for example).
+    /// Takes ownership without copying (from `myterm_vault::Secret` bytes, for example).
     pub fn new(bytes: Vec<u8>) -> Password {
         Password(Zeroizing::new(bytes))
     }

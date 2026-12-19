@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Wrong production server: avoid bad commands | MyXterm</title>
-  <meta name="description" content="Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyXterm helps.">
+  <title>Wrong production server: avoid bad commands | MyTerm</title>
+  <meta name="description" content="Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyTerm helps.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -14,42 +14,42 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/articles/wrong-production-server-ssh">
+  <link rel="canonical" href="https://MyTerm.org/articles/wrong-production-server-ssh">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/wrong-production-server-ssh">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/wrong-production-server-ssh">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/wrong-production-server-ssh">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/wrong-production-server-ssh">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/wrong-production-server-ssh">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/wrong-production-server-ssh">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/wrong-production-server-ssh">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/wrong-production-server-ssh">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/wrong-production-server-ssh">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/wrong-production-server-ssh">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
-  <meta property="og:title" content="Wrong production server: avoid bad commands | MyXterm">
-  <meta property="og:description" content="Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyXterm helps.">
-  <meta property="og:url" content="https://myxterm.org/articles/wrong-production-server-ssh">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:site_name" content="MyTerm">
+  <meta property="og:title" content="Wrong production server: avoid bad commands | MyTerm">
+  <meta property="og:description" content="Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyTerm helps.">
+  <meta property="og:url" content="https://MyTerm.org/articles/wrong-production-server-ssh">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm on a Mac: an SSH session split into two panes beside the Files panel (SFTP).">
+  <meta property="og:image:alt" content="MyTerm on a Mac: an SSH session split into two panes beside the Files panel (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Wrong production server: avoid bad commands | MyXterm">
-  <meta name="twitter:description" content="Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyXterm helps.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
+  <meta name="twitter:title" content="Wrong production server: avoid bad commands | MyTerm">
+  <meta name="twitter:description" content="Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyTerm helps.">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyTerm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "Wrong production server", "item": "https://myxterm.org/articles/wrong-production-server-ssh"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How to avoid running a command on the wrong production server: habits and settings that work", "description": "Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyXterm helps.", "datePublished": "2026-12-14", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/wrong-production-server-ssh", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://MyTerm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://MyTerm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "Wrong production server", "item": "https://MyTerm.org/articles/wrong-production-server-ssh"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "How to avoid running a command on the wrong production server: habits and settings that work", "description": "Run a command on the wrong server? Prompts, production markers, paste checks and no multi-input on PROD that prevent it, and how MyTerm helps.", "datePublished": "2026-12-14", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/"}, "mainEntityOfPage": "https://MyTerm.org/articles/wrong-production-server-ssh", "image": "https://MyTerm.org/assets/og-card.png"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/">MyXterm</a>
+      <a class="wordmark" href="/">MyTerm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
           <li><a href="/docs/">Docs</a></li>
@@ -58,13 +58,13 @@
           <li><a href="/faq">FAQ</a></li>
           <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/news">News</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/articles/wrong-production-server-ssh" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/wrong-production-server-ssh" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/wrong-production-server-ssh" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/wrong-production-server-ssh" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/wrong-production-server-ssh" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/wrong-production-server-ssh" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/articles/wrong-production-server-ssh" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -77,9 +77,9 @@
         <p><strong>Short answer.</strong> Make the host impossible to miss, make production look different in words and not only in colour, and put one deliberate step between a keypress and a destructive command. In practice: a prompt that names the host, a visible production marker, no typing into several windows at once, and a check before multi-line pastes. Tools can help, but the habits matter more.</p>
       </div>
 
-      <p>Most terminal accidents are not exotic. Someone runs <code>reboot</code>, <code>rm -rf</code> or a database migration in the right window of the wrong environment. With ten or a hundred tabs open, all with the same black background, it takes one misplaced click. This article lists what reduces the risk, first without any special software and then in MyXterm.</p>
+      <p>Most terminal accidents are not exotic. Someone runs <code>reboot</code>, <code>rm -rf</code> or a database migration in the right window of the wrong environment. With ten or a hundred tabs open, all with the same black background, it takes one misplaced click. This article lists what reduces the risk, first without any special software and then in MyTerm.</p>
 
-      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#prompt">A prompt that names the host</a></li><li><a href="#marker">Mark production in words</a></li><li><a href="#paste">Pasting and typing into many windows</a></li><li><a href="#habits">Habits for risky commands</a></li><li><a href="#myxterm">What MyXterm does</a></li><li><a href="#limits">What MyXterm doesn't do yet</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#prompt">A prompt that names the host</a></li><li><a href="#marker">Mark production in words</a></li><li><a href="#paste">Pasting and typing into many windows</a></li><li><a href="#habits">Habits for risky commands</a></li><li><a href="#MyTerm">What MyTerm does</a></li><li><a href="#limits">What MyTerm doesn't do yet</a></li></ul></nav>
 
       <h2 id="prompt">A prompt that names the host</h2>
       <p>The prompt is the last line of defence, because it is the thing you read right before you press Enter. Make it say the host name and the environment, and keep it the same on every server. In bash that is one line in <code>~/.bashrc</code> on the server:</p>
@@ -108,8 +108,8 @@
         <li><strong>Close what you don't need.</strong> A tab that is still open next week will be used by mistake.</li>
       </ol>
 
-      <h2 id="myxterm">What MyXterm does</h2>
-      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
+      <h2 id="MyTerm">What MyTerm does</h2>
+      <p data-i18n="fact">MyTerm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong></p>
       <p data-i18n="fact">Production safety runs through the whole interface. It is a rule that each feature has to follow, and it is still marked <span class="st st-partial">partial</span> <span class="id">TERM-017</span> <a class="src" href="#s-mx">[2]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>An identity strip on every pane.</strong> It cannot be hidden. It starts with a filled plate that says PROD, STG, LAB or your own label, followed by the host and the jump hosts. In a split tab each pane has its own strip, and the tab shows the most severe environment among its panes.</li>
@@ -123,19 +123,19 @@
       </ul>
       <p>For the details of each rule, see the <a href="/news/production-safety">production safety post</a>. If you keep many hosts, <a href="/docs/guides/manage-many-ssh-sessions">managing many SSH sessions</a> shows how folders and labels fit together.</p>
 
-      <h2 id="limits">What MyXterm doesn't do yet</h2>
+      <h2 id="limits">What MyTerm doesn't do yet</h2>
       <ul data-i18n="fact">
         <li><strong>No policy file yet.</strong> A policy that forces rules on production panes, for example session logging, is planned <span class="id">SAFE-001</span>. Today the safeguards above are built in.</li>
         <li><strong>Not tested by hand everywhere.</strong> The safeguards are covered by automated tests, but they have not all been checked by hand on every OS. Try them on your own system before you rely on them.</li>
-        <li><strong>A label is only as good as you make it.</strong> MyXterm marks a session as production only if you have tagged it. An untagged production host looks like any other.</li>
+        <li><strong>A label is only as good as you make it.</strong> MyTerm marks a session as production only if you have tagged it. An untagged production host looks like any other.</li>
       </ul>
-      <p class="actions"><a class="btn btn-primary" href="/download">Download MyXterm</a> <a class="btn" href="/docs/features">Features and status</a></p>
+      <p class="actions"><a class="btn btn-primary" href="/download">Download MyTerm</a> <a class="btn" href="/docs/features">Features and status</a></p>
 
       <h2 id="sources">Sources</h2>
-      <p data-i18n="fact" class="small muted">Read on 14 December 2026. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.</p>
+      <p data-i18n="fact" class="small muted">Read on 14 December 2026. MyTerm statuses are from <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-xterm">XTerm Control Sequences, bracketed paste mode: <a href="https://invisible-island.net/xterm/ctlseqs/ctlseqs.html">invisible-island.net/xterm/ctlseqs</a></li>
-        <li id="s-mx">MyXterm: TERM-009, TERM-017 and SAFE-001 in <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a>, and <a href="https://github.com/adramelech/MyXterm/blob/main/docs/design/UI_SPEC.md">UI_SPEC.md</a></li>
+        <li id="s-mx">MyTerm: TERM-009, TERM-017 and SAFE-001 in <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a>, and <a href="https://github.com/smodugno/MyTerm/blob/main/docs/design/UI_SPEC.md">UI_SPEC.md</a></li>
       </ol>
       <p class="updated">Last updated <time datetime="2026-12-16">2026-12-16</time></p>
       </article>
@@ -168,11 +168,11 @@
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Repository</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Issues</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Releases</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Security policy</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -182,8 +182,8 @@
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
+      <p>&copy; 2026 Pavel Stegnii and MyTerm contributors &middot; Licensed under <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>Rust and Cargo are trademarks of the Rust Foundation. Docker is a trademark of Docker, Inc.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
       <p class="updated footer-updated">Last updated <time datetime="2026-12-16">2026-12-16</time></p>

@@ -802,7 +802,7 @@ mod tests {
             key_type: t,
             dir: dir.to_path_buf(),
             name: t.default_file_name().to_string(),
-            comment: "test@myxterm".into(),
+            comment: "test@MyTerm".into(),
             passphrase: pass.map(|p| Zeroizing::new(p.to_string())),
         }
     }
@@ -866,7 +866,7 @@ mod tests {
         assert_eq!(e.encrypted, Some(false));
         assert_eq!(e.format, Some(KeyFormat::OpenSsh));
         assert_eq!(e.key.as_ref().unwrap().sha256, g.info.sha256);
-        assert_eq!(e.key.as_ref().unwrap().comment, "test@myxterm");
+        assert_eq!(e.key.as_ref().unwrap().comment, "test@MyTerm");
         assert!(e.problems.is_empty(), "{:?}", e.problems);
         #[cfg(unix)]
         {

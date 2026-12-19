@@ -1,56 +1,56 @@
 [package]
-name = "myxterm-desktop"
+name = "myterm-desktop"
 version = "0.1.4"
 publish = false
 description = "Remote infrastructure workstation: terminals, SSH, SFTP and tunnels"
-homepage = "https://myxterm.org"
-repository = "https://github.com/adramelech/MyXterm"
+homepage = "https://MyTerm.org"
+repository = "https://github.com/smodugno/MyTerm"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "myxterm"
+name = "MyTerm"
 path = "src/main.rs"
 
 [features]
 default = ["update-checker"]
 # The network update checker (UPD-001). Flatpak builds use --no-default-features: Flatpak delivers updates and the
 # checker is compiled out (no network code for it in the binary).
-update-checker = ["myxterm-update/checker"]
+update-checker = ["myterm-update/checker"]
 
 [dependencies]
-myxterm-terminal = { path = "../../crates/terminal" }
-myxterm-zmodem = { path = "../../crates/zmodem" }
-myxterm-sessions = { path = "../../crates/sessions" }
-myxterm-paths = { path = "../../crates/paths" }
+myterm-terminal = { path = "../../crates/terminal" }
+myterm-zmodem = { path = "../../crates/zmodem" }
+myterm-sessions = { path = "../../crates/sessions" }
+myterm-paths = { path = "../../crates/paths" }
 # Microsoft Store package identity (ADR-0012): the self-check's package folder. The OS calls live in that crate.
-myxterm-package-identity = { path = "../../crates/package-identity" }
-myxterm-files = { path = "../../crates/files" }
-myxterm-vault = { path = "../../crates/vault" }
-myxterm-tunnels = { path = "../../crates/tunnels" }
-myxterm-serial = { path = "../../crates/serial" }
-myxterm-telnet = { path = "../../crates/telnet" }
-myxterm-nettools = { path = "../../crates/nettools" }
-myxterm-ssh = { path = "../../crates/ssh" }
-myxterm-sshterm = { path = "../../crates/sshterm" }
+myterm-package-identity = { path = "../../crates/package-identity" }
+myterm-files = { path = "../../crates/files" }
+myterm-vault = { path = "../../crates/vault" }
+myterm-tunnels = { path = "../../crates/tunnels" }
+myterm-serial = { path = "../../crates/serial" }
+myterm-telnet = { path = "../../crates/telnet" }
+myterm-nettools = { path = "../../crates/nettools" }
+myterm-ssh = { path = "../../crates/ssh" }
+myterm-sshterm = { path = "../../crates/sshterm" }
 # Run on N hosts (AUTO-002): plan, flow, runner, audit.
-myxterm-runon = { path = "../../crates/runon" }
-myxterm-sessionlog = { path = "../../crates/sessionlog" }
-myxterm-highlight = { path = "../../crates/highlight" }
+myterm-runon = { path = "../../crates/runon" }
+myterm-sessionlog = { path = "../../crates/sessionlog" }
+myterm-highlight = { path = "../../crates/highlight" }
 # RDP in a tab (PROTO-003): the helper-process client and the shared certificate pins. IronRDP itself is in the
-# separate myxterm-rdp-engine executable, never linked here (RDP_EMBED_R1 B1).
-myxterm-rdp = { path = "../../crates/rdp" }
-# VNC in a tab (PROTO-004): the app side only. The RFB parser runs in the separate myxterm-vnc-engine executable,
+# separate myterm-rdp-engine executable, never linked here (RDP_EMBED_R1 B1).
+myterm-rdp = { path = "../../crates/rdp" }
+# VNC in a tab (PROTO-004): the app side only. The RFB parser runs in the separate myterm-vnc-engine executable,
 # never linked here (ADR-0014 point 2; CI checks the graph).
-myxterm-vnc = { path = "../../crates/vnc" }
-myxterm-remote-display = { path = "../../crates/remote-display" }
-myxterm-tlstrust = { path = "../../crates/tlstrust" }
+myterm-vnc = { path = "../../crates/vnc" }
+myterm-remote-display = { path = "../../crates/remote-display" }
+myterm-tlstrust = { path = "../../crates/tlstrust" }
 # The keyboard input source for the password-field hint (the OS calls and their unsafe live in that crate).
-myxterm-kbd-probe = { path = "../../crates/kbd-probe" }
+myterm-kbd-probe = { path = "../../crates/kbd-probe" }
 # Only to wrap BGRA tiles of a remote desktop as GPUI images (already in the graph through GPUI; no codecs).
 image = { version = "0.25", default-features = false }
-myxterm-update = { path = "../../crates/update", default-features = false }
+myterm-update = { path = "../../crates/update", default-features = false }
 serde_json = "1"
 # Only the queue types between the auth broker and the pane (runtime-agnostic channels).
 tokio = { version = "1.47", features = ["sync"] }
@@ -70,15 +70,15 @@ jiff = { version = "1", default-features = false, features = ["std", "tz-system"
 gpui = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377" }
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["font-kit", "runtime_shaders"] }
 
-# Windows: icon and version resource in myxterm.exe (build.rs). Already in the graph through GPUI's manifest;
+# Windows: icon and version resource in MyTerm.exe (build.rs). Already in the graph through GPUI's manifest;
 # does nothing on other targets.
 [build-dependencies]
 embed-resource = "3"
 
 # Windows: the native title bar follows the app's theme, not only the Windows app mode (BUG-058). The OS call and its
-# unsafe live in myxterm-title-bar; the window's HWND comes from GPUI through raw-window-handle (already in the graph).
+# unsafe live in myterm-title-bar; the window's HWND comes from GPUI through raw-window-handle (already in the graph).
 [target.'cfg(windows)'.dependencies]
-myxterm-title-bar = { path = "../../crates/title-bar" }
+myterm-title-bar = { path = "../../crates/title-bar" }
 raw-window-handle = "0.6"
 
 # Linux needs a display backend: without these GPUI's Linux platform is headless-only (Zed itself enables both).
@@ -87,7 +87,7 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 # Behavioural UI tests (BUG-066): GPUI's test platform (fake clock, simulated keys and clicks), and cards built by the
 # test with the receiving end of the pane's answer.
 gpui = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["test-support"] }
-myxterm-sshterm = { path = "../../crates/sshterm", features = ["test-cards"] }
+myterm-sshterm = { path = "../../crates/sshterm", features = ["test-cards"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf64574f01dc08fd2d2998aa7bbb7f0377", features = ["wayland", "x11"] }
@@ -97,9 +97,9 @@ gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "46375fbf
 # `--set-metadata`), not from the crate version above. Identity values mirror docs/PROJECT_INFO.md.
 # UNSIGNED: neither package carries a GPG signature yet (signing is an owner gate).
 [package.metadata.deb]
-name = "myxterm"
-maintainer = "Pavel Stegnii <p.s.adramelech@gmail.com>"
-copyright = "2026 Pavel Stegnii and MyXterm contributors"
+name = "MyTerm"
+maintainer = "Pavel Stegnii <p.s.smodugno@gmail.com>"
+copyright = "2026 Pavel Stegnii and MyTerm contributors"
 license-file = ["../../LICENSE", "0"]
 section = "net"
 priority = "optional"
@@ -115,45 +115,45 @@ This pre-release package is UNSIGNED: check it against the SHA256SUMS file of it
 depends = "$auto, libfontconfig1, libfreetype6, libvulkan1"
 recommends = "mesa-vulkan-drivers | vulkan-icd"
 assets = [
-    ["target/release/myxterm", "usr/bin/", "755"],
+    ["target/release/MyTerm", "usr/bin/", "755"],
     # The RDP helper (PROTO-003): the app looks for it beside its own executable (crates/rdp/src/client.rs).
-    ["target/release/myxterm-rdp-engine", "usr/bin/", "755"],
+    ["target/release/myterm-rdp-engine", "usr/bin/", "755"],
     # The VNC helper (PROTO-004), found the same way (crates/vnc/src/lib.rs).
-    ["target/release/myxterm-vnc-engine", "usr/bin/", "755"],
-    ["../../packaging/linux/org.myxterm.MyXterm.desktop", "usr/share/applications/", "644"],
-    ["../../packaging/linux/org.myxterm.MyXterm.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["target/release/myterm-vnc-engine", "usr/bin/", "755"],
+    ["../../packaging/linux/org.MyTerm.MyTerm.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/linux/org.MyTerm.MyTerm.metainfo.xml", "usr/share/metainfo/", "644"],
     # The app icon the desktop file names (docs/design/APP_ICON.md).
-    ["../../packaging/icon/png/tile-16.png", "usr/share/icons/hicolor/16x16/apps/org.myxterm.MyXterm.png", "644"],
-    ["../../packaging/icon/png/tile-32.png", "usr/share/icons/hicolor/32x32/apps/org.myxterm.MyXterm.png", "644"],
-    ["../../packaging/icon/png/tile-64.png", "usr/share/icons/hicolor/64x64/apps/org.myxterm.MyXterm.png", "644"],
-    ["../../packaging/icon/png/tile-256.png", "usr/share/icons/hicolor/256x256/apps/org.myxterm.MyXterm.png", "644"],
-    ["../../packaging/icon/png/tile-512.png", "usr/share/icons/hicolor/512x512/apps/org.myxterm.MyXterm.png", "644"],
-    ["../../NOTICE", "usr/share/doc/myxterm/", "644"],
-    ["../../THIRD_PARTY_LICENSES.md", "usr/share/doc/myxterm/", "644"],
+    ["../../packaging/icon/png/tile-16.png", "usr/share/icons/hicolor/16x16/apps/org.MyTerm.MyTerm.png", "644"],
+    ["../../packaging/icon/png/tile-32.png", "usr/share/icons/hicolor/32x32/apps/org.MyTerm.MyTerm.png", "644"],
+    ["../../packaging/icon/png/tile-64.png", "usr/share/icons/hicolor/64x64/apps/org.MyTerm.MyTerm.png", "644"],
+    ["../../packaging/icon/png/tile-256.png", "usr/share/icons/hicolor/256x256/apps/org.MyTerm.MyTerm.png", "644"],
+    ["../../packaging/icon/png/tile-512.png", "usr/share/icons/hicolor/512x512/apps/org.MyTerm.MyTerm.png", "644"],
+    ["../../NOTICE", "usr/share/doc/MyTerm/", "644"],
+    ["../../THIRD_PARTY_LICENSES.md", "usr/share/doc/MyTerm/", "644"],
 ]
 
 [package.metadata.generate-rpm]
-name = "myxterm"
+name = "MyTerm"
 summary = "Remote infrastructure workstation: terminals, SSH, SFTP and tunnels (unsigned pre-release)"
 license = "Apache-2.0"
-url = "https://myxterm.org"
-vendor = "Pavel Stegnii and MyXterm contributors"
+url = "https://MyTerm.org"
+vendor = "Pavel Stegnii and MyTerm contributors"
 release = "1"
 # Paths are relative to the workspace root (the workflow runs `cargo generate-rpm -p apps/desktop` there).
 assets = [
-    { source = "target/release/myxterm", dest = "/usr/bin/myxterm", mode = "755" },
-    { source = "target/release/myxterm-rdp-engine", dest = "/usr/bin/myxterm-rdp-engine", mode = "755" },
-    { source = "target/release/myxterm-vnc-engine", dest = "/usr/bin/myxterm-vnc-engine", mode = "755" },
-    { source = "packaging/linux/org.myxterm.MyXterm.desktop", dest = "/usr/share/applications/org.myxterm.MyXterm.desktop", mode = "644" },
-    { source = "packaging/linux/org.myxterm.MyXterm.metainfo.xml", dest = "/usr/share/metainfo/org.myxterm.MyXterm.metainfo.xml", mode = "644" },
-    { source = "packaging/icon/png/tile-16.png", dest = "/usr/share/icons/hicolor/16x16/apps/org.myxterm.MyXterm.png", mode = "644" },
-    { source = "packaging/icon/png/tile-32.png", dest = "/usr/share/icons/hicolor/32x32/apps/org.myxterm.MyXterm.png", mode = "644" },
-    { source = "packaging/icon/png/tile-64.png", dest = "/usr/share/icons/hicolor/64x64/apps/org.myxterm.MyXterm.png", mode = "644" },
-    { source = "packaging/icon/png/tile-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/org.myxterm.MyXterm.png", mode = "644" },
-    { source = "packaging/icon/png/tile-512.png", dest = "/usr/share/icons/hicolor/512x512/apps/org.myxterm.MyXterm.png", mode = "644" },
-    { source = "LICENSE", dest = "/usr/share/licenses/myxterm/LICENSE", mode = "644", doc = true },
-    { source = "NOTICE", dest = "/usr/share/doc/myxterm/NOTICE", mode = "644", doc = true },
-    { source = "THIRD_PARTY_LICENSES.md", dest = "/usr/share/doc/myxterm/THIRD_PARTY_LICENSES.md", mode = "644", doc = true },
+    { source = "target/release/MyTerm", dest = "/usr/bin/MyTerm", mode = "755" },
+    { source = "target/release/myterm-rdp-engine", dest = "/usr/bin/myterm-rdp-engine", mode = "755" },
+    { source = "target/release/myterm-vnc-engine", dest = "/usr/bin/myterm-vnc-engine", mode = "755" },
+    { source = "packaging/linux/org.MyTerm.MyTerm.desktop", dest = "/usr/share/applications/org.MyTerm.MyTerm.desktop", mode = "644" },
+    { source = "packaging/linux/org.MyTerm.MyTerm.metainfo.xml", dest = "/usr/share/metainfo/org.MyTerm.MyTerm.metainfo.xml", mode = "644" },
+    { source = "packaging/icon/png/tile-16.png", dest = "/usr/share/icons/hicolor/16x16/apps/org.MyTerm.MyTerm.png", mode = "644" },
+    { source = "packaging/icon/png/tile-32.png", dest = "/usr/share/icons/hicolor/32x32/apps/org.MyTerm.MyTerm.png", mode = "644" },
+    { source = "packaging/icon/png/tile-64.png", dest = "/usr/share/icons/hicolor/64x64/apps/org.MyTerm.MyTerm.png", mode = "644" },
+    { source = "packaging/icon/png/tile-256.png", dest = "/usr/share/icons/hicolor/256x256/apps/org.MyTerm.MyTerm.png", mode = "644" },
+    { source = "packaging/icon/png/tile-512.png", dest = "/usr/share/icons/hicolor/512x512/apps/org.MyTerm.MyTerm.png", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/MyTerm/LICENSE", mode = "644", doc = true },
+    { source = "NOTICE", dest = "/usr/share/doc/MyTerm/NOTICE", mode = "644", doc = true },
+    { source = "THIRD_PARTY_LICENSES.md", dest = "/usr/share/doc/MyTerm/THIRD_PARTY_LICENSES.md", mode = "644", doc = true },
 ]
 require-sh = false
 

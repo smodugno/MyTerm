@@ -1,13 +1,13 @@
 ---
-title: MyXterm no es un emulador de terminal: es un gestor de conexiones
+title: MyTerm no es un emulador de terminal: es un gestor de conexiones
 slug: not-a-terminal-a-connection-manager
 publish: 2026-12-05
 kind: announcement
-summary: Ghostty, iTerm2 y tmux mejoran la shell de tu propio ordenador. MyXterm, como MobaXterm, gestiona tus conexiones a muchos otros equipos.
+summary: Ghostty, iTerm2 y tmux mejoran la shell de tu propio ordenador. MyTerm, como MobaXterm, gestiona tus conexiones a muchos otros equipos.
 source: 02d47fc2bb29
 ---
 
-Quien oye hablar de MyXterm por primera vez suele preguntar cómo se compara con Ghostty, iTerm2, WezTerm, Windows Terminal o tmux. La respuesta corta: son buenas herramientas, pero resuelven otro problema. MyXterm pertenece a otra categoría, la de MobaXterm, SecureCRT y Royal TS.
+Quien oye hablar de MyTerm por primera vez suele preguntar cómo se compara con Ghostty, iTerm2, WezTerm, Windows Terminal o tmux. La respuesta corta: son buenas herramientas, pero resuelven otro problema. MyTerm pertenece a otra categoría, la de MobaXterm, SecureCRT y Royal TS.
 
 ## Un emulador de terminal
 
@@ -15,11 +15,11 @@ Un emulador de terminal dibuja una shell en tu propio ordenador. Ghostty, iTerm2
 
 ## Un multiplexor
 
-tmux y GNU Screen dividen un terminal en ventanas y paneles y mantienen la shell en marcha cuando te desconectas. Normalmente se ejecutan en el propio servidor. También funcionan bien dentro de MyXterm: abre una pestaña SSH y arranca tmux, como harías en cualquier otro sitio.
+tmux y GNU Screen dividen un terminal en ventanas y paneles y mantienen la shell en marcha cuando te desconectas. Normalmente se ejecutan en el propio servidor. También funcionan bien dentro de MyTerm: abre una pestaña SSH y arranca tmux, como harías en cualquier otro sitio.
 
 ## Un gestor de conexiones
 
-Un gestor de conexiones parte del otro extremo: la lista de máquinas que administras. Eso son MobaXterm, SecureCRT y Royal TS, y eso es MyXterm. En MyXterm tienes:
+Un gestor de conexiones parte del otro extremo: la lista de máquinas que administras. Eso son MobaXterm, SecureCRT y Royal TS, y eso es MyTerm. En MyTerm tienes:
 
 - **Sesiones guardadas.** Los hosts viven en un árbol con carpetas y en una página Hosts con búsqueda, sean diez o diez mil. Cada uno conserva su protocolo, puerto, usuario, clave y opciones.
 - **Muchos protocolos en una sola ventana.** Terminales SSH, Telnet y serie, escritorios RDP y VNC, todo en pestañas.
@@ -30,11 +30,11 @@ Un gestor de conexiones parte del otro extremo: la lista de máquinas que admini
 
 Un emulador de terminal mejora tu shell local. Un gestor de conexiones te ayuda a trabajar en muchos otros equipos sin confundirlos. Los ingenieros de redes, de seguridad y de operaciones pasan la mayor parte del día en el segundo tipo de herramienta.
 
-MyXterm es gratuito y de código abierto para macOS, Windows y Linux, sin edición de pago. Si vienes de MobaXterm, la [página comparativa](/mobaxterm-alternative) muestra qué es igual y qué falta todavía. Las versiones están en la [página de descarga](/download).
+MyTerm es gratuito y de código abierto para macOS, Windows y Linux, sin edición de pago. Si vienes de MobaXterm, la [página comparativa](/mobaxterm-alternative) muestra qué es igual y qué falta todavía. Las versiones están en la [página de descarga](/download).
 
 ## Novedades
 
-Nada en esta entrada: explica qué es MyXterm.
+Nada en esta entrada: explica qué es MyTerm.
 
 ## Corregido
 
@@ -44,4 +44,4 @@ Nada en esta entrada.
 
 Esta entrada no trae nada nuevo en la aplicación.
 
-¿Preguntas o ideas? Abre una conversación en [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) o informa de un fallo en [GitHub Issues](https://github.com/adramelech/MyXterm/issues): puedes contar con una respuesta y una corrección en unas horas o pocos días.
+¿Preguntas o ideas? Abre una conversación en [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) o informa de un fallo en [GitHub Issues](https://github.com/smodugno/MyTerm/issues): puedes contar con una respuesta y una corrección en unas horas o pocos días.

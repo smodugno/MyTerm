@@ -1,4 +1,4 @@
-# Gap analysis 2: what users of comparable tools rely on that MyXterm still lacks
+# Gap analysis 2: what users of comparable tools rely on that MyTerm still lacks
 
 - **Date:** 2026-11-28. Competitor-research pass. Desk research only: no build, no run, and no file edited except this one.
 - **Inputs:** `docs/ENGINEERING_RULES.md`, `ROADMAP.md`, `docs/features.toml` (190 rows: **142 planned, 47 partial, 1 in_progress, 0 implemented/verified**), `docs/research/GAP_ANALYSIS_2026-11-27.md` (**GA1**), the maintainer's task list, and a file listing of `apps/desktop/src` and `crates/`.
@@ -6,7 +6,7 @@
 - **Not a decision.** New IDs and tier changes are proposals. The lead decides them and records them in the maintainer's decision log.
 - **"Tectonic":** no terminal or SSH product by that name turned up in a web search (2026-11-28), so it is left out.
 
-## 0. Where MyXterm stands (since GA1, one day ago)
+## 0. Where MyTerm stands (since GA1, one day ago)
 GA1's "P0 now" packages have mostly **started**. The following rows are now `partial`:
 - TERM-004: splits, up to 9 panes in columns, rows or a grid.
 - AUTO-003: per-tab multi-input, with the PROD second toggle.
@@ -62,7 +62,7 @@ What is still `planned` is mostly the **daily-use layer** that every competitor 
 | WARP | https://www.warp.dev/all-features |
 | NWM | https://github.com/BornToBeRoot/NETworkManager |
 
-## 2. Competitors: only what matters to MyXterm users
+## 2. Competitors: only what matters to MyTerm users
 | Tool | Relevant features (2025–2026) | Src |
 |---|---|---|
 | **MobaXterm 25.x–26.6** | 26.6: IME composition, multi-line PAM prompt and URL detection in SSH/SFTP prompts, SSH browser follows the path even when hidden. 26.4: smart card (CAPI), "open SFTP session with same parameters", SSH-browser location, overwrite confirmation. 26.2–26.3: malicious-paste warning that can be **edited before sending**, paste checked once for multi-terminal paste, **duplicate tunnel**. 26.1: open-session dots and jump to tab, per-session icons. 26.0: `livesession` / `createsession` from scripts, **import RDM + generic CSV**, quick-connect completion and "Help", drag to reorder tunnels. 25.4: Windows SSH agent, **macros that include macros**, **millisecond timestamps in logs**, Windows Hello. 25.3: find in files. 25.2: ML-KEM, remote monitoring on by default, RDP reconnect also reconnects its SSH tunnel. 25.1: SSH proxy via netcat/socat | MX-CL |
@@ -83,7 +83,7 @@ What is still `planned` is mostly the **daily-use layer** that every competitor 
 | **NETworkManager** (notable, Windows) | **Ping monitor** (many hosts). IP/port scanner. Traceroute. DNS lookup. **LLDP/CDP capture**. PuTTY/RDP/PowerShell tabs | NWM |
 
 ## 3. Gap list
-Criterion: present in ≥2 competitors, or a MobaXterm signature feature, and in MyXterm missing, `planned`, or `partial` with a real hole.
+Criterion: present in ≥2 competitors, or a MobaXterm signature feature, and in MyTerm missing, `planned`, or `partial` with a real hole.
 
 **Size:** S ≤ 3 agent-days · M ≤ 2 weeks · L more than 2 weeks.
 
@@ -240,4 +240,4 @@ notes = "Secrets only as VAULT-101 refs released into a prompt on the bound host
 - Remmina SSH tunnels are not on its home page.
 - iTerm2 broadcast input and tmux are not on the features page (same as GA1).
 - No "Tectonic" product was found.
-- Nothing in this file was run on Windows or Linux. Every platform claim about MyXterm is "not verified" (ENGINEERING_RULES §10).
+- Nothing in this file was run on Windows or Linux. Every platform claim about MyTerm is "not verified" (ENGINEERING_RULES §10).

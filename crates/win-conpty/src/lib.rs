@@ -1,5 +1,5 @@
 //! ConPTY (pseudo-console) PTY path for Windows, with an [`Observer`] chain that sees every chunk of the child's
-//! output before any VT parser does — mirroring `myxterm-pty-tap` on Unix.
+//! output before any VT parser does — mirroring `MyTerm-pty-tap` on Unix.
 //!
 //! This crate creates the pseudo-console directly via `CreatePseudoConsole` / `CreateProcessW`, wraps the anonymous
 //! pipes in an observer-tap reader, and owns all handles (including the `HPCON` and the child process handle),

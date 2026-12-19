@@ -1,4 +1,4 @@
-//! Embedded assets (the original MyXterm icon set in assets/icons, Apache-2.0). Compiled into the binary:
+//! Embedded assets (the original MyTerm icon set in assets/icons, Apache-2.0). Compiled into the binary:
 //! no file access or network at runtime.
 
 use gpui::{AssetSource, Result, SharedString};

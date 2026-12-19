@@ -4,16 +4,16 @@
 //! Targets (each is used when available; nothing here needs Docker):
 //! - `local`: the system's own OpenSSH `sftp-server` on pipes, reached through the public [`Channels`] seam (no SSH,
 //!   no network). Always on where `sftp-server` exists. Baseline: `sftp -D <sftp-server>`.
-//! - `ssh`: a real `sshd` through a private ControlMaster: `MYXTERM_SCALE_SSH=user@host` plus
-//!   `MYXTERM_SCALE_SSH_OPTS="-p 2222 -i /path/key"` (split on spaces). Baseline: `sftp`/`scp` over the same master.
-//! - `lab`: the owner's lab host, only when `MYXTERM_LAB_SFTP` **and** `MYXTERM_SCALE_LAB=1` are set (agent keys,
+//! - `ssh`: a real `sshd` through a private ControlMaster: `myterm_SCALE_SSH=user@host` plus
+//!   `myterm_SCALE_SSH_OPTS="-p 2222 -i /path/key"` (split on spaces). Baseline: `sftp`/`scp` over the same master.
+//! - `lab`: the owner's lab host, only when `myterm_LAB_SFTP` **and** `myterm_SCALE_LAB=1` are set (agent keys,
 //!   BatchMode). Reported as "lab" only: the address never appears in output.
 //!
-//! Sizes: by default small enough for every CI run and any laptop (16 MiB, 200 x 4 KiB). `MYXTERM_SCALE=full` uses 1 GiB and
-//! 5,000 x 4 KiB in 50 nested folders; `MYXTERM_SCALE_BIG_MIB` / `MYXTERM_SCALE_SMALL_FILES` override each.
-//! Results are printed and, with `MYXTERM_SCALE_OUT=<file>`, appended there as Markdown rows.
-//! `MYXTERM_SCALE_RTT_MS` / `MYXTERM_SCALE_LINK_RATE` put the local target behind `tests/support/delay_pipe.py` (a
-//! delay and bandwidth relay; both MyXterm and the `sftp -D` baseline go through it). It has no SSH channel window,
+//! Sizes: by default small enough for every CI run and any laptop (16 MiB, 200 x 4 KiB). `myterm_SCALE=full` uses 1 GiB and
+//! 5,000 x 4 KiB in 50 nested folders; `myterm_SCALE_BIG_MIB` / `myterm_SCALE_SMALL_FILES` override each.
+//! Results are printed and, with `myterm_SCALE_OUT=<file>`, appended there as Markdown rows.
+//! `myterm_SCALE_RTT_MS` / `myterm_SCALE_LINK_RATE` put the local target behind `tests/support/delay_pipe.py` (a
+//! delay and bandwidth relay; both MyTerm and the `sftp -D` baseline go through it). It has no SSH channel window,
 //! so OpenSSH `sftp` (64 requests of up to 255 KiB) is not capped at the 2 MiB a real SSH session allows: an upper
 //! bound for the baseline, not a real link. Use netem with a real sshd for that (CI job `sftp-scale`).
 //!
@@ -21,7 +21,7 @@
 //! test ever holds a large file in memory. Peak RSS of this process (the engine runs on a thread in it) is sampled
 //! with `ps` while each transfer runs and must stay far below the file size.
 
-use myxterm_files::{
+use myterm_files::{
     BoxFuture, Channels, CommandOutput, ConflictPolicy, Event, Files, OpenError, Remote, SftpIo,
     Verified, is_temp_name,
 };
@@ -46,11 +46,11 @@ struct Sizes {
 }
 
 fn sizes() -> Sizes {
-    let full = std::env::var("MYXTERM_SCALE").is_ok_and(|v| v == "full");
+    let full = std::env::var("myterm_SCALE").is_ok_and(|v| v == "full");
     let env = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<u64>().ok());
     Sizes {
-        big: env("MYXTERM_SCALE_BIG_MIB").unwrap_or(if full { 1024 } else { 16 }) * MIB,
-        small_files: env("MYXTERM_SCALE_SMALL_FILES").unwrap_or(if full { 5000 } else { 200 })
+        big: env("myterm_SCALE_BIG_MIB").unwrap_or(if full { 1024 } else { 16 }) * MIB,
+        small_files: env("myterm_SCALE_SMALL_FILES").unwrap_or(if full { 5000 } else { 200 })
             as usize,
         small_size: 4096,
         folders: 50,
@@ -72,7 +72,7 @@ fn report(target: &str, what: &str, bytes: u64, files: usize, took: Duration, rs
         secs
     );
     eprintln!("{line}");
-    if let Ok(out) = std::env::var("MYXTERM_SCALE_OUT")
+    if let Ok(out) = std::env::var("myterm_SCALE_OUT")
         && let Ok(mut f) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -557,10 +557,10 @@ struct Target {
 impl Target {
     fn local() -> Option<Target> {
         let server = sftp_server()?.display().to_string();
-        // An emulated link (both MyXterm and the `sftp -D` baseline go through the same relay).
+        // An emulated link (both MyTerm and the `sftp -D` baseline go through the same relay).
         let env = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<u64>().ok());
-        let rtt = env("MYXTERM_SCALE_RTT_MS").unwrap_or(0);
-        let link_rate = env("MYXTERM_SCALE_LINK_RATE").unwrap_or(0);
+        let rtt = env("myterm_SCALE_RTT_MS").unwrap_or(0);
+        let link_rate = env("myterm_SCALE_LINK_RATE").unwrap_or(0);
         let (name, server) = if rtt > 0 || link_rate > 0 {
             let relay =
                 PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/support/delay_pipe.py");
@@ -613,8 +613,8 @@ impl Target {
 
     fn ssh(name: &'static str, dest: String, extra: Vec<String>) -> Target {
         let master = Master::start(dest, &extra, name);
-        let remote = master.run(&["mktemp", "-d", "/tmp/myxterm-scale.XXXXXXXX"]);
-        assert!(remote.starts_with("/tmp/myxterm-scale."));
+        let remote = master.run(&["mktemp", "-d", "/tmp/MyTerm-scale.XXXXXXXX"]);
+        assert!(remote.starts_with("/tmp/MyTerm-scale."));
         let local = master.dir.join("work");
         std::fs::create_dir_all(&local).expect("mkdir");
         Target {
@@ -625,20 +625,20 @@ impl Target {
         }
     }
 
-    /// All targets this environment offers (`MYXTERM_SCALE_TARGETS=ssh` leaves out the local one).
+    /// All targets this environment offers (`myterm_SCALE_TARGETS=ssh` leaves out the local one).
     fn all() -> Vec<Target> {
-        let skip_local = std::env::var("MYXTERM_SCALE_TARGETS").is_ok_and(|v| !v.contains("local"));
+        let skip_local = std::env::var("myterm_SCALE_TARGETS").is_ok_and(|v| !v.contains("local"));
         let mut out: Vec<Target> = if skip_local {
             Vec::new()
         } else {
             Target::local().into_iter().collect()
         };
-        if let Ok(dest) = std::env::var("MYXTERM_SCALE_SSH") {
-            let opts = std::env::var("MYXTERM_SCALE_SSH_OPTS").unwrap_or_default();
+        if let Ok(dest) = std::env::var("myterm_SCALE_SSH") {
+            let opts = std::env::var("myterm_SCALE_SSH_OPTS").unwrap_or_default();
             out.push(Target::ssh("ssh", dest, as_config_options(&opts)));
         }
-        if let Ok(dest) = std::env::var("MYXTERM_LAB_SFTP")
-            && std::env::var("MYXTERM_SCALE_LAB").is_ok_and(|v| v == "1")
+        if let Ok(dest) = std::env::var("myterm_LAB_SFTP")
+            && std::env::var("myterm_SCALE_LAB").is_ok_and(|v| v == "1")
         {
             out.push(Target::ssh("lab", dest, Vec::new()));
         }
@@ -826,7 +826,7 @@ fn done(rx: &mpsc::Receiver<Event>, id: u64, secs: u64) -> (String, Verified) {
     }
 }
 
-fn folder_done(rx: &mpsc::Receiver<Event>, id: u64, secs: u64) -> myxterm_files::FolderSummary {
+fn folder_done(rx: &mpsc::Receiver<Event>, id: u64, secs: u64) -> myterm_files::FolderSummary {
     loop {
         match next(rx, secs) {
             Event::FolderDone {
@@ -1276,7 +1276,7 @@ fn queue_cap(t: &Target) {
     let (files, rx) = t.files();
     files.set_checksum(false);
     files.set_conflict_policy(ConflictPolicy::Overwrite);
-    let n = myxterm_files::MAX_QUEUED_TRANSFERS + 300;
+    let n = myterm_files::MAX_QUEUED_TRANSFERS + 300;
     let ids = files.upload_batch(vec![one; n], t.remote_path("cap"));
     let mut ok = 0usize;
     let mut refused = 0usize;
@@ -1297,15 +1297,15 @@ fn queue_cap(t: &Target) {
     }
     assert_eq!(seen.len(), ids.len());
     assert!(
-        refused > 0 && ok >= myxterm_files::MAX_QUEUED_TRANSFERS,
+        refused > 0 && ok >= myterm_files::MAX_QUEUED_TRANSFERS,
         "{ok} ok, {refused} refused"
     );
     eprintln!("queue cap: {n} submitted, {ok} done, {refused} refused with a message");
 }
 
-/// `MYXTERM_SCALE_ONLY=big,small,cancel,kill,queue` runs only those scenarios (default: all).
+/// `myterm_SCALE_ONLY=big,small,cancel,kill,queue` runs only those scenarios (default: all).
 fn wanted(scenario: &str) -> bool {
-    std::env::var("MYXTERM_SCALE_ONLY").map_or(true, |v| v.split(',').any(|x| x.trim() == scenario))
+    std::env::var("myterm_SCALE_ONLY").map_or(true, |v| v.split(',').any(|x| x.trim() == scenario))
 }
 
 #[test]

@@ -180,7 +180,7 @@ pub(crate) const SETTINGS: [SettingDef; 41] = [
         id: "log_folder",
         section: "Logging",
         label: "Log folder",
-        help: "A full path, or ~/ for your home folder. Empty: the MyXterm data folder.",
+        help: "A full path, or ~/ for your home folder. Empty: the MyTerm data folder.",
         synonyms: &["log", "directory", "path", "location"],
         needs: Needs::Reconnect,
     },
@@ -331,7 +331,7 @@ pub(crate) const SETTINGS: [SettingDef; 41] = [
         id: "confirm_close",
         section: "Terminal",
         label: "Confirm closing live sessions",
-        help: "On: closing a tab or split pane with a connected session or a running program asks first. Off: it closes at once. PROD sessions, a running Run on hosts and quitting MyXterm always ask.",
+        help: "On: closing a tab or split pane with a connected session or a running program asks first. Off: it closes at once. PROD sessions, a running Run on hosts and quitting MyTerm always ask.",
         synonyms: &[
             "close",
             "close tab",
@@ -447,7 +447,7 @@ pub(crate) const SETTINGS: [SettingDef; 41] = [
         id: "rdp_client",
         section: "Remote desktop",
         label: "RDP client",
-        help: "Built-in: RDP sessions open in a MyXterm tab, with the identity strip and in-pane sign-in; no other app is needed. System app: they open in the RDP app of this computer (Windows App, Remote Desktop Connection, Remmina, FreeRDP). If the chosen one isn't available, the other opens and a note says so. A session's own \u{201c}Open in\u{201d} choice wins. A session that uses an SSH tunnel always opens in the system app. The built-in client has no drives or sound yet.",
+        help: "Built-in: RDP sessions open in a MyTerm tab, with the identity strip and in-pane sign-in; no other app is needed. System app: they open in the RDP app of this computer (Windows App, Remote Desktop Connection, Remmina, FreeRDP). If the chosen one isn't available, the other opens and a note says so. A session's own \u{201c}Open in\u{201d} choice wins. A session that uses an SSH tunnel always opens in the system app. The built-in client has no drives or sound yet.",
         synonyms: &[
             "rdp",
             "remote desktop",
@@ -464,7 +464,7 @@ pub(crate) const SETTINGS: [SettingDef; 41] = [
         id: "vnc_client",
         section: "Remote desktop",
         label: "VNC client",
-        help: "Built-in (default): VNC sessions open in a MyXterm tab, with the identity strip and in-pane sign-in; no other app is needed. The tab has no clipboard or file transfer yet. System app: they open in the VNC app of this computer (Screen Sharing, TigerVNC, Remmina). Where MyXterm\u{2019}s VNC engine isn\u{2019}t installed, the system app opens. A session\u{2019}s own \u{201c}Open in\u{201d} choice wins. Through an SSH tunnel the tab runs this computer\u{2019}s OpenSSH client with your SSH keys or agent (no password prompt); the tunnel\u{2019}s SSH session must have been opened once so its host key is saved.",
+        help: "Built-in (default): VNC sessions open in a MyTerm tab, with the identity strip and in-pane sign-in; no other app is needed. The tab has no clipboard or file transfer yet. System app: they open in the VNC app of this computer (Screen Sharing, TigerVNC, Remmina). Where MyTerm\u{2019}s VNC engine isn\u{2019}t installed, the system app opens. A session\u{2019}s own \u{201c}Open in\u{201d} choice wins. Through an SSH tunnel the tab runs this computer\u{2019}s OpenSSH client with your SSH keys or agent (no password prompt); the tunnel\u{2019}s SSH session must have been opened once so its host key is saved.",
         synonyms: &[
             "vnc",
             "remote desktop",
@@ -513,7 +513,7 @@ pub(crate) const SETTINGS: [SettingDef; 41] = [
     SettingDef {
         id: "data_location",
         section: "Security",
-        label: "Where MyXterm keeps its files",
+        label: "Where MyTerm keeps its files",
         help: "Settings, saved sessions, tunnels, logs and known hosts. Never passwords.",
         synonyms: &[
             "portable",
@@ -530,7 +530,7 @@ pub(crate) const SETTINGS: [SettingDef; 41] = [
         id: "saved_passwords",
         section: "Security",
         label: "Saved passwords",
-        help: "Kept only in this computer's system keychain, never in a file of MyXterm's.",
+        help: "Kept only in this computer's system keychain, never in a file of MyTerm's.",
         synonyms: &[
             "password",
             "keychain",
@@ -627,7 +627,7 @@ impl Policy {
 #[derive(Default)]
 pub(crate) struct BackupsState {
     /// The copies of each file, in [`BackupFile::ALL`] order; `None` until the first read is back.
-    list: Option<Vec<(BackupFile, Vec<myxterm_sessions::Restore>)>>,
+    list: Option<Vec<(BackupFile, Vec<myterm_sessions::Restore>)>>,
     reading: bool,
     /// The copy whose Restore… was pressed once: the next press replaces its file.
     armed: Option<(BackupFile, usize)>,
@@ -713,15 +713,15 @@ impl BackupFile {
 /// The two lines of a backup row (APP-104): what the copy is, then when it was written and how much it holds.
 pub(crate) fn backup_row_text(
     file: BackupFile,
-    from: &myxterm_sessions::RestoreFrom,
+    from: &myterm_sessions::RestoreFrom,
     items: usize,
     when: Option<&str>,
 ) -> (String, String) {
     let title = match from {
-        myxterm_sessions::RestoreFrom::Backup(_) => {
+        myterm_sessions::RestoreFrom::Backup(_) => {
             format!("Previous version ({}.bak)", file.name())
         }
-        myxterm_sessions::RestoreFrom::Snapshot(_) => "Daily snapshot".to_string(),
+        myterm_sessions::RestoreFrom::Snapshot(_) => "Daily snapshot".to_string(),
     };
     let n = file.count(items);
     let detail = match when {
@@ -745,7 +745,7 @@ pub(crate) fn tunnels_running_text(n: usize) -> String {
 pub(crate) fn backup_confirm_text(file: BackupFile, items: usize) -> String {
     let name = file.name();
     let restart = if file == BackupFile::Settings {
-        " MyXterm uses it after a restart."
+        " MyTerm uses it after a restart."
     } else {
         ""
     };
@@ -808,7 +808,7 @@ pub(crate) fn leftover_text(aside: usize, state: &Leftover, store: &str) -> Stri
 }
 
 /// The Preferences group's line once a copy of settings.toml was restored in this run (APP-104).
-pub(crate) const SETTINGS_RESTORED: &str = "A copy was restored: restart MyXterm to use it. Until then, changes to preferences are not saved.";
+pub(crate) const SETTINGS_RESTORED: &str = "A copy was restored: restart MyTerm to use it. Until then, changes to preferences are not saved.";
 
 impl Workspace {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -837,7 +837,7 @@ impl Workspace {
             });
             let template = cx.new(|cx| {
                 TextInput::new(
-                    myxterm_sessionlog::DEFAULT_TEMPLATE,
+                    myterm_sessionlog::DEFAULT_TEMPLATE,
                     &self.log_settings.template,
                     cx,
                 )
@@ -858,7 +858,7 @@ impl Workspace {
                 |ws, input, _: &crate::text_input::InputEvent, cx| {
                     // Only a valid template is saved; the row shows why another isn't.
                     let t = input.read(cx).text();
-                    if myxterm_sessionlog::validate(&t).is_ok() {
+                    if myterm_sessionlog::validate(&t).is_ok() {
                         ws.log_settings.template = t;
                         ws.save_settings();
                     }
@@ -1364,7 +1364,7 @@ impl Workspace {
             "vnc_client" => {
                 let row = vnc_client_row(
                     self.vnc_client,
-                    myxterm_vnc::engine_path().is_some(),
+                    myterm_vnc::engine_path().is_some(),
                     locked.is_none(),
                 );
                 self.segments(
@@ -1485,7 +1485,7 @@ impl Workspace {
                     }
                 });
                 let error = match (id, &input) {
-                    ("log_template", Some(t)) => myxterm_sessionlog::validate(&t.read(cx).text())
+                    ("log_template", Some(t)) => myterm_sessionlog::validate(&t.read(cx).text())
                         .err()
                         .map(|e| e.to_string()),
                     ("log_folder", _) => self.log_settings.root().err(),
@@ -1548,15 +1548,15 @@ impl Workspace {
                     "set-log-exists",
                     &["New file", "Append"],
                     usize::from(
-                        self.log_settings.if_exists == myxterm_sessions::LogIfExists::Append,
+                        self.log_settings.if_exists == myterm_sessions::LogIfExists::Append,
                     ),
                     locked.is_none(),
                     cx,
                     |ws, i| {
                         ws.log_settings.if_exists = if i == 1 {
-                            myxterm_sessions::LogIfExists::Append
+                            myterm_sessions::LogIfExists::Append
                         } else {
-                            myxterm_sessions::LogIfExists::New
+                            myterm_sessions::LogIfExists::New
                         };
                     },
                 )
@@ -1609,7 +1609,7 @@ impl Workspace {
                         .text_color(c(color::TEXT_SECONDARY))
                         .child(crate::about::data_location()),
                 )
-                .when_some(myxterm_paths::layout().read_only(), |d, why| {
+                .when_some(myterm_paths::layout().read_only(), |d, why| {
                     d.child(
                         div()
                             .text_size(px(size::UI_SECONDARY))
@@ -1617,7 +1617,7 @@ impl Workspace {
                             .child(why.to_string()),
                     )
                 })
-                .when_some(myxterm_paths::layout().portable_note(), |d, note| {
+                .when_some(myterm_paths::layout().portable_note(), |d, note| {
                     d.child(
                         div()
                             .text_size(px(size::UI_SECONDARY))
@@ -1629,11 +1629,11 @@ impl Workspace {
             "saved_passwords" => div()
                 .w(px(300.0))
                 .text_size(px(size::UI_SECONDARY))
-                .when(myxterm_paths::is_portable(), |d| {
+                .when(myterm_paths::is_portable(), |d| {
                     d.text_color(c(color::WARN))
                         .child(crate::about::PORTABLE_PASSWORDS)
                 })
-                .when(!myxterm_paths::is_portable(), |d| {
+                .when(!myterm_paths::is_portable(), |d| {
                     d.text_color(c(color::TEXT_SECONDARY))
                         .child(crate::credentials_view::store_name_title())
                 })
@@ -1645,14 +1645,12 @@ impl Workspace {
                     .gap_3()
                     .child(div().text_color(c(color::TEXT_SECONDARY)).child(
                         match self.upd.consent() {
-                            myxterm_update::schedule::Consent::Undecided => {
-                                "Not chosen".to_string()
-                            }
-                            myxterm_update::schedule::Consent::Off => "Off".to_string(),
-                            myxterm_update::schedule::Consent::On if self.upd.on_by_default() => {
+                            myterm_update::schedule::Consent::Undecided => "Not chosen".to_string(),
+                            myterm_update::schedule::Consent::Off => "Off".to_string(),
+                            myterm_update::schedule::Consent::On if self.upd.on_by_default() => {
                                 format!("{} (default)", self.upd.state.frequency.label())
                             }
-                            myxterm_update::schedule::Consent::On => {
+                            myterm_update::schedule::Consent::On => {
                                 self.upd.state.frequency.label().to_string()
                             }
                         },
@@ -1670,7 +1668,7 @@ impl Workspace {
             "environment_labels" => div()
                 .text_color(c(color::TEXT_SECONDARY))
                 .child(
-                    match myxterm_sessions::env_labels::installed().labels().len() {
+                    match myterm_sessions::env_labels::installed().labels().len() {
                         0 => "None of your own".to_string(),
                         1 => "1 label".to_string(),
                         n => format!("{n} labels"),
@@ -1684,7 +1682,7 @@ impl Workspace {
             "terminal_type" => div()
                 .font_family(theme::MONO_FONT)
                 .text_color(c(color::TEXT_SECONDARY))
-                .child(myxterm_sessions::DEFAULT_TERM)
+                .child(myterm_sessions::DEFAULT_TERM)
                 .into_any_element(),
             _ => div()
                 .text_color(c(color::TEXT_SECONDARY))
@@ -1777,7 +1775,7 @@ impl Workspace {
         }
         let sessions = self.sessions_path();
         let workspaces = Self::workspaces_path();
-        let tunnels = myxterm_tunnels::TunnelStore::default_path();
+        let tunnels = myterm_tunnels::TunnelStore::default_path();
         let settings = crate::app_settings::settings_path();
         let credentials = Self::credentials_path();
         if sessions.is_none()
@@ -1800,27 +1798,27 @@ impl Workspace {
             let cred_copies = credentials
                 .as_deref()
                 .map(|p| {
-                    myxterm_sessions::copies(p, |_, b| {
-                        myxterm_vault::credentials::index_ids(b).map(|v| v.len())
+                    myterm_sessions::copies(p, |_, b| {
+                        myterm_vault::credentials::index_ids(b).map(|v| v.len())
                     })
                 })
                 .unwrap_or_default();
             // The current list (no keychain): what each copy lacks, and which set-aside credentials are in no list.
             let now: Vec<String> = credentials
                 .as_deref()
-                .and_then(|p| myxterm_paths::store::read(p).ok().flatten())
-                .and_then(|b| myxterm_vault::credentials::index_ids(&b))
+                .and_then(|p| myterm_paths::store::read(p).ok().flatten())
+                .and_then(|b| myterm_vault::credentials::index_ids(&b))
                 .unwrap_or_default();
             let leaving = cred_copies
                 .iter()
                 .map(|r| {
-                    let copy = myxterm_vault::credentials::index_ids(r.bytes()).unwrap_or_default();
+                    let copy = myterm_vault::credentials::index_ids(r.bytes()).unwrap_or_default();
                     now.iter().filter(|id| !copy.contains(*id)).count()
                 })
                 .collect::<Vec<_>>();
             let aside = credentials
                 .as_deref()
-                .map(myxterm_vault::credentials::set_aside_ids)
+                .map(myterm_vault::credentials::set_aside_ids)
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|id| !now.contains(id))
@@ -1829,19 +1827,19 @@ impl Workspace {
                 (
                     BackupFile::Sessions,
                     sessions
-                        .map(|p| myxterm_sessions::restore_choices(&p))
+                        .map(|p| myterm_sessions::restore_choices(&p))
                         .unwrap_or_default(),
                 ),
                 (
                     BackupFile::Workspaces,
                     workspaces
-                        .map(|p| myxterm_sessions::workspaces::restore_choices(&p))
+                        .map(|p| myterm_sessions::workspaces::restore_choices(&p))
                         .unwrap_or_default(),
                 ),
                 (
                     BackupFile::Tunnels,
                     tunnels
-                        .map(|p| myxterm_tunnels::restore_choices(&p))
+                        .map(|p| myterm_tunnels::restore_choices(&p))
                         .unwrap_or_default(),
                 ),
                 (
@@ -1869,22 +1867,22 @@ impl Workspace {
 
     /// `credentials.toml` in the data folder (`None` in demo mode, whose credentials live in a throw-away folder).
     fn credentials_path() -> Option<std::path::PathBuf> {
-        if std::env::var_os("MYXTERM_DEMO").is_some() {
+        if std::env::var_os("myterm_DEMO").is_some() {
             return None;
         }
-        myxterm_sessions::data_dir().map(|d| d.join("credentials.toml"))
+        myterm_sessions::data_dir().map(|d| d.join("credentials.toml"))
     }
 
     /// Where the saved sessions are: the loaded store's file, else `sessions.toml` in the data folder.
     fn sessions_path(&self) -> Option<std::path::PathBuf> {
         match &self.store {
             Some(s) => Some(s.path().to_path_buf()),
-            None => myxterm_sessions::data_dir().map(|d| d.join("sessions.toml")),
+            None => myterm_sessions::data_dir().map(|d| d.join("sessions.toml")),
         }
     }
 
     /// The copies of one file, as last read.
-    fn backup_list(&self, file: BackupFile) -> Option<&[myxterm_sessions::Restore]> {
+    fn backup_list(&self, file: BackupFile) -> Option<&[myterm_sessions::Restore]> {
         self.backups
             .list
             .as_ref()?
@@ -1957,7 +1955,7 @@ impl Workspace {
                 .child(note("Reading the copies\u{2026}".into()))
                 .into_any_element();
         }
-        let writable = myxterm_sessions::data_writable();
+        let writable = myterm_sessions::data_writable();
         if let Err(why) = &writable {
             card = card.child(note(format!(
                 "Read-only here, nothing can be restored: {why}"
@@ -2223,7 +2221,7 @@ impl Workspace {
     }
 
     /// Puts `copy` in place of sessions.toml and loads it.
-    fn restore_sessions_copy(&mut self, copy: &myxterm_sessions::Restore) {
+    fn restore_sessions_copy(&mut self, copy: &myterm_sessions::Restore) {
         let Some(path) = self.sessions_path() else {
             return;
         };
@@ -2232,7 +2230,7 @@ impl Workspace {
                 let n = store.entries().len();
                 if store.read_only() {
                     self.banner = Some(
-                        "Saved by a newer MyXterm. Read-only here: changes to sessions and folders are off."
+                        "Saved by a newer MyTerm. Read-only here: changes to sessions and folders are off."
                             .into(),
                     );
                 }
@@ -2254,13 +2252,13 @@ impl Workspace {
     }
 
     /// Puts `copy` in place of workspaces.toml and takes it over as the saved workspaces.
-    fn restore_workspaces_copy(&mut self, copy: &myxterm_sessions::Restore) {
+    fn restore_workspaces_copy(&mut self, copy: &myterm_sessions::Restore) {
         let Some(path) = Self::workspaces_path() else {
             return;
         };
-        match myxterm_sessions::workspaces::Workspaces::restore_over(&path, copy) {
+        match myterm_sessions::workspaces::Workspaces::restore_over(&path, copy) {
             Ok((mut w, kept)) => {
-                if let Err(why) = myxterm_sessions::data_writable() {
+                if let Err(why) = myterm_sessions::data_writable() {
                     w.lock(why);
                 }
                 let n = w.workspaces().len();
@@ -2281,16 +2279,16 @@ impl Workspace {
 
     /// Puts `copy` in place of tunnels.toml and gives it to the Tunnels tab (if it is open). Refused while a tunnel
     /// runs: it could vanish from the list while its ssh keeps running.
-    fn restore_tunnels_copy(&mut self, copy: &myxterm_sessions::Restore, cx: &mut Context<Self>) {
+    fn restore_tunnels_copy(&mut self, copy: &myterm_sessions::Restore, cx: &mut Context<Self>) {
         let running = self.tunnels_running(cx);
         if running > 0 {
             self.banner = Some(tunnels_running_text(running));
             return;
         }
-        let Some(path) = myxterm_tunnels::TunnelStore::default_path() else {
+        let Some(path) = myterm_tunnels::TunnelStore::default_path() else {
             return;
         };
-        match myxterm_tunnels::TunnelStore::restore_over(&path, copy) {
+        match myterm_tunnels::TunnelStore::restore_over(&path, copy) {
             Ok((store, kept)) => {
                 let n = store.tunnels().len();
                 // Not open yet: the tab reads the restored file when it opens.
@@ -2313,11 +2311,11 @@ impl Workspace {
 
     /// Puts `copy` in place of settings.toml. The preferences on screen stay as they are until a restart, and none are
     /// saved meanwhile (a save would write them over the copy).
-    fn restore_settings_copy(&mut self, copy: &myxterm_sessions::Restore) {
+    fn restore_settings_copy(&mut self, copy: &myterm_sessions::Restore) {
         match crate::app_settings::restore_over(copy) {
             Ok(kept) => {
                 self.banner = Some(format!(
-                    "Preferences restored; the previous file was kept as {}. Restart MyXterm to use them: until then, changes to preferences are not saved.",
+                    "Preferences restored; the previous file was kept as {}. Restart MyTerm to use them: until then, changes to preferences are not saved.",
                     kept.display()
                 ));
             }
@@ -2328,11 +2326,7 @@ impl Workspace {
     /// Puts `copy` in place of credentials.toml, serialized with every other write to the index, then has an open
     /// Credentials tab read it again. Only the list changes: secrets, user names and allowed hosts stay in the
     /// keychain records, which still decide every release.
-    fn restore_credentials_copy(
-        &mut self,
-        copy: myxterm_sessions::Restore,
-        cx: &mut Context<Self>,
-    ) {
+    fn restore_credentials_copy(&mut self, copy: myterm_sessions::Restore, cx: &mut Context<Self>) {
         let Some(path) = Self::credentials_path() else {
             return;
         };
@@ -2813,18 +2807,18 @@ mod tests {
     /// APP-104: what a backup row says for each file, and what its armed line warns about.
     #[test]
     fn backup_rows_name_the_copy_and_the_confirmation_keeps_the_current_file() {
-        let bak = myxterm_sessions::RestoreFrom::Backup("sessions.toml.bak".into());
+        let bak = myterm_sessions::RestoreFrom::Backup("sessions.toml.bak".into());
         let (title, detail) =
             backup_row_text(BackupFile::Sessions, &bak, 1, Some("2026-12-11 18:00"));
         assert_eq!(title, "Previous version (sessions.toml.bak)");
         assert_eq!(detail, "2026-12-11 18:00 \u{b7} 1 session");
-        let snap = myxterm_sessions::RestoreFrom::Snapshot("20261207T182134Z-00.toml".into());
+        let snap = myterm_sessions::RestoreFrom::Snapshot("20261207T182134Z-00.toml".into());
         let (title, detail) = backup_row_text(BackupFile::Workspaces, &snap, 3, None);
         assert_eq!(
             (title.as_str(), detail.as_str()),
             ("Daily snapshot", "3 workspaces")
         );
-        let bak = myxterm_sessions::RestoreFrom::Backup("workspaces.toml.bak".into());
+        let bak = myterm_sessions::RestoreFrom::Backup("workspaces.toml.bak".into());
         let (title, _) = backup_row_text(BackupFile::Workspaces, &bak, 1, None);
         assert_eq!(title, "Previous version (workspaces.toml.bak)");
         let armed = backup_confirm_text(BackupFile::Sessions, 2);
@@ -2842,7 +2836,7 @@ mod tests {
         assert!(
             armed.starts_with("Replace settings.toml")
                 && armed.contains("settings.toml.before-restore-")
-                && armed.ends_with("MyXterm uses it after a restart."),
+                && armed.ends_with("MyTerm uses it after a restart."),
             "{armed}"
         );
         assert!(!backup_confirm_text(BackupFile::Tunnels, 1).contains("restart"));

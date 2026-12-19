@@ -1,6 +1,6 @@
 //! The graphics pipeline against byte vectors assembled by hand from the [MS-RDPEGFX] 2.2.2 field layouts (the
 //! spec's section 4 has no examples for these PDUs, only for the codecs and bulk compression), wrapped in the
-//! uncompressed RDP_SEGMENTED_DATA form a server sends, fed through IronRDP's pipeline with MyXterm's handler, and
+//! uncompressed RDP_SEGMENTED_DATA form a server sends, fed through IronRDP's pipeline with MyTerm's handler, and
 //! composited the way the session does it.
 
 use super::gfx::{self, lock};

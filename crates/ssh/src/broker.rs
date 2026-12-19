@@ -76,7 +76,7 @@ fn is_invisible_format(c: char) -> bool {
         | '\u{FFF9}'..='\u{FFFB}')
 }
 
-/// Text chosen by the server. It may imitate anything (another host's password prompt, a MyXterm message), so the UI must
+/// Text chosen by the server. It may imitate anything (another host's password prompt, a MyTerm message), so the UI must
 /// show it under a fixed "Text from server (not verified)" label and a broker must never match stored secrets against it.
 ///
 /// Sanitised on construction: control characters (except newline and tab where lines are allowed), bidi overrides and
@@ -460,8 +460,8 @@ mod tests {
         );
         // A prompt is one line.
         assert_eq!(
-            Unverified::line("Password:\nMyXterm: ok").as_str(),
-            "Password: MyXterm: ok"
+            Unverified::line("Password:\nMyTerm: ok").as_str(),
+            "Password: MyTerm: ok"
         );
         let long = "é".repeat(2000);
         assert!(Unverified::new(&long).as_str().len() <= Unverified::MAX_LEN);

@@ -21,8 +21,8 @@ use gpui::{
     AnyView, App, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, MouseButton,
     MouseDownEvent, Subscription, Window, div, prelude::*, px,
 };
-use myxterm_sessions::{Entry, Kind, Store, ssh_config};
-use myxterm_terminal::{Command, StreamSpec};
+use myterm_sessions::{Entry, Kind, Store, ssh_config};
+use myterm_terminal::{Command, StreamSpec};
 
 /// How long quitting waits for session logs to reach the disk (F-SEC-3).
 const LOG_FLUSH_AT_QUIT: std::time::Duration = std::time::Duration::from_secs(2);
@@ -98,7 +98,7 @@ struct TabMark;
 /// BUG-091: every other tab's key is its view's `EntityId`, and these ids used to come from a counter that started
 /// at 2^32, which is where GPUI's entity ids are (slot index | slot version << 32, version 1 the first time a slot is
 /// used). The n-th terminal tab could get the key of the entity in slot n, such as the About tab, and a close of the
-/// live PROD tab then showed and acted on "Close “About MyXterm”?". The id is now an `EntityId` too, taken from
+/// live PROD tab then showed and acted on "Close “About MyTerm”?". The id is now an `EntityId` too, taken from
 /// GPUI's one allocator: two tabs never share a key, and the id of an entity, once handed out, is never handed out
 /// again (its slot's version changes when it is freed; GPUI's weak handles rely on that). The fixed keys of the
 /// singleton tabs (0 to 3) are below every `EntityId`, whose version is never 0.
@@ -116,7 +116,7 @@ struct Pane {
     /// from it (FTP_COMMANDER_R1 M2).
     conn: Option<Entity<FileConn>>,
     /// Built-in-engine panes: the seat of the pane's connection, for Files over the same connection.
-    link: Option<myxterm_sshterm::EngineLink>,
+    link: Option<myterm_sshterm::EngineLink>,
     /// The user toggled the Files dock on this pane ("Open Files automatically" mode only).
     dock: Option<bool>,
     /// What the automatic Files rule said when this pane opened or the user last acted on it (files_auto::decide).
@@ -276,7 +276,7 @@ impl Tab {
     fn tool_title(&self, cx: &App) -> String {
         match self {
             Tab::Terminal(t) => t.pane().view.read(cx).title().to_string(),
-            Tab::About(_) => "About MyXterm".into(),
+            Tab::About(_) => "About MyTerm".into(),
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
             Tab::NetTools(_) => "Network tools".into(),
@@ -611,7 +611,7 @@ pub struct Workspace {
 struct SessionsRestore {
     path: std::path::PathBuf,
     why: String,
-    copy: myxterm_sessions::Restore,
+    copy: myterm_sessions::Restore,
     /// "Restore…" was pressed once: the next press replaces the file.
     armed: bool,
 }
@@ -619,13 +619,13 @@ struct SessionsRestore {
 /// At start: the restore offer when `sessions.toml` doesn't parse, a copy of it does and the data folder can be
 /// written. Other failures (no permission, a file missing beside its `.bak`) keep the plain banner.
 fn sessions_restore_offer() -> Option<SessionsRestore> {
-    myxterm_sessions::data_writable().ok()?;
-    let path = myxterm_sessions::data_dir()?.join("sessions.toml");
+    myterm_sessions::data_writable().ok()?;
+    let path = myterm_sessions::data_dir()?.join("sessions.toml");
     let why = match Store::load(&path) {
-        Err(e @ myxterm_sessions::Error::Parse(..)) => e.to_string(),
+        Err(e @ myterm_sessions::Error::Parse(..)) => e.to_string(),
         _ => return None,
     };
-    let copy = myxterm_sessions::restore_candidate(&path)?;
+    let copy = myterm_sessions::restore_candidate(&path)?;
     Some(SessionsRestore {
         path,
         why,
@@ -648,16 +648,14 @@ fn local_minute(t: std::time::SystemTime) -> Option<String> {
 /// The restore bar's text (APP-104). `when`: the copy's local time, if known.
 fn sessions_restore_text(
     why: &str,
-    from: &myxterm_sessions::RestoreFrom,
+    from: &myterm_sessions::RestoreFrom,
     sessions: usize,
     when: Option<&str>,
     armed: bool,
 ) -> String {
     let (what, what_lower) = match from {
-        myxterm_sessions::RestoreFrom::Backup(_) => {
-            ("The previous version", "the previous version")
-        }
-        myxterm_sessions::RestoreFrom::Snapshot(_) => ("A daily snapshot", "a daily snapshot"),
+        myterm_sessions::RestoreFrom::Backup(_) => ("The previous version", "the previous version"),
+        myterm_sessions::RestoreFrom::Snapshot(_) => ("A daily snapshot", "a daily snapshot"),
     };
     let when = when.map(|w| format!(" from {w}")).unwrap_or_default();
     let n = if sessions == 1 {
@@ -732,9 +730,9 @@ pub(crate) fn kind_icon(k: Kind) -> &'static str {
 /// Saved sessions per credential id, every kind (SSH, Telnet, serial, RDP, …): a session counts once for each
 /// credential it names, as its sign-in or as its proxy's password.
 /// A saved session's paste pacing (TERM-104) as the terminal pane runs it; `None`: pastes go at once.
-pub(crate) fn paste_pace(entry: Option<&Entry>) -> Option<myxterm_terminal::paced::Pace> {
-    use myxterm_sessions::PastePacing;
-    use myxterm_terminal::paced::Pace;
+pub(crate) fn paste_pace(entry: Option<&Entry>) -> Option<myterm_terminal::paced::Pace> {
+    use myterm_sessions::PastePacing;
+    use myterm_terminal::paced::Pace;
     let paste = &entry?.paste;
     let (pacing, delay_ms, chunk) = paste.effective()?;
     let delay = std::time::Duration::from_millis(u64::from(delay_ms));
@@ -783,7 +781,7 @@ fn saved_password_of(e: &Entry) -> Option<crate::terminal_view::SavedPassword> {
     let host = crate::terminal_view::saved_password_host(e)?;
     let store = crate::credentials_view::open_store().ok()?;
     let row = store.get(id)?;
-    (row.unencrypted && row.provider.is_none() && row.kind == myxterm_vault::Kind::Password).then(
+    (row.unencrypted && row.provider.is_none() && row.kind == myterm_vault::Kind::Password).then(
         || crate::terminal_view::SavedPassword {
             id: row.id.clone(),
             label: row.label.clone(),
@@ -859,22 +857,22 @@ impl Workspace {
                 .max_len(256)
         });
         let (settings, settings_notice) = crate::app_settings::load();
-        let (store, banner) = match myxterm_sessions::data_dir()
+        let (store, banner) = match myterm_sessions::data_dir()
             .map(|d| Store::load(d.join("sessions.toml")))
         {
             Some(Ok(mut s)) => {
                 // SESSION_TREE_R1 §1.1: a newer file is shown, never written.
                 let mut note = s.read_only().then(|| {
-                        "Saved by a newer MyXterm. Read-only here: changes to sessions and folders are off."
+                        "Saved by a newer MyTerm. Read-only here: changes to sessions and folders are off."
                             .to_string()
                     });
                 // APP-101: a portable folder on read-only media is loaded, never written, never swapped for the profile.
-                if let Err(why) = myxterm_sessions::data_writable() {
+                if let Err(why) = myterm_sessions::data_writable() {
                     s.lock(why.clone());
                     note = Some(why);
                 }
                 // BUG-071 (macOS): a portable marker that doesn't count is said at start, not quietly ignored.
-                let layout = myxterm_paths::layout();
+                let layout = myterm_paths::layout();
                 if note.is_none() && layout.marker_ignored() {
                     note = layout.portable_note().map(str::to_string);
                 }
@@ -892,7 +890,7 @@ impl Workspace {
             ),
         };
         // Demo mode (DES-004 §5.10): invented inventory in a throw-away store; real sessions are not loaded.
-        let demo = std::env::var_os("MYXTERM_DEMO").is_some();
+        let demo = std::env::var_os("myterm_DEMO").is_some();
         let (store, banner) = if demo {
             // Demo mode is a status-bar plate, not a banner (DES-007 §5.10).
             (demo_store().0, None)
@@ -1172,9 +1170,9 @@ impl Workspace {
         if ws.restore_last && !demo {
             ws.restore_last_session(window, cx);
         }
-        // Layout checks (like MYXTERM_WINDOW): MYXTERM_OPEN=updates opens the Updates tab at start, and
-        // MYXTERM_OPEN=updates-sheet also its restart sheet. UI only: nothing is checked, downloaded or installed.
-        match std::env::var("MYXTERM_OPEN").as_deref() {
+        // Layout checks (like myterm_WINDOW): myterm_OPEN=updates opens the Updates tab at start, and
+        // myterm_OPEN=updates-sheet also its restart sheet. UI only: nothing is checked, downloaded or installed.
+        match std::env::var("myterm_OPEN").as_deref() {
             Ok("updates") => ws.open_updates(window, cx),
             // AUTO-002 layout check: the Run on hosts tab (nothing runs until its buttons are pressed).
             Ok("run-on") => ws.open_run_on(window, cx),
@@ -1373,7 +1371,7 @@ impl Workspace {
                     return;
                 }
                 let identity = Identity::Serial {
-                    port: myxterm_serial::preferred_path(entry.serial.port.trim()),
+                    port: myterm_serial::preferred_path(entry.serial.port.trim()),
                     settings: entry.serial.summary(),
                     break_len: crate::backends::break_duration(&entry.serial),
                 };
@@ -1382,10 +1380,10 @@ impl Workspace {
                 return;
             }
             Kind::Telnet => {
-                let port = entry.port.unwrap_or(myxterm_sessions::TELNET_PORT);
+                let port = entry.port.unwrap_or(myterm_sessions::TELNET_PORT);
                 let term = entry
                     .term_type()
-                    .unwrap_or(myxterm_sessions::DEFAULT_TERM)
+                    .unwrap_or(myterm_sessions::DEFAULT_TERM)
                     .to_string();
                 let spec = crate::backends::telnet_spec(&entry.host, port, &term, (100, 30));
                 let identity = Identity::Telnet {
@@ -1445,7 +1443,7 @@ impl Workspace {
         let prod = entry
             .as_ref()
             .and_then(|e| e.environment.as_deref())
-            .is_some_and(myxterm_sessions::is_prod_env);
+            .is_some_and(myterm_sessions::is_prod_env);
         if entry.as_ref().is_some_and(|e| e.credential.is_some()) {
             // For "used by N sessions" when the card offers to update a refused saved password.
             self.credential_usage();
@@ -1459,7 +1457,7 @@ impl Workspace {
             let plan = crate::ssh_tab::system_sign_in(&target, entry.as_ref(), prod, &mut cmd);
             #[cfg(not(unix))]
             let plan: Result<(), String> =
-                Err("Windows OpenSSH can't hand its password prompt to MyXterm".into());
+                Err("Windows OpenSSH can't hand its password prompt to MyTerm".into());
             let view = TerminalView::open(cmd, Identity::Ssh(target), cx)?;
             match plan {
                 #[cfg(unix)]
@@ -1470,7 +1468,7 @@ impl Workspace {
                 Err(why) => {
                     if let Some(text) = crate::ssh_tab::unavailable_note(entry.as_ref(), &why) {
                         view.update(cx, |v, cx| {
-                            v.add_note(myxterm_sshterm::NoteLevel::Info, text, cx)
+                            v.add_note(myterm_sshterm::NoteLevel::Info, text, cx)
                         });
                     }
                 }
@@ -1486,7 +1484,7 @@ impl Workspace {
         Ok(pane)
     }
 
-    /// Whether an RDP session opens in a MyXterm tab (see [`rdp_opens_in_tab`]).
+    /// Whether an RDP session opens in a MyTerm tab (see [`rdp_opens_in_tab`]).
     fn rdp_in_tab(&self, entry: &Entry) -> RdpOpen {
         if entry.kind != Kind::Rdp {
             return RdpOpen::SystemClient;
@@ -1494,7 +1492,7 @@ impl Workspace {
         rdp_opens_in_tab(
             entry.desktop.embed,
             self.rdp_client,
-            myxterm_rdp::engine_path().is_some(),
+            myterm_rdp::engine_path().is_some(),
             || {
                 crate::remote_desktop::rdp_client_available(
                     crate::remote_desktop::Os::current(),
@@ -1527,7 +1525,7 @@ impl Workspace {
         self.rdp_ids.get(&v.entity_id()).is_some_and(|s| s == id)
     }
 
-    /// RDP/VNC: RDP opens in a MyXterm tab when [`Self::rdp_in_tab`] says so (PROTO-003; the default wherever the
+    /// RDP/VNC: RDP opens in a MyTerm tab when [`Self::rdp_in_tab`] says so (PROTO-003; the default wherever the
     /// RDP engine is installed); otherwise, and for VNC, the session goes to the system client (SESS-111) with the
     /// outcome (or the PROD confirmation request) as a banner notice. A system client that turns out not to exist
     /// hands an RDP session back to a tab (`on_no_system_client`).
@@ -1536,7 +1534,7 @@ impl Workspace {
             match vnc_opens_in_tab(
                 entry.desktop.embed,
                 self.vnc_client,
-                myxterm_vnc::engine_path().is_some(),
+                myterm_vnc::engine_path().is_some(),
             ) {
                 VncOpen::Tab => self.open_vnc_tab(entry, window, cx),
                 VncOpen::SystemClient => self.open_in_system_client(entry, false, window, cx),
@@ -1547,7 +1545,7 @@ impl Workspace {
         if how != RdpOpen::SystemClient {
             if how == RdpOpen::TabNoSystemClient {
                 self.info = Some(
-                    "No RDP client is installed on this computer, so the session opens in a MyXterm tab.".into(),
+                    "No RDP client is installed on this computer, so the session opens in a MyTerm tab.".into(),
                 );
             }
             // Tunnelled sessions can't be dialled from a tab yet (it would reach the host directly): the system
@@ -1696,7 +1694,7 @@ impl Workspace {
     }
 
     /// Whether opening remote-desktop session `entry` may start another application (the system RDP/VNC client)
-    /// instead of a MyXterm tab. Decided without probing the disk for a client: "the system client, as in Settings"
+    /// instead of a MyTerm tab. Decided without probing the disk for a client: "the system client, as in Settings"
     /// counts as leaving the app even where none turns out to be installed. The background queue never opens such
     /// a session (see [`crate::cold::Exclusion::SystemClient`]).
     pub(crate) fn desktop_leaves_app(&self, entry: &Entry) -> bool {
@@ -1704,7 +1702,7 @@ impl Workspace {
             return vnc_opens_in_tab(
                 entry.desktop.embed,
                 self.vnc_client,
-                myxterm_vnc::engine_path().is_some(),
+                myterm_vnc::engine_path().is_some(),
             ) != VncOpen::Tab;
         }
         entry.kind == Kind::Rdp
@@ -1712,13 +1710,13 @@ impl Workspace {
                 entry.kind == Kind::Rdp,
                 entry.desktop.embed,
                 self.rdp_client,
-                myxterm_rdp::engine_path().is_some(),
+                myterm_rdp::engine_path().is_some(),
                 crate::rdp_view::tab_supported(entry).is_ok(),
             )
     }
 
     /// The system client launcher (SESS-111), also the "Open in system client" fallback of an RDP tab.
-    /// `tab_fallback`: an RDP session no system client can open comes back as a MyXterm tab.
+    /// `tab_fallback`: an RDP session no system client can open comes back as a MyTerm tab.
     fn open_in_system_client(
         &mut self,
         entry: &Entry,
@@ -1773,13 +1771,13 @@ impl Workspace {
         let entry = self.entry_by_id(&n.session).cloned();
         match no_client_fallback(
             entry.is_some(),
-            myxterm_rdp::engine_path().is_some(),
+            myterm_rdp::engine_path().is_some(),
             entry.as_ref().map(crate::rdp_view::tab_supported),
         ) {
             Ok(()) => {
                 if let Some(e) = entry {
                     self.info = Some(
-                        "No RDP app is installed on this computer, so the session opens in a MyXterm tab."
+                        "No RDP app is installed on this computer, so the session opens in a MyTerm tab."
                             .into(),
                     );
                     self.open_rdp_tab(&e, window, cx);
@@ -2033,7 +2031,7 @@ impl Workspace {
     fn auto_files(
         &mut self,
         view: &Entity<TerminalView>,
-        link: Option<myxterm_sshterm::EngineLink>,
+        link: Option<myterm_sshterm::EngineLink>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -2078,7 +2076,7 @@ impl Workspace {
             .as_deref()
             .and_then(|id| self.entry_by_id(id))
             .and_then(|e| e.environment.as_deref())
-            .is_some_and(myxterm_sessions::is_prod_env)
+            .is_some_and(myterm_sessions::is_prod_env)
     }
 
     /// Whether pane `p` of tab `t` takes part in multi-input right now (PROD only when included).
@@ -2177,7 +2175,7 @@ impl Workspace {
                     .as_deref()
                     .and_then(|id| self.entry_by_id(id))
                     .and_then(|e| e.term_type().ok())
-                    .unwrap_or(myxterm_sessions::DEFAULT_TERM)
+                    .unwrap_or(myterm_sessions::DEFAULT_TERM)
                     .to_string();
                 let spec = crate::backends::telnet_spec(host, *port, &term, (100, 30));
                 TerminalView::open_stream(spec, identity, cx)
@@ -2301,7 +2299,7 @@ impl Workspace {
             }),
             Identity::Telnet { host, port } => Some(Remote {
                 name: saved.unwrap_or_else(|| host.clone()),
-                address: if *port == myxterm_sessions::TELNET_PORT {
+                address: if *port == myterm_sessions::TELNET_PORT {
                     format!("{host} (Telnet)")
                 } else {
                     format!("{host}:{port} (Telnet)")
@@ -3095,7 +3093,7 @@ impl Workspace {
                         .as_deref()
                         .and_then(|id| self.entry_by_id(id))
                         .and_then(|e| e.environment.as_deref())
-                        .is_some_and(myxterm_sessions::is_prod_env)
+                        .is_some_and(myterm_sessions::is_prod_env)
                 });
                 (live.len(), prod)
             }
@@ -3506,7 +3504,7 @@ impl Workspace {
             .store
             .as_mut()
             .ok_or("saved sessions are unavailable")?;
-        let mut e = myxterm_sessions::entry(&t.label(), &t.host, t.user.as_deref(), t.port);
+        let mut e = myterm_sessions::entry(&t.label(), &t.host, t.user.as_deref(), t.port);
         e.jump = t.jump.clone();
         e.identity_file = t.identity_file.clone();
         store.add(e).map_err(|e| e.to_string())
@@ -4481,8 +4479,8 @@ impl Workspace {
                 )
             })
             // APP-101: portable mode is always visible; hover says where the data is. Never takes focus.
-            .when(myxterm_paths::is_portable(), |d| {
-                let read_only = myxterm_paths::layout().read_only().is_some();
+            .when(myterm_paths::is_portable(), |d| {
+                let read_only = myterm_paths::layout().read_only().is_some();
                 d.child(
                     div()
                         .id("portable-plate")
@@ -4695,7 +4693,7 @@ impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         static TRACED: std::sync::Once = std::sync::Once::new();
         TRACED.call_once(|| {
-            if std::env::var_os("MYXTERM_TRACE_STARTUP").is_some()
+            if std::env::var_os("myterm_TRACE_STARTUP").is_some()
                 && let Some(t0) = crate::STARTED.get()
             {
                 eprintln!("startup: first render in {:?}", t0.elapsed());
@@ -4810,13 +4808,13 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
             .on_action(cx.listener(|ws, _: &ToggleLogging, _, cx| ws.toggle_logging(cx)))
             .on_action(cx.listener(|ws, _: &SaveOutput, _, cx| {
-                ws.save_output(myxterm_terminal::export::Scope::Scrollback, false, cx)
+                ws.save_output(myterm_terminal::export::Scope::Scrollback, false, cx)
             }))
             .on_action(cx.listener(|ws, _: &SaveOutputHtml, _, cx| {
-                ws.save_output(myxterm_terminal::export::Scope::Scrollback, true, cx)
+                ws.save_output(myterm_terminal::export::Scope::Scrollback, true, cx)
             }))
             .on_action(cx.listener(|ws, _: &SaveScreen, _, cx| {
-                ws.save_output(myxterm_terminal::export::Scope::Screen, false, cx)
+                ws.save_output(myterm_terminal::export::Scope::Screen, false, cx)
             }))
             .on_action(cx.listener(|ws, _: &ReconnectDropped, _, cx| ws.reconnect_dropped(cx)))
             .on_action(
@@ -4908,7 +4906,7 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &OpenUpdates, window, cx| ws.open_updates(window, cx)))
             .on_action(cx.listener(|ws, _: &CheckForUpdates, window, cx| {
                 ws.open_updates(window, cx);
-                ws.updates_run(myxterm_update::schedule::Trigger::Manual, cx)
+                ws.updates_run(myterm_update::schedule::Trigger::Manual, cx)
             }))
             .on_action(
                 cx.listener(|ws, _: &OpenCommander, window, cx| ws.open_commander(window, cx)),
@@ -5089,12 +5087,12 @@ impl Render for Workspace {
 }
 
 fn demo_store() -> (Option<Store>, Option<String>) {
-    let dir = std::env::temp_dir().join(format!("myxterm-demo-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("MyTerm-demo-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let _ = std::fs::remove_file(dir.join("sessions.toml"));
     match Store::load(dir.join("sessions.toml")) {
         Ok(mut s) => {
-            let _ = s.import(myxterm_sessions::demo::inventory());
+            let _ = s.import(myterm_sessions::demo::inventory());
             (Some(s), Some("Demo mode: invented hosts on documentation networks. Your saved sessions are not loaded.".into()))
         }
         Err(e) => (None, Some(format!("Demo store unavailable: {e}"))),
@@ -5104,7 +5102,7 @@ fn demo_store() -> (Option<Store>, Option<String>) {
 /// Loads and installs the custom environment labels. A file that can't be read leaves every custom-labelled session
 /// treated as PROD (fail closed) and says so; returns that notice.
 pub(crate) fn load_env_labels() -> Option<String> {
-    use myxterm_sessions::env_labels;
+    use myterm_sessions::env_labels;
     let path = env_labels::path()?;
     match env_labels::EnvLabels::load(&path) {
         Ok(l) => {
@@ -5128,8 +5126,8 @@ pub(crate) enum Pattern {
 }
 
 /// The theme role of a custom label's colour (discussion #86).
-pub(crate) fn label_role(colour: myxterm_sessions::env_labels::EnvColour) -> u32 {
-    use myxterm_sessions::env_labels::EnvColour;
+pub(crate) fn label_role(colour: myterm_sessions::env_labels::EnvColour) -> u32 {
+    use myterm_sessions::env_labels::EnvColour;
     match colour {
         EnvColour::Blue => color::ENV_BLUE,
         EnvColour::Violet => color::ENV_VIOLET,
@@ -5155,10 +5153,10 @@ fn is_label_role(role: u32) -> bool {
 /// production-like custom label is PROD here, as for every guard: red means "production" and nothing else.
 pub(crate) fn env_style(env: Option<&str>) -> Option<(u32, Pattern)> {
     let env = env?;
-    if myxterm_sessions::is_prod_env(env) {
+    if myterm_sessions::is_prod_env(env) {
         return Some((color::PROD, Pattern::Solid));
     }
-    if let Some(l) = myxterm_sessions::env_labels::installed().get(env) {
+    if let Some(l) = myterm_sessions::env_labels::installed().get(env) {
         return Some((label_role(l.colour), Pattern::Dotted));
     }
     Some(match env.trim().to_lowercase().as_str() {
@@ -5237,11 +5235,11 @@ pub(crate) fn mark_of(col: u32) -> u32 {
 
 pub(crate) fn env_label(env: &str) -> String {
     // A custom label is shown as its owner wrote it ("Acme DR").
-    if let Some(l) = myxterm_sessions::env_labels::installed().get(env) {
+    if let Some(l) = myterm_sessions::env_labels::installed().get(env) {
         return l.name.clone();
     }
     // Every other name of production is PROD on the tag too ("live", "prd"): one word for one meaning.
-    if myxterm_sessions::is_prod_alias(env) {
+    if myterm_sessions::is_prod_alias(env) {
         return "PROD".into();
     }
     // Anything else (a custom environment typed in the editor, an imported "qa") in capitals, as typed.
@@ -5767,7 +5765,7 @@ impl Workspace {
                                     .text_color(c(color::TEXT))
                                     .child(e.name.clone()),
                             )
-                            .when(e.origin == myxterm_sessions::Origin::SshConfig, |d| {
+                            .when(e.origin == myterm_sessions::Origin::SshConfig, |d| {
                                 d.child(icon("lock", 12.0, color::TEXT_TERTIARY))
                             })
                             .children(env_marker(e.environment.as_deref()))
@@ -6528,7 +6526,7 @@ impl Workspace {
                             .text_ellipsis()
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::TEXT_SECONDARY))
-                            .child(if e.origin == myxterm_sessions::Origin::Saved {
+                            .child(if e.origin == myterm_sessions::Origin::Saved {
                                 e.folder.join(" / ")
                             } else {
                                 "~/.ssh/config".to_string()
@@ -6550,7 +6548,7 @@ impl Workspace {
 
 impl Workspace {
     /// Opens the session editor: `id` = edit that session (an `~/.ssh/config` host opens as a new copy, since
-    /// that file is read-only to MyXterm); `None` = new session in `folder`.
+    /// that file is read-only to MyTerm); `None` = new session in `folder`.
     fn open_editor(
         &mut self,
         id: Option<String>,
@@ -6571,7 +6569,7 @@ impl Workspace {
             .and_then(|id| self.entry_by_id(id))
             .cloned()
             .map(|mut e| {
-                if e.origin != myxterm_sessions::Origin::Saved {
+                if e.origin != myterm_sessions::Origin::Saved {
                     e.id = String::new();
                 }
                 e
@@ -6588,15 +6586,15 @@ impl Workspace {
             .map(|e| crate::session_editor::TunnelHost {
                 id: e.id.clone(),
                 name: e.name.clone(),
-                via: myxterm_vnc::records::via_addr(&e.host, e.port.unwrap_or(22)),
+                via: myterm_vnc::records::via_addr(&e.host, e.port.unwrap_or(22)),
                 proxied: e.ssh.proxy.is_some() || !e.ssh.proxy_command.is_empty(),
                 jump: e.jump.as_deref().is_some_and(|j| !j.trim().is_empty()),
-                prod: myxterm_sessions::is_prod_tag(e.environment.as_deref()),
+                prod: myterm_sessions::is_prod_tag(e.environment.as_deref()),
             })
             .collect();
         let log_settings = self.log_settings.clone();
         let vnc_tab_possible = self.vnc_client == crate::app_settings::VncClient::Builtin
-            && myxterm_vnc::engine_path().is_some();
+            && myterm_vnc::engine_path().is_some();
         let editor = cx.new(|cx| {
             let creds = crate::credentials_view::labels();
             let mut ed = SessionEditor::new(entry.as_ref(), folder, folders, creds, window, cx);
@@ -6740,7 +6738,7 @@ impl Workspace {
             )
     }
 
-    /// "MyXterm closed unexpectedly" (REG-015): a quiet bar on the start after a crash, with the report's place and
+    /// "MyTerm closed unexpectedly" (REG-015): a quiet bar on the start after a crash, with the report's place and
     /// a button that shows it in the file manager. Nothing is sent anywhere; dismissing it is the end of it.
     fn crash_bar(&self, report: std::path::PathBuf, cx: &mut Context<Self>) -> impl IntoElement {
         let text = crash_text(&report);
@@ -6859,7 +6857,7 @@ impl Workspace {
                 let n = store.entries().len();
                 if store.read_only() {
                     self.banner = Some(
-                        "Saved by a newer MyXterm. Read-only here: changes to sessions and folders are off."
+                        "Saved by a newer MyTerm. Read-only here: changes to sessions and folders are off."
                             .into(),
                     );
                 }
@@ -6894,10 +6892,10 @@ impl Workspace {
         // F-SEC-3: every session log gets what was received before the quit, its footer, and a flush, before the
         // process ends (bounded: a stalled disk can't hold the quit for more than LOG_FLUSH_AT_QUIT). Before the
         // update swap, which may replace the executable.
-        let pending = myxterm_sessionlog::flush_all(LOG_FLUSH_AT_QUIT);
+        let pending = myterm_sessionlog::flush_all(LOG_FLUSH_AT_QUIT);
         if pending > 0 {
             eprintln!(
-                "myxterm: {pending} session log(s) still writing after {LOG_FLUSH_AT_QUIT:?} at quit; their end may be missing"
+                "MyTerm: {pending} session log(s) still writing after {LOG_FLUSH_AT_QUIT:?} at quit; their end may be missing"
             );
         }
         // The last tabs and the window's place, before the update step: "Restart now" starts the new copy from there,
@@ -6909,7 +6907,7 @@ impl Workspace {
         // Remote files staged for the clipboard don't outlive the app (RDP_LAND_R1 C-1).
         crate::rdp_files::sweep_staging();
         // A normal end: a crash note left by a panic that was caught after all is withdrawn.
-        myxterm_paths::crash::clean_exit();
+        myterm_paths::crash::clean_exit();
     }
 
     /// Asks before quitting when sessions are live (same guard as closing tabs), or when tunnels, transfers or file
@@ -7019,7 +7017,7 @@ impl Workspace {
     /// Edit → Save output to file… / as HTML…, palette → Save visible screen…: the focused pane of the active tab.
     fn save_output(
         &mut self,
-        scope: myxterm_terminal::export::Scope,
+        scope: myterm_terminal::export::Scope,
         html: bool,
         cx: &mut Context<Self>,
     ) {
@@ -7174,7 +7172,7 @@ impl Workspace {
     pub(super) fn session_password(&self, id: &str) -> Option<(String, String)> {
         let e = self
             .entry_by_id(id)
-            .filter(|e| e.origin == myxterm_sessions::Origin::Saved)?;
+            .filter(|e| e.origin == myterm_sessions::Origin::Saved)?;
         let cred = e.credential.clone()?;
         let label = crate::password_change::stored_password(&cred)?;
         Some((cred, label))
@@ -7251,7 +7249,7 @@ impl Workspace {
                 e.name.as_str().into(),
                 e.environment
                     .as_deref()
-                    .is_some_and(myxterm_sessions::is_prod_env),
+                    .is_some_and(myterm_sessions::is_prod_env),
             ),
             None => (
                 format!("pane-{}", view.entity_id()).into(),
@@ -7419,7 +7417,7 @@ impl Workspace {
         match &m.target {
             MenuTarget::Session(id) => {
                 let e = self.entry_by_id(id)?.clone();
-                let read_only = e.origin != myxterm_sessions::Origin::Saved;
+                let read_only = e.origin != myterm_sessions::Origin::Saved;
                 let (e1, e2, e3) = (e.clone(), e.clone(), e.clone());
                 // SESS-102: right-click inside a multi-selection offers the whole selection first.
                 if let Some(n) = self.selection_size_with(id) {
@@ -7823,7 +7821,7 @@ impl Workspace {
                         ),
                     )
                     .child(
-                        Self::menu_item("i-backup", "", "Restore a MyXterm backup…".into(), false)
+                        Self::menu_item("i-backup", "", "Restore a MyTerm backup…".into(), false)
                             .on_click(
                                 cx.listener(|ws, _, window, cx| ws.import_backup(window, cx)),
                             ),
@@ -8589,7 +8587,7 @@ impl Workspace {
 struct SafetySeen {
     store: u64,
     imported: u64,
-    labels: std::sync::Arc<myxterm_sessions::env_labels::EnvLabels>,
+    labels: std::sync::Arc<myterm_sessions::env_labels::EnvLabels>,
 }
 
 impl SafetySeen {
@@ -8599,7 +8597,7 @@ impl SafetySeen {
         &self,
         store: u64,
         imported: u64,
-        labels: &std::sync::Arc<myxterm_sessions::env_labels::EnvLabels>,
+        labels: &std::sync::Arc<myterm_sessions::env_labels::EnvLabels>,
     ) -> bool {
         self.store == store
             && self.imported == imported
@@ -8632,7 +8630,7 @@ impl Safety {
         let next = match entry {
             Some(e) => Safety::of(e),
             None => Safety {
-                prod: self.prod || myxterm_sessions::is_prod_tag(self.env.as_deref()),
+                prod: self.prod || myterm_sessions::is_prod_tag(self.env.as_deref()),
                 env: self.env.clone(),
             },
         };
@@ -8646,7 +8644,7 @@ impl Workspace {
         session
             .and_then(|id| self.entry_by_id(id))
             .and_then(|e| e.environment.as_deref())
-            .is_some_and(myxterm_sessions::is_prod_env)
+            .is_some_and(myterm_sessions::is_prod_env)
     }
 
     /// Telnet / serial: the credential "Send saved password" offers in a pane of `session`. Never on PROD.
@@ -8671,7 +8669,7 @@ impl Workspace {
         self.sync_credential_usage(cx);
         let store = self.store.as_ref().map_or(0, |s| s.revision());
         let imported = self.tree.imported_gen;
-        let labels = myxterm_sessions::env_labels::installed();
+        let labels = myterm_sessions::env_labels::installed();
         if self
             .safety_seen
             .as_ref()
@@ -8852,7 +8850,7 @@ impl Workspace {
     fn rebind_files(
         &mut self,
         view: &Entity<TerminalView>,
-        link: myxterm_sshterm::EngineLink,
+        link: myterm_sshterm::EngineLink,
         cx: &mut Context<Self>,
     ) {
         let pane = self.tabs.iter_mut().find_map(|t| match t {
@@ -9004,7 +9002,7 @@ fn vnc_opens_in_tab(
     }
 }
 
-/// Whether an RDP session opens outside MyXterm: when its tab can't carry it (`tab_ok`: a tunnelled session) or
+/// Whether an RDP session opens outside MyTerm: when its tab can't carry it (`tab_ok`: a tunnelled session) or
 /// when the session or Settings choose the system client. Never probes for a client.
 fn desktop_leaves_app(
     rdp: bool,
@@ -9028,8 +9026,8 @@ fn no_client_fallback(
     }
     if !helper {
         return Err(Some(format!(
-            "MyXterm's own RDP engine ({}) isn't installed next to the app either.",
-            myxterm_rdp::ENGINE_NAME
+            "MyTerm's own RDP engine ({}) isn't installed next to the app either.",
+            myterm_rdp::ENGINE_NAME
         )));
     }
     match tab_supported {
@@ -9058,8 +9056,8 @@ mod tests {
                 credential: cred.map(str::to_string),
                 ..Entry::default()
             };
-            e.ssh.proxy = proxy.map(|p| myxterm_sessions::Proxy {
-                kind: myxterm_sessions::ProxyKind::Socks5,
+            e.ssh.proxy = proxy.map(|p| myterm_sessions::Proxy {
+                kind: myterm_sessions::ProxyKind::Socks5,
                 host: "proxy.lab.example".into(),
                 port: 1080,
                 username: None,
@@ -9099,7 +9097,7 @@ mod tests {
     /// RDP tabs.
     #[test]
     fn open_panes_are_rebound_when_sessions_or_labels_change() {
-        use myxterm_sessions::env_labels::{self, EnvLabels};
+        use myterm_sessions::env_labels::{self, EnvLabels};
         let _labels = super::labels_test_lock();
         let seen = super::SafetySeen {
             store: 7,
@@ -9155,7 +9153,7 @@ mod tests {
     #[test]
     fn safety_is_the_sessions_state_now() {
         use super::Safety;
-        use myxterm_sessions::Entry;
+        use myterm_sessions::Entry;
         let _labels = super::labels_test_lock();
         let mut e = Entry {
             id: "s-1".into(),
@@ -9189,7 +9187,7 @@ mod tests {
         assert_eq!(prod.now(None), None, "a missing session keeps its guards");
     }
 
-    /// REG-127 (BUG-073): which remote desktops would leave MyXterm, decided without looking for a client.
+    /// REG-127 (BUG-073): which remote desktops would leave MyTerm, decided without looking for a client.
     #[test]
     fn remote_desktops_that_leave_the_app_are_known_without_probing() {
         use super::desktop_leaves_app;
@@ -9243,7 +9241,7 @@ mod tests {
     /// is PROD everywhere (red plate, red edge, the PROD test), and its own name is shown, never upper-cased.
     #[test]
     fn custom_labels_take_their_colour_and_production_like_ones_are_prod() {
-        use myxterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
+        use myterm_sessions::env_labels::{self, EnvColour, EnvLabel, EnvLabels};
         let _labels = super::labels_test_lock();
         // Names no other test uses (the installed labels are process-wide).
         let (calm, prodlike) = ("Zz Calm Label", "Zz Prod Label");
@@ -9279,7 +9277,7 @@ mod tests {
         ));
         assert_eq!(super::list_mark(Some(prodlike)), super::ListMark::Plate);
         assert_eq!(super::card_edge(Some(prodlike)), Some(color::PROD_MARK));
-        assert!(myxterm_sessions::is_prod_env(prodlike));
+        assert!(myterm_sessions::is_prod_env(prodlike));
         assert_eq!(
             super::most_severe_env(
                 [Some(calm.to_string()), Some(prodlike.to_string())].into_iter()
@@ -9288,7 +9286,7 @@ mod tests {
         );
         env_labels::install(EnvLabels::default());
         assert_eq!(super::list_mark(Some(calm)), super::ListMark::Label);
-        assert!(!myxterm_sessions::is_prod_env(prodlike));
+        assert!(!myterm_sessions::is_prod_env(prodlike));
     }
 
     /// RC1 S7.04: Tab / Shift+Tab are workspace bindings (FocusNextControl / FocusPrevControl) that run before key
@@ -9314,7 +9312,7 @@ mod tests {
         let p = std::path::Path::new("/data/logs/crash-reports/crash-20261202T101112Z-1-0.txt");
         let t = super::crash_text(p);
         assert!(
-            t.starts_with("MyXterm closed unexpectedly last time."),
+            t.starts_with("MyTerm closed unexpectedly last time."),
             "{t}"
         );
         assert!(t.contains("crash-20261202T101112Z-1-0.txt"));
@@ -9365,7 +9363,7 @@ mod tests {
     fn a_missing_system_rdp_client_falls_back_to_the_tab() {
         assert_eq!(no_client_fallback(true, true, Some(Ok(()))), Ok(()));
         let no_engine = no_client_fallback(true, false, Some(Ok(()))).unwrap_err();
-        assert!(no_engine.is_some_and(|m| m.contains(myxterm_rdp::ENGINE_NAME)));
+        assert!(no_engine.is_some_and(|m| m.contains(myterm_rdp::ENGINE_NAME)));
         // A tunnelled session can't use the tab yet: its reason is shown.
         assert_eq!(
             no_client_fallback(true, true, Some(Err("tunnel".into()))),
@@ -9382,8 +9380,7 @@ mod tests {
     #[test]
     fn a_remembered_password_is_assigned_by_id_and_never_written_to_a_file() {
         const CANARY: &str = "CANARY-remember-7f3a-never-on-disk";
-        let dir =
-            std::env::temp_dir().join(format!("myxterm-remember-scan-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-remember-scan-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
         let mut sessions = Store::load(dir.join("sessions.toml")).expect("sessions");
@@ -9395,13 +9392,13 @@ mod tests {
                 ..Entry::default()
             })
             .expect("add");
-        let mut creds = myxterm_vault::CredentialStore::load(
+        let mut creds = myterm_vault::CredentialStore::load(
             dir.join("credentials.toml"),
-            myxterm_vault::MemoryStore::new(),
+            myterm_vault::MemoryStore::new(),
         )
         .expect("creds");
-        let held = myxterm_vault::remember::Held::new(
-            myxterm_vault::Secret::from_slice(CANARY.as_bytes()),
+        let held = myterm_vault::remember::Held::new(
+            myterm_vault::Secret::from_slice(CANARY.as_bytes()),
             Some("ops"),
             "db1.lab.example",
             "ops@db1.lab.example",
@@ -9488,11 +9485,11 @@ mod tests {
     /// keep the old display fallback.
     #[test]
     fn an_invalid_proxy_session_never_opens_directly() {
-        let mut e = myxterm_sessions::entry("db", "db.example", Some("ops"), None);
-        e.ssh.engine = myxterm_sessions::Engine::System;
+        let mut e = myterm_sessions::entry("db", "db.example", Some("ops"), None);
+        e.ssh.engine = myterm_sessions::Engine::System;
         let bad_proxy = |e: &mut Entry| {
-            e.ssh.proxy = Some(myxterm_sessions::Proxy {
-                kind: myxterm_sessions::ProxyKind::Socks5,
+            e.ssh.proxy = Some(myterm_sessions::Proxy {
+                kind: myterm_sessions::ProxyKind::Socks5,
                 host: "$(bad)".into(),
                 port: 1080,
                 username: None,
@@ -9524,8 +9521,8 @@ mod tests {
     #[test]
     fn local_tab_titles_use_the_last_directory_component() {
         let home = Some("/Users/ops");
-        assert_eq!(dir_label("/Users/ops/src/myxterm", home), "myxterm");
-        assert_eq!(dir_label("/Users/ops/src/myxterm/", home), "myxterm");
+        assert_eq!(dir_label("/Users/ops/src/MyTerm", home), "MyTerm");
+        assert_eq!(dir_label("/Users/ops/src/MyTerm/", home), "MyTerm");
         assert_eq!(dir_label("/Users/ops", home), "~");
         assert_eq!(dir_label("/Users/ops/", home), "~");
         assert_eq!(dir_label("/", home), "/");
@@ -9536,7 +9533,7 @@ mod tests {
     #[test]
     fn every_kind_has_its_own_embedded_glyph() {
         use gpui::AssetSource;
-        use myxterm_sessions::Kind::*;
+        use myterm_sessions::Kind::*;
         // Listing every variant through a match keeps this test exhaustive when a kind is added.
         let all = [Ssh, Local, Serial, Telnet, Rdp, Vnc, Mosh];
         for k in all {
@@ -9816,7 +9813,7 @@ mod tests {
             assert_eq!(card_edge(v), None, "{v:?}");
         }
         let host = |name: &str, env: Option<&str>| {
-            let mut e = myxterm_sessions::entry(name, "192.0.2.1", None, None);
+            let mut e = myterm_sessions::entry(name, "192.0.2.1", None, None);
             e.environment = env.map(str::to_string);
             e
         };
@@ -9860,14 +9857,14 @@ mod hosts_ui_tests {
     };
 
     /// The environment variable that marks the child process running in a throw-away profile.
-    const PROFILE: &str = "MYXTERM_TEST_PROFILE";
+    const PROFILE: &str = "myterm_TEST_PROFILE";
 
     /// Runs test `name` of this binary in a child process whose home and config folders are a fresh temporary
     /// directory, so the workspace reads nothing of the user's own profile and writes nothing into it.
     pub(super) fn in_profile(name: &str) {
         let leaf = name.rsplit("::").next().unwrap_or(name);
         let dir =
-            std::env::temp_dir().join(format!("myxterm-hosts-ui-{}-{leaf}", std::process::id()));
+            std::env::temp_dir().join(format!("MyTerm-hosts-ui-{}-{leaf}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp profile");
         let out = std::process::Command::new(std::env::current_exe().expect("test binary"))
@@ -9904,7 +9901,7 @@ mod hosts_ui_tests {
         let dir = std::path::PathBuf::from(
             std::env::var_os(PROFILE).expect("run by in_profile, never on its own"),
         );
-        let data = myxterm_sessions::data_dir().expect("data dir");
+        let data = myterm_sessions::data_dir().expect("data dir");
         assert!(
             data.starts_with(&dir),
             "not the throw-away profile: {data:?}"
@@ -10406,7 +10403,7 @@ mod update_disclosure_ui_tests {
     use super::hosts_ui_tests::{in_profile, open};
     use super::*;
     use gpui::{Modifiers, TestAppContext, VisualTestContext};
-    use myxterm_update::schedule::{Consent, DISCLOSURE_SHOWS};
+    use myterm_update::schedule::{Consent, DISCLOSURE_SHOWS};
 
     #[test]
     fn the_disclosure_toast_never_covers_the_identity_strip_and_ok_ends_it() {
@@ -10791,7 +10788,7 @@ mod close_guard_ui_tests {
     }
 
     /// QA (Linux): About was opened first (to read the build), later terminal tabs; closing the live PROD tab showed
-    /// "Close “About MyXterm”?" with no live session. The fifth terminal tab's key used to be About's.
+    /// "Close “About MyTerm”?" with no live session. The fifth terminal tab's key used to be About's.
     #[gpui::test]
     #[ignore = "runs in a throw-away profile, started by no_two_tabs_share_a_key"]
     fn keys_child(cx: &mut TestAppContext) {
@@ -10952,7 +10949,7 @@ mod close_guard_ui_tests {
 #[cfg(test)]
 mod sessions_restore_tests {
     use super::*;
-    use myxterm_sessions::RestoreFrom;
+    use myterm_sessions::RestoreFrom;
 
     #[test]
     fn the_restore_bar_names_the_copy_and_keeps_the_damaged_file() {
@@ -11039,7 +11036,7 @@ mod settings_scroll_ui_tests {
     #[gpui::test]
     #[ignore = "runs in a throw-away profile, started by custom_terminal_colours_apply_from_the_settings_field"]
     fn custom_colours_child(cx: &mut TestAppContext) {
-        use myxterm_terminal::{CLASSIC_COLORS, ColorOverrides};
+        use myterm_terminal::{CLASSIC_COLORS, ColorOverrides};
         let (ws, cx) = open(cx, 0);
         ws.update_in(cx, |ws, window, cx| ws.open_settings(window, cx));
         cx.run_until_parked();
@@ -11329,9 +11326,9 @@ mod window_geometry_ui_tests {
 
     fn saved() -> Option<crate::window_geometry::Saved> {
         let dir = std::path::PathBuf::from(
-            std::env::var_os("MYXTERM_TEST_PROFILE").expect("run by in_profile"),
+            std::env::var_os("myterm_TEST_PROFILE").expect("run by in_profile"),
         );
-        let path = myxterm_paths::config_dir()
+        let path = myterm_paths::config_dir()
             .expect("config dir")
             .join("window.toml");
         assert!(
@@ -11405,10 +11402,10 @@ pub(crate) mod quit_tests {
 
     /// A session log, as a pane would write it, kept open (the pane is still there when the app ends), holding
     /// 20,000 lines and a last line without its newline. Returns the logger (alive) and the file.
-    fn session_log() -> (myxterm_sessionlog::Logger, std::path::PathBuf) {
-        use myxterm_sessionlog::{Config, Event, Format, IfExists, Names, Timestamps, start};
+    fn session_log() -> (myterm_sessionlog::Logger, std::path::PathBuf) {
+        use myterm_sessionlog::{Config, Event, Format, IfExists, Names, Timestamps, start};
         let root = std::path::PathBuf::from(
-            std::env::var_os("MYXTERM_TEST_PROFILE").expect("run by in_profile"),
+            std::env::var_os("myterm_TEST_PROFILE").expect("run by in_profile"),
         )
         .join("logs");
         let (tx, rx) = std::sync::mpsc::channel();
@@ -11461,7 +11458,7 @@ pub(crate) mod quit_tests {
         let lines: Vec<&str> = text.lines().collect();
         lines.len() == 20_000 + 3
             && lines[lines.len() - 2] == "the last line"
-            && lines[lines.len() - 1].starts_with("=== MyXterm log · ended ")
+            && lines[lines.len() - 1].starts_with("=== MyTerm log · ended ")
     }
 
     #[test]

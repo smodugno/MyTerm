@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-sessionlog"
+name = "myterm-sessionlog"
 version = "0.1.0"
 publish = false
-description = "MyXterm session logging: plain/raw formats, timestamps, safe filename templates, size rotation, loud failure (TERM-014)"
+description = "MyTerm session logging: plain/raw formats, timestamps, safe filename templates, size rotation, loud failure (TERM-014)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

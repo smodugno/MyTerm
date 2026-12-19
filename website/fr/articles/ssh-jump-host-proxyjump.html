@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Hôte de rebond SSH et ProxyJump expliqués | MyXterm</title>
+  <title>Hôte de rebond SSH et ProxyJump expliqués | MyTerm</title>
   <meta name="description" content="Hôtes de rebond SSH&nbsp;: ssh -J, ProxyJump dans ~/.ssh/config, scp et rsync via un bastion, erreurs courantes et pourquoi éviter le transfert d’agent.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -14,38 +14,38 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/fr/articles/ssh-jump-host-proxyjump">
+  <link rel="canonical" href="https://MyTerm.org/fr/articles/ssh-jump-host-proxyjump">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-jump-host-proxyjump">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-jump-host-proxyjump">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-jump-host-proxyjump">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-jump-host-proxyjump">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-jump-host-proxyjump">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-jump-host-proxyjump">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-jump-host-proxyjump">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/ssh-jump-host-proxyjump">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/ssh-jump-host-proxyjump">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/ssh-jump-host-proxyjump">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Hôte de rebond SSH et ProxyJump expliqués | MyXterm">
+  <meta property="og:title" content="Hôte de rebond SSH et ProxyJump expliqués | MyTerm">
   <meta property="og:description" content="Hôtes de rebond SSH&nbsp;: ssh -J, ProxyJump dans ~/.ssh/config, scp et rsync via un bastion, erreurs courantes et pourquoi éviter le transfert d’agent.">
-  <meta property="og:url" content="https://myxterm.org/fr/articles/ssh-jump-host-proxyjump">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:url" content="https://MyTerm.org/fr/articles/ssh-jump-host-proxyjump">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm sur Mac&nbsp;: une session SSH divisée en deux volets à côté du panneau Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm sur Mac&nbsp;: une session SSH divisée en deux volets à côté du panneau Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Hôte de rebond SSH et ProxyJump expliqués | MyXterm">
+  <meta name="twitter:title" content="Hôte de rebond SSH et ProxyJump expliqués | MyTerm">
   <meta name="twitter:description" content="Hôtes de rebond SSH&nbsp;: ssh -J, ProxyJump dans ~/.ssh/config, scp et rsync via un bastion, erreurs courantes et pourquoi éviter le transfert d’agent.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="Articles MyXterm" href="/articles.xml">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Articles MyTerm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://myxterm.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/fr/articles/"}, {"@type": "ListItem", "position": 3, "name": "Hôtes de rebond SSH", "item": "https://myxterm.org/fr/articles/ssh-jump-host-proxyjump"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Hôtes de rebond SSH et ProxyJump expliqués : -J, ~/.ssh/config et les erreurs courantes", "description": "Hôtes de rebond SSH : ssh -J, ProxyJump dans ~/.ssh/config, scp et rsync via un bastion, erreurs courantes et pourquoi éviter le transfert d’agent.", "datePublished": "2026-12-07", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/fr/"}, "mainEntityOfPage": "https://myxterm.org/fr/articles/ssh-jump-host-proxyjump", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Accueil", "item": "https://MyTerm.org/fr/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://MyTerm.org/fr/articles/"}, {"@type": "ListItem", "position": 3, "name": "Hôtes de rebond SSH", "item": "https://MyTerm.org/fr/articles/ssh-jump-host-proxyjump"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Hôtes de rebond SSH et ProxyJump expliqués : -J, ~/.ssh/config et les erreurs courantes", "description": "Hôtes de rebond SSH : ssh -J, ProxyJump dans ~/.ssh/config, scp et rsync via un bastion, erreurs courantes et pourquoi éviter le transfert d’agent.", "datePublished": "2026-12-07", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/fr/"}, "mainEntityOfPage": "https://MyTerm.org/fr/articles/ssh-jump-host-proxyjump", "image": "https://MyTerm.org/assets/og-card.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Quelle est la différence entre ProxyJump et ProxyCommand ?", "acceptedAnswer": {"@type": "Answer", "text": "Les deux font passer votre connexion SSH par un autre hôte. ProxyJump, depuis OpenSSH 7.3, prend une liste d’hôtes de rebond et se charge du transfert. ProxyCommand lance la commande que vous lui donnez, par exemple ssh -W %h:%p bastion : il fonctionne donc aussi avec les anciennes versions et avec des proxys qui ne sont pas SSH."}}, {"@type": "Question", "name": "Ma clé privée doit-elle se trouver sur l’hôte de rebond ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Avec ProxyJump, votre ordinateur se connecte lui-même à l’hôte de rebond et à la cible, donc la clé reste sur votre ordinateur. Seule la clé publique doit figurer dans authorized_keys sur chaque machine où vous vous connectez."}}, {"@type": "Question", "name": "L’hôte de rebond peut-il lire ma session ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. La session vers la cible est chiffrée de votre ordinateur jusqu’à la cible, et l’hôte de rebond ne fait que relayer les octets. Il voit en revanche que vous vous êtes connecté, quand, et vers quelle adresse."}}, {"@type": "Question", "name": "Comment copier des fichiers via un hôte de rebond ?", "acceptedAnswer": {"@type": "Answer", "text": "scp et sftp acceptent -J comme ssh, et rsync peut utiliser ssh -J comme shell distant. Avec une ligne ProxyJump dans ~/.ssh/config, tout outil qui lance ssh utilise l’hôte de rebond sans option supplémentaire."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics est activé dans ce navigateur.", "analytics_off": "Vous l’avez désactivé : Google Analytics est coupé dans ce navigateur.", "analytics_gpc": "Votre navigateur envoie Global Privacy Control : Google Analytics est donc désactivé.", "analytics_opt_out": "Désactiver l’analyse d’audience", "analytics_opt_in": "Réactiver l’analyse d’audience"}</script>
 </head>
@@ -53,7 +53,7 @@
   <a class="skip" href="#main">Aller au contenu</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/fr/">MyXterm</a>
+      <a class="wordmark" href="/fr/">MyTerm</a>
       <nav class="site-nav" aria-label="Navigation principale">
         <ul>
           <li><a href="/fr/docs/">Docs</a></li>
@@ -62,13 +62,13 @@
           <li><a href="/fr/faq">FAQ</a></li>
           <li><a href="/fr/roadmap">Feuille de route</a></li>
           <li><a href="/fr/news">Actualités</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Thème&nbsp;: système" title="Thème&nbsp;: système" data-label-light="Thème&nbsp;: clair" data-label-dark="Thème&nbsp;: sombre"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Langue: Français FR"><span class="lang-name" lang="fr">Français</span><span class="lang-code" aria-hidden="true">FR</span></summary><nav aria-label="Langue"><a class="lang-link" href="/articles/ssh-jump-host-proxyjump" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/ssh-jump-host-proxyjump" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-jump-host-proxyjump" hreflang="es" lang="es">Español</a><a class="lang-link" href="/pt-br/articles/ssh-jump-host-proxyjump" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-jump-host-proxyjump" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/ssh-jump-host-proxyjump" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/articles/ssh-jump-host-proxyjump" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/fr/download">Télécharger</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/articles/">Articles</a><a href="/fr/alternatives">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Thème&nbsp;: système" title="Thème&nbsp;: système" data-label-light="Thème&nbsp;: clair" data-label-dark="Thème&nbsp;: sombre"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Navigation principale (mobile)"><a href="/fr/docs/">Docs</a><a href="/fr/articles/">Articles</a><a href="/fr/alternatives">Comparer</a><a href="/fr/faq">FAQ</a><a href="/fr/roadmap">Feuille de route</a><a href="/fr/news">Actualités</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Thème&nbsp;: système" title="Thème&nbsp;: système" data-label-light="Thème&nbsp;: clair" data-label-dark="Thème&nbsp;: sombre"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,9 +82,9 @@
         <p><strong>Réponse courte.</strong> Pour joindre un serveur placé derrière un bastion, utilisez <code>ssh -J user@bastion user@target</code>, ou mettez <code>ProxyJump bastion</code> dans <code>~/.ssh/config</code>. Le bastion ne fait que relayer des octets chiffrés&nbsp;: votre ordinateur se connecte aux deux machines et vérifie les deux clés d’hôte, et votre clé privée ne quitte jamais votre ordinateur. N’utilisez pas le transfert d’agent (<code>-A</code>) simplement pour rebondir via un bastion.</p>
       </div>
 
-      <p>Un hôte de rebond, aussi appelé bastion, est le seul serveur SSH qu’on a le droit de joindre depuis l’extérieur d’un réseau privé. Tout le reste se trouve derrière. L’ancienne méthode passait par deux connexions&nbsp;: SSH vers le bastion, puis de nouveau SSH depuis son shell. Ça marche, mais il faut votre clé ou votre agent sur le bastion, et le second saut fait confiance au <code>known_hosts</code> présent sur le bastion. Cet article montre la méthode moderne avec <code>ProxyJump</code> d’OpenSSH, comment l’enregistrer, comment copier des fichiers par ce chemin, les messages d’erreur que l’on recherche souvent, et la façon dont MyXterm gère les hôtes de rebond.</p>
+      <p>Un hôte de rebond, aussi appelé bastion, est le seul serveur SSH qu’on a le droit de joindre depuis l’extérieur d’un réseau privé. Tout le reste se trouve derrière. L’ancienne méthode passait par deux connexions&nbsp;: SSH vers le bastion, puis de nouveau SSH depuis son shell. Ça marche, mais il faut votre clé ou votre agent sur le bastion, et le second saut fait confiance au <code>known_hosts</code> présent sur le bastion. Cet article montre la méthode moderne avec <code>ProxyJump</code> d’OpenSSH, comment l’enregistrer, comment copier des fichiers par ce chemin, les messages d’erreur que l’on recherche souvent, et la façon dont MyTerm gère les hôtes de rebond.</p>
 
-      <nav class="on-this-page" aria-label="Sur cette page"><strong>Sur cette page</strong><ul><li><a href="#j">ssh -J</a></li><li><a href="#config">ProxyJump dans ~/.ssh/config</a></li><li><a href="#agent">Pourquoi pas le transfert d’agent</a></li><li><a href="#files">scp, sftp et rsync</a></li><li><a href="#errors">Erreurs et solutions</a></li><li><a href="#bastion">Côté bastion</a></li><li><a href="#myxterm">Les hôtes de rebond dans MyXterm</a></li><li><a href="#limits">Limites</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Sources</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="Sur cette page"><strong>Sur cette page</strong><ul><li><a href="#j">ssh -J</a></li><li><a href="#config">ProxyJump dans ~/.ssh/config</a></li><li><a href="#agent">Pourquoi pas le transfert d’agent</a></li><li><a href="#files">scp, sftp et rsync</a></li><li><a href="#errors">Erreurs et solutions</a></li><li><a href="#bastion">Côté bastion</a></li><li><a href="#MyTerm">Les hôtes de rebond dans MyTerm</a></li><li><a href="#limits">Limites</a></li><li><a href="#faq">FAQ</a></li><li><a href="#sources">Sources</a></li></ul></nav>
 
       <h2 id="j">Une seule commande&nbsp;: ssh -J</h2>
       <p>OpenSSH 7.3 a ajouté l’option <code>-J</code> <a class="src" href="#s-73">[1]</a>. Elle se connecte d’abord à l’hôte de rebond, puis lui demande d’ouvrir une connexion TCP vers la cible, le même type de transfert que <code>-W</code>. Votre session SSH vers la cible passe à l’intérieur de cette connexion, de bout en bout <a class="src" href="#s-ssh">[2]</a>&nbsp;:</p>
@@ -141,20 +141,20 @@ rsync -av -e "ssh -J admin@bastion.example.com" ./site/ ops@10.20.0.15:/srv/site
       </ul>
       <p>Conservez les journaux SSH du bastion lui-même&nbsp;: avec ProxyJump, ils montrent qui s’est connecté et vers quelle adresse interne il a continué.</p>
 
-      <h2 id="myxterm">Les hôtes de rebond dans MyXterm</h2>
-      <p data-i18n="fact">MyXterm est un gestionnaire de connexions et un terminal gratuit et open source (Apache-2.0) pour macOS, Linux et Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data> est la version stable actuelle. Les builds macOS sont signés et notarisés&nbsp;; les builds Windows et Linux ne sont pas encore signés.</strong></p>
+      <h2 id="MyTerm">Les hôtes de rebond dans MyTerm</h2>
+      <p data-i18n="fact">MyTerm est un gestionnaire de connexions et un terminal gratuit et open source (Apache-2.0) pour macOS, Linux et Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data> est la version stable actuelle. Les builds macOS sont signés et notarisés&nbsp;; les builds Windows et Linux ne sont pas encore signés.</strong></p>
       <p data-i18n="fact">Les hôtes de rebond sont un réglage de chaque session SSH enregistrée <span class="st st-partial">partiel</span> <span class="id">SSH-009</span> <a class="src" href="#s-mx">[6]</a>&nbsp;:</p>
       <ul data-i18n="fact">
         <li><strong>Un seul champ.</strong> La page Network de l’éditeur de session a un champ <q>Jump hosts</q> qui accepte une chaîne ProxyJump dans l’ordre, par exemple <code>admin@bastion.example.com,netops@192.0.2.10:2222</code>. Chaque saut est vérifié à l’enregistrement.</li>
         <li><strong>Chaque saut est vérifié.</strong> Avec le moteur SSH intégré, la clé de chaque hôte de rebond est vérifiée dans le même magasin que celle de la cible. Une clé inconnue reçoit sa propre carte d’empreinte, et une clé modifiée bloque la connexion à ce saut.</li>
         <li><strong>Chaque saut s’authentifie séparément.</strong> Une carte de mot de passe ou de code indique quel saut la demande, par exemple <q>JUMP 1/2</q>. Le mot de passe enregistré d’un hôte de rebond vient de la session enregistrée de cet hôte de rebond, et le mot de passe de la cible n’est jamais envoyé à un hôte de rebond.</li>
         <li><strong>Le chemin est visible.</strong> Le bandeau d’identité du volet affiche la cible suivie de <q>via</q> et des hôtes de rebond, et la confirmation de fermeture les nomme aussi.</li>
-        <li><strong>Les imports gardent la chaîne.</strong> Les lignes <code>ProxyJump</code> de <code>~/.ssh/config</code> et les passerelles SSH de MobaXterm deviennent des chaînes d’hôtes de rebond, et une <code>ProxyCommand</code> comme <code>ssh bastion -W %h:%p</code> devient la commande de proxy de la session, exécutée sans shell. Chaque hôte de <code>~/.ssh/config</code> est résolu comme <code>ssh</code> le résout, blocs <code>Host</code> à joker et blocs <code>Match</code> compris ; un hôte dont MyXterm ne peut pas être sûr du trajet est laissé de côté et nommé, jamais importé sans son hôte de rebond. Les réglages de pare-feu et de rebond de SecureCRT sont listés dans le rapport d’import, pas appliqués.</li>
+        <li><strong>Les imports gardent la chaîne.</strong> Les lignes <code>ProxyJump</code> de <code>~/.ssh/config</code> et les passerelles SSH de MobaXterm deviennent des chaînes d’hôtes de rebond, et une <code>ProxyCommand</code> comme <code>ssh bastion -W %h:%p</code> devient la commande de proxy de la session, exécutée sans shell. Chaque hôte de <code>~/.ssh/config</code> est résolu comme <code>ssh</code> le résout, blocs <code>Host</code> à joker et blocs <code>Match</code> compris ; un hôte dont MyTerm ne peut pas être sûr du trajet est laissé de côté et nommé, jamais importé sans son hôte de rebond. Les réglages de pare-feu et de rebond de SecureCRT sont listés dans le rapport d’import, pas appliqués.</li>
         <li><strong>Copy SSH command</strong>, dans le menu de l’onglet, donne la ligne <code>ssh -J …</code> correspondante, sans clés, proxys ni mots de passe.</li>
         <li><strong>Un proxy en amont.</strong> Un proxy SOCKS5 ou HTTP, ou une commande proxy, peut porter le premier saut d’une chaîne avec le moteur intégré.</li>
       </ul>
 
-      <h2 id="limits">Ce que MyXterm ne fait pas encore</h2>
+      <h2 id="limits">Ce que MyTerm ne fait pas encore</h2>
       <ul data-i18n="fact">
         <li><strong>Ce qui a été testé.</strong> Des tests automatisés se connectent via un environnement de test à deux sauts (un bastion et une cible) et via une chaîne dans le même processus. Une chaîne à trois sauts n’a pas encore été testée.</li>
         <li><strong>OpenSSH du système.</strong> Avec le moteur <code>ssh</code> du système, les questions des hôtes de rebond (clés d’hôte, mots de passe, codes) sont posées dans le terminal, comme avec <code>ssh</code> seul. Ce moteur ne sait pas combiner un proxy avec des hôtes de rebond&nbsp;; le moteur intégré, si.</li>
@@ -162,7 +162,7 @@ rsync -av -e "ssh -J admin@bastion.example.com" ./site/ ops@10.20.0.15:/srv/site
         <li><strong>Non vérifié&nbsp;:</strong> les tunnels via des hôtes de rebond.</li>
       </ul>
       <p>Pour organiser des centaines d’hôtes derrière plusieurs bastions, voir <a href="/fr/docs/guides/manage-many-ssh-sessions">gérer de nombreuses sessions SSH</a>&nbsp;; pour rediriger des ports, <a href="/fr/articles/ssh-tunnel-port-forwarding-mac">les tunnels SSH</a>.</p>
-      <p class="actions"><a class="btn btn-primary" href="/fr/download">Télécharger MyXterm</a> <a class="btn" href="/fr/docs/features">Fonctions et état</a></p>
+      <p class="actions"><a class="btn btn-primary" href="/fr/download">Télécharger MyTerm</a> <a class="btn" href="/fr/docs/features">Fonctions et état</a></p>
 
       <h2 id="faq">FAQ</h2>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-jh-1">
@@ -183,14 +183,14 @@ rsync -av -e "ssh -J admin@bastion.example.com" ./site/ ops@10.20.0.15:/srv/site
       </section>
 
       <h2 id="sources">Sources</h2>
-      <p data-i18n="fact" class="small muted">Tout consulté le 7 décembre 2026. Les adresses des exemples sont des adresses de documentation et privées, et <code>example.com</code>. Les statuts de MyXterm viennent de <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> du même jour&nbsp;; <q>partiel</q> signifie que cela fonctionne dans l’application mais ne remplit pas encore tous ses critères d’acceptation.</p>
+      <p data-i18n="fact" class="small muted">Tout consulté le 7 décembre 2026. Les adresses des exemples sont des adresses de documentation et privées, et <code>example.com</code>. Les statuts de MyTerm viennent de <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a> du même jour&nbsp;; <q>partiel</q> signifie que cela fonctionne dans l’application mais ne remplit pas encore tous ses critères d’acceptation.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-73">Notes de version d’OpenSSH 7.3 (ProxyJump, <code>-J</code>)&nbsp;: <a href="https://www.openssh.org/txt/release-7.3">openssh.org/txt/release-7.3</a></li>
         <li id="s-ssh">OpenSSH, page de manuel de <code>ssh</code> (<code>-J</code>, <code>-W</code>, <code>-A</code>)&nbsp;: <a href="https://man.openbsd.org/ssh">man.openbsd.org/ssh</a></li>
         <li id="s-config">OpenSSH, page de manuel de <code>ssh_config</code> (<code>ProxyJump</code>, <code>ProxyCommand</code>)&nbsp;: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
         <li id="s-scp">OpenSSH, pages de manuel de <code>scp</code> et <code>sftp</code> (<code>-J</code>)&nbsp;: <a href="https://man.openbsd.org/scp">man.openbsd.org/scp</a>, <a href="https://man.openbsd.org/sftp">man.openbsd.org/sftp</a></li>
         <li id="s-sshd">OpenSSH, page de manuel de <code>sshd_config</code> (<code>AllowTcpForwarding</code>, <code>PermitOpen</code>, <code>Match</code>)&nbsp;: <a href="https://man.openbsd.org/sshd_config">man.openbsd.org/sshd_config</a></li>
-        <li id="s-mx">MyXterm&nbsp;: SSH-009 et SSH-010 dans <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a>, les entrées sur les hôtes de rebond dans <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, et <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/connect.rs">apps/desktop/src/connect.rs</a></li>
+        <li id="s-mx">MyTerm&nbsp;: SSH-009 et SSH-010 dans <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a>, les entrées sur les hôtes de rebond dans <a href="https://github.com/smodugno/MyTerm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, et <a href="https://github.com/smodugno/MyTerm/blob/main/apps/desktop/src/connect.rs">apps/desktop/src/connect.rs</a></li>
       </ol>
       <p class="updated">Dernière mise à jour&nbsp;: <time datetime="2026-12-16">16/12/2026</time></p>
       </article>
@@ -223,11 +223,11 @@ rsync -av -e "ssh -J admin@bastion.example.com" ./site/ ops@10.20.0.15:/srv/site
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Dépôt</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Tickets</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Versions</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Politique de sécurité</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Dépôt</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Tickets</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Versions</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Politique de sécurité</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -238,8 +238,8 @@ rsync -av -e "ssh -J admin@bastion.example.com" ./site/ ops@10.20.0.15:/srv/site
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii et les contributeurs de MyXterm · Sous licence <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/fr/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.</p>
+      <p>© 2026 Pavel Stegnii et les contributeurs de MyTerm · Sous licence <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Développé par Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm est un projet indépendant, sans lien avec Mobatek ni MobaXterm. MobaXterm est une marque de Mobatek. Ce site utilise Google Analytics, qui dépose des cookies, pour compter les visites (<a href="/fr/privacy#analytics">confidentialité et désactivation</a>)&nbsp;; les pages de téléchargement et des versions interrogent aussi l’API publique de GitHub pour obtenir la liste des versions.</p>
       <p>Rust et Cargo sont des marques de la Rust Foundation. Docker est une marque de Docker, Inc.</p>
       <p>Apple et macOS sont des marques d’Apple Inc. Windows est une marque de Microsoft Corporation. Linux est une marque déposée de Linus Torvalds. Icônes Apple et Linux issues de <a href="https://simpleicons.org/">Simple Icons</a> (CC0)&nbsp;; l’icône Windows est une fenêtre générique dessinée pour ce site.</p>
       <p class="updated footer-updated">Dernière mise à jour&nbsp;: <time datetime="2026-12-16">16/12/2026</time></p>

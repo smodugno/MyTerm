@@ -394,7 +394,7 @@ pub(crate) struct AuthFacts {
     pub failed: bool,
     /// Signed in: the built-in engine connected, or OpenSSH confirmed it.
     pub signed_in: bool,
-    /// System OpenSSH through MyXterm's askpass: a sign-in is confirmed only when the pane's own control master
+    /// System OpenSSH through MyTerm's askpass: a sign-in is confirmed only when the pane's own control master
     /// comes up, so there may be no confirmation at all.
     pub system: bool,
     /// Since the pane opened or a card was last shown or answered.

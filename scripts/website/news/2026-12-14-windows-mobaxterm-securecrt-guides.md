@@ -10,7 +10,7 @@ Search results show what people want to know before they change tools. Three que
 
 ## A MobaXterm alternative for Windows
 
-[A MobaXterm alternative for Windows: what to check before you switch](/articles/mobaxterm-alternative-windows) starts with what MobaXterm does for you: tabs, SFTP, RDP, serial, the X server and the Unix commands in its local terminal. It then shows where each piece can come from on Windows, gives a checklist for any alternative and names the usual candidates. It also says plainly what MyXterm doesn't do yet: there is no built-in X server, no macros, and the RDP tab has no gateway, no second monitor and no drive or sound redirection.
+[A MobaXterm alternative for Windows: what to check before you switch](/articles/mobaxterm-alternative-windows) starts with what MobaXterm does for you: tabs, SFTP, RDP, serial, the X server and the Unix commands in its local terminal. It then shows where each piece can come from on Windows, gives a checklist for any alternative and names the usual candidates. It also says plainly what MyTerm doesn't do yet: there is no built-in X server, no macros, and the RDP tab has no gateway, no second monitor and no drive or sound redirection.
 
 ## How a MobaXterm Professional key works
 
@@ -20,8 +20,8 @@ Search results show what people want to know before they change tools. Three que
 
 [Is there a free SecureCRT license?](/articles/securecrt-free-license) covers VanDyke's 30-day evaluation and prices, why SecureCRT keys published on GitHub are not a licence, how to tell a real open-source project from a key dump, and which free SSH clients you can get from GitHub.
 
-All three follow the same rule as the rest of the site: facts about other products come from their vendors' pages, with the date we read them, and facts about MyXterm come from the repository, with what is not tested yet. MyXterm itself stays free, with one edition and no license key.
+All three follow the same rule as the rest of the site: facts about other products come from their vendors' pages, with the date we read them, and facts about MyTerm come from the repository, with what is not tested yet. MyTerm itself stays free, with one edition and no license key.
 
 ## Tell us
 
-Did we get something wrong, or is there a question you would like an article on? Start a discussion in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) or [open an issue](https://github.com/adramelech/MyXterm/issues). We usually answer within hours, at most a few days.
+Did we get something wrong, or is there a question you would like an article on? Start a discussion in [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) or [open an issue](https://github.com/smodugno/MyTerm/issues). We usually answer within hours, at most a few days.

@@ -1,5 +1,5 @@
 //! Session editor (New / Edit session). Structure follows MobaXterm's editor, as the owner asked: a session-type
-//! row, "Basic settings", then settings pages (Advanced SSH, Network, Bookmark). The look follows MyXterm's tokens
+//! row, "Basic settings", then settings pages (Advanced SSH, Network, Bookmark). The look follows MyTerm's tokens
 //! (DES-004). It adds a live, copyable preview of the equivalent OpenSSH command and field-level validation.
 //! Nothing here stores a secret: credentials come from the vault (VAULT-001), never from this form.
 
@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use myxterm_sessions::{
+use myterm_sessions::{
     Engine, Entry, Flow, Kind, LogFormat, LogIfExists, LogMode, LogOptions, LogStamps,
     PASTE_CHUNK_MAX, PASTE_CHUNK_MIN, PASTE_DELAY_MAX_MS, PASTE_ECHO_TIMEOUT_MAX_MS, Parity,
     PasteOptions, PastePacing, Proxy, ProxyKind, SerialOptions,
@@ -43,7 +43,7 @@ type PasswordChange = crate::password_change::PasswordFields;
 pub struct TunnelHost {
     pub id: String,
     pub name: String,
-    /// Its host and port (22 when unset) as a VNC identity names a tunnel (`myxterm_vnc::records::via_addr`).
+    /// Its host and port (22 when unset) as a VNC identity names a tunnel (`myterm_vnc::records::via_addr`).
     pub via: String,
     /// It goes through a proxy: tunnels refuse it (review VNC-TUNNEL-R1 M9).
     pub proxied: bool,
@@ -83,7 +83,7 @@ fn has_terminal_page(k: Kind) -> bool {
     }
 }
 
-/// The Terminal page's choice: one of [`myxterm_sessions::TERM_CHOICES`] or a typed name.
+/// The Terminal page's choice: one of [`myterm_sessions::TERM_CHOICES`] or a typed name.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum TermPick {
     Preset(usize),
@@ -94,7 +94,7 @@ enum TermPick {
 fn term_pick_of(term: Option<&str>) -> (TermPick, String) {
     match term {
         None => (TermPick::Preset(0), String::new()),
-        Some(t) => match myxterm_sessions::TERM_CHOICES.iter().position(|c| *c == t) {
+        Some(t) => match myterm_sessions::TERM_CHOICES.iter().position(|c| *c == t) {
             Some(i) => (TermPick::Preset(i), String::new()),
             None => (TermPick::Other, t.to_string()),
         },
@@ -103,7 +103,7 @@ fn term_pick_of(term: Option<&str>) -> (TermPick, String) {
 
 /// The terminal type to store for a choice: `None` for the default; an error for a typed name that isn't one.
 fn term_of_pick(pick: TermPick, typed: &str) -> Result<Option<String>, String> {
-    use myxterm_sessions::{DEFAULT_TERM, TERM_CHOICES, valid_term};
+    use myterm_sessions::{DEFAULT_TERM, TERM_CHOICES, valid_term};
     let t = match pick {
         TermPick::Preset(i) => TERM_CHOICES
             .get(i)
@@ -363,7 +363,7 @@ struct Shape {
 /// Issue #292: the remote commands "Become root" sets.
 const BECOME_SU: &str = "su -";
 const BECOME_SUDO: &str = "sudo -i";
-const BECOME_NOTE: &str = "Runs instead of the login shell, so leaving root ends the session. su asks for the root password, sudo for yours, in the tab: type it there. MyXterm doesn't store or send that password. Works with both SSH engines.";
+const BECOME_NOTE: &str = "Runs instead of the login shell, so leaving root ends the session. su asks for the root password, sudo for yours, in the tab: type it there. MyTerm doesn't store or send that password. Works with both SSH engines.";
 
 fn tab_order(s: &Shape) -> Vec<Stop> {
     use Button as B;
@@ -596,7 +596,7 @@ enum ProxyMode {
 }
 
 /// Serial ports found by the last scan: `None` while scanning.
-type PortScan = Option<Result<Vec<myxterm_serial::PortInfo>, String>>;
+type PortScan = Option<Result<Vec<myterm_serial::PortInfo>, String>>;
 
 /// One line under the type control describing the selected type.
 /// The sheet: 680 px wide (DES-007 §5.9), at most 94 % of the window either way.
@@ -642,7 +642,7 @@ fn kind_blurb(k: Kind) -> &'static str {
         Kind::Telnet => "Plain-text terminal for legacy devices. Unencrypted.",
         Kind::Serial => "A console port on this computer (USB or built-in).",
         Kind::Rdp => {
-            "Remote desktop (Windows, xrdp, GNOME): in a MyXterm tab or the system RDP client, as set in \u{201c}Open in\u{201d} below."
+            "Remote desktop (Windows, xrdp, GNOME): in a MyTerm tab or the system RDP client, as set in \u{201c}Open in\u{201d} below."
         }
         Kind::Vnc => "Remote screen, opened in the system VNC viewer.",
         Kind::Local => "A shell on this computer.",
@@ -670,7 +670,7 @@ const ENVIRONMENTS: [Option<&str>; 4] = [None, Some("prod"), Some("staging"), So
 /// (`production`, `prd`, `live`, `stage`, `stg`) are that built-in.
 fn same_env(a: &str, b: &str) -> bool {
     fn canon(e: &str) -> String {
-        if myxterm_sessions::is_prod_alias(e) {
+        if myterm_sessions::is_prod_alias(e) {
             return "prod".into();
         }
         match e.trim().to_lowercase().as_str() {
@@ -687,7 +687,7 @@ pub(crate) const ENV_CUSTOM_MAX: usize = 12;
 /// Whether `env` has a chip of its own: a built-in environment (any of its spellings) or an installed custom label.
 fn env_has_chip(env: &str) -> bool {
     ENVIRONMENTS.iter().flatten().any(|b| same_env(b, env))
-        || myxterm_sessions::env_labels::installed().get(env).is_some()
+        || myterm_sessions::env_labels::installed().get(env).is_some()
 }
 
 /// A session's environment opens as "Custom…" when it is set and has no chip (typed in the editor before, imported
@@ -758,7 +758,7 @@ pub struct SessionEditor {
     /// RDP/VNC: full screen, FreeRDP trust-on-first-use, and the saved SSH session carrying a tunnel.
     fullscreen: bool,
     cert_tofu: bool,
-    /// RDP: open in a MyXterm tab (Some(true)), the system client (Some(false)) or as Settings says (None).
+    /// RDP: open in a MyTerm tab (Some(true)), the system client (Some(false)) or as Settings says (None).
     embed: Option<bool>,
     /// RDP in a tab: NLA required (otherwise NLA and TLS are offered, TLS only with the user's consent per host).
     require_nla: bool,
@@ -928,7 +928,7 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
     let is_prod = |e: &Entry| {
         e.environment
             .as_deref()
-            .is_some_and(myxterm_sessions::is_prod_env)
+            .is_some_and(myterm_sessions::is_prod_env)
     };
     if is_new || !is_prod(old) {
         return Vec::new();
@@ -1006,11 +1006,11 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
     }
     // Trusted X11 gives the host full access to this display (UI_SPEC §5: widening access on PROD is confirmed).
     let x11 = |e: &Entry| match e.ssh.x11_mode() {
-        myxterm_sessions::X11Forward::Off => "off",
-        myxterm_sessions::X11Forward::Untrusted => "untrusted",
-        myxterm_sessions::X11Forward::Trusted => "trusted",
+        myterm_sessions::X11Forward::Off => "off",
+        myterm_sessions::X11Forward::Untrusted => "untrusted",
+        myterm_sessions::X11Forward::Trusted => "trusted",
     };
-    if new.ssh.x11_mode() == myxterm_sessions::X11Forward::Trusted
+    if new.ssh.x11_mode() == myterm_sessions::X11Forward::Trusted
         && old.ssh.x11_mode() != new.ssh.x11_mode()
     {
         out.push(format!("X11 forwarding: {} → trusted", x11(old)));
@@ -1206,7 +1206,7 @@ impl SessionEditor {
         );
         let baud = field(
             "custom",
-            &if myxterm_serial::BAUD_PRESETS.contains(&e.serial.baud) {
+            &if myterm_serial::BAUD_PRESETS.contains(&e.serial.baud) {
                 String::new()
             } else {
                 e.serial.baud.to_string()
@@ -1220,7 +1220,7 @@ impl SessionEditor {
         let paste_chunk = field("64", &num(e.paste.chunk_bytes), true, 4, cx);
         let echo_timeout = field("2000", &num(e.paste.echo_timeout_ms), true, 5, cx);
         let (term_pick, typed_term) = term_pick_of(e.term.as_deref());
-        let term_text = field(myxterm_sessions::DEFAULT_TERM, &typed_term, true, 64, cx);
+        let term_text = field(myterm_sessions::DEFAULT_TERM, &typed_term, true, 64, cx);
         let telnet_port = field(
             "23",
             &if e.kind == Kind::Telnet {
@@ -1287,7 +1287,7 @@ impl SessionEditor {
             fullscreen: base.desktop.fullscreen,
             cert_tofu: base.desktop.cert_tofu,
             embed: base.desktop.embed,
-            require_nla: base.desktop.nla == myxterm_sessions::RdpNla::Require,
+            require_nla: base.desktop.nla == myterm_sessions::RdpNla::Require,
             legacy_graphics: base.desktop.legacy_graphics,
             keep_alive: base.desktop.keep_alive(),
             require_tls: base.desktop.require_tls,
@@ -1296,7 +1296,7 @@ impl SessionEditor {
                 && !base.host.trim().is_empty()
                 && base.desktop.tunnel_via.is_none())
             .then(|| {
-                let port = base.port.unwrap_or(myxterm_sessions::VNC_PORT);
+                let port = base.port.unwrap_or(myterm_sessions::VNC_PORT);
                 let host = base.host.trim().to_string();
                 let k = crate::vnc_view::tls_known(None, &host, port);
                 ((None, host, port), k)
@@ -1306,7 +1306,7 @@ impl SessionEditor {
             saved_prod: base
                 .environment
                 .as_deref()
-                .is_some_and(myxterm_sessions::is_prod_env),
+                .is_some_and(myterm_sessions::is_prod_env),
             tls_note: None,
             tunnel_via: base.desktop.tunnel_via.clone(),
             tunnel_hosts: Vec::new(),
@@ -1396,7 +1396,7 @@ impl SessionEditor {
     }
 
     /// Settings > Remote desktop > VNC client is Built-in and the engine is installed: only then can a VNC session's
-    /// "MyXterm tab" choice open a tab (review VNC-VIEW-R1 M5); otherwise the editor says so under Open in.
+    /// "MyTerm tab" choice open a tab (review VNC-VIEW-R1 M5); otherwise the editor says so under Open in.
     pub fn set_vnc_tab_possible(&mut self, possible: bool) {
         self.vnc_tab_possible = possible;
     }
@@ -1464,7 +1464,7 @@ impl SessionEditor {
         }
         let template = none_if_empty(self.text(&self.log_template, cx).trim().to_string());
         if let Some(t) = &template {
-            myxterm_sessionlog::validate(t).map_err(|e| format!("log file name: {e}"))?;
+            myterm_sessionlog::validate(t).map_err(|e| format!("log file name: {e}"))?;
         }
         let o = LogOptions {
             mode: self.log_mode,
@@ -1504,7 +1504,7 @@ impl SessionEditor {
             },
             Kind::Telnet => crate::terminal_view::Identity::Telnet {
                 host: e.host.clone(),
-                port: e.port.unwrap_or(myxterm_sessions::TELNET_PORT),
+                port: e.port.unwrap_or(myterm_sessions::TELNET_PORT),
             },
             _ => crate::terminal_view::Identity::Ssh(connect::from_entry(&e)?),
         };
@@ -1566,7 +1566,7 @@ impl SessionEditor {
         self.ports = None;
         self._scan = Some(cx.spawn(async move |this, cx| {
             let found = cx
-                .background_spawn(async { myxterm_serial::list_ports() })
+                .background_spawn(async { myterm_serial::list_ports() })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.ports = Some(found);
@@ -1667,9 +1667,9 @@ impl SessionEditor {
                     None
                 };
                 let (field, default) = if rdp {
-                    (&self.rdp_port, myxterm_sessions::RDP_PORT)
+                    (&self.rdp_port, myterm_sessions::RDP_PORT)
                 } else {
-                    (&self.vnc_port, myxterm_sessions::VNC_PORT)
+                    (&self.vnc_port, myterm_sessions::VNC_PORT)
                 };
                 e.port = parse_num::<u16>("port", &self.text(field, cx))?.filter(|p| *p != default);
                 e.jump = None;
@@ -1677,15 +1677,15 @@ impl SessionEditor {
                 // RDP in a tab can sign in with a named credential (its password goes to NLA only).
                 e.credential = if rdp { self.credential.clone() } else { None };
                 e.ssh = Default::default();
-                e.desktop = myxterm_sessions::DesktopOptions {
+                e.desktop = myterm_sessions::DesktopOptions {
                     tunnel_via: self.tunnel_via.clone(),
                     fullscreen: rdp && self.fullscreen,
                     cert_tofu: rdp && self.cert_tofu,
                     embed: self.embed,
                     nla: if rdp && self.require_nla {
-                        myxterm_sessions::RdpNla::Require
+                        myterm_sessions::RdpNla::Require
                     } else {
-                        myxterm_sessions::RdpNla::Prefer
+                        myterm_sessions::RdpNla::Prefer
                     },
                     legacy_graphics: rdp && self.legacy_graphics,
                     keep_alive_mins: self.keep_alive.filter(|_| rdp),
@@ -1728,7 +1728,7 @@ impl SessionEditor {
                     return Err("serial port can't contain control characters".into());
                 }
                 // Windows: device names only (COM3, \\.\COM12), never a UNC or file path.
-                myxterm_serial::check_port_name(&port).map_err(|e| format!("serial port: {e}"))?;
+                myterm_serial::check_port_name(&port).map_err(|e| format!("serial port: {e}"))?;
                 let break_ms = parse_num::<u32>("BREAK length", &self.text(&self.break_ms, cx))?;
                 if let Some(ms) = break_ms
                     && !(1..=5000).contains(&ms)
@@ -1766,7 +1766,7 @@ impl SessionEditor {
                 e.host = host;
                 e.user = None;
                 e.port = parse_num::<u16>("port", &self.text(&self.telnet_port, cx))?
-                    .filter(|p| *p != myxterm_sessions::TELNET_PORT);
+                    .filter(|p| *p != myterm_sessions::TELNET_PORT);
                 if e.port == Some(0) {
                     return Err("port must be 1–65535".into());
                 }
@@ -1912,7 +1912,7 @@ impl SessionEditor {
             builtin: self.engine == Engine::Builtin,
             proxy: self.proxy_mode,
             folders: !self.folders.is_empty(),
-            putty: myxterm_sessionlog::has_putty_codes(&self.text(&self.log_template, cx)),
+            putty: myterm_sessionlog::has_putty_codes(&self.text(&self.log_template, cx)),
             raw_log,
             paste_on: self.paste_pacing != PastePacing::Off,
             paste_chunks: self.paste_pacing == PastePacing::Chunks,
@@ -1943,19 +1943,15 @@ impl SessionEditor {
         } else if let Some(w) = self
             .vnc_security_shown()
             .then(|| {
-                myxterm_vnc::policy::jump_refused(
-                    cfg!(windows),
-                    myxterm_paths::is_portable(),
-                    h.jump,
-                )
+                myterm_vnc::policy::jump_refused(cfg!(windows), myterm_paths::is_portable(), h.jump)
             })
             .flatten()
         {
             Some(match w {
-                myxterm_vnc::policy::JumpRefused::Windows => {
+                myterm_vnc::policy::JumpRefused::Windows => {
                     "uses a jump host: not in the VNC tab on Windows yet"
                 }
-                myxterm_vnc::policy::JumpRefused::Portable => {
+                myterm_vnc::policy::JumpRefused::Portable => {
                     "uses a jump host: not in the VNC tab of a portable install yet"
                 }
             })
@@ -1969,7 +1965,7 @@ impl SessionEditor {
 
     /// The note under the host field for a tunnel in the VNC tab (review VNC-TUNNEL-R1 §6.3).
     fn vnc_host_note(&self, cx: &App) -> Option<String> {
-        use myxterm_vnc::policy::Path;
+        use myterm_vnc::policy::Path;
         if !self.vnc_security_shown() || self.tunnel_via.is_none() {
             return None;
         }
@@ -1987,7 +1983,7 @@ impl SessionEditor {
     fn editor_prod(&self) -> bool {
         self.env
             .as_deref()
-            .is_some_and(myxterm_sessions::is_prod_env)
+            .is_some_and(myterm_sessions::is_prod_env)
     }
 
     /// The chosen tunnel session, when it still exists.
@@ -2004,7 +2000,7 @@ impl SessionEditor {
             return Some(None);
         }
         let via = &self.via_session()?.via;
-        myxterm_vnc::records::pin_scope(Some(via))?;
+        myterm_vnc::records::pin_scope(Some(via))?;
         Some(Some(via.clone()))
     }
 
@@ -2018,14 +2014,14 @@ impl SessionEditor {
             .text(&self.vnc_port, cx)
             .trim()
             .parse::<u16>()
-            .unwrap_or(myxterm_sessions::VNC_PORT);
+            .unwrap_or(myterm_sessions::VNC_PORT);
         Some((self.vnc_via()?, host, port))
     }
 
     /// What is recorded for the identity the fields name (read when the editor opened, when the tunnel hosts
     /// arrived or after Forget; another via, host or port counts as nothing recorded).
     fn vnc_known(&self, cx: &App) -> crate::vnc_view::TlsKnown {
-        use myxterm_vnc::records::pin_scope;
+        use myterm_vnc::records::pin_scope;
         match (&self.vnc_tls_known, self.vnc_identity(cx)) {
             (Some(((v, h, p), k)), Some((via, host, port)))
                 if pin_scope(v.as_deref()) == pin_scope(via.as_deref())
@@ -2040,20 +2036,20 @@ impl SessionEditor {
 
     /// How the session reaches the VNC server (review VNC-TUNNEL-R1 B1). A tunnel whose session no longer exists
     /// is compared with no host: only a loopback target counts as on the SSH server.
-    fn vnc_path(&self, cx: &App) -> myxterm_vnc::policy::Path {
+    fn vnc_path(&self, cx: &App) -> myterm_vnc::policy::Path {
         let target = self.text(&self.host, cx);
         let via_host = self.tunnel_via.as_ref().map(|_| {
             self.via_session()
-                .map_or("", |h| myxterm_vnc::records::via_host(&h.via))
+                .map_or("", |h| myterm_vnc::records::via_host(&h.via))
         });
-        myxterm_vnc::policy::path_for(via_host, &target)
+        myterm_vnc::policy::path_for(via_host, &target)
     }
 
     /// Why Require TLS is on whatever the tick says (VNC-UI-R4 B2, review VNC-TUNNEL-R1 B1): PROD, unless the
     /// tunnel ends on the VNC server's own machine, or the identity used TLS or has a trusted certificate. Shown
     /// ticked and locked; the session's own tick is kept as it was.
     fn require_tls_lock(&self, cx: &App) -> Option<&'static str> {
-        use myxterm_vnc::policy::{Path, prod_needs_tls};
+        use myterm_vnc::policy::{Path, prod_needs_tls};
         let path = self.vnc_path(cx);
         if prod_needs_tls(self.editor_prod() || self.saved_prod, path) {
             return Some(if path == Path::Direct {
@@ -2064,7 +2060,7 @@ impl SessionEditor {
         }
         let k = self.vnc_known(cx);
         if k.unreadable {
-            Some("on: MyXterm can't read its TLS record or trusted certificates (see below)")
+            Some("on: MyTerm can't read its TLS record or trusted certificates (see below)")
         } else if k.tls {
             Some(
                 "on: this host and port used TLS before (Forget TLS record\u{2026} to change that)",
@@ -2605,7 +2601,7 @@ impl SessionEditor {
     }
 
     /// Issue #292: "Become root" fills the remote command with `su -` or `sudo -i`. The prompt that follows is the
-    /// real one from su or sudo, answered in the tab; MyXterm never types that password.
+    /// real one from su or sudo, answered in the tab; MyTerm never types that password.
     fn become_choices(&self, cx: &mut Context<Self>) -> gpui::Div {
         let current = self.remote_cmd.read(cx).text();
         let current = current.trim();
@@ -2737,7 +2733,7 @@ impl SessionEditor {
                         .child(self.checkbox(
                             Check::Engine,
                             self.engine == Engine::Builtin,
-                            "Use MyXterm's SSH engine (instead of system ssh)",
+                            "Use MyTerm's SSH engine (instead of system ssh)",
                             None,
                             |t| {
                                 t.engine = match t.engine {
@@ -2762,7 +2758,7 @@ impl SessionEditor {
                 .into_any_element(),
             Page::Serial => {
                 let mut presets = Vec::new();
-                for (i, p) in myxterm_serial::PRESETS.iter().enumerate() {
+                for (i, p) in myterm_serial::PRESETS.iter().enumerate() {
                     let settings = p.settings;
                     let on = crate::backends::line_settings(&SerialOptions {
                         baud: self.base.serial.baud,
@@ -2817,7 +2813,7 @@ impl SessionEditor {
             }
             Page::Paste => self.paste_page(cx),
             Page::Terminal => {
-                let mut values: Vec<(TermPick, &'static str)> = myxterm_sessions::TERM_CHOICES
+                let mut values: Vec<(TermPick, &'static str)> = myterm_sessions::TERM_CHOICES
                     .iter()
                     .enumerate()
                     .map(|(i, t)| (TermPick::Preset(i), *t))
@@ -2834,7 +2830,7 @@ impl SessionEditor {
                 let typed = self.text(&self.term_text, cx);
                 let bad = other
                     && !typed.trim().is_empty()
-                    && !myxterm_sessions::valid_term(typed.trim());
+                    && !myterm_sessions::valid_term(typed.trim());
                 let how = match self.kind {
                     Kind::Telnet => "Sent when the server asks for the terminal type.",
                     Kind::Local => "Set as TERM for the shell.",
@@ -2857,7 +2853,7 @@ impl SessionEditor {
                         )
                     })
                     .child(Self::hint_line(format!(
-                        "{how} Choose vt100 for old network gear that prints stray characters. MyXterm still behaves as xterm. Applies the next time the session opens."
+                        "{how} Choose vt100 for old network gear that prints stray characters. MyTerm still behaves as xterm. Applies the next time the session opens."
                     )))
                     .into_any_element()
             }
@@ -2916,7 +2912,7 @@ impl SessionEditor {
         // name, typed in the field it reveals (a tag this session already has that is neither opens there, kept).
         let mut choices: Vec<Option<String>> =
             ENVIRONMENTS.iter().map(|e| e.map(str::to_string)).collect();
-        let labels = myxterm_sessions::env_labels::installed();
+        let labels = myterm_sessions::env_labels::installed();
         choices.extend(labels.labels().iter().map(|l| Some(l.name.clone())));
         let envs = div()
             .flex()
@@ -3038,7 +3034,7 @@ impl SessionEditor {
     /// is PROD everywhere (red plate, every PROD guard), so the editor says so.
     fn env_custom_note(&self) -> Option<gpui::Div> {
         let env = self.env.as_deref().filter(|_| self.env_custom)?;
-        myxterm_sessions::is_prod_env(env).then(|| {
+        myterm_sessions::is_prod_env(env).then(|| {
             div()
                 .text_size(px(size::UI_SECONDARY))
                 .text_color(c(color::PROD_TEXT))
@@ -3055,7 +3051,7 @@ impl SessionEditor {
         Some((
             id,
             row.label.clone(),
-            row.kind == myxterm_vault::Kind::Password,
+            row.kind == myterm_vault::Kind::Password,
             row.provider.is_some(),
         ))
     }
@@ -3480,7 +3476,7 @@ impl SessionEditor {
                         if self.engine == Engine::Builtin {
                             "Run directly, never through a shell: each word reaches the program as written. It is stopped when the session closes."
                         } else {
-                            "System ssh hands it to MyXterm's helper, which starts it directly: your shell never sees the words. Jump hosts need the built-in engine."
+                            "System ssh hands it to MyTerm's helper, which starts it directly: your shell never sees the words. Jump hosts need the built-in engine."
                         },
                         false,
                     ));
@@ -3813,7 +3809,7 @@ impl SessionEditor {
             cx,
         );
         let template_text = self.text(&self.log_template, cx);
-        let putty = myxterm_sessionlog::has_putty_codes(&template_text);
+        let putty = myterm_sessionlog::has_putty_codes(&template_text);
         let (preview, preview_bad) = match self.log_preview(cx) {
             Ok((p, outside)) => {
                 let exists = match self.log_if_exists.unwrap_or(app.if_exists) {
@@ -3867,7 +3863,7 @@ impl SessionEditor {
                             self.stop(Button::LogPutty.into(), Workspace::button("log-putty", "refresh", "Convert PuTTY codes", false), cx)
                                 .h(px(28.0))
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    let t = myxterm_sessionlog::from_putty(
+                                    let t = myterm_sessionlog::from_putty(
                                         &this.log_template.read(cx).text(),
                                     );
                                     this.log_template.update(cx, |i, cx| i.set_text(&t, cx));
@@ -3890,7 +3886,7 @@ impl SessionEditor {
             )
             .child(Self::hint_line(format!(
                 "Placeholders: {{folder}} {{session}} {{host}} {{user}} {{port}} {{date}} {{time}} {{year}} {{month}} {{day}} {{pid}}. PuTTY: {}. Names always end in .log or .txt.",
-                myxterm_sessionlog::PUTTY_CODES
+                myterm_sessionlog::PUTTY_CODES
                     .iter()
                     .map(|(a, b)| format!("{a} = {b}"))
                     .collect::<Vec<_>>()
@@ -3983,7 +3979,7 @@ impl SessionEditor {
         });
         let custom = !self.text(&self.baud, cx).trim().is_empty();
         let mut bauds = Vec::new();
-        for b in myxterm_serial::BAUD_PRESETS {
+        for b in myterm_serial::BAUD_PRESETS {
             let on = !custom && self.base.serial.baud == b;
             bauds.push((
                 Self::chip(
@@ -4240,7 +4236,7 @@ impl SessionEditor {
             };
             let items = vec![
                 chip("embed-auto", "As in Settings", None, cx),
-                chip("embed-tab", "MyXterm tab (built-in)", Some(true), cx),
+                chip("embed-tab", "MyTerm tab (built-in)", Some(true), cx),
                 chip("embed-system", "System app", Some(false), cx),
             ];
             let open = div()
@@ -4253,15 +4249,15 @@ impl SessionEditor {
                 open.child(self.checkbox(
                     Check::RequireNla,
                     self.require_nla,
-                    myxterm_rdp::REQUIRE_NLA_SETTING,
-                    Some("servers without NLA (xrdp, for example) are refused; off, MyXterm asks once per host before TLS without NLA"),
+                    myterm_rdp::REQUIRE_NLA_SETTING,
+                    Some("servers without NLA (xrdp, for example) are refused; off, MyTerm asks once per host before TLS without NLA"),
                     |t| t.require_nla = !t.require_nla,
                     cx,
                 ))
                 .child(self.checkbox(
                     Check::LegacyGraphics,
                     self.legacy_graphics,
-                    myxterm_rdp::LEGACY_GRAPHICS_SETTING,
+                    myterm_rdp::LEGACY_GRAPHICS_SETTING,
                     Some("uses less memory and CPU in the RDP engine but more network traffic (on xrdp: 4-6x less memory, a third less CPU, 1.5x the bytes for scrolling text); GNOME Remote Desktop has no other graphics and refuses the connection"),
                     |t| t.legacy_graphics = !t.legacy_graphics,
                     cx,
@@ -4271,34 +4267,34 @@ impl SessionEditor {
                 self.vnc_security(open, cx)
             }
         };
-        let vnc_engine = myxterm_vnc::engine_path().is_some();
+        let vnc_engine = myterm_vnc::engine_path().is_some();
         let client = match (crate::remote_desktop::Os::current(), rdp) {
             (crate::remote_desktop::Os::Mac, true) => {
-                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Microsoft's Windows App (or FreeRDP from Homebrew), which asks for the password itself. With no such app installed, the tab opens."
+                "Opens in a MyTerm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Microsoft's Windows App (or FreeRDP from Homebrew), which asks for the password itself. With no such app installed, the tab opens."
             }
             (crate::remote_desktop::Os::Mac, false) if vnc_engine => {
-                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > VNC client says the system app: Screen Sharing, which asks for the password itself."
+                "Opens in a MyTerm tab unless \u{201c}Open in\u{201d} or Settings > VNC client says the system app: Screen Sharing, which asks for the password itself."
             }
             (crate::remote_desktop::Os::Mac, false) => {
-                "Opens in Screen Sharing unless \u{201c}Open in\u{201d} or Settings > VNC client says the MyXterm tab. Screen Sharing asks for the password; MyXterm never stores or passes one."
+                "Opens in Screen Sharing unless \u{201c}Open in\u{201d} or Settings > VNC client says the MyTerm tab. Screen Sharing asks for the password; MyTerm never stores or passes one."
             }
             (crate::remote_desktop::Os::Windows, true) => {
-                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Remote Desktop Connection (mstsc), which asks for the password itself."
+                "Opens in a MyTerm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Remote Desktop Connection (mstsc), which asks for the password itself."
             }
             (crate::remote_desktop::Os::Windows, false) if vnc_engine => {
-                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > VNC client says the system app: TigerVNC, RealVNC, TightVNC or UltraVNC if installed, which asks for the password itself."
+                "Opens in a MyTerm tab unless \u{201c}Open in\u{201d} or Settings > VNC client says the system app: TigerVNC, RealVNC, TightVNC or UltraVNC if installed, which asks for the password itself."
             }
             (crate::remote_desktop::Os::Windows, false) => {
-                "Opens in TigerVNC, RealVNC, TightVNC or UltraVNC if installed, unless \u{201c}Open in\u{201d} or Settings > VNC client says the MyXterm tab. The viewer asks for the password."
+                "Opens in TigerVNC, RealVNC, TightVNC or UltraVNC if installed, unless \u{201c}Open in\u{201d} or Settings > VNC client says the MyTerm tab. The viewer asks for the password."
             }
             (crate::remote_desktop::Os::Linux, true) => {
-                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Remmina or FreeRDP, which asks for the password itself. With neither installed, the tab opens."
+                "Opens in a MyTerm tab unless \u{201c}Open in\u{201d} or Settings > RDP client says the system app: Remmina or FreeRDP, which asks for the password itself. With neither installed, the tab opens."
             }
             (crate::remote_desktop::Os::Linux, false) if vnc_engine => {
-                "Opens in a MyXterm tab unless \u{201c}Open in\u{201d} or Settings > VNC client says the system app: vncviewer (TigerVNC) or Remmina if installed, which asks for the password itself."
+                "Opens in a MyTerm tab unless \u{201c}Open in\u{201d} or Settings > VNC client says the system app: vncviewer (TigerVNC) or Remmina if installed, which asks for the password itself."
             }
             (crate::remote_desktop::Os::Linux, false) => {
-                "Opens in vncviewer (TigerVNC) or Remmina if installed, unless \u{201c}Open in\u{201d} or Settings > VNC client says the MyXterm tab. The viewer asks for the password."
+                "Opens in vncviewer (TigerVNC) or Remmina if installed, unless \u{201c}Open in\u{201d} or Settings > VNC client says the MyTerm tab. The viewer asks for the password."
             }
         };
         div()
@@ -4353,7 +4349,7 @@ impl SessionEditor {
             })
     }
 
-    /// Whether this VNC session, as edited, opens in the MyXterm tab (Settings and the engine allow it, and Open in
+    /// Whether this VNC session, as edited, opens in the MyTerm tab (Settings and the engine allow it, and Open in
     /// doesn't say the system app; tunnelled sessions open in the tab too).
     fn vnc_opens_in_tab(&self) -> bool {
         self.embed != Some(false) && self.vnc_tab_possible
@@ -4361,7 +4357,7 @@ impl SessionEditor {
 
     /// VNC in a tab: Require TLS (ticked and locked when PROD or a record decides it) and "Forget TLS record…".
     /// RDP keep-alive (issue #288): off, or one of a few intervals just under the usual idle locks (5, 10, 15
-    /// and 30 minutes). Applies to the MyXterm tab only; the system app has its own settings.
+    /// and 30 minutes). Applies to the MyTerm tab only; the system app has its own settings.
     fn keep_alive_choices(&self, cx: &mut Context<Self>) -> gpui::Div {
         let mut items = vec![{
             let on = self.keep_alive.is_none();
@@ -4371,7 +4367,7 @@ impl SessionEditor {
                 pick(|this, _, _| this.keep_alive = None),
             )
         }];
-        for m in myxterm_sessions::KEEP_ALIVE_MINS {
+        for m in myterm_sessions::KEEP_ALIVE_MINS {
             let on = self.keep_alive == Some(m);
             items.push((
                 Self::chip(format!("keep-alive-{m}").into(), format!("{m} min"), on, cx),
@@ -4387,7 +4383,7 @@ impl SessionEditor {
         } else {
             (
                 color::TEXT_TERTIARY,
-                "While the tab is idle, moves the remote pointer one pixel and back at this interval so the remote doesn't lock or sign you out. No keys are sent. MyXterm tab only.",
+                "While the tab is idle, moves the remote pointer one pixel and back at this interval so the remote doesn't lock or sign you out. No keys are sent. MyTerm tab only.",
             )
         };
         div()
@@ -4410,7 +4406,7 @@ impl SessionEditor {
     }
 
     fn vnc_security(&self, mut col: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
-        // A PROD session sent to the system app is a stated decision: MyXterm can't check its encryption there
+        // A PROD session sent to the system app is a stated decision: MyTerm can't check its encryption there
         // (VNC-DEFAULT B1).
         if self.editor_prod() && (self.embed == Some(false) || !self.vnc_tab_possible) {
             col = col.child(
@@ -4425,7 +4421,7 @@ impl SessionEditor {
                 div()
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::WARN))
-                    .child(if myxterm_vnc::engine_path().is_some() {
+                    .child(if myterm_vnc::engine_path().is_some() {
                         "Opens in the system VNC app until Settings > Remote desktop > VNC client is set to Built-in."
                     } else {
                         "Opens in the system VNC app: the built-in VNC tab is not included in this build."
@@ -4436,7 +4432,7 @@ impl SessionEditor {
                 div()
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::TEXT_TERTIARY))
-                    .child("Require TLS applies in the MyXterm tab only; the system VNC app decides its own encryption."),
+                    .child("Require TLS applies in the MyTerm tab only; the system VNC app decides its own encryption."),
             );
         }
         if self.vnc_security_shown() {
@@ -4445,7 +4441,7 @@ impl SessionEditor {
                 Check::RequireTls,
                 self.require_tls || lock.is_some(),
                 "Require TLS (VeNCrypt with a certificate)",
-                lock.or(Some("servers without TLS are refused; off, MyXterm asks once per host and port before a connection without encryption")),
+                lock.or(Some("servers without TLS are refused; off, MyTerm asks once per host and port before a connection without encryption")),
                 move |t| {
                     if lock.is_none() {
                         t.require_tls = !t.require_tls;
@@ -4460,7 +4456,7 @@ impl SessionEditor {
                 div()
                     .text_size(px(size::UI_SECONDARY))
                     .text_color(c(color::WARN))
-                    .child("MyXterm can't read its VNC TLS record or trusted certificates, so the tab won't connect until the file is repaired or removed."),
+                    .child("MyTerm can't read its VNC TLS record or trusted certificates, so the tab won't connect until the file is repaired or removed."),
             );
         }
         if self.tls_forget_shown(cx) {
@@ -4488,7 +4484,7 @@ impl SessionEditor {
                     div()
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::WARN))
-                        .child("MyXterm will forget that this host and port used TLS and its trusted certificate: a server that now offers no TLS is no longer stopped as a downgrade. Only do this if the server was really reconfigured."),
+                        .child("MyTerm will forget that this host and port used TLS and its trusted certificate: a server that now offers no TLS is no longer stopped as a downgrade. Only do this if the server was really reconfigured."),
                 );
             }
         }
@@ -5112,13 +5108,12 @@ const TELNET_SAVED_HINT: &str = "Never sent by itself. The tab shows Send saved 
 /// Why VNC sessions have no "Remember this password" (the session editor's note).
 /// Under "Open in" for a PROD VNC session that opens in the system app (VNC-DEFAULT B1).
 const PROD_SYSTEM_VNC_NOTE: &str =
-    "PROD: MyXterm cannot check or require encryption in the system VNC app.";
+    "PROD: MyTerm cannot check or require encryption in the system VNC app.";
 
 fn vnc_remember_note() -> &'static str {
-    match myxterm_vault::remember::offer(myxterm_vault::remember::Channel::NoSafePath, true, false)
-    {
-        myxterm_vault::remember::Offer::NotOffered(why) => why,
-        myxterm_vault::remember::Offer::Offered { .. } => "",
+    match myterm_vault::remember::offer(myterm_vault::remember::Channel::NoSafePath, true, false) {
+        myterm_vault::remember::Offer::NotOffered(why) => why,
+        myterm_vault::remember::Offer::Offered { .. } => "",
     }
 }
 
@@ -5178,7 +5173,7 @@ mod tests {
     #[test]
     fn a_custom_production_name_is_prod_and_a_custom_name_never_drops_prod_silently() {
         for env in ["live", "LIVE", " prd ", "Production"] {
-            assert!(myxterm_sessions::is_prod_env(env), "{env}");
+            assert!(myterm_sessions::is_prod_env(env), "{env}");
             assert_eq!(crate::workspace::env_label(env), "PROD", "{env}");
             assert_eq!(
                 crate::workspace::env_style(Some(env)).map(|(c, _)| c),
@@ -5186,7 +5181,7 @@ mod tests {
                 "{env}"
             );
         }
-        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        let mut old = myterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
         old.environment = Some("prod".into());
         let mut new = old.clone();
         // PROD → a custom production word: still PROD, nothing to confirm.
@@ -5975,7 +5970,7 @@ mod tests {
     /// "Confirm & connect"; the second Save of the same change applies it; any edit in between asks again.
     #[test]
     fn removing_prod_takes_a_visible_second_save() {
-        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        let mut old = myterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
         old.environment = Some("prod".into());
         let mut new = old.clone();
         new.environment = None;
@@ -6021,7 +6016,7 @@ mod tests {
 
     #[test]
     fn prod_edits_that_change_the_target_need_confirmation() {
-        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        let mut old = myterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
         old.environment = Some("prod".into());
         let mut new = old.clone();
         new.notes = Some("renamed rack".into());
@@ -6060,7 +6055,7 @@ mod tests {
 
     #[test]
     fn prod_proxy_changes_need_confirmation() {
-        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        let mut old = myterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
         old.environment = Some("prod".into());
         let mut new = old.clone();
         new.ssh.proxy = Some(Proxy {
@@ -6082,7 +6077,7 @@ mod tests {
 
     #[test]
     fn prod_serial_port_and_type_changes_need_confirmation() {
-        let mut old = myxterm_sessions::entry("core console", "", None, None);
+        let mut old = myterm_sessions::entry("core console", "", None, None);
         old.kind = Kind::Serial;
         old.serial.port = "/dev/cu.usbserial-1".into();
         old.environment = Some("prod".into());
@@ -6101,7 +6096,7 @@ mod tests {
     /// SESSION_LOGGING_R1 M8: on PROD, turning automatic logging off or moving or renaming the log is a risky change.
     #[test]
     fn prod_log_changes_need_confirmation() {
-        let mut old = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        let mut old = myterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
         old.environment = Some("prod".into());
         let mut new = old.clone();
         new.log.format = Some(LogFormat::Raw);
@@ -6146,7 +6141,7 @@ mod env_custom_ui_tests {
         cx: &'a mut TestAppContext,
         env: Option<&str>,
     ) -> (Entity<SessionEditor>, &'a mut VisualTestContext) {
-        let mut e = myxterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
+        let mut e = myterm_sessions::entry("fw", "192.0.2.1", Some("admin"), None);
         e.environment = env.map(str::to_string);
         let (ed, cx) = cx.add_window_view(|window, cx| {
             SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
@@ -6178,10 +6173,10 @@ mod env_custom_ui_tests {
             .environment
     }
 
-    /// Review VNC-VIEW-R1 round 2, E1: Require TLS is offered only where the MyXterm tab can open the session.
+    /// Review VNC-VIEW-R1 round 2, E1: Require TLS is offered only where the MyTerm tab can open the session.
     #[gpui::test]
     fn require_tls_shows_only_where_the_tab_opens_the_session(cx: &mut TestAppContext) {
-        let mut e = myxterm_sessions::entry("vnc", "192.0.2.9", None, None);
+        let mut e = myterm_sessions::entry("vnc", "192.0.2.9", None, None);
         e.kind = Kind::Vnc;
         e.environment = Some("prod".into());
         let (ed, cx) = cx.add_window_view(|window, cx| {
@@ -6254,7 +6249,7 @@ mod env_custom_ui_tests {
     /// turned into VNC drops it.
     #[gpui::test]
     fn rdp_keep_alive_is_picked_in_the_editor_and_saved(cx: &mut TestAppContext) {
-        let mut e = myxterm_sessions::entry("desk", "192.0.2.10", Some("admin"), None);
+        let mut e = myterm_sessions::entry("desk", "192.0.2.10", Some("admin"), None);
         e.kind = Kind::Rdp;
         let (ed, cx) = cx.add_window_view(|window, cx| {
             SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
@@ -6294,7 +6289,7 @@ mod env_custom_ui_tests {
         cx: &'a mut TestAppContext,
         env: Option<&str>,
     ) -> (Entity<SessionEditor>, &'a mut VisualTestContext) {
-        let mut e = myxterm_sessions::entry("vnc", "192.0.2.9", None, None);
+        let mut e = myterm_sessions::entry("vnc", "192.0.2.9", None, None);
         e.kind = Kind::Vnc;
         e.environment = env.map(Into::into);
         let (ed, cx) = cx.add_window_view(|window, cx| {
@@ -6308,7 +6303,7 @@ mod env_custom_ui_tests {
         TunnelHost {
             id: id.into(),
             name: format!("ssh {id}"),
-            via: myxterm_vnc::records::via_addr(host, port),
+            via: myterm_vnc::records::via_addr(host, port),
             proxied: false,
             jump: false,
             prod: false,
@@ -6357,7 +6352,7 @@ mod env_custom_ui_tests {
             ed.update(cx, |e, _| e.tunnel_via = Some("gone".into()));
             set_host(&ed, "127.0.0.1", cx);
             let loopback = cx.update(|_, cx| ed.read(cx).vnc_path(cx));
-            assert_eq!(loopback, myxterm_vnc::policy::Path::TunnelLoopback);
+            assert_eq!(loopback, myterm_vnc::policy::Path::TunnelLoopback);
         }
     }
 
@@ -6518,7 +6513,7 @@ mod env_custom_ui_tests {
         cx.update(|_, cx| text.update(cx, |t, cx| t.set_text("live", cx)));
         let saved = saved_env(&ed, cx).expect("an environment");
         assert_eq!(saved, "live");
-        assert!(myxterm_sessions::is_prod_env(&saved));
+        assert!(myterm_sessions::is_prod_env(&saved));
         cx.update(|_, cx| text.update(cx, |t, cx| t.set_text("thirteen-char", cx)));
         let err = cx.update(|_, cx| ed.read(cx).build(cx)).unwrap_err();
         assert!(err.contains("environment"), "{err}");

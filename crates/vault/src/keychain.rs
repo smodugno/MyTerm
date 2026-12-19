@@ -1,8 +1,8 @@
 //! macOS Keychain backend (Security.framework generic-password items via the `security-framework` crate).
 //!
 //! Item layout: class generic password, service [`KeychainStore::SERVICE`] (release builds) or
-//! [`KeychainStore::DEV_SERVICE`] (debug builds, or `MYXTERM_DEV_KEYCHAIN=1`, so dev builds never touch real items),
-//! account = credential id, label `MyXterm credential <id>`, kind (description) `MyXterm credential`, explicitly
+//! [`KeychainStore::DEV_SERVICE`] (debug builds, or `myterm_DEV_KEYCHAIN=1`, so dev builds never touch real items),
+//! account = credential id, label `MyTerm credential <id>`, kind (description) `MyTerm credential`, explicitly
 //! not synchronizable (no iCloud Keychain). Labels never contain hostnames or user names, so Keychain Access and other
 //! apps listing items learn nothing about the user's infrastructure; the scope lives inside the item's value.
 //!
@@ -36,7 +36,7 @@ impl Default for KeychainStore {
 impl KeychainStore {
     /// The keychain service name of every item written by a release build.
     pub const SERVICE: &'static str = crate::SERVICE;
-    /// The service name used by debug builds and when `MYXTERM_DEV_KEYCHAIN=1`.
+    /// The service name used by debug builds and when `myterm_DEV_KEYCHAIN=1`.
     pub const DEV_SERVICE: &'static str = crate::DEV_SERVICE;
 
     /// The store for this build: service [`crate::service_name`].
@@ -85,8 +85,8 @@ impl SecretStore for KeychainStore {
         check_id(id)?;
         check_secret(secret)?;
         let mut options = self.options(id);
-        options.set_label(&format!("MyXterm credential {id}"));
-        options.set_description("MyXterm credential");
+        options.set_label(&format!("MyTerm credential {id}"));
+        options.set_description("MyTerm credential");
         set_generic_password_options(secret.expose(), options)
             .map_err(|e| backend("keychain write", e))
     }

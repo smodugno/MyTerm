@@ -1,12 +1,12 @@
-//! MyXterm's VNC helper process, one per VNC tab (PROTO-004, ADR-0014 point 15). The only process that parses VNC
-//! server bytes: the RFB core (`myxterm-rfb`) runs here and nowhere else.
+//! MyTerm's VNC helper process, one per VNC tab (PROTO-004, ADR-0014 point 15). The only process that parses VNC
+//! server bytes: the RFB core (`MyTerm-rfb`) runs here and nowhere else.
 //!
-//! - Lifetime by `myxterm-helper`: started only by the app, core dumps off, a panic ends the process, the stdin
-//!   thread's exit sequence. Memory ceiling by `myxterm-alloc-cap`.
+//! - Lifetime by `MyTerm-helper`: started only by the app, core dumps off, a panic ends the process, the stdin
+//!   thread's exit sequence. Memory ceiling by `MyTerm-alloc-cap`.
 //! - One tokio current-thread runtime and one `select!` loop per stage over the socket, the command queue and
 //!   timers; every arm is cancel-safe. The socket is read during the app's waits (Go, password): a byte there ends
 //!   the connection (`UnexpectedData`), a close is reported at once.
-//! - VeNCrypt's TLS uses MyXterm's verifier (`myxterm-tlstrust`): OS trust, or exactly the pinned certificate. An
+//! - VeNCrypt's TLS uses MyTerm's verifier (`MyTerm-tlstrust`): OS trust, or exactly the pinned certificate. An
 //!   untrusted or changed certificate ends the attempt with not one application byte sent through TLS.
 //! - After `Connected`, pull pacing (`glue::Pace`): one request outstanding while shown, none while hidden, a full
 //!   request and `Refreshed` on re-show. Damage is collected per update and written as strips at its end.
@@ -28,13 +28,13 @@ use std::sync::Arc;
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use myxterm_rfb::messages::{self, ENCODINGS};
-use myxterm_rfb::update::{self, Canvas, Decoder, Limits};
-use myxterm_rfb::{
+use myterm_rfb::messages::{self, ENCODINGS};
+use myterm_rfb::update::{self, Canvas, Decoder, Limits};
+use myterm_rfb::{
     AllowedSet, Choice, Handshake, Outbound, Outer, PasswordKind, PixelFormat, Policy, Secret, Step,
 };
-use myxterm_tlstrust::{CertFailure, CertPin, TlsTrust, Trust};
-use myxterm_vnc::proto::{
+use myterm_tlstrust::{CertFailure, CertPin, TlsTrust, Trust};
+use myterm_vnc::proto::{
     self, Auth, CloseReason, Command, CredentialKind, Event, FailKind, FailPhase, Offered, Request,
     Stage, Transport, VERSION, allowed, engine_error, net_error, tag, timeout_at, tls_error,
 };
@@ -51,7 +51,7 @@ const HARD_LIMIT: usize = 256 << 20;
 const SOFT_LIMIT: usize = 224 << 20;
 
 #[global_allocator]
-static ALLOC: myxterm_alloc_cap::Capped = myxterm_alloc_cap::Capped::new(HARD_LIMIT);
+static ALLOC: myterm_alloc_cap::Capped = myterm_alloc_cap::Capped::new(HARD_LIMIT);
 const _: () = assert!(SOFT_LIMIT < HARD_LIMIT);
 const _: () = assert!((proto::MAX_PIXELS as usize) * 4 + (64 << 20) < SOFT_LIMIT);
 
@@ -77,7 +77,7 @@ const READ_BUF: usize = 64 << 10;
 const WRITE_BUF: usize = 8 << 10;
 
 fn main() {
-    myxterm_helper::start("myxterm-vnc-engine");
+    myterm_helper::start("MyTerm-vnc-engine");
     let (tx, rx) = mpsc::channel::<Command>(COMMAND_QUEUE);
     let gone = Arc::new(tokio::sync::Notify::new());
     let ring = relay::Ring::new();
@@ -85,15 +85,15 @@ fn main() {
         let gone = gone.clone();
         let ring = ring.clone();
         let mut offer = offer_to(tx);
-        myxterm_helper::spawn_commands(
+        myterm_helper::spawn_commands(
             MAX_COMMAND,
             Command::decode,
             |c| matches!(c, Command::Disconnect),
             // Wire frames go into the ring, never into the queue; a broken wire rule ends the helper.
             move |c| match ring.route(c) {
                 Ok(Some(c)) => offer(c),
-                Ok(None) => myxterm_helper::Offer::Sent,
-                Err(_) => myxterm_helper::Offer::Closed,
+                Ok(None) => myterm_helper::Offer::Sent,
+                Err(_) => myterm_helper::Offer::Closed,
             },
             move || gone.notify_one(),
         );
@@ -103,7 +103,7 @@ fn main() {
         .build()
     {
         Ok(rt) => rt,
-        Err(_) => std::process::exit(myxterm_helper::exit_code::SETUP),
+        Err(_) => std::process::exit(myterm_helper::exit_code::SETUP),
     };
     let sink: relay::Sink = Rc::new(RefCell::new(BufWriter::with_capacity(
         256 << 10,
@@ -119,16 +119,16 @@ fn main() {
         }
     });
     let _ = out.w.flush();
-    std::process::exit(myxterm_helper::exit_code::OK);
+    std::process::exit(myterm_helper::exit_code::OK);
 }
 
-/// The stdin thread's way into the loop's queue: never blocks (myxterm_helper retries a full queue, then gives the
+/// The stdin thread's way into the loop's queue: never blocks (myterm_helper retries a full queue, then gives the
 /// session up).
-fn offer_to(tx: mpsc::Sender<Command>) -> impl FnMut(Command) -> myxterm_helper::Offer<Command> {
+fn offer_to(tx: mpsc::Sender<Command>) -> impl FnMut(Command) -> myterm_helper::Offer<Command> {
     move |c| match tx.try_send(c) {
-        Ok(()) => myxterm_helper::Offer::Sent,
-        Err(mpsc::error::TrySendError::Full(c)) => myxterm_helper::Offer::Full(c),
-        Err(mpsc::error::TrySendError::Closed(_)) => myxterm_helper::Offer::Closed,
+        Ok(()) => myterm_helper::Offer::Sent,
+        Err(mpsc::error::TrySendError::Full(c)) => myterm_helper::Offer::Full(c),
+        Err(mpsc::error::TrySendError::Closed(_)) => myterm_helper::Offer::Closed,
     }
 }
 
@@ -354,7 +354,7 @@ fn net_code(e: &io::Error) -> u32 {
 
 /// A fresh random nonce (aws-lc-rs's CSPRNG through rustls); a failing source ends the connection.
 fn new_nonce(phase: FailPhase) -> Result<u64, End> {
-    myxterm_helper::nonce_from(|b| {
+    myterm_helper::nonce_from(|b| {
         rustls::crypto::aws_lc_rs::default_provider()
             .secure_random
             .fill(b)
@@ -376,7 +376,7 @@ async fn guarded<T>(
             r = &mut fut => return r,
             c = rx.recv() => match c {
                 None | Some(Command::Disconnect) => return Err(End::Quiet),
-                Some(c) if myxterm_helper::superseded(false, myxterm_helper::disconnecting()) => drop(c),
+                Some(c) if myterm_helper::superseded(false, myterm_helper::disconnecting()) => drop(c),
                 Some(Command::Visible { shown, epoch }) => {
                     pace.set_visible(shown, epoch, Instant::now().into_std());
                 }
@@ -450,7 +450,7 @@ struct Connected {
     pixels: Vec<u8>,
 }
 
-fn offered_bits(o: &myxterm_rfb::Offered) -> Offered {
+fn offered_bits(o: &myterm_rfb::Offered) -> Offered {
     let mut b = [0u8; 32];
     for t in o.iter() {
         if let Some(byte) = b.get_mut(usize::from(t / 8)) {
@@ -460,7 +460,7 @@ fn offered_bits(o: &myxterm_rfb::Offered) -> Offered {
     Offered(b)
 }
 
-fn hs_end(hs: &Handshake, e: myxterm_rfb::Error) -> End {
+fn hs_end(hs: &Handshake, e: myterm_rfb::Error) -> End {
     let f = glue::handshake_fail(e, hs.stage());
     let detail = if f.kind.has_detail() {
         hs.reason().to_vec()
@@ -509,7 +509,7 @@ async fn read_hs(
             },
             c = rx.recv() => match c {
                 None | Some(Command::Disconnect) => return Err(End::Quiet),
-                Some(c) if myxterm_helper::superseded(false, myxterm_helper::disconnecting()) => drop(c),
+                Some(c) if myterm_helper::superseded(false, myterm_helper::disconnecting()) => drop(c),
                 Some(Command::Visible { shown, epoch }) => {
                     pace.set_visible(shown, epoch, Instant::now().into_std());
                 }
@@ -551,7 +551,7 @@ async fn wait_app(
         tokio::select! {
             c = rx.recv() => match c {
                 None | Some(Command::Disconnect) => return Err(End::Quiet),
-                Some(c) if myxterm_helper::superseded(false, myxterm_helper::disconnecting()) => drop(c),
+                Some(c) if myterm_helper::superseded(false, myterm_helper::disconnecting()) => drop(c),
                 Some(Command::Visible { shown, epoch }) => {
                     pace.set_visible(shown, epoch, Instant::now().into_std());
                 }
@@ -590,7 +590,7 @@ async fn wait_app(
     }
 }
 
-/// VeNCrypt's TLS switch with MyXterm's verifier. An untrusted or changed certificate is reported and ends the
+/// VeNCrypt's TLS switch with MyTerm's verifier. An untrusted or changed certificate is reported and ends the
 /// attempt: not one application byte goes through TLS.
 async fn tls(conn: Conn, req: &Request, out: &mut Out) -> Result<Conn, End> {
     let tls_fail = |code: u32| End::from(Fail::new(FailPhase::Tls, FailKind::Tls, &[code]));
@@ -641,7 +641,7 @@ async fn tls(conn: Conn, req: &Request, out: &mut Out) -> Result<Conn, End> {
                 .accepted_certificate()
                 .ok_or_else(|| tls_fail(tls_error::OTHER))?;
             out.event(&Event::TlsVerified {
-                sha256: myxterm_tlstrust::sha256_fingerprint(&der),
+                sha256: myterm_tlstrust::sha256_fingerprint(&der),
             });
             out.flush();
             Ok(Conn::Tls(Box::new(stream)))
@@ -714,10 +714,10 @@ async fn connect(
         }
         if went {
             match stage {
-                myxterm_rfb::Stage::Auth | myxterm_rfb::Stage::Result => {
+                myterm_rfb::Stage::Auth | myterm_rfb::Stage::Result => {
                     reported.stage(Stage::Authenticating, out)
                 }
-                myxterm_rfb::Stage::Init | myxterm_rfb::Stage::Done => {
+                myterm_rfb::Stage::Init | myterm_rfb::Stage::Done => {
                     reported.stage(Stage::Initializing, out)
                 }
                 _ => {}
@@ -927,9 +927,9 @@ impl Sess {
     /// One command. `Some` ends the session (after the release has been written).
     fn command(&mut self, c: Command, pace: &mut Pace) -> Option<End> {
         let now = std::time::Instant::now();
-        if myxterm_helper::superseded(
+        if myterm_helper::superseded(
             matches!(c, Command::Disconnect),
-            myxterm_helper::disconnecting(),
+            myterm_helper::disconnecting(),
         ) {
             return None;
         }
@@ -1014,7 +1014,7 @@ impl Sess {
                     let painted = self.damage.painted();
                     let stride = usize::from(w).saturating_mul(4);
                     let all = self.pixels.get(..n).unwrap_or(&[]);
-                    let region = |x: u16, y: u16, rw: u16, rh: u16| myxterm_helper::Region {
+                    let region = |x: u16, y: u16, rw: u16, rh: u16| myterm_helper::Region {
                         x,
                         y,
                         width: u32::from(rw),
@@ -1022,7 +1022,7 @@ impl Sess {
                     };
                     let written = match self.damage.take(w, h) {
                         Send::Nothing => Ok(()),
-                        Send::Whole => myxterm_helper::write_region(
+                        Send::Whole => myterm_helper::write_region(
                             &mut out.w,
                             tag::RECT,
                             all,
@@ -1032,7 +1032,7 @@ impl Sess {
                             region(0, 0, w, h),
                         ),
                         Send::Rects(rs) => rs.iter().try_for_each(|r| {
-                            myxterm_helper::write_region(
+                            myterm_helper::write_region(
                                 &mut out.w,
                                 tag::RECT,
                                 all,

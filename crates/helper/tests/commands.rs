@@ -3,10 +3,10 @@
 use std::io::Cursor;
 use std::time::{Duration, Instant};
 
-use myxterm_helper::{
+use myterm_helper::{
     End, Offer, Timing, disconnecting, offer_within, read_frame, serve, superseded,
 };
-use myxterm_remote_display::pipe::DecodeError;
+use myterm_remote_display::pipe::DecodeError;
 use zeroize::Zeroizing;
 
 #[derive(Debug, PartialEq)]

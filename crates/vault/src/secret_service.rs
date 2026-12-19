@@ -3,12 +3,12 @@
 //! session encryption so secrets don't cross the bus in clear).
 //!
 //! Item layout: the `default` collection, attributes `{application: <service>, id: <credential id>}` (service =
-//! [`crate::service_name`]), label `MyXterm credential <id>`, content type `application/octet-stream`. No hostnames in
+//! [`crate::service_name`]), label `MyTerm credential <id>`, content type `application/octet-stream`. No hostnames in
 //! attributes or label; the scope is inside the secret. Secret Service protects per user, not per app (DES-005
 //! §4.8).
 //!
 //! No Secret Service on the bus (headless box, no session bus, no default collection) is [`Error::Unavailable`]: the
-//! UI explains it, and MyXterm never falls back to a file (an encrypted vault file is the opt-in VAULT-002). A locked
+//! UI explains it, and MyTerm never falls back to a file (an encrypted vault file is the opt-in VAULT-002). A locked
 //! collection is unlocked through the provider's own prompt; a dismissed prompt is an error. Calls block (D-Bus
 //! round trips), so callers keep them off the UI thread.
 
@@ -95,7 +95,7 @@ impl SecretStore for SecretServiceStore {
     fn set(&self, id: &str, secret: &Secret) -> Result<()> {
         check_id(id)?;
         check_secret(secret)?;
-        let label = format!("MyXterm credential {id}");
+        let label = format!("MyTerm credential {id}");
         self.with_collection("secret write", |c| {
             c.create_item(
                 &label,

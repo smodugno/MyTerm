@@ -168,8 +168,8 @@ pub fn command_for(
 /// The terminal command of a saved Local shell session: program and arguments, start directory, display name, and
 /// a notice when the saved shell is gone and the platform default runs instead (TERM-111 acceptance 3).
 pub fn session_command(
-    e: &myxterm_sessions::Entry,
-) -> (myxterm_terminal::Command, String, Option<String>) {
+    e: &myterm_sessions::Entry,
+) -> (myterm_terminal::Command, String, Option<String>) {
     let home = crate::platform::home_dir();
     let dir = e
         .working_dir
@@ -211,7 +211,7 @@ pub fn session_command(
         dir.or(home)
     };
     (
-        myxterm_terminal::Command {
+        myterm_terminal::Command {
             program: Some(program),
             args,
             working_directory,
@@ -225,9 +225,9 @@ pub fn session_command(
 
 /// The `TERM` a saved local shell session sets (TERM-126). Nothing on Windows, where cmd, PowerShell and WSL (by
 /// default) never see it, and nothing for the default or a hand-edited invalid value (the PTY default applies).
-fn local_term_env(e: &myxterm_sessions::Entry, windows: bool) -> Vec<(String, String)> {
+fn local_term_env(e: &myterm_sessions::Entry, windows: bool) -> Vec<(String, String)> {
     match e.term_type() {
-        Ok(t) if !windows && t != myxterm_sessions::DEFAULT_TERM => {
+        Ok(t) if !windows && t != myterm_sessions::DEFAULT_TERM => {
             vec![("TERM".to_string(), t.to_string())]
         }
         _ => Vec::new(),
@@ -339,8 +339,8 @@ mod tests {
     /// shells add nothing, and an invalid hand-edited value never reaches the environment.
     #[test]
     fn local_sessions_set_their_terminal_type_outside_windows() {
-        let mut e = myxterm_sessions::entry("here", "", None, None);
-        e.kind = myxterm_sessions::Kind::Local;
+        let mut e = myterm_sessions::entry("here", "", None, None);
+        e.kind = myterm_sessions::Kind::Local;
         assert!(local_term_env(&e, false).is_empty());
         e.term = Some("vt220".into());
         assert_eq!(

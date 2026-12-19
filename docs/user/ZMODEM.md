@@ -1,6 +1,6 @@
 # ZMODEM: `sz` and `rz` in the terminal
 
-MyXterm can move files through the terminal itself with ZMODEM, the protocol of the `sz` (send) and `rz` (receive)
+MyTerm can move files through the terminal itself with ZMODEM, the protocol of the `sz` (send) and `rz` (receive)
 programs from lrzsz. It works wherever you have a shell: SSH (both engines, also through jump hosts), telnet, serial
 consoles and local shells on macOS and Linux. No SFTP server is needed.
 
@@ -40,7 +40,7 @@ consoles and local shells on macOS and Linux. No SFTP server is needed.
 ## Limits
 
 - ZMODEM only. XMODEM and YMODEM have no way to announce themselves and need explicit commands (planned).
-- Local shells on Windows: not available (Windows' console layer doesn't let MyXterm see the output first). SSH,
+- Local shells on Windows: not available (Windows' console layer doesn't let MyTerm see the output first). SSH,
   telnet and serial sessions on Windows work.
 - tmux and screen in between usually break ZMODEM; if nothing answers after you accept, the card says so.
 - Telnet: works when the server passes 8-bit data; not yet verified against real telnet servers.

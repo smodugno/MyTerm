@@ -1,7 +1,7 @@
 //! Log file names from a template such as `{folder}/{host}_{user}_{date}_{time}.log` (REG-023, REG-042).
 //!
 //! Placeholders: `{folder}` (the saved session's folder path; its `/` make sub-folders), `{host}`, `{user}`,
-//! `{session}` (the session or tab name), `{date}` (`YYYY-MM-DD`), `{time}` (`HHMMSS`), `{pid}` (MyXterm's process
+//! `{session}` (the session or tab name), `{date}` (`YYYY-MM-DD`), `{time}` (`HHMMSS`), `{pid}` (MyTerm's process
 //! id), `{year}`, `{month}`, `{day}`, `{port}`. Both `/` and `\` in the template's own text separate folders, so one
 //! template works on every OS. Values never add folders (except `{folder}`): a `/` in a host name is replaced like any
 //! other invalid character. PuTTY's `&H &Y &M &D &T &P` codes are not read here (a literal `&` stays a `&`);

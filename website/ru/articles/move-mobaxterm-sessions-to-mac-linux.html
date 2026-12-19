@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Экспорт сессий MobaXterm и перенос на Mac и Linux | MyXterm</title>
-  <meta name="description" content="Где MobaXterm хранит файл сессий, как его экспортировать и импортировать в MyXterm на macOS или Linux: что переносится, а что нет.">
+  <title>Экспорт сессий MobaXterm и перенос на Mac и Linux | MyTerm</title>
+  <meta name="description" content="Где MobaXterm хранит файл сессий, как его экспортировать и импортировать в MyTerm на macOS или Linux: что переносится, а что нет.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -14,46 +14,46 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="canonical" href="https://MyTerm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/move-mobaxterm-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/move-mobaxterm-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/move-mobaxterm-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/move-mobaxterm-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/move-mobaxterm-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/move-mobaxterm-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/move-mobaxterm-sessions-to-mac-linux">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/move-mobaxterm-sessions-to-mac-linux">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/move-mobaxterm-sessions-to-mac-linux">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Экспорт сессий MobaXterm и перенос на Mac и Linux | MyXterm">
-  <meta property="og:description" content="Где MobaXterm хранит файл сессий, как его экспортировать и импортировать в MyXterm на macOS или Linux: что переносится, а что нет.">
-  <meta property="og:url" content="https://myxterm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:title" content="Экспорт сессий MobaXterm и перенос на Mac и Linux | MyTerm">
+  <meta property="og:description" content="Где MobaXterm хранит файл сессий, как его экспортировать и импортировать в MyTerm на macOS или Linux: что переносится, а что нет.">
+  <meta property="og:url" content="https://MyTerm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm на Mac: SSH-сессия, разделённая на две панели, рядом с панелью Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm на Mac: SSH-сессия, разделённая на две панели, рядом с панелью Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Экспорт сессий MobaXterm и перенос на Mac и Linux | MyXterm">
-  <meta name="twitter:description" content="Где MobaXterm хранит файл сессий, как его экспортировать и импортировать в MyXterm на macOS или Linux: что переносится, а что нет.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="Статьи MyXterm" href="/articles.xml">
+  <meta name="twitter:title" content="Экспорт сессий MobaXterm и перенос на Mac и Linux | MyTerm">
+  <meta name="twitter:description" content="Где MobaXterm хранит файл сессий, как его экспортировать и импортировать в MyTerm на macOS или Linux: что переносится, а что нет.">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статьи MyTerm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://myxterm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "Сессии MobaXterm: перенос на Mac или Linux", "item": "https://myxterm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Как экспортировать сессии MobaXterm и перенести их на Mac или Linux", "description": "Где MobaXterm хранит файл сессий, как его экспортировать и импортировать в MyXterm на macOS или Linux: что переносится, а что нет.", "datePublished": "2026-12-04", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux", "image": "https://myxterm.org/assets/og-card.png"}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Где MobaXterm хранит сессии?", "acceptedAnswer": {"@type": "Answer", "text": "В файле MobaXterm.ini, согласно документации Mobatek: в папке MobaXterm внутри «Документов» для версии с установщиком, рядом с программой для портативной версии или в %AppData%\\MobaXterm в некоторых версиях."}}, {"@type": "Question", "name": "Как экспортировать сессии MobaXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Щёлкните правой кнопкой мыши по папке сессий в боковой панели MobaXterm и выберите «Export sessions from this folder». Чтобы перенести всё, экспортируйте верхнюю папку или скопируйте MobaXterm.ini, пока MobaXterm закрыт."}}, {"@type": "Question", "name": "Может ли MyXterm импортировать пароли MobaXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. MyXterm никогда не читает и не расшифровывает сохранённые пароли MobaXterm. Каждый пароль вы вводите заново, а запомненный пароль хранится в хранилище ключей операционной системы. Импорт паролей по желанию запланирован, но не сделан."}}, {"@type": "Question", "name": "Переносит ли импорт сессии RDP, VNC и serial?", "acceptedAnswer": {"@type": "Answer", "text": "RDP и VNC — да, начиная с MyXterm 0.1.2, если только MobaXterm не открывает их через шлюз. Serial, Telnet и сессии других типов пропускаются и подсчитываются по типам в сводке, чтобы вы знали, что создавать заново вручную."}}, {"@type": "Question", "name": "Может ли MyXterm открыть файл .mobaconf?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. MyXterm читает экспорт .mxtsessions и MobaXterm.ini. Файл .mobaconf — собственный экспорт настроек MobaXterm для другой установки MobaXterm."}}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://MyTerm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://MyTerm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "Сессии MobaXterm: перенос на Mac или Linux", "item": "https://MyTerm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Как экспортировать сессии MobaXterm и перенести их на Mac или Linux", "description": "Где MobaXterm хранит файл сессий, как его экспортировать и импортировать в MyTerm на macOS или Linux: что переносится, а что нет.", "datePublished": "2026-12-04", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/ru/"}, "mainEntityOfPage": "https://MyTerm.org/ru/articles/move-mobaxterm-sessions-to-mac-linux", "image": "https://MyTerm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Где MobaXterm хранит сессии?", "acceptedAnswer": {"@type": "Answer", "text": "В файле MobaXterm.ini, согласно документации Mobatek: в папке MobaXterm внутри «Документов» для версии с установщиком, рядом с программой для портативной версии или в %AppData%\\MobaXterm в некоторых версиях."}}, {"@type": "Question", "name": "Как экспортировать сессии MobaXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Щёлкните правой кнопкой мыши по папке сессий в боковой панели MobaXterm и выберите «Export sessions from this folder». Чтобы перенести всё, экспортируйте верхнюю папку или скопируйте MobaXterm.ini, пока MobaXterm закрыт."}}, {"@type": "Question", "name": "Может ли MyTerm импортировать пароли MobaXterm?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. MyTerm никогда не читает и не расшифровывает сохранённые пароли MobaXterm. Каждый пароль вы вводите заново, а запомненный пароль хранится в хранилище ключей операционной системы. Импорт паролей по желанию запланирован, но не сделан."}}, {"@type": "Question", "name": "Переносит ли импорт сессии RDP, VNC и serial?", "acceptedAnswer": {"@type": "Answer", "text": "RDP и VNC — да, начиная с MyTerm 0.1.2, если только MobaXterm не открывает их через шлюз. Serial, Telnet и сессии других типов пропускаются и подсчитываются по типам в сводке, чтобы вы знали, что создавать заново вручную."}}, {"@type": "Question", "name": "Может ли MyTerm открыть файл .mobaconf?", "acceptedAnswer": {"@type": "Answer", "text": "Нет. MyTerm читает экспорт .mxtsessions и MobaXterm.ini. Файл .mobaconf — собственный экспорт настроек MobaXterm для другой установки MobaXterm."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/ru/">MyXterm</a>
+      <a class="wordmark" href="/ru/">MyTerm</a>
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
           <li><a href="/ru/docs/">Документация</a></li>
@@ -62,13 +62,13 @@
           <li><a href="/ru/faq">Вопросы</a></li>
           <li><a href="/ru/roadmap">Дорожная карта</a></li>
           <li><a href="/ru/news">Новости</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/articles/move-mobaxterm-sessions-to-mac-linux" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/move-mobaxterm-sessions-to-mac-linux" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/move-mobaxterm-sessions-to-mac-linux" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/move-mobaxterm-sessions-to-mac-linux" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/move-mobaxterm-sessions-to-mac-linux" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/articles/move-mobaxterm-sessions-to-mac-linux" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/articles/move-mobaxterm-sessions-to-mac-linux" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -79,12 +79,12 @@
       <h1>Как экспортировать сессии MobaXterm и перенести их на Mac или Linux</h1>
       <p class="guide-meta">Автор: Pavel Stegnii · Опубликовано <time datetime="2026-12-04">04.12.2026</time> · <a href="/ru/articles/">Все статьи</a></p>
       <div class="tldr">
-        <p data-i18n="fact"><strong>Коротко.</strong> Чтобы экспортировать сессии MobaXterm, в MobaXterm в Windows щёлкните правой кнопкой мыши по папке сессий и выберите «Export sessions from this folder» или просто скопируйте <code>MobaXterm.ini</code>. Перенесите этот файл на Mac или компьютер с Linux и откройте его в MyXterm командой Session › Import from MobaXterm…. Ваши сессии SSH, RDP и VNC переносятся вместе с папками, портами и именами пользователей, а сессии SSH — ещё и с jump-хостами. Пароли никогда не читаются, а сессии Telnet, serial и других типов пропускаются и подсчитываются в сводке, которую вы сначала подтверждаете.</p>
+        <p data-i18n="fact"><strong>Коротко.</strong> Чтобы экспортировать сессии MobaXterm, в MobaXterm в Windows щёлкните правой кнопкой мыши по папке сессий и выберите «Export sessions from this folder» или просто скопируйте <code>MobaXterm.ini</code>. Перенесите этот файл на Mac или компьютер с Linux и откройте его в MyTerm командой Session › Import from MobaXterm…. Ваши сессии SSH, RDP и VNC переносятся вместе с папками, портами и именами пользователей, а сессии SSH — ещё и с jump-хостами. Пароли никогда не читаются, а сессии Telnet, serial и других типов пропускаются и подсчитываются в сводке, которую вы сначала подтверждаете.</p>
       </div>
 
-      <p data-i18n="fact">MobaXterm&nbsp;— приложение для Windows, поэтому внутри самого MobaXterm его сессии не переедут вместе с вами в macOS или Linux. В этом руководстве в качестве цели используется MyXterm, наш бесплатный SSH-клиент с открытым исходным кодом; первые два раздела пригодятся для любого инструмента, который читает файлы MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm.</p>
+      <p data-i18n="fact">MobaXterm&nbsp;— приложение для Windows, поэтому внутри самого MobaXterm его сессии не переедут вместе с вами в macOS или Linux. В этом руководстве в качестве цели используется MyTerm, наш бесплатный SSH-клиент с открытым исходным кодом; первые два раздела пригодятся для любого инструмента, который читает файлы MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. MyTerm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm.</p>
 
-      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#where">Где лежит файл сессий</a></li><li><a href="#export">Экспорт сессий</a></li><li><a href="#import">Импорт в MyXterm</a></li><li><a href="#carries">Что переносится</a></li><li><a href="#not">Что не переносится</a></li><li><a href="#after">После импорта</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#where">Где лежит файл сессий</a></li><li><a href="#export">Экспорт сессий</a></li><li><a href="#import">Импорт в MyTerm</a></li><li><a href="#carries">Что переносится</a></li><li><a href="#not">Что не переносится</a></li><li><a href="#after">После импорта</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
 
       <h2 id="where">Где MobaXterm хранит файл сессий</h2>
       <p data-i18n="fact">В документации Mobatek сказано, что MobaXterm хранит настройки и сессии в одном файле, <code>MobaXterm.ini</code> <a class="src" href="#s-moba-doc">[1]</a>. В разделе 6.7 названы три места, где его искать:</p>
@@ -96,17 +96,17 @@
       <p data-i18n="fact">В том же разделе сказано, что параметр командной строки <code>-i</code> позволяет указать MobaXterm файл настроек в другом месте, так что на управляемом компьютере файл может лежать на сетевом ресурсе. Расположение сессий в реестре документация Mobatek не описывает, поэтому не описывает его и это руководство: если не можете найти <code>MobaXterm.ini</code>, воспользуйтесь экспортом, описанным ниже.</p>
 
       <h2 id="export">Экспорт сессий MobaXterm в Windows</h2>
-      <p data-i18n="fact">Mobatek описывает два способа вынести сессии, и MyXterm читает результат первого или сам ini-файл:</p>
+      <p data-i18n="fact">Mobatek описывает два способа вынести сессии, и MyTerm читает результат первого или сам ini-файл:</p>
       <ol data-i18n="fact">
-        <li><strong>Экспорт папки сессий.</strong> В боковой панели щёлкните правой кнопкой мыши по папке сессий и выберите «Export sessions from this folder» <a class="src" href="#s-moba-doc">[1]</a>. Чтобы забрать всё, щёлкните правой кнопкой по верхней папке. MobaXterm записывает текстовый файл; импорт MyXterm ожидает формат <code>.mxtsessions</code>.</li>
-        <li><strong>Копия <code>MobaXterm.ini</code>.</strong> Сначала закройте MobaXterm, затем скопируйте файл. MyXterm читает его разделы сессий так же, как экспорт.</li>
-        <li><strong>Settings › Export configuration</strong> записывает файл <code>.mobaconf</code> <a class="src" href="#s-moba-blog">[2]</a>, начиная с версии 25.2&nbsp;— по желанию с паролем <a class="src" href="#s-moba-log">[3]</a>. Он нужен для переезда на другой MobaXterm. Файлы <code>.mobaconf</code> MyXterm не читает.</li>
+        <li><strong>Экспорт папки сессий.</strong> В боковой панели щёлкните правой кнопкой мыши по папке сессий и выберите «Export sessions from this folder» <a class="src" href="#s-moba-doc">[1]</a>. Чтобы забрать всё, щёлкните правой кнопкой по верхней папке. MobaXterm записывает текстовый файл; импорт MyTerm ожидает формат <code>.mxtsessions</code>.</li>
+        <li><strong>Копия <code>MobaXterm.ini</code>.</strong> Сначала закройте MobaXterm, затем скопируйте файл. MyTerm читает его разделы сессий так же, как экспорт.</li>
+        <li><strong>Settings › Export configuration</strong> записывает файл <code>.mobaconf</code> <a class="src" href="#s-moba-blog">[2]</a>, начиная с версии 25.2&nbsp;— по желанию с паролем <a class="src" href="#s-moba-log">[3]</a>. Он нужен для переезда на другой MobaXterm. Файлы <code>.mobaconf</code> MyTerm не читает.</li>
       </ol>
       <p data-i18n="fact">Обращайтесь с файлом как с конфиденциальным: в нём перечислены ваши хосты и имена пользователей, а целый <code>MobaXterm.ini</code> содержит ещё и остальные настройки MobaXterm. Переносите его по каналу, которому доверяете, например через <code>scp</code> или на USB-флешке, и удалите копию, когда импорт закончится.</p>
 
-      <h2 id="import">Импорт сессий MobaXterm в MyXterm</h2>
+      <h2 id="import">Импорт сессий MobaXterm в MyTerm</h2>
       <ol data-i18n="fact">
-        <li>Установите MyXterm на Mac или компьютер с Linux со <a href="/ru/download">страницы загрузки</a>. Его последний стабильный релиз&nbsp;— <data class="rel" value="v0.1.3">v0.1.3</data>; сборки для macOS подписаны и нотаризованы, пакеты для Linux не подписаны.</li>
+        <li>Установите MyTerm на Mac или компьютер с Linux со <a href="/ru/download">страницы загрузки</a>. Его последний стабильный релиз&nbsp;— <data class="rel" value="v0.1.3">v0.1.3</data>; сборки для macOS подписаны и нотаризованы, пакеты для Linux не подписаны.</li>
         <li>Выберите <strong>Session › Import from MobaXterm…</strong> или нажмите <strong>Import</strong> на странице Hosts и выберите MobaXterm. Та же команда есть в поле команд (<kbd>⌘K</kbd> в macOS, <kbd>Ctrl+Shift+K</kbd> в Linux).</li>
         <li>Выберите файл <code>.mxtsessions</code> или <code>MobaXterm.ini</code>.</li>
         <li>Прочитайте сводку. В ней указано, сколько новых сессий будет сохранено и в каких папках, сколько уже сохранено, что пропущено и почему и какие настройки не применены. Ничего не сохраняется, пока вы не нажмёте <strong>Import</strong>; кнопка по умолчанию&nbsp;— Cancel.</li>
@@ -115,9 +115,9 @@
 
       <h2 id="carries">Что переносится</h2>
       <p data-i18n="fact">Для каждой SSH-сессии, по исходному коду импорта <a class="src" href="#s-mx-code">[4]</a>:</p>
-      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Поля сессий MobaXterm, которые импортирует MyXterm" tabindex="0">
+      <div data-i18n="fact" class="table-wrap" role="region" aria-label="Поля сессий MobaXterm, которые импортирует MyTerm" tabindex="0">
         <table>
-          <thead><tr><th scope="col">В MobaXterm</th><th scope="col">В MyXterm</th></tr></thead>
+          <thead><tr><th scope="col">В MobaXterm</th><th scope="col">В MyTerm</th></tr></thead>
           <tbody>
             <tr><th scope="row">Имя сессии</th><td>Имя сессии</td></tr>
             <tr><th scope="row">Папка и подпапки</th><td>Тот же путь папок в боковой панели</td></tr>
@@ -128,20 +128,20 @@
           </tbody>
         </table>
       </div>
-      <p data-i18n="fact">Сессии RDP и VNC (начиная с MyXterm 0.1.2) приходят с хостом, портом, именем пользователя (только RDP), папкой и комментарием <span class="st st-partial">частично</span> <span class="id">SESS-005</span>. Режим консоли администратора, удалённая команда, VNC только для просмотра и настройки прокси перечисляются как не применённые.</p>
+      <p data-i18n="fact">Сессии RDP и VNC (начиная с MyTerm 0.1.2) приходят с хостом, портом, именем пользователя (только RDP), папкой и комментарием <span class="st st-partial">частично</span> <span class="id">SESS-005</span>. Режим консоли администратора, удалённая команда, VNC только для просмотра и настройки прокси перечисляются как не применённые.</p>
       <p data-i18n="fact">Имена на других алфавитах сохраняются: файл читается как UTF-8, если это корректный UTF-8, а иначе как Windows-1252.</p>
 
       <h2 id="not">Что не переносится</h2>
       <ul data-i18n="fact">
-        <li><strong>Пароли: никогда.</strong> MyXterm читает только разделы сессий в файле и игнорирует все остальные разделы, что бы в них ни было. Ничего не расшифровывается. Каждый пароль вы вводите в MyXterm один раз, и если отметить «Remember this password», он попадает в Связку ключей macOS или в Secret Service в Linux, а не в файл MyXterm <span class="st st-partial">частично</span> <span class="id">VAULT-101</span>. Включаемый по желанию импорт паролей MobaXterm с вашим мастер-паролем <span class="st st-planned">в планах</span> <span class="id">VAULT-103</span>, но не сделан.</li>
-        <li><strong>Пути к закрытым ключам.</strong> Путь Windows на новом компьютере будет неверным. Сводка подсчитывает такие сессии; скопируйте ключи сами и заново выберите ключ в каждой сессии. MyXterm читает ключи OpenSSH, PEM и PuTTY <code>.ppk</code> <span class="st st-partial">частично</span> <span class="id">SSH-004</span>.</li>
+        <li><strong>Пароли: никогда.</strong> MyTerm читает только разделы сессий в файле и игнорирует все остальные разделы, что бы в них ни было. Ничего не расшифровывается. Каждый пароль вы вводите в MyTerm один раз, и если отметить «Remember this password», он попадает в Связку ключей macOS или в Secret Service в Linux, а не в файл MyTerm <span class="st st-partial">частично</span> <span class="id">VAULT-101</span>. Включаемый по желанию импорт паролей MobaXterm с вашим мастер-паролем <span class="st st-planned">в планах</span> <span class="id">VAULT-103</span>, но не сделан.</li>
+        <li><strong>Пути к закрытым ключам.</strong> Путь Windows на новом компьютере будет неверным. Сводка подсчитывает такие сессии; скопируйте ключи сами и заново выберите ключ в каждой сессии. MyTerm читает ключи OpenSSH, PEM и PuTTY <code>.ppk</code> <span class="st st-partial">частично</span> <span class="id">SSH-004</span>.</li>
         <li><strong>Команда при входе, закрытые ключи шлюзов и настройки прокси.</strong> Не применяются и подсчитываются в сводке в разделе «Not applied».</li>
         <li><strong>Сессии RDP и VNC за шлюзом.</strong> Сессия, которую MobaXterm открывает через шлюз SSH или RD Gateway, пропускается с указанием причины, потому что без шлюза она дошла бы до хоста другим сетевым путём.</li>
-        <li><strong>Сессии других типов.</strong> Telnet, SFTP, FTP, serial, Mosh, shell, WSL, browser и остальные пропускаются и подсчитываются по типам. В MyXterm есть сессии Telnet, serial и mosh, но их вы создаёте заново вручную.</li>
+        <li><strong>Сессии других типов.</strong> Telnet, SFTP, FTP, serial, Mosh, shell, WSL, browser и остальные пропускаются и подсчитываются по типам. В MyTerm есть сессии Telnet, serial и mosh, но их вы создаёте заново вручную.</li>
         <li><strong>Всё, что вне списка сессий.</strong> Цвета и шрифты терминала, макросы, сохранённые туннели и собственные настройки MobaXterm не читаются.</li>
         <li><strong>Сессии, которым импорт не может доверять.</strong> Сессия с пустым или некорректным хостом, с хостом или именем пользователя, начинающимся с <code>-</code>, с недопустимым портом или со шлюзом, который не удаётся прочитать, пропускается с указанием причины, а не импортируется без своего шлюза.</li>
       </ul>
-      <p data-i18n="fact">Не проверено: тесты импорта используют синтетические строки сессий в формате, который пишет MobaXterm 23.x, а сам формат Mobatek не документирует. Записанного теста с файлом, экспортированным из MobaXterm 26, у нас нет. Если сводка пропускает сессии, которые должна была прочитать, пожалуйста, <a href="https://github.com/adramelech/MyXterm/issues">откройте задачу</a> и приложите пропущенную строку, удалив из неё хосты и имена.</p>
+      <p data-i18n="fact">Не проверено: тесты импорта используют синтетические строки сессий в формате, который пишет MobaXterm 23.x, а сам формат Mobatek не документирует. Записанного теста с файлом, экспортированным из MobaXterm 26, у нас нет. Если сводка пропускает сессии, которые должна была прочитать, пожалуйста, <a href="https://github.com/smodugno/MyTerm/issues">откройте задачу</a> и приложите пропущенную строку, удалив из неё хосты и имена.</p>
 
       <h2 id="after">После импорта</h2>
       <ul data-i18n="fact">
@@ -150,8 +150,8 @@
         <li>Скопируйте закрытые ключи в <code>~/.ssh</code> с правами <code>600</code> или загрузите их в SSH-агент.</li>
         <li>Создайте заново нужные вам сессии Telnet и serial, а также любую сессию RDP или VNC, пропущенную из-за шлюза.</li>
       </ul>
-      <p data-i18n="fact">Что MyXterm умеет и чего не умеет, когда сессии уже перенесены, читайте в статье <a href="/ru/articles/mobaxterm-for-mac">Есть ли MobaXterm для Mac?</a> и в полном сравнении <a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a>.</p>
-      <p class="actions"><a class="btn btn-primary" href="/ru/download">Скачать MyXterm</a> <a class="btn" href="/ru/mobaxterm-alternative">Аналог MobaXterm: сравнение</a></p>
+      <p data-i18n="fact">Что MyTerm умеет и чего не умеет, когда сессии уже перенесены, читайте в статье <a href="/ru/articles/mobaxterm-for-mac">Есть ли MobaXterm для Mac?</a> и в полном сравнении <a href="/ru/mobaxterm-alternative">Аналог MobaXterm</a>.</p>
+      <p class="actions"><a class="btn btn-primary" href="/ru/download">Скачать MyTerm</a> <a class="btn" href="/ru/mobaxterm-alternative">Аналог MobaXterm: сравнение</a></p>
 
       <h2 id="faq">Вопросы и ответы</h2>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-mv-1">
@@ -163,27 +163,27 @@
         <p>Щёлкните правой кнопкой мыши по папке сессий в боковой панели MobaXterm и выберите «Export sessions from this folder». Чтобы перенести всё, экспортируйте верхнюю папку или скопируйте MobaXterm.ini, пока MobaXterm закрыт.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-mv-3">
-        <h3 id="faq-mv-3">Может ли MyXterm импортировать пароли MobaXterm?</h3>
-        <p>Нет. MyXterm никогда не читает и не расшифровывает сохранённые пароли MobaXterm. Каждый пароль вы вводите заново, а запомненный пароль хранится в хранилище ключей операционной системы. Импорт паролей по желанию запланирован, но не сделан.</p>
+        <h3 id="faq-mv-3">Может ли MyTerm импортировать пароли MobaXterm?</h3>
+        <p>Нет. MyTerm никогда не читает и не расшифровывает сохранённые пароли MobaXterm. Каждый пароль вы вводите заново, а запомненный пароль хранится в хранилище ключей операционной системы. Импорт паролей по желанию запланирован, но не сделан.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-mv-4">
         <h3 id="faq-mv-4">Переносит ли импорт сессии RDP, VNC и serial?</h3>
-        <p>RDP и VNC&nbsp;— да, начиная с MyXterm 0.1.2, если только MobaXterm не открывает их через шлюз. Serial, Telnet и сессии других типов пропускаются и подсчитываются по типам в сводке, чтобы вы знали, что создавать заново вручную.</p>
+        <p>RDP и VNC&nbsp;— да, начиная с MyTerm 0.1.2, если только MobaXterm не открывает их через шлюз. Serial, Telnet и сессии других типов пропускаются и подсчитываются по типам в сводке, чтобы вы знали, что создавать заново вручную.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-mv-5">
-        <h3 id="faq-mv-5">Может ли MyXterm открыть файл .mobaconf?</h3>
-        <p>Нет. MyXterm читает экспорт .mxtsessions и MobaXterm.ini. Файл .mobaconf&nbsp;— собственный экспорт настроек MobaXterm для другой установки MobaXterm.</p>
+        <h3 id="faq-mv-5">Может ли MyTerm открыть файл .mobaconf?</h3>
+        <p>Нет. MyTerm читает экспорт .mxtsessions и MobaXterm.ini. Файл .mobaconf&nbsp;— собственный экспорт настроек MobaXterm для другой установки MobaXterm.</p>
       </section>
 
       <h2 id="sources">Источники</h2>
-      <p data-i18n="fact" class="small muted">Страницы Mobatek прочитаны 4&nbsp;декабря 2026&nbsp;г.; они могут измениться. Поведение MyXterm описано по коду и списку функций в ветке main на тот же день, с обновлением для импорта RDP, VNC и сохранённых учётных данных в 0.1.2.</p>
+      <p data-i18n="fact" class="small muted">Страницы Mobatek прочитаны 4&nbsp;декабря 2026&nbsp;г.; они могут измениться. Поведение MyTerm описано по коду и списку функций в ветке main на тот же день, с обновлением для импорта RDP, VNC и сохранённых учётных данных в 0.1.2.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-moba-doc">Документация MobaXterm, разделы 1.2 и 6.7: <a href="https://mobaxterm.mobatek.net/documentation.html">mobaxterm.mobatek.net/documentation.html</a></li>
         <li id="s-moba-blog">Блог Mobatek, экспорт и импорт настроек (29&nbsp;декабря 2023&nbsp;г.): <a href="https://blog.mobatek.net/post/mobaxterm-restore-settings/">blog.mobatek.net/post/mobaxterm-restore-settings</a></li>
         <li id="s-moba-log">Список изменений MobaXterm, версия 25.2: <a href="https://mobaxterm.mobatek.net/download-home-edition.html">mobaxterm.mobatek.net/download-home-edition.html</a></li>
-        <li id="s-mx-code">Модуль импорта MobaXterm в MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/sessions/src/mobaxterm.rs">crates/sessions/src/mobaxterm.rs</a></li>
-        <li id="s-mx-feat">Список функций MyXterm со статусами: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a></li>
-        <li id="s-mx-log">Список изменений MyXterm, запись «Imports ask first»: <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a></li>
+        <li id="s-mx-code">Модуль импорта MobaXterm в MyTerm: <a href="https://github.com/smodugno/MyTerm/blob/main/crates/sessions/src/mobaxterm.rs">crates/sessions/src/mobaxterm.rs</a></li>
+        <li id="s-mx-feat">Список функций MyTerm со статусами: <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">docs/features.toml</a></li>
+        <li id="s-mx-log">Список изменений MyTerm, запись «Imports ask first»: <a href="https://github.com/smodugno/MyTerm/blob/main/CHANGELOG.md">CHANGELOG.md</a></li>
       </ol>
       <p class="updated">Обновлено <time datetime="2026-12-11">11.12.2026</time></p>
       </article>
@@ -216,11 +216,11 @@
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Репозиторий</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Релизы</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Политика безопасности</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -231,9 +231,9 @@
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
-      <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden и KeePassXC&nbsp;— товарные знаки их владельцев; MyXterm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий.</p>
+      <p>© 2026 Pavel Stegnii и участники проекта MyTerm · Лицензия <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>PuTTY, KiTTY, Termius, SecureCRT, Xshell, Royal TS, Royal TSX, Remote Desktop Manager, Tabby, mRemoteNG, Remmina, WindTerm, electerm, Ásbrú Connection Manager, 1Password, Bitwarden и KeePassXC&nbsp;— товарные знаки их владельцев; MyTerm не связан с ними, не одобрен и не спонсируется ни одним из них. Они упоминаются только для описания совместимости и различий.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-12-11">11.12.2026</time></p>
     </div>

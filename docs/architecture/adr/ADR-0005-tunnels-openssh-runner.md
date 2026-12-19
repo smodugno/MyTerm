@@ -8,7 +8,7 @@ the built-in russh transport arrives in M06. Engineering rules that apply: loopb
 processes, bounded everything, idle means 0 %, never store secrets.
 
 ## Decision
-- New crate `crates/tunnels` (`myxterm-tunnels`, `#![forbid(unsafe_code)]`), independent of the desktop app. It has the model, the
+- New crate `crates/tunnels` (`MyTerm-tunnels`, `#![forbid(unsafe_code)]`), independent of the desktop app. It has the model, the
   `tunnels.toml` store (atomic write + `.bak`, `deny_unknown_fields`, no secret), validation, conflict detection and the runner.
 - **Transport:** `ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=15
   -o BatchMode=yes [-p] [-J] [-i] -L|-R|-D <spec> -- <destination>`, spawned directly (no shell), stdin/stdout null, stderr read

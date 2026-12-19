@@ -10,7 +10,7 @@ use std::fmt;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Error {
-    /// The bytes do not start with the vault magic: this is not a MyXterm vault file.
+    /// The bytes do not start with the vault magic: this is not a MyTerm vault file.
     NotAVault,
     /// The file is a vault but is damaged: truncated, header checksum wrong, layout invalid, or the payload does not
     /// authenticate under a key that did unwrap. Offer the backup copy.
@@ -57,14 +57,14 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
-            Error::NotAVault => "not a MyXterm vault file",
+            Error::NotAVault => "not a MyTerm vault file",
             Error::Damaged => "the vault file is damaged",
             Error::WrongPassword => "wrong master password",
             Error::WrongDeviceKey => "this device key does not unlock the vault",
             Error::NewerFormat { format } => {
                 return write!(
                     f,
-                    "the vault file uses format {format}, which is newer than this version of MyXterm supports"
+                    "the vault file uses format {format}, which is newer than this version of MyTerm supports"
                 );
             }
             Error::ParamsOutOfRange => {

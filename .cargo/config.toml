@@ -1,7 +1,7 @@
 [alias]
 xtask = "run --quiet --package xtask --"
 
-# Windows: link the C runtime statically, so myxterm.exe runs on a clean Windows (no Visual C++ redistributable
+# Windows: link the C runtime statically, so MyTerm.exe runs on a clean Windows (no Visual C++ redistributable
 # installed). Found on a lab Windows Server 2022: "VCRUNTIME140.dll was not found". CI sets RUSTFLAGS, which overrides
 # this table, so the Windows CI jobs pass the same flags themselves.
 # Control Flow Guard (/guard:cf): indirect calls are checked against the table of valid targets, a standard Windows

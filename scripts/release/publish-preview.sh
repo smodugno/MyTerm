@@ -30,7 +30,7 @@ cd "$dist"
 # notarized (release-build.yml, docs/release/SIGNING.md), UNSIGNED.txt otherwise (no secrets, e.g. a fork). The title
 # says "signed" only when every macOS archive (Apple silicon and Intel) is.
 mac_signed=0
-for z in myxterm-macos-*.zip; do
+for z in MyTerm-macos-*.zip; do
   [[ -f "$z" ]] || continue
   if unzip -l "$z" | grep -c '/SIGNED\.txt$' > /dev/null; then
     [[ "$mac_signed" == 0 ]] && mac_signed=1
@@ -54,16 +54,16 @@ for f in *; do
 done
 # Linux 4 + macOS 4 (Apple silicon 2, Intel 2) + Windows 2: one missing package means no preview at all.
 want=(
-  "myxterm-windows-x86_64-${tag}.zip"
-  "myxterm-windows-x86_64-${tag}.msi"
-  "myxterm-macos-arm64-${tag}.zip"
-  "myxterm-macos-arm64-${tag}.dmg"
-  "myxterm-macos-x86_64-${tag}.zip"
-  "myxterm-macos-x86_64-${tag}.dmg"
-  "myxterm-linux-x86_64-${tag}.tar.gz"
+  "MyTerm-windows-x86_64-${tag}.zip"
+  "MyTerm-windows-x86_64-${tag}.msi"
+  "MyTerm-macos-arm64-${tag}.zip"
+  "MyTerm-macos-arm64-${tag}.dmg"
+  "MyTerm-macos-x86_64-${tag}.zip"
+  "MyTerm-macos-x86_64-${tag}.dmg"
+  "MyTerm-linux-x86_64-${tag}.tar.gz"
 )
 for f in "${want[@]}"; do test -f "$f" || { echo "::error::missing $f"; exit 1; }; done
-for g in 'myxterm_*_amd64.deb' 'myxterm-*-1.x86_64.rpm' 'MyXterm-*-x86_64.AppImage'; do
+for g in 'MyTerm_*_amd64.deb' 'MyTerm-*-1.x86_64.rpm' 'MyTerm-*-x86_64.AppImage'; do
   # shellcheck disable=SC2086
   [[ $(compgen -G "$g" | wc -l) -eq 1 ]] || { echo "::error::expected exactly one $g"; exit 1; }
 done
@@ -121,7 +121,7 @@ ${since}:
 
 ${log}
 
-Install and first-run steps: https://myxterm.org/download
+Install and first-run steps: https://MyTerm.org/download
 EOF
 
 echo "tag:   $tag"

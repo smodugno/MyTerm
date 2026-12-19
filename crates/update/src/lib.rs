@@ -1,4 +1,4 @@
-//! MyXterm update system (UPD-001 checker, UPD-002 installer). Design: `docs/architecture/UPDATE_SYSTEM.md`.
+//! MyTerm update system (UPD-001 checker, UPD-002 installer). Design: `docs/architecture/UPDATE_SYSTEM.md`.
 //!
 //! Everything that decides is pure and tested here; the desktop app only wires timers, threads and UI to it:
 //! - [`metadata`]: the `latest.json` schema and strict, bounded parsing (≤ 64 KB, plain-text notes).
@@ -14,7 +14,7 @@
 //! - [`download`]: resume offsets and SHA-256 verification of downloaded files.
 //! - [`swap`]: a journaled, crash-safe file swap (kill at any point leaves a complete install).
 //! - [`boot`]: "started" tracking, two failed starts → rollback with the session-store snapshot, 14-day revert.
-//! - [`source`]: where metadata comes from (policy mirror → GitHub → myxterm.org; a mirror never falls back).
+//! - [`source`]: where metadata comes from (policy mirror → GitHub → MyTerm.org; a mirror never falls back).
 //! - `net` and `check` (feature `checker`, compiled out for Flatpak): one HTTPS client and the check itself.
 
 #![forbid(unsafe_code)]

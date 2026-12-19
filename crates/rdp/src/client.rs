@@ -1,28 +1,28 @@
-//! One RDP session = one `myxterm-rdp-engine` child process (RDP_EMBED_R1 B1, Q2).
+//! One RDP session = one `MyTerm-rdp-engine` child process (RDP_EMBED_R1 B1, Q2).
 //!
 //! The supervision itself (spawn, allow-listed environment, job object, writer and reader threads, disconnect
-//! wins, reaping, bounded queues) is protocol-neutral and lives in `myxterm_remote_display::supervisor`; this
+//! wins, reaping, bounded queues) is protocol-neutral and lives in `myterm_remote_display::supervisor`; this
 //! module is RDP's message set for it ([`Rdp`]) and where RDP finds its helper.
 
 use crate::proto::{self, Command, ConnectRequest, Event, VERSION};
-use myxterm_remote_display::supervisor::{self, Control, Protocol};
+use myterm_remote_display::supervisor::{self, Control, Protocol};
 use std::path::{Path, PathBuf};
 
-pub use myxterm_remote_display::supervisor::{Flush, Frame, Outbox, TrySend};
+pub use myterm_remote_display::supervisor::{Flush, Frame, Outbox, TrySend};
 
 /// The helper's file name next to the app's executable.
 pub const ENGINE_NAME: &str = if cfg!(windows) {
-    "myxterm-rdp-engine.exe"
+    "MyTerm-rdp-engine.exe"
 } else {
-    "myxterm-rdp-engine"
+    "MyTerm-rdp-engine"
 };
 
-/// Where the helper is: next to the running executable. Debug builds also honour `MYXTERM_RDP_ENGINE` (development);
+/// Where the helper is: next to the running executable. Debug builds also honour `myterm_RDP_ENGINE` (development);
 /// release builds never do, so no environment variable can choose the program that receives a password.
 pub fn engine_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     resolve_engine(
-        std::env::var_os("MYXTERM_RDP_ENGINE"),
+        std::env::var_os("myterm_RDP_ENGINE"),
         &exe,
         cfg!(debug_assertions),
     )
@@ -85,22 +85,22 @@ impl Protocol for Rdp {
     }
 }
 
-/// One RDP session's helper (see `myxterm_remote_display::supervisor::Client`).
+/// One RDP session's helper (see `myterm_remote_display::supervisor::Client`).
 pub type Client = supervisor::Client<Rdp>;
 /// What the UI gets from [`Client::poll`].
 pub type Update = supervisor::Update<Event>;
 
-/// Helper text shown in MyXterm's own cards: control and bidi characters escaped, length capped.
+/// Helper text shown in MyTerm's own cards: control and bidi characters escaped, length capped.
 fn clean(s: &str) -> String {
     const CAP: usize = 300;
-    let mut out = myxterm_tlstrust::escape(s.as_bytes());
+    let mut out = myterm_tlstrust::escape(s.as_bytes());
     if out.chars().count() > CAP {
         out = out.chars().take(CAP).collect::<String>() + "…";
     }
     out
 }
 
-fn clean_cert(c: &mut myxterm_tlstrust::CertInfo) {
+fn clean_cert(c: &mut myterm_tlstrust::CertInfo) {
     c.subject = clean(&c.subject);
     c.issuer = clean(&c.issuer);
     c.error = clean(&c.error);
@@ -142,10 +142,10 @@ fn sanitize(ev: Event) -> Event {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use myxterm_remote_display::framebuffer::{Framebuffer, Rect};
+    use myterm_remote_display::framebuffer::{Framebuffer, Rect};
     #[cfg(unix)]
-    use myxterm_remote_display::supervisor::hang_up;
-    use myxterm_remote_display::supervisor::{
+    use myterm_remote_display::supervisor::hang_up;
+    use myterm_remote_display::supervisor::{
         EVENT_QUEUE, Hangup, INPUT_QUEUE, Shared, child_env, push, push_final,
     };
     use std::collections::VecDeque;
@@ -591,9 +591,9 @@ mod tests {
 
     #[test]
     fn release_builds_ignore_the_engine_override() {
-        let dir = std::env::temp_dir().join(format!("myxterm-engine-path-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-engine-path-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let exe = dir.join("myxterm");
+        let exe = dir.join("MyTerm");
         let rogue = dir.join("rogue");
         std::fs::write(&rogue, b"x").unwrap();
         // Override not allowed (release): only the sibling counts, and there is none.
@@ -619,7 +619,7 @@ mod tests {
         let vars = [
             ("HOME", "/home/u"),
             ("SSH_AUTH_SOCK", "/tmp/agent"),
-            ("MYXTERM_RDP_TEST_PASSWORD", "x"),
+            ("myterm_RDP_TEST_PASSWORD", "x"),
             ("AWS_SECRET_ACCESS_KEY", "y"),
             ("SYSTEMROOT", "C:\\Windows"),
             ("TZ", "UTC"),

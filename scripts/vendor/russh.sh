@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The vendored russh in third_party/russh = the crates.io tarball named in russh.env + third_party/russh/myxterm.patch
-# + three files of ours (LICENSE.txt from the upstream commit, MYXTERM_PATCH.md, myxterm.patch). See
-# third_party/russh/MYXTERM_PATCH.md.
+# The vendored russh in third_party/russh = the crates.io tarball named in russh.env + third_party/russh/MyTerm.patch
+# + three files of ours (LICENSE.txt from the upstream commit, MyTerm_PATCH.md, MyTerm.patch). See
+# third_party/russh/MyTerm_PATCH.md.
 #
 #   scripts/vendor/russh.sh check            CI: rebuild the copy from the tarball + patch and fail on any drift
-#   scripts/vendor/russh.sh diff             regenerate myxterm.patch from the edited copy (after changing the patch)
+#   scripts/vendor/russh.sh diff             regenerate MyTerm.patch from the edited copy (after changing the patch)
 #   scripts/vendor/russh.sh update V SHA256  re-vendor russh V: download, verify, re-apply the patch (fails loudly on
 #                                            any conflict, leaving the tree untouched), then update russh.env
 #
@@ -15,7 +15,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 dest="$root/third_party/russh"
 # shellcheck source=russh.env
 source "$root/scripts/vendor/russh.env"
-ours=(LICENSE.txt MYXTERM_PATCH.md myxterm.patch)
+ours=(LICENSE.txt MyTerm_PATCH.md MyTerm.patch)
 
 die() { echo "russh.sh: $*" >&2; exit 1; }
 sha256() { if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
@@ -46,15 +46,15 @@ fetch_license() {
 # Copies the vendored tree without our own files to $work/b.
 ours_stripped() {
   mkdir -p "$work/b"
-  (cd "$dest" && tar -cf - --exclude ./LICENSE.txt --exclude ./MYXTERM_PATCH.md --exclude ./myxterm.patch .) |
+  (cd "$dest" && tar -cf - --exclude ./LICENSE.txt --exclude ./MyTerm_PATCH.md --exclude ./MyTerm.patch .) |
     (cd "$work/b" && tar -xf -)
 }
 
 apply_patch() { # DIR
-  [ -s "$dest/myxterm.patch" ] || return 0
-  git -C "$1" apply --check -p1 "$dest/myxterm.patch" ||
-    die "myxterm.patch does not apply cleanly; resolve by hand (see MYXTERM_PATCH.md 'Re-vendoring')"
-  git -C "$1" apply -p1 "$dest/myxterm.patch"
+  [ -s "$dest/MyTerm.patch" ] || return 0
+  git -C "$1" apply --check -p1 "$dest/MyTerm.patch" ||
+    die "MyTerm.patch does not apply cleanly; resolve by hand (see MyTerm_PATCH.md 'Re-vendoring')"
+  git -C "$1" apply -p1 "$dest/MyTerm.patch"
 }
 
 case "${1:-}" in
@@ -67,18 +67,18 @@ case "${1:-}" in
     ours_stripped
     if ! diff -r "$work/a" "$work/b" >"$work/drift.txt"; then
       cat "$work/drift.txt" >&2
-      die "third_party/russh differs from russh-$RUSSH_VERSION.crate + myxterm.patch (above)"
+      die "third_party/russh differs from russh-$RUSSH_VERSION.crate + MyTerm.patch (above)"
     fi
     grep -q "^version = \"$RUSSH_VERSION\"" "$dest/Cargo.toml" || die "Cargo.toml version is not $RUSSH_VERSION"
-    echo "third_party/russh = russh-$RUSSH_VERSION.crate ($RUSSH_CRATE_SHA256) + myxterm.patch: OK"
+    echo "third_party/russh = russh-$RUSSH_VERSION.crate ($RUSSH_CRATE_SHA256) + MyTerm.patch: OK"
     ;;
   diff)
     fetch "$RUSSH_VERSION" "$RUSSH_CRATE_SHA256"
     ours_stripped
     # --no-prefix with directories named a and b gives a/… b/… paths (git apply -p1).
     (cd "$work" && git diff --no-index --no-prefix --no-color a b >"$work/p.patch") || true
-    mv "$work/p.patch" "$dest/myxterm.patch"
-    echo "wrote third_party/russh/myxterm.patch ($(grep -c '^diff --git' "$dest/myxterm.patch") files)"
+    mv "$work/p.patch" "$dest/MyTerm.patch"
+    echo "wrote third_party/russh/MyTerm.patch ($(grep -c '^diff --git' "$dest/MyTerm.patch") files)"
     ;;
   update)
     [ $# -eq 3 ] || die "usage: $0 update VERSION SHA256"

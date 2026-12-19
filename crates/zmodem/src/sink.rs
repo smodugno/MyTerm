@@ -35,7 +35,7 @@ fn random_hex() -> String {
 }
 
 impl Download {
-    /// Creates the temporary file `.name.myxterm-<random>.part` in `dir`: exclusive create, private (0600) while in
+    /// Creates the temporary file `.name.MyTerm-<random>.part` in `dir`: exclusive create, private (0600) while in
     /// flight. Nothing existing is ever opened or truncated.
     pub(crate) fn create(
         dir: &Path,
@@ -45,7 +45,7 @@ impl Download {
     ) -> io::Result<Download> {
         let mut last = None;
         for _ in 0..8 {
-            let part = dir.join(format!(".{name}.myxterm-{}.part", random_hex()));
+            let part = dir.join(format!(".{name}.MyTerm-{}.part", random_hex()));
             let mut o = std::fs::OpenOptions::new();
             o.write(true).create_new(true);
             #[cfg(unix)]
@@ -184,7 +184,7 @@ fn mark_downloaded(path: &Path) {
         let _ = std::process::Command::new("/usr/bin/xattr")
             .arg("-w")
             .arg("com.apple.quarantine")
-            .arg(format!("0081;{secs:08x};MyXterm;"))
+            .arg(format!("0081;{secs:08x};MyTerm;"))
             .arg(path)
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
@@ -279,7 +279,7 @@ mod tests {
     use super::*;
 
     fn tmpdir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("myxterm-zmodem-{tag}-{}", random_hex()));
+        let d = std::env::temp_dir().join(format!("MyTerm-zmodem-{tag}-{}", random_hex()));
         std::fs::create_dir_all(&d).unwrap();
         d
     }

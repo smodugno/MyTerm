@@ -1,4 +1,4 @@
-//! MyXterm telnet client (PROTO-001).
+//! MyTerm telnet client (PROTO-001).
 //!
 //! Telnet is **cleartext**: everything typed, passwords included, crosses the network unencrypted. The UI must
 //! say so on every telnet tab ([`CLEARTEXT`]); it exists for console servers and lab gear that speak nothing else.

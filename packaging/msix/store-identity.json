@@ -1,6 +1,6 @@
 {
-  "_comment": "Microsoft Store package identity (ADR-0012), copied from Partner Center > Apps and games > MyXterm > Product management > Product identity on 2026-11-30. Public values (every Store package shows them). Store ID 9P17PJMVCL8P, package family PavelStegnii.MyXterm_2w9zm18j62ah4.",
-  "IdentityName": "PavelStegnii.MyXterm",
+  "_comment": "Microsoft Store package identity (ADR-0012), copied from Partner Center > Apps and games > MyTerm > Product management > Product identity on 2026-11-30. Public values (every Store package shows them). Store ID 9P17PJMVCL8P, package family PavelStegnii.MyTerm_2w9zm18j62ah4.",
+  "IdentityName": "PavelStegnii.MyTerm",
   "Publisher": "CN=C9376E4A-4496-41FE-A2E3-D30AA75D76B8",
   "PublisherDisplayName": "Pavel Stegnii"
 }

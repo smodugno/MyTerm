@@ -1157,7 +1157,7 @@ notes = "MobaXterm -doc / Ctrl+Shift+H embedded help; Quick-connect 'Help' (26.0
 
 [[feature]]
 id = "APP-109"
-name = "OS file-manager integration: 'Open MyXterm here' and 'Edit/Compare with MyXterm' (Explorer, Finder Services, Nautilus/Dolphin)"
+name = "OS file-manager integration: 'Open MyTerm here' and 'Edit/Compare with MyTerm' (Explorer, Finder Services, Nautilus/Dolphin)"
 area = "app"
 tier = "P1"
 status = "planned"

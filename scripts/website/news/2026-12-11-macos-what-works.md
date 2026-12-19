@@ -1,20 +1,20 @@
 ---
-title: "MobaXterm for Mac? MyXterm 0.1.0 on macOS"
+title: "MobaXterm for Mac? MyTerm 0.1.0 on macOS"
 slug: macos-what-works
 publish: 2026-12-11
 kind: announcement
-summary: MobaXterm is Windows-only. MyXterm 0.1.0 is a free SSH client with SFTP for Mac: notarized .dmg or Homebrew, ~/.ssh/config, Keychain, RDP in a tab.
+summary: MobaXterm is Windows-only. MyTerm 0.1.0 is a free SSH client with SFTP for Mac: notarized .dmg or Homebrew, ~/.ssh/config, Keychain, RDP in a tab.
 image: assets/shots1120/hosts-dark.png
 image_alt: The Hosts page on a Mac with saved sessions tagged PROD, STG and LAB, dark theme.
 image_caption: macOS, 6 December 2026. Demo hosts on documentation addresses.
 ---
 
-MobaXterm is a Windows program, so there is no MobaXterm for Mac. MyXterm is a free, open-source alternative: an SSH client with an SFTP browser, developed on a Mac. 0.1.0 runs on Macs with Apple silicon and, with a separate package, on Intel Macs. Here is what works, how to install it and what is not tested yet. The details, from Gatekeeper to serial device names, are in the new guide [MyXterm on macOS](/articles/myxterm-on-macos).
+MobaXterm is a Windows program, so there is no MobaXterm for Mac. MyTerm is a free, open-source alternative: an SSH client with an SFTP browser, developed on a Mac. 0.1.0 runs on Macs with Apple silicon and, with a separate package, on Intel Macs. Here is what works, how to install it and what is not tested yet. The details, from Gatekeeper to serial device names, are in the new guide [MyTerm on macOS](/articles/MyTerm-on-macos).
 
 ## Install
 
-- **Homebrew:** `brew install --cask adramelech/tap/myxterm`, and `brew upgrade --cask myxterm` to update.
-- **Disk image:** the `.dmg` from the [download page](/download-macos); drag MyXterm to Applications. A `.zip` with the same app is there too.
+- **Homebrew:** `brew install --cask smodugno/tap/MyTerm`, and `brew upgrade --cask MyTerm` to update.
+- **Disk image:** the `.dmg` from the [download page](/download-macos); drag MyTerm to Applications. A `.zip` with the same app is there too.
 
 The app is signed with a Developer ID and notarized by Apple, so macOS only asks once whether to open an app downloaded from the internet. You can still check the file with `shasum -a 256` against `SHA256SUMS`.
 
@@ -33,7 +33,7 @@ These screenshots are from macOS on 6 December, connected to the project's lab m
 ![New host key card with the SHA256 fingerprint](/assets/shots1120/hostkey-dark.png)
 ![Commander: this Mac's Applications folder and the server's /var/log side by side](/assets/remote/ssh-commander.png)
 ![An SSH session marked PROD on the identity strip, the tab and the status bar](/assets/shots1120/prod-strip-dark.png)
-![A Windows 11 desktop over Remote Desktop in a MyXterm tab](/assets/remote/rdp-windows.png)
+![A Windows 11 desktop over Remote Desktop in a MyTerm tab](/assets/remote/rdp-windows.png)
 
 ## Known limitations
 
@@ -44,4 +44,4 @@ These screenshots are from macOS on 6 December, connected to the project's lab m
 
 ## Tell us
 
-Something odd on your Mac? Start a [GitHub Discussion](https://github.com/adramelech/MyXterm/discussions) or open an [issue](https://github.com/adramelech/MyXterm/issues). Most fixes ship within hours to days.
+Something odd on your Mac? Start a [GitHub Discussion](https://github.com/smodugno/MyTerm/discussions) or open an [issue](https://github.com/smodugno/MyTerm/issues). Most fixes ship within hours to days.

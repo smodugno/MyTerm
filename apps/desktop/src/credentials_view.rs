@@ -1,8 +1,8 @@
-//! Credentials tool tab: MyXterm's answer to MobaXterm's password manager.
+//! Credentials tool tab: MyTerm's answer to MobaXterm's password manager.
 //!
 //! Named credentials (a login name plus a password or key passphrase) are shared by many sessions; rotating one
 //! updates every session that uses it. Secrets live only in the OS store (macOS Keychain, Windows Credential Manager,
-//! Linux Secret Service) through `myxterm-vault`. This view never shows a secret: it can add, rotate, rename and
+//! Linux Secret Service) through `MyTerm-vault`. This view never shows a secret: it can add, rotate, rename and
 //! delete. DES-005: no reveal, the scope (which hosts may receive the secret) is stored with the secret, and
 //! listing never reads the keychain.
 //!
@@ -19,12 +19,12 @@ use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, KeyDownEvent, Task,
     Window, div, prelude::*, px,
 };
-use myxterm_vault::credentials::{Credential, CredentialStore, Kind};
-use myxterm_vault::external::{
+use myterm_vault::credentials::{Credential, CredentialStore, Kind};
+use myterm_vault::external::{
     self, BitwardenField, Cancel, ExecIdentity, ExternalRef, FetchOptions, OwnedUnlockPrompt,
     ProviderKind, TrustProblem,
 };
-use myxterm_vault::{Error as VaultError, Secret, SecretStore};
+use myterm_vault::{Error as VaultError, Secret, SecretStore};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -62,7 +62,7 @@ enum TestState {
     Done(Result<String, TestError>),
 }
 
-/// A failed Test: MyXterm's own message, the program involved, and what the CLI printed (kept apart, F15).
+/// A failed Test: MyTerm's own message, the program involved, and what the CLI printed (kept apart, F15).
 struct TestError {
     message: String,
     program: Option<String>,
@@ -329,16 +329,16 @@ fn dirs_home() -> Option<PathBuf> {
 /// One line about how each provider unlocks, shown under the source chips.
 fn provider_note(kind: ProviderKind) -> String {
     if !external::SUPPORTED {
-        return "Password managers as credential sources are not available on Windows yet: MyXterm can't yet stop a CLI together with the helpers it starts there.".into();
+        return "Password managers as credential sources are not available on Windows yet: MyTerm can't yet stop a CLI together with the helpers it starts there.".into();
     }
     let note: String = match kind {
-        ProviderKind::OnePassword => "Read with the 1Password CLI (op) when a session connects. Turn on Settings > Developer > Integrate with 1Password CLI; the 1Password app asks for Touch ID / Windows Hello. MyXterm never sees your 1Password password.".into(),
+        ProviderKind::OnePassword => "Read with the 1Password CLI (op) when a session connects. Turn on Settings > Developer > Integrate with 1Password CLI; the 1Password app asks for Touch ID / Windows Hello. MyTerm never sees your 1Password password.".into(),
         ProviderKind::Bitwarden => format!(
-            "Read with the Bitwarden CLI (bw). Run `bw unlock` in a terminal and start MyXterm from that shell; MyXterm never asks for your master password. {}",
+            "Read with the Bitwarden CLI (bw). Run `bw unlock` in a terminal and start MyTerm from that shell; MyTerm never asks for your master password. {}",
             if external::launch_session_present() {
-                "An unlocked session (BW_SESSION) was present when MyXterm started; only bw receives it."
+                "An unlocked session (BW_SESSION) was present when MyTerm started; only bw receives it."
             } else {
-                "No BW_SESSION when MyXterm started, so Bitwarden counts as locked."
+                "No BW_SESSION when MyTerm started, so Bitwarden counts as locked."
             }
         ),
         ProviderKind::KeePassXc => "Read with keepassxc-cli. The database password is asked each time it's needed, goes straight to keepassxc-cli and is never stored. Databases that need a key file or hardware key aren't supported yet.".into(),
@@ -391,24 +391,21 @@ impl Focusable for CredentialsView {
 pub fn open_store() -> Result<Store, String> {
     // Demo mode (screenshots, UI tests): a throw-away index and an in-memory secret store, so the real
     // keychain is never touched. The memory store lives for the whole process.
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         use std::sync::{Arc, OnceLock};
-        static DEMO: OnceLock<Arc<myxterm_vault::MemoryStore>> = OnceLock::new();
+        static DEMO: OnceLock<Arc<myterm_vault::MemoryStore>> = OnceLock::new();
         let mem = DEMO
-            .get_or_init(|| Arc::new(myxterm_vault::MemoryStore::default()))
+            .get_or_init(|| Arc::new(myterm_vault::MemoryStore::default()))
             .clone();
         let path = std::env::temp_dir()
-            .join(format!("myxterm-demo-{}", std::process::id()))
+            .join(format!("MyTerm-demo-{}", std::process::id()))
             .join("credentials.toml");
         return CredentialStore::load(path, Box::new(mem) as Box<dyn SecretStore>)
             .map_err(|e| e.to_string());
     }
-    let dir = myxterm_sessions::data_dir().ok_or("no home directory")?;
-    CredentialStore::load(
-        dir.join("credentials.toml"),
-        myxterm_vault::platform_store(),
-    )
-    .map_err(|e| e.to_string())
+    let dir = myterm_sessions::data_dir().ok_or("no home directory")?;
+    CredentialStore::load(dir.join("credentials.toml"), myterm_vault::platform_store())
+        .map_err(|e| e.to_string())
 }
 
 /// Ids and labels for pickers (never touches the keychain).
@@ -428,10 +425,10 @@ impl CredentialsView {
         // Linux: ask the session bus for a Secret Service provider off the UI thread, so a desktop without one gets
         // a clear message before anyone types a password (macOS and Windows always have their store).
         let probe =
-            (cfg!(target_os = "linux") && std::env::var_os("MYXTERM_DEMO").is_none()).then(|| {
+            (cfg!(target_os = "linux") && std::env::var_os("myterm_DEMO").is_none()).then(|| {
                 let work = cx
                     .background_executor()
-                    .spawn(async { myxterm_vault::probe_platform_store() });
+                    .spawn(async { myterm_vault::probe_platform_store() });
                 cx.spawn(async move |this, cx| {
                     let r = work.await;
                     let _ = this.update(cx, |v, cx| {
@@ -1352,7 +1349,7 @@ impl CredentialsView {
                 card = card
                     .child(caption(
                         format!(
-                            "{} Only confirm a program you installed yourself. MyXterm remembers this choice in the {} and asks again if the file changes.",
+                            "{} Only confirm a program you installed yourself. MyTerm remembers this choice in the {} and asks again if the file changes.",
                             receives(k),
                             store_name()
                         ),
@@ -1401,7 +1398,7 @@ impl CredentialsView {
                             }))
                             .child(caption(
                                 if open {
-                                    "\u{25be} What the CLI printed (untrusted text, not from MyXterm)".into()
+                                    "\u{25be} What the CLI printed (untrusted text, not from MyTerm)".into()
                                 } else {
                                     "\u{25b8} What the CLI printed".into()
                                 },
@@ -1813,14 +1810,14 @@ pub(crate) fn store_name_title() -> String {
 
 /// Adding a credential writes the index next to the sessions file: refused while that folder is read-only.
 fn index_writable() -> Result<(), String> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         return Ok(());
     }
-    myxterm_sessions::data_writable()
+    myterm_sessions::data_writable()
 }
 
 pub(crate) fn store_name() -> &'static str {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         "demo memory store (discarded on quit)"
     } else if cfg!(target_os = "macos") {
         "macOS Keychain"
@@ -1855,12 +1852,12 @@ impl Render for CredentialsView {
                             .text_size(px(size::UI_SECONDARY))
                             .text_color(c(color::TEXT_TERTIARY))
                             .child(format!(
-                                "Named logins shared by many sessions. Secrets are kept only in the {} or in your password manager (1Password, Bitwarden, KeePassXC); MyXterm never shows them.",
+                                "Named logins shared by many sessions. Secrets are kept only in the {} or in your password manager (1Password, Bitwarden, KeePassXC); MyTerm never shows them.",
                                 store_name()
                             )),
                     )
                     // APP-101: the list travels with a portable folder, the keychain secrets don't.
-                    .when(myxterm_paths::is_portable(), |d| {
+                    .when(myterm_paths::is_portable(), |d| {
                         d.child(
                             div()
                                 .id("cred-portable-note")

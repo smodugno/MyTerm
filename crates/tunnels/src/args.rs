@@ -12,8 +12,8 @@ pub fn control_dir() -> Option<PathBuf> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
         use std::os::unix::fs::MetadataExt;
-        let home = myxterm_paths::home_dir()?;
-        let layout = myxterm_paths::layout();
+        let home = myterm_paths::home_dir()?;
+        let layout = myterm_paths::layout();
         // Sockets are runtime files: a portable copy keeps them out of its data folder and out of the profile, in
         // $XDG_RUNTIME_DIR or the temp directory (APP-101).
         let cache = layout
@@ -23,14 +23,14 @@ pub fn control_dir() -> Option<PathBuf> {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .filter(|r| r.is_absolute())
-            .map(|r| r.join("myxterm-tun"));
+            .map(|r| r.join("MyTerm-tun"));
         let preferred = match (cfg!(target_os = "macos"), cache, runtime) {
             (true, Some(c), _) => c,
             (_, _, Some(r)) => r,
             (_, Some(c), None) => c,
             (_, None, None) => {
                 let uid = std::fs::metadata(&home).ok()?.uid();
-                std::env::temp_dir().join(format!("myxterm-tun-{uid}"))
+                std::env::temp_dir().join(format!("MyTerm-tun-{uid}"))
             }
         };
         secure_dir(&home, preferred)
@@ -48,7 +48,7 @@ pub(crate) fn secure_dir(home: &Path, preferred: PathBuf) -> Option<PathBuf> {
     let dir = if preferred.as_os_str().len() + 17 < 100 {
         preferred
     } else {
-        std::env::temp_dir().join(format!("myxterm-tun-{uid}"))
+        std::env::temp_dir().join(format!("MyTerm-tun-{uid}"))
     };
     std::fs::create_dir_all(&dir).ok()?;
     let m = std::fs::symlink_metadata(&dir).ok()?;
@@ -143,7 +143,7 @@ pub(crate) fn build(
         opt("ControlMaster=yes".into());
         opt("ControlPersist=no".into());
     }
-    // Portable layout: MyXterm's own known_hosts, never the host computer's (review VNC-TUNNEL-R1 M5).
+    // Portable layout: MyTerm's own known_hosts, never the host computer's (review VNC-TUNNEL-R1 M5).
     if let Some(k) = crate::stdio::known_hosts_option()? {
         opt(k);
     }
@@ -321,7 +321,7 @@ mod tests {
             assert!(control_path(&dir, "t-x").as_os_str().len() < 104);
         }
         // A world-writable or foreign location is refused, never used.
-        let home = std::env::temp_dir().join(format!("myxterm-tun-home-{}", std::process::id()));
+        let home = std::env::temp_dir().join(format!("MyTerm-tun-home-{}", std::process::id()));
         std::fs::create_dir_all(&home).expect("home");
         let target = home.join("elsewhere");
         std::fs::create_dir_all(&target).expect("target");

@@ -1,13 +1,13 @@
-//! Interoperability with the real lrzsz `sz` / `rz`, through real MyXterm sessions: the program runs on a PTY
+//! Interoperability with the real lrzsz `sz` / `rz`, through real MyTerm sessions: the program runs on a PTY
 //! (`Session::spawn`, the path local shells and system ssh take) or on pipes behind a stream session
 //! (`Session::spawn_stream`, the path of the built-in SSH engine, telnet and serial).
 //!
 //! Skipped (with a note) when lrzsz isn't installed. The large cases (50 MiB, 200 files) run only with
-//! `MYXTERM_LRZSZ_BIG=1` (Linux CI), to keep developer machines light.
+//! `myterm_LRZSZ_BIG=1` (Linux CI), to keep developer machines light.
 #![cfg(unix)]
 
-use myxterm_terminal::{Command, Notice, Session, Size, Stream, StreamSpec};
-use myxterm_zmodem::{Offer, Outcome, Pane, Status, Summary, pane};
+use myterm_terminal::{Command, Notice, Session, Size, Stream, StreamSpec};
+use myterm_zmodem::{Offer, Outcome, Pane, Status, Summary, pane};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -35,14 +35,14 @@ fn tools() -> Option<(PathBuf, PathBuf)> {
 }
 
 fn big() -> bool {
-    std::env::var_os("MYXTERM_LRZSZ_BIG").is_some()
+    std::env::var_os("myterm_LRZSZ_BIG").is_some()
 }
 
 static SEQ: AtomicU64 = AtomicU64::new(0);
 
 fn tmpdir(tag: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!(
-        "myxterm-lrzsz-{tag}-{}-{}",
+        "MyTerm-lrzsz-{tag}-{}-{}",
         std::process::id(),
         SEQ.fetch_add(1, Ordering::Relaxed)
     ));
@@ -110,7 +110,7 @@ fn session(via: Via, program: &Path, args: &[String], cwd: &Path) -> (Session, P
                         Ok(Stream {
                             reader: Box::new(reader),
                             writer: Box::new(writer),
-                            control: Arc::new(myxterm_terminal::NoControl),
+                            control: Arc::new(myterm_terminal::NoControl),
                             banner: None,
                         })
                     }),
@@ -399,7 +399,7 @@ fn declining_ends_sz() {
 #[test]
 fn big_transfers_both_ways() {
     if tools().is_none() || !big() {
-        eprintln!("set MYXTERM_LRZSZ_BIG=1 to run the 50 MiB and 200-file cases");
+        eprintln!("set myterm_LRZSZ_BIG=1 to run the 50 MiB and 200-file cases");
         return;
     }
     let one = vec![("big.bin".to_string(), data(50 << 20, 21))];

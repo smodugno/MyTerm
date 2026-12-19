@@ -16,8 +16,8 @@
 
 use crate::connect::SshTarget;
 use crate::terminal_view::{Identity, Launch};
-use myxterm_sessions::{Entry, Kind};
-use myxterm_terminal::Command;
+use myterm_sessions::{Entry, Kind};
+use myterm_terminal::Command;
 
 /// The reason a pane shows after the user's own Disconnect (not a lost connection).
 pub const BY_USER: &str = "disconnected by you";
@@ -333,7 +333,7 @@ impl Relaunch {
                 port: *port,
             },
             Relaunch::Serial(e) => Identity::Serial {
-                port: myxterm_serial::preferred_path(e.serial.port.trim()),
+                port: myterm_serial::preferred_path(e.serial.port.trim()),
                 settings: e.serial.summary(),
                 break_len: crate::backends::break_duration(&e.serial),
             },
@@ -395,16 +395,16 @@ pub fn plan(
         },
         (Identity::Telnet { .. }, Some(e)) if e.kind == Kind::Telnet => Relaunch::Telnet {
             host: e.host.trim().to_string(),
-            port: e.port.unwrap_or(myxterm_sessions::TELNET_PORT),
+            port: e.port.unwrap_or(myterm_sessions::TELNET_PORT),
             term: e
                 .term_type()
-                .unwrap_or(myxterm_sessions::DEFAULT_TERM)
+                .unwrap_or(myterm_sessions::DEFAULT_TERM)
                 .to_string(),
         },
         (Identity::Telnet { host, port }, None) => Relaunch::Telnet {
             host: host.clone(),
             port: *port,
-            term: myxterm_sessions::DEFAULT_TERM.to_string(),
+            term: myterm_sessions::DEFAULT_TERM.to_string(),
         },
         (Identity::Serial { .. }, Some(e)) if e.kind == Kind::Serial => {
             if e.serial.port.trim().is_empty() {
@@ -435,7 +435,7 @@ pub fn plan(
 
 /// A launch for [`crate::terminal_view::TerminalView::restart`], plus, for built-in-engine sessions, the seat of the
 /// new connection (the pane's Files follow it).
-pub type Planned = (Launch, Identity, Option<myxterm_sshterm::EngineLink>);
+pub type Planned = (Launch, Identity, Option<myterm_sshterm::EngineLink>);
 
 /// Turns a plan into a launch for [`crate::terminal_view::TerminalView::restart`]. `size` is the pane's grid.
 pub fn launch(
@@ -477,7 +477,7 @@ pub fn launch(
         }
         Relaunch::Engine { target } => {
             // A fresh connection seat; the workspace hands it to the pane's Files connection.
-            let link = myxterm_sshterm::EngineLink::default();
+            let link = myterm_sshterm::EngineLink::default();
             let (target, spec, requests) =
                 crate::ssh_tab::prepare(&target, entry, sessions, size, link.clone())?;
             (
@@ -633,7 +633,7 @@ mod tests {
     }
 
     use super::*;
-    use myxterm_sessions::Engine;
+    use myterm_sessions::Engine;
 
     fn down(prod: bool) -> Link {
         let mut l = Link::default();
@@ -899,7 +899,7 @@ mod tests {
             matches!(r, Relaunch::Telnet { ref host, port: 2323, ref term } if host == "sw1" && term == "xterm-256color")
         );
         // A saved telnet session reconnects with its own terminal type (TERM-126).
-        let mut e = myxterm_sessions::entry("sw1", "sw1", None, Some(2323));
+        let mut e = myterm_sessions::entry("sw1", "sw1", None, Some(2323));
         e.kind = Kind::Telnet;
         e.term = Some("VT100".into());
         let r = plan(&telnet, Some("s-1"), Some(&e), never, Command::default).expect("plan");

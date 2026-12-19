@@ -1,7 +1,7 @@
 # Importing sessions from a CSV or JSON list
 
 Session > Import > **CSV or JSON list…** reads a server list (a spreadsheet, a CMDB export) into saved sessions
-(SESS-007). Before anything is saved, MyXterm shows what it would add and lists every row it can't use, with its line
+(SESS-007). Before anything is saved, MyTerm shows what it would add and lists every row it can't use, with its line
 (CSV) or entry number (JSON) and the reason. Nothing is written until you press Import. Importing the same file again
 adds nothing new.
 

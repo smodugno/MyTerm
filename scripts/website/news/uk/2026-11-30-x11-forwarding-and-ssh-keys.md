@@ -13,40 +13,40 @@ source: a97b0713b782
 
 ### Переспрямування X11
 
-У розширених налаштуваннях сесії (Advanced) є **X11 forwarding**, а під ним — **Trusted X11** ([#50](https://github.com/adramelech/MyXterm/pull/50)).
+У розширених налаштуваннях сесії (Advanced) є **X11 forwarding**, а під ним — **Trusted X11** ([#50](https://github.com/smodugno/MyTerm/pull/50)).
 
 - Типово режим недовірений: віддалені X-програми обмежені розширенням X SECURITY і ніколи не стають довіреними потай.
 - Працює в обох SSH-рушіях. Вбудований рушій перевіряє випадковий cookie на кожному X-з’єднанні, перш ніж будь-що дійде до вашого X-сервера.
-- MyXterm сам знаходить X-сервер (XQuartz, Xorg, XWayland, WSLg, VcXsrv, X410). Якщо його немає, сесія однаково підключається, а в панелі написано чому.
+- MyTerm сам знаходить X-сервер (XQuartz, Xorg, XWayland, WSLg, VcXsrv, X410). Якщо його немає, сесія однаково підключається, а в панелі написано чому.
 - Щоб зробити PROD-сесію довіреною, треба натиснути Save вдруге.
 
-Перевірено вручну: з macOS і XQuartz на сервер Ubuntu, а також у CI з обома рушіями проти справжнього сервера OpenSSH і Xvfb. [Докладніше](https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md).
+Перевірено вручну: з macOS і XQuartz на сервер Ubuntu, а також у CI з обома рушіями проти справжнього сервера OpenSSH і Xvfb. [Докладніше](https://github.com/smodugno/MyTerm/blob/main/docs/user/X11_FORWARDING.md).
 
 ### SSH-ключі та відомі хости
 
-**Tools → SSH keys and known hosts** ([#51](https://github.com/adramelech/MyXterm/pull/51)):
+**Tools → SSH keys and known hosts** ([#51](https://github.com/smodugno/MyTerm/pull/51)):
 
 - **Keys** — ключі з `~/.ssh`: тип, відбитки, чи є парольна фраза, строк дії сертифіката й проблеми, наприклад `.pub`, що не збігається зі своїм закритим ключем. Закритий ключ ніколи не показується й не копіюється.
 - **Generate** — нові ключі Ed25519, ECDSA або RSA. Наявні файли ніколи не перезаписуються.
 - **Agent** — ключі, які тримає ваш ssh-agent або Pageant.
 - **Known hosts** — фільтр і видалення записів. Видалення підтверджується введенням кінця відбитка; усі інші рядки лишаються як були.
-- **Deploy…** додає відкритий ключ до `authorized_keys` хоста через уже відкриту SSH-вкладку, без повторного входу ([#52](https://github.com/adramelech/MyXterm/pull/52)). Картка спершу показує обліковий запис і ключ хоста, а файл ніколи не переписується цілком. Поки лише для вкладок із вбудованим рушієм.
+- **Deploy…** додає відкритий ключ до `authorized_keys` хоста через уже відкриту SSH-вкладку, без повторного входу ([#52](https://github.com/smodugno/MyTerm/pull/52)). Картка спершу показує обліковий запис і ключ хоста, а файл ніколи не переписується цілком. Поки лише для вкладок із вбудованим рушієм.
 
 ### Збірки та проєкт
 
-- Кожне злиття в main тепер публікує свіжу непідписану попередню збірку з усіма вісьмома пакетами — лише якщо кожен пакет пройшов свої перевірки ([#56](https://github.com/adramelech/MyXterm/pull/56)). Вбудоване оновлення застосунку ніколи не пропонує такі збірки.
-- Назву MyXterm зарезервовано в Microsoft Store, пакет для Store збирається ([#44](https://github.com/adramelech/MyXterm/pull/44), [#45](https://github.com/adramelech/MyXterm/pull/45)). Його ще не подано.
-- Дослідження користувачів додало 10 пунктів до списку функцій ([#47](https://github.com/adramelech/MyXterm/pull/47)), сторінки документації оновлено ([#49](https://github.com/adramelech/MyXterm/pull/49)).
+- Кожне злиття в main тепер публікує свіжу непідписану попередню збірку з усіма вісьмома пакетами — лише якщо кожен пакет пройшов свої перевірки ([#56](https://github.com/smodugno/MyTerm/pull/56)). Вбудоване оновлення застосунку ніколи не пропонує такі збірки.
+- Назву MyTerm зарезервовано в Microsoft Store, пакет для Store збирається ([#44](https://github.com/smodugno/MyTerm/pull/44), [#45](https://github.com/smodugno/MyTerm/pull/45)). Його ще не подано.
+- Дослідження користувачів додало 10 пунктів до списку функцій ([#47](https://github.com/smodugno/MyTerm/pull/47)), сторінки документації оновлено ([#49](https://github.com/smodugno/MyTerm/pull/49)).
 
 ## Виправлено
 
-- **Завантаження для Windows не запускалися на чистій Windows** («VCRUNTIME140.dll was not found»). Середовище виконання C знову зв’язується статично, і збірка це перевіряє ([#48](https://github.com/adramelech/MyXterm/pull/48)). Перевірено на Windows Server 2022 з `--self-check`.
-- **macOS називала завантажений застосунок «пошкодженим».** Тепер застосунок підписано ad hoc цілком, тож macOS показує звичайне попередження «неможливо перевірити», доки збірки не нотаризовано ([#54](https://github.com/adramelech/MyXterm/pull/54)).
-- **Диктування й синтетичне введення у вкладках RDP** доходили до консолей Windows лише окремими літерами. Перевірено наживо на Windows Server 2022 ([#46](https://github.com/adramelech/MyXterm/pull/46)).
-- **SFTP на повільних каналах** більше не обривається з «Timeout» посеред передавання, а Cancel спрацьовує на завислому каналі. Вивантаження за емульованої затримки 50 мс прискорилося з 6,4 до 22,3 МіБ/с ([#55](https://github.com/adramelech/MyXterm/pull/55)).
-- Вбудований SSH-рушій відхиляє канали, які відкриває сервер, якщо MyXterm їх не запитував ([#50](https://github.com/adramelech/MyXterm/pull/50)).
-- Рядок «..» і вирівняні стовпці в панелі Files, а також перенесення тексту на стартовій сторінці потрапили до завантаження лише зараз, у попередню збірку від 30 листопада ([80e4ddb](https://github.com/adramelech/MyXterm/commit/80e4ddb), [ef9d779](https://github.com/adramelech/MyXterm/commit/ef9d779)).
-- Нестабільний тест X11 у CI ([#59](https://github.com/adramelech/MyXterm/pull/59)).
+- **Завантаження для Windows не запускалися на чистій Windows** («VCRUNTIME140.dll was not found»). Середовище виконання C знову зв’язується статично, і збірка це перевіряє ([#48](https://github.com/smodugno/MyTerm/pull/48)). Перевірено на Windows Server 2022 з `--self-check`.
+- **macOS називала завантажений застосунок «пошкодженим».** Тепер застосунок підписано ad hoc цілком, тож macOS показує звичайне попередження «неможливо перевірити», доки збірки не нотаризовано ([#54](https://github.com/smodugno/MyTerm/pull/54)).
+- **Диктування й синтетичне введення у вкладках RDP** доходили до консолей Windows лише окремими літерами. Перевірено наживо на Windows Server 2022 ([#46](https://github.com/smodugno/MyTerm/pull/46)).
+- **SFTP на повільних каналах** більше не обривається з «Timeout» посеред передавання, а Cancel спрацьовує на завислому каналі. Вивантаження за емульованої затримки 50 мс прискорилося з 6,4 до 22,3 МіБ/с ([#55](https://github.com/smodugno/MyTerm/pull/55)).
+- Вбудований SSH-рушій відхиляє канали, які відкриває сервер, якщо MyTerm їх не запитував ([#50](https://github.com/smodugno/MyTerm/pull/50)).
+- Рядок «..» і вирівняні стовпці в панелі Files, а також перенесення тексту на стартовій сторінці потрапили до завантаження лише зараз, у попередню збірку від 30 листопада ([80e4ddb](https://github.com/smodugno/MyTerm/commit/80e4ddb), [ef9d779](https://github.com/smodugno/MyTerm/commit/ef9d779)).
+- Нестабільний тест X11 у CI ([#59](https://github.com/smodugno/MyTerm/pull/59)).
 
 **На рев’ю:** посилання в терміналі, меню вкладки, налаштування журналювання, ZMODEM і запам’ятовування паролів.
 
@@ -54,4 +54,4 @@ source: a97b0713b782
 
 Настільні Windows 10 і 11 (пробували лише Windows Server) та пакети Linux вручну. SFTP справжнім WAN-каналом або з Windows. X11 із клієнтів на Windows чи Linux. Вкладка SSH-ключів у Windows і на екрані. Deploy на мережевих пристроях. Попередження macOS на екрані. Сертифікація Microsoft Store.
 
-Спробували? Розкажіть, що спрацювало, у [issue](https://github.com/adramelech/MyXterm/issues).
+Спробували? Розкажіть, що спрацювало, у [issue](https://github.com/smodugno/MyTerm/issues).

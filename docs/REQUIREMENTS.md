@@ -1,4 +1,4 @@
-# MyXterm requirements (T1.5 freeze)
+# MyTerm requirements (T1.5 freeze)
 
 Status: **FROZEN 2026-11-27** after design review ARCH-001; all its recommendations adopted (§6).
 Machine-readable truth: `docs/features.toml` (200 features, each P0 row with acceptance criteria and a delivery wave) and `docs/bugs.toml` (59 regression requirements, 140 MobaXterm defects).

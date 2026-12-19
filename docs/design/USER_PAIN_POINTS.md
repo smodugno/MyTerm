@@ -1,4 +1,4 @@
-# MyXterm design-level user pain points
+# MyTerm design-level user pain points
 
 Card T3.0 · version 1.0 · 2026-11-27 · status: research input
 

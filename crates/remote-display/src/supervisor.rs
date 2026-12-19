@@ -103,7 +103,7 @@ pub fn resolve_engine(
 ///
 /// Deliberately **not** passed: `SSL_CERT_FILE` / `SSL_CERT_DIR` (and anything else a TLS stack reads). On Linux the
 /// platform verifier would otherwise trust whatever CA file the app's environment names; the helper uses the system
-/// trust store and MyXterm's pins only, so no environment variable can widen what a certificate is trusted for.
+/// trust store and MyTerm's pins only, so no environment variable can widen what a certificate is trusted for.
 const ENV_ALLOW: &[&str] = &["SYSTEMROOT", "WINDIR", "TZ", "LANG", "LC_ALL"];
 
 pub fn child_env(
@@ -723,7 +723,7 @@ pub fn reader_wired<P: Protocol>(
             Control::HelloAck { version } => {
                 if version != P::VERSION {
                     return Err(std::io::Error::other(format!(
-                        "{} engine protocol {version}, app expects {}: reinstall MyXterm",
+                        "{} engine protocol {version}, app expects {}: reinstall MyTerm",
                         P::NAME,
                         P::VERSION
                     )));

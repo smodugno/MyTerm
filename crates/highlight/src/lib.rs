@@ -704,7 +704,7 @@ mod tests {
         }
     }
 
-    // ANSI 0-15 of three classic schemes and the bundled "MyXterm Night", for the contrast guard (§8.6).
+    // ANSI 0-15 of three classic schemes and the bundled "MyTerm Night", for the contrast guard (§8.6).
     const XTERM: [u32; 16] = [
         0x000000, 0xCD0000, 0x00CD00, 0xCDCD00, 0x0000EE, 0xCD00CD, 0x00CDCD, 0xE5E5E5, 0x7F7F7F,
         0xFF0000, 0x00FF00, 0xFFFF00, 0x5C5CFF, 0xFF00FF, 0x00FFFF, 0xFFFFFF,
@@ -731,7 +731,7 @@ mod tests {
             ("night", NIGHT, 0xDCE2EA, 0x0E0F12),
         ];
         // TERM-126: every scheme a user can pick in Settings → Terminal, not only Night.
-        for s in myxterm_terminal::Scheme::ALL {
+        for s in myterm_terminal::Scheme::ALL {
             let p = s.palette();
             schemes.push((s.name(), p.ansi, p.foreground, p.background));
         }
@@ -757,7 +757,7 @@ mod tests {
     /// pick (the guard never has to give up on them).
     #[test]
     fn every_bundled_scheme_draws_the_standard_roles() {
-        for s in myxterm_terminal::Scheme::ALL {
+        for s in myterm_terminal::Scheme::ALL {
             let p = s.palette();
             let t = RoleColours::resolve(&p.ansi, p.foreground, p.background);
             for role in [Role::Error, Role::Warning, Role::Success, Role::Muted] {

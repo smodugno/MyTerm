@@ -5,7 +5,7 @@ publish: 2027-02-08
 summary: Serial sessions with port discovery, vendor presets and Send BREAK, and a Telnet client whose identity strip always says it is unencrypted.
 ---
 
-Not everything speaks SSH. Out-of-band consoles, freshly unboxed switches and lab gear still need a serial cable or Telnet. Both session types landed in MyXterm on 27 November 2026 ([0f97796](https://github.com/adramelech/MyXterm/commit/0f97796)).
+Not everything speaks SSH. Out-of-band consoles, freshly unboxed switches and lab gear still need a serial cable or Telnet. Both session types landed in MyTerm on 27 November 2026 ([0f97796](https://github.com/smodugno/MyTerm/commit/0f97796)).
 
 ## Serial
 
@@ -25,10 +25,10 @@ Errors end in a clear DISCONNECTED state instead of a hang: the port is busy, yo
 
 Telnet sessions take a host and port (23 by default) and negotiate the usual options: suppress go-ahead, echo, terminal type, window size and binary. The engine is written so that negotiation can't loop. The identity strip says TELNET · unencrypted on every Telnet pane, and the tree tooltip says "Telnet · not encrypted" in words.
 
-Both types run on the same terminal engine as everything else ([Session::spawn_stream](https://github.com/adramelech/MyXterm/commit/0f97796)): a reader thread with one fixed buffer, a bounded writer queue, and connecting off the UI thread. They get the in-pane reconnect bar when the line drops ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5)), and session logging works on them too.
+Both types run on the same terminal engine as everything else ([Session::spawn_stream](https://github.com/smodugno/MyTerm/commit/0f97796)): a reader thread with one fixed buffer, a bounded writer queue, and connecting off the UI thread. They get the in-pane reconnect bar when the line drops ([bcb06b5](https://github.com/smodugno/MyTerm/commit/bcb06b5)), and session logging works on them too.
 
 ## Tested against what?
 
 The serial code was tested on a pseudo-terminal pair: input and output, close, unplug and BREAK. It has **not** been verified on real USB hardware yet, and neither have reading back line settings, receiving BREAK, or running it on Windows and Linux. Windows also wakes the reader every 500 ms instead of waiting with no timer.
 
-The Telnet client was tested against six public Telnet services on 28 November, and one negotiation bug was found and fixed. That gets its own post next. As of 28 November 2026 it had not been tried against real Cisco or Juniper devices or console servers. Status: SER-001 and PROTO-001 in [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+The Telnet client was tested against six public Telnet services on 28 November, and one negotiation bug was found and fixed. That gets its own post next. As of 28 November 2026 it had not been tried against real Cisco or Juniper devices or console servers. Status: SER-001 and PROTO-001 in [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

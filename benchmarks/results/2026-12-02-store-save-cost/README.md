@@ -1,6 +1,6 @@
 # Saving sessions.toml at 10,000 sessions, before and after durable writes (F-SEC-1)
 
-**Probe:** `cargo test -p myxterm-sessions --release --lib -- --ignored --nocapture save_cost` (test
+**Probe:** `cargo test -p MyTerm-sessions --release --lib -- --ignored --nocapture save_cost` (test
 `save_cost_at_10k_sessions`). A store of 10,000 generated sessions in 280 folders (1.2 MB of TOML), then 10 single
 `update` calls; each call serialises and writes the whole file. Median and maximum of the 10 are shown. Before = the
 same test on `origin/main` at bebc9ec.

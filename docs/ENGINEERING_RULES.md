@@ -4,7 +4,7 @@ The binding project rules (§1–§11 below; code and docs cite them as "ENGINEE
 day-to-day mechanics.
 
 ## §1 Mission
-Build MyXterm: the best **free, open-source, cross-platform** (macOS · Windows · Linux) remote-infrastructure workstation,
+Build MyTerm: the best **free, open-source, cross-platform** (macOS · Windows · Linux) remote-infrastructure workstation,
 a replacement for MobaXterm Professional that is faster, safer and nicer to use. Users are network, security, sysadmin, SRE and
 NOC/SOC engineers who live in terminals 8 h/day with 10–100 tabs and up to 10k saved sessions. Identity values (About screen,
 installers, metadata) come only from `docs/PROJECT_INFO.md`.

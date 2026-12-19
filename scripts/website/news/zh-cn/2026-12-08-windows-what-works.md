@@ -1,22 +1,22 @@
 ---
-title: "适用于 Windows 的免费 SSH 客户端：MyXterm 0.1.0"
+title: "适用于 Windows 的免费 SSH 客户端：MyTerm 0.1.0"
 slug: windows-what-works
 publish: 2026-12-08
 kind: announcement
-summary: MyXterm 0.1.0 是适用于 Windows 10 和 11 的免费 SSH 客户端，带有 SFTP：提供 MSI、zip 或 Scoop 安装，支持 PowerShell 和 WSL 标签页、RDP，并说明哪些内容尚未测试。
+summary: MyTerm 0.1.0 是适用于 Windows 10 和 11 的免费 SSH 客户端，带有 SFTP：提供 MSI、zip 或 Scoop 安装，支持 PowerShell 和 WSL 标签页、RDP，并说明哪些内容尚未测试。
 image: assets/os/windows-hosts-dark.png
 image_alt: Windows 11 上的“主机”页面，已保存的会话带有 PROD、STG 和 LAB 标签，深色主题。
 image_caption: Windows 11，2026 年 12 月 6 日。演示主机使用文档专用地址。
 source: c871430e8463
 ---
 
-MyXterm 0.1.0 是一款免费开源的 SSH 客户端，带有 SFTP 浏览器，适用于 x64 电脑上的 Windows 10 和 11。这篇文章是简短版本：哪些功能可用、如何安装，以及哪些内容我们还没有测试。从 WSL 标签页到 COM 串口的全部细节，都在新的指南 [Windows 上的 MyXterm](/articles/myxterm-on-windows) 中。
+MyTerm 0.1.0 是一款免费开源的 SSH 客户端，带有 SFTP 浏览器，适用于 x64 电脑上的 Windows 10 和 11。这篇文章是简短版本：哪些功能可用、如何安装，以及哪些内容我们还没有测试。从 WSL 标签页到 COM 串口的全部细节，都在新的指南 [Windows 上的 MyTerm](/articles/MyTerm-on-windows) 中。
 
 ## 安装
 
-- **安装程序：** `.msi` 会为所有用户安装到 `C:\Program Files\MyXterm`，并支持原地升级。静默安装命令：`msiexec /i <file>.msi /qn`。
-- **便携版：** `.zip` 不需要安装程序，也不需要管理员权限。会话、设置和受信任的主机都保存在 `myxterm.exe` 旁边的 `data` 文件夹中，所以它也可以从 U 盘运行。
-- **Scoop：** `scoop bucket add myxterm https://github.com/adramelech/scoop-bucket`，然后执行 `scoop install myxterm/myxterm`。
+- **安装程序：** `.msi` 会为所有用户安装到 `C:\Program Files\MyTerm`，并支持原地升级。静默安装命令：`msiexec /i <file>.msi /qn`。
+- **便携版：** `.zip` 不需要安装程序，也不需要管理员权限。会话、设置和受信任的主机都保存在 `MyTerm.exe` 旁边的 `data` 文件夹中，所以它也可以从 U 盘运行。
+- **Scoop：** `scoop bucket add MyTerm https://github.com/smodugno/scoop-bucket`，然后执行 `scoop install MyTerm/MyTerm`。
 - **Microsoft Store：** 已于 12 月 4 日提交，目前仍在认证中。
 
 Windows 版本的文件尚未经过代码签名，所以 SmartScreen 会显示“Windows 已保护你的电脑”（Windows protected your PC）。请先对照 `SHA256SUMS` 校验文件，再选择“更多信息”（**More info**）和“仍要运行”（**Run anyway**）。所有文件都在[下载页面](/download-windows)上。
@@ -46,4 +46,4 @@ Windows 版本的文件尚未经过代码签名，所以 SmartScreen 会显示�
 
 ## 告诉我们
 
-发现了问题，或者某些功能在你的电脑上表现不同？请发起 [GitHub Discussion](https://github.com/adramelech/MyXterm/discussions)，或者提交 [issue](https://github.com/adramelech/MyXterm/issues)。大多数修复会在几小时到几天内发布。
+发现了问题，或者某些功能在你的电脑上表现不同？请发起 [GitHub Discussion](https://github.com/smodugno/MyTerm/discussions)，或者提交 [issue](https://github.com/smodugno/MyTerm/issues)。大多数修复会在几小时到几天内发布。

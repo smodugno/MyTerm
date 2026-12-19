@@ -3,7 +3,7 @@
 //!
 //! # How the app uses it (VAULT-101, system OpenSSH)
 //!
-//! The pane's `ssh` gets `SSH_ASKPASS=<the MyXterm executable>` and `SSH_ASKPASS_REQUIRE=force` (OpenSSH 8.4+), so
+//! The pane's `ssh` gets `SSH_ASKPASS=<the MyTerm executable>` and `SSH_ASKPASS_REQUIRE=force` (OpenSSH 8.4+), so
 //! every question ssh would ask on the terminal goes to the helper first. The helper ([`run_helper`]) sends the
 //! prompt to the pane's [`Listener`]; the app answers it with a secret (a stored credential, or what the user typed
 //! in the pane's card) or replies "terminal". **Anything that is not answered with a secret is asked in ssh's own
@@ -28,16 +28,16 @@
 //! 1. [`Listener::bind`] with the private socket directory (mode 0700, owned by us: the app's
 //!    `connect::control_dir()`). This creates a uniquely named socket (mode 0600) and a random 256-bit [`Token`].
 //! 2. Spawn `ssh` with [`Listener::child_env`]: `SSH_ASKPASS=<absolute helper path>`, `SSH_ASKPASS_REQUIRE=force`,
-//!    `MYXTERM_ASKPASS_SOCK=<socket path>`, `MYXTERM_ASKPASS_TOKEN=<64 hex>`.
+//!    `myterm_ASKPASS_SOCK=<socket path>`, `myterm_ASKPASS_TOKEN=<64 hex>`.
 //! 3. On a worker thread, [`Listener::accept`] with the `ssh` child's pid until it is cancelled ([`Canceller`]).
 //!    Each [`Incoming`] is answered with [`Incoming::answer`], [`Incoming::to_terminal`] or [`Incoming::decline`].
 //!    The listener closes itself after [`MAX_CONNECTIONS`] connections (the helper then asks in the terminal).
 //! 4. ssh runs the helper as `helper "<prompt>"` with stdout on a pipe. The app re-executes itself; the very first
 //!    lines of `main` (before any window, GPU, config or logging work) are:
 //!    ```ignore
-//!    if let Some(code) = myxterm_vault::askpass::helper_main() { std::process::exit(code) }
+//!    if let Some(code) = myterm_vault::askpass::helper_main() { std::process::exit(code) }
 //!    ```
-//!    [`helper_main`] acts only when both `MYXTERM_ASKPASS_*` variables are set and there is exactly one argument.
+//!    [`helper_main`] acts only when both `myterm_ASKPASS_*` variables are set and there is exactly one argument.
 //!    It prints the answer plus `\n` and returns 0, or returns 1 when nothing could be answered.
 //!
 //! # Peer checks, in order (any failure: nothing is sent)
@@ -50,7 +50,7 @@
 //! 4. Token matches (constant time), not yet spent by a release.
 //! 5. Prompt is exactly the expected password prompt.
 //!
-//! TODO (DES-005 §2.3 step 3): verify the peer's executable path is the MyXterm helper. Not implemented.
+//! TODO (DES-005 §2.3 step 3): verify the peer's executable path is the MyTerm helper. Not implemented.
 //!
 //! # Why the token in the child environment is acceptable
 //!
@@ -61,7 +61,7 @@
 //!
 //! Caveats: OpenSSH reads at most 1023 bytes from the helper, so longer secrets (and secrets with NUL, CR or LF) are
 //! refused by [`Server::bind`]. `%C` ControlMaster sharing means a second tab to the same user@host:port reuses the
-//! master and asks nothing. Never add `MYXTERM_*` to `SendEnv`.
+//! master and asks nothing. Never add `myterm_*` to `SendEnv`.
 
 use crate::Secret;
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -77,8 +77,8 @@ use std::time::{Duration, Instant};
 use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
 
-pub const ENV_SOCK: &str = "MYXTERM_ASKPASS_SOCK";
-pub const ENV_TOKEN: &str = "MYXTERM_ASKPASS_TOKEN";
+pub const ENV_SOCK: &str = "myterm_ASKPASS_SOCK";
+pub const ENV_TOKEN: &str = "myterm_ASKPASS_TOKEN";
 /// How long the helper waits for the broker's reply: a card in the pane may wait for the user.
 pub const REPLY_TIMEOUT: Duration = Duration::from_secs(600);
 /// Reply codes on the wire.
@@ -123,7 +123,7 @@ pub enum Error {
     Protocol(&'static str),
     /// The server is closed (cancelled, exhausted, or its socket is gone).
     Closed,
-    /// `MYXTERM_ASKPASS_SOCK` / `MYXTERM_ASKPASS_TOKEN` missing or malformed (helper side).
+    /// `myterm_ASKPASS_SOCK` / `myterm_ASKPASS_TOKEN` missing or malformed (helper side).
     Env(&'static str),
 }
 
@@ -222,7 +222,7 @@ impl Token {
         Ok(Token(t))
     }
 
-    /// Lowercase hex, 64 characters (the value of `MYXTERM_ASKPASS_TOKEN`).
+    /// Lowercase hex, 64 characters (the value of `myterm_ASKPASS_TOKEN`).
     pub fn to_hex(&self) -> Zeroizing<String> {
         const HEX: &[u8; 16] = b"0123456789abcdef";
         let mut s = Zeroizing::new(String::with_capacity(TOKEN_LEN * 2));
@@ -820,12 +820,12 @@ pub fn client(socket: &Path, token: &Token, prompt: &str) -> Result<Answer> {
     }
 }
 
-/// Helper side: reads `MYXTERM_ASKPASS_SOCK` / `MYXTERM_ASKPASS_TOKEN` and asks the broker.
+/// Helper side: reads `myterm_ASKPASS_SOCK` / `myterm_ASKPASS_TOKEN` and asks the broker.
 pub fn client_from_env(prompt: &str) -> Result<Answer> {
-    let sock = std::env::var_os(ENV_SOCK).ok_or(Error::Env("MYXTERM_ASKPASS_SOCK is not set"))?;
+    let sock = std::env::var_os(ENV_SOCK).ok_or(Error::Env("myterm_ASKPASS_SOCK is not set"))?;
     let token =
-        std::env::var(ENV_TOKEN).map_err(|_| Error::Env("MYXTERM_ASKPASS_TOKEN is not set"))?;
-    let token = Token::from_hex(&token).ok_or(Error::Env("MYXTERM_ASKPASS_TOKEN is malformed"))?;
+        std::env::var(ENV_TOKEN).map_err(|_| Error::Env("myterm_ASKPASS_TOKEN is not set"))?;
+    let token = Token::from_hex(&token).ok_or(Error::Env("myterm_ASKPASS_TOKEN is malformed"))?;
     client(Path::new(&sock), &token, prompt)
 }
 
@@ -1001,7 +1001,7 @@ pub fn run_helper_with(
         // No broker (closed after its last connection, pane gone): the terminal asks, as without a helper.
         Err(Error::Io(_) | Error::Closed) => None,
         Err(e) => {
-            eprintln!("myxterm: {e}");
+            eprintln!("MyTerm: {e}");
             None
         }
     };
@@ -1034,7 +1034,7 @@ pub fn run_helper(prompt: &str, out: &mut dyn Write) -> i32 {
 }
 
 /// Entry point for the helper's `main`: `Some(exit code)` when this process was started by ssh as the askpass
-/// helper (both `MYXTERM_ASKPASS_*` variables set and exactly one argument), else `None`.
+/// helper (both `myterm_ASKPASS_*` variables set and exactly one argument), else `None`.
 pub fn helper_main() -> Option<i32> {
     std::env::var_os(ENV_SOCK)?;
     std::env::var_os(ENV_TOKEN)?;
@@ -1525,7 +1525,7 @@ mod tests {
         let (srv, token) = server(&dir);
         let env = srv.child_env(
             &token,
-            Path::new("/Applications/MyXterm.app/Contents/MacOS/myxterm-askpass"),
+            Path::new("/Applications/MyTerm.app/Contents/MacOS/MyTerm-askpass"),
         );
         let names: Vec<_> = env.iter().map(|(k, _)| *k).collect();
         assert_eq!(

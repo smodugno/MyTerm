@@ -5,19 +5,19 @@
 //! the JSON with independent implementations (argon2-cffi, libsodium via PyNaCl, zlib) and decrypts it, so the format
 //! is checked by a second implementation.
 //!
-//! Regenerate (only when the format changes on purpose): `MYXTERM_WRITE_VAULT_VECTORS=1 cargo nextest run -p
-//! myxterm-vault-format --test vector`.
+//! Regenerate (only when the format changes on purpose): `myterm_WRITE_VAULT_VECTORS=1 cargo nextest run -p
+//! MyTerm-vault-format --test vector`.
 
 mod common;
 
 use common::{SeqRng, header_len, off};
-use myxterm_vault_format::{self as vf, DeviceKey, KdfParams};
+use myterm_vault_format::{self as vf, DeviceKey, KdfParams};
 use std::path::PathBuf;
 
 /// Decomposed "é" on purpose: the KDF input is the NFC form.
 const PASSWORD: &str = "correct horse battery staple, cafe\u{301}";
 const PAYLOAD: &[u8] =
-    b"MyXterm vault format v1 test vector: this payload stands in for the credential table.\n";
+    b"MyTerm vault format v1 test vector: this payload stands in for the credential table.\n";
 const SEED: u64 = 0x4d59_5856_4155_4c54;
 
 fn device_key() -> DeviceKey {
@@ -64,7 +64,7 @@ fn json(bytes: &[u8]) -> String {
     let key = device_key();
     format!(
         r#"{{
-  "description": "MyXterm vault format v1 full-file vector. Every value the writer drew from its RNG is listed, so a second implementation can rebuild the file byte for byte.",
+  "description": "MyTerm vault format v1 full-file vector. Every value the writer drew from its RNG is listed, so a second implementation can rebuild the file byte for byte.",
   "password": "{password}",
   "kdf": {{ "algorithm": "argon2id", "version": 19, "m_kib": {m}, "t": {t}, "p": {p} }},
   "vault_id": "{vault_id}",
@@ -107,7 +107,7 @@ fn json(bytes: &[u8]) -> String {
 #[test]
 fn full_file_vector() {
     let bytes = build();
-    if std::env::var_os("MYXTERM_WRITE_VAULT_VECTORS").is_some() {
+    if std::env::var_os("myterm_WRITE_VAULT_VECTORS").is_some() {
         std::fs::write(dir().join("v1.bin"), &bytes).expect("write bin");
         std::fs::write(dir().join("v1.json"), json(&bytes)).expect("write json");
     }
@@ -151,7 +151,7 @@ fn fuzz_seeds() {
     v.add_device_slot(&device_key(), PAYLOAD, &mut rng)
         .expect("device slot");
     let small = v.seal(PAYLOAD, &mut rng).expect("seal");
-    if std::env::var_os("MYXTERM_WRITE_VAULT_VECTORS").is_some() {
+    if std::env::var_os("myterm_WRITE_VAULT_VECTORS").is_some() {
         std::fs::write(seeds.join("small_params.bin"), &small).expect("write seed");
         std::fs::copy(dir().join("v1.bin"), seeds.join("v1.bin")).expect("copy vector");
     }

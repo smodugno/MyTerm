@@ -47,10 +47,10 @@ impl PasswordFields {
 
     /// The typed password as the vault's zeroizing secret, or why not ([`EMPTY`], [`MISMATCH`]). Both fields are
     /// wiped either way.
-    pub(crate) fn take(&self, cx: &mut App) -> Result<myxterm_vault::Secret, &'static str> {
+    pub(crate) fn take(&self, cx: &mut App) -> Result<myterm_vault::Secret, &'static str> {
         let verdict = self.secret.read(cx).check_again(self.again.read(cx));
         let secret = self.secret.update(cx, |t, cx| {
-            t.take_with(cx, |s| myxterm_vault::Secret::from_slice(s.as_bytes()))
+            t.take_with(cx, |s| myterm_vault::Secret::from_slice(s.as_bytes()))
         });
         self.again.update(cx, |t, cx| t.clear(cx));
         match verdict {
@@ -63,7 +63,7 @@ impl PasswordFields {
     }
 }
 
-/// The label of credential `id` when it is a login password stored by MyXterm (keychain or vault), the kind a
+/// The label of credential `id` when it is a login password stored by MyTerm (keychain or vault), the kind a
 /// "Change saved password…" can replace. `None` for a key passphrase, a password-manager source, or no such
 /// credential. Reads the credential index only (no secret, no keychain).
 pub(crate) fn stored_password(id: &str) -> Option<String> {
@@ -71,17 +71,17 @@ pub(crate) fn stored_password(id: &str) -> Option<String> {
     stored_password_in(&store, id)
 }
 
-fn stored_password_in<S: myxterm_vault::SecretStore>(
-    store: &myxterm_vault::CredentialStore<S>,
+fn stored_password_in<S: myterm_vault::SecretStore>(
+    store: &myterm_vault::CredentialStore<S>,
     id: &str,
 ) -> Option<String> {
     let row = store.get(id)?;
-    (row.kind == myxterm_vault::Kind::Password && row.provider.is_none()).then(|| row.label.clone())
+    (row.kind == myterm_vault::Kind::Password && row.provider.is_none()).then(|| row.label.clone())
 }
 
 /// The store write of a password change (blocking: run it with [`run_job`]). The same credential gets the new
 /// secret; it may be released again (its rejected mark is cleared everywhere in this run).
-pub(crate) fn rotate_blocking(id: &str, secret: &myxterm_vault::Secret) -> Result<(), String> {
+pub(crate) fn rotate_blocking(id: &str, secret: &myterm_vault::Secret) -> Result<(), String> {
     let _one_at_a_time = crate::vault_io::write_lock();
     let mut s = crate::credentials_view::open_store()?;
     s.rotate(id, secret).map_err(|e| e.to_string())?;
@@ -247,9 +247,8 @@ impl PasswordSheet {
         };
         // Checked again right before writing: the credential may have been deleted or changed meanwhile.
         if stored_password(&self.id).is_none() {
-            self.error = Some(
-                "This credential no longer exists, or isn't a password MyXterm stores.".into(),
-            );
+            self.error =
+                Some("This credential no longer exists, or isn't a password MyTerm stores.".into());
             cx.notify();
             return;
         }
@@ -310,7 +309,7 @@ impl PasswordSheet {
 impl Render for PasswordSheet {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let busy = self.busy.is_some();
-        let who = match myxterm_vault::remember::shared_text(self.shared) {
+        let who = match myterm_vault::remember::shared_text(self.shared) {
             Some(n) => format!(
                 "Credential \u{201c}{}\u{201d} of session \u{201c}{}\u{201d}, {n}: all of them sign in with the new password.",
                 self.label, self.session
@@ -463,28 +462,28 @@ mod tests {
         assert_eq!(next_stop(Some(Stop::Secret), true), Stop::Cancel);
     }
 
-    /// Only a login password MyXterm stores is offered: not a key passphrase, not a password-manager source, not a
+    /// Only a login password MyTerm stores is offered: not a key passphrase, not a password-manager source, not a
     /// missing id. Reading it never touches a secret.
     #[test]
     fn only_a_stored_login_password_can_be_changed_here() {
         let dir =
-            std::env::temp_dir().join(format!("myxterm-pw-change-{}-offer", std::process::id()));
+            std::env::temp_dir().join(format!("MyTerm-pw-change-{}-offer", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let mut s = myxterm_vault::CredentialStore::load(
+        let mut s = myterm_vault::CredentialStore::load(
             dir.join("c.toml"),
-            myxterm_vault::MemoryStore::new(),
+            myterm_vault::MemoryStore::new(),
         )
         .unwrap();
         let pw = s
             .add(
-                myxterm_vault::Credential::new("ops@db1", myxterm_vault::Kind::Password),
-                &myxterm_vault::Secret::from_slice(b"pw"),
+                myterm_vault::Credential::new("ops@db1", myterm_vault::Kind::Password),
+                &myterm_vault::Secret::from_slice(b"pw"),
             )
             .unwrap();
         let key = s
             .add(
-                myxterm_vault::Credential::new("deploy key", myxterm_vault::Kind::KeyPassphrase),
-                &myxterm_vault::Secret::from_slice(b"kp"),
+                myterm_vault::Credential::new("deploy key", myterm_vault::Kind::KeyPassphrase),
+                &myterm_vault::Secret::from_slice(b"kp"),
             )
             .unwrap();
         assert_eq!(stored_password_in(&s, &pw).as_deref(), Some("ops@db1"));

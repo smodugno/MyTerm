@@ -11,15 +11,15 @@ Background: `docs/release/SIGNING.md`, `docs/release/UPDATE_KEYS.md`, `docs/rele
   `## [Unreleased]` above it. `scripts/release/release-notes.sh` puts this section at the top of the GitHub release;
   `cargo xtask update-metadata` signs a plain-text copy of it into `latest.json` (the update card's notes).
 - The version: `apps/desktop/Cargo.toml` (and every crate) is already `0.1.0`; release builds take the version from the
-  tag anyway (`MYXTERM_VERSION` in `release-build.yml`), so nothing in Rust changes for the tag.
+  tag anyway (`MyTerm_VERSION` in `release-build.yml`), so nothing in Rust changes for the tag.
 - `release-build.yml` job `draft-release`: a tag without a pre-release part (`v0.1.0`) now creates a draft **release**
   marked Latest (`--latest`), not a pre-release; `v*-rc.N` tags still make pre-releases.
 - Update channel tests (`crates/update`): every 0.1.0-rc.N copy is offered 0.1.0 (previews on, off or locked off by
   policy); an installed 0.1.0 follows stable releases unless the user turns on Include preview builds.
 - Website (7 languages): "v0.1.0 is the first stable release" with the known limitations linked
   (`/docs/changelog#v0.1.0-limitations`), `RELEASE = "v0.1.0"` in `scripts/website/release.py`, the 0.1.0 section of
-  the release notes page, the roadmap toward 1.0, Homebrew `myxterm` and Scoop `myxterm/myxterm` as the main install
-  lines. The news post "MyXterm 0.1.0, the first stable release" (`scripts/website/news/` and its six translations) is
+  the release notes page, the roadmap toward 1.0, Homebrew `MyTerm` and Scoop `MyTerm/MyTerm` as the main install
+  lines. The news post "MyTerm 0.1.0, the first stable release" (`scripts/website/news/` and its six translations) is
   dated 2026-12-06, so the site shows it from that day on: merge on release day, and tag right after.
 
 ## 1. Before merging (on the `release/0.1.0` branch)
@@ -37,11 +37,11 @@ Background: `docs/release/SIGNING.md`, `docs/release/UPDATE_KEYS.md`, `docs/rele
    ```sh
    D=2026-12-08   # the release day
    for d in scripts/website/news scripts/website/news/{de,es,fr,pt-br,ru,uk}; do
-     git mv "$d/2099-01-01-myxterm-0-1-0.md" "$d/$D-myxterm-0-1-0.md"
-     sed -i '' "s/^publish: 2099-01-01$/publish: $D/" "$d/$D-myxterm-0-1-0.md"
+     git mv "$d/2099-01-01-MyTerm-0-1-0.md" "$d/$D-MyTerm-0-1-0.md"
+     sed -i '' "s/^publish: 2099-01-01$/publish: $D/" "$d/$D-MyTerm-0-1-0.md"
    done
-   src=$(shasum -a 256 "scripts/website/news/$D-myxterm-0-1-0.md" | cut -c1-12)
-   sed -i '' "s/^source: .*/source: $src/" scripts/website/news/{de,es,fr,pt-br,ru,uk}/$D-myxterm-0-1-0.md
+   src=$(shasum -a 256 "scripts/website/news/$D-MyTerm-0-1-0.md" | cut -c1-12)
+   sed -i '' "s/^source: .*/source: $src/" scripts/website/news/{de,es,fr,pt-br,ru,uk}/$D-MyTerm-0-1-0.md
    python3 scripts/website/news.py lint && python3 scripts/website/news.py build && python3 scripts/website/i18n.py check
    ```
    The post says the release "is published on GitHub": merge only when you tag right after.
@@ -54,9 +54,9 @@ Background: `docs/release/SIGNING.md`, `docs/release/UPDATE_KEYS.md`, `docs/rele
 
 ```sh
 git fetch origin
-git tag -a v0.1.0 origin/main -m "MyXterm 0.1.0"
+git tag -a v0.1.0 origin/main -m "MyTerm 0.1.0"
 git push origin v0.1.0
-gh run watch -R adramelech/MyXterm "$(gh run list -R adramelech/MyXterm --workflow release-build.yml --branch v0.1.0 --limit 1 --json databaseId --jq '.[0].databaseId')"
+gh run watch -R smodugno/MyTerm "$(gh run list -R smodugno/MyTerm --workflow release-build.yml --branch v0.1.0 --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
 What happens automatically on the tag (`release-build.yml`, about 25-30 minutes):
@@ -76,50 +76,50 @@ What happens automatically on the tag (`release-build.yml`, about 25-30 minutes)
 ## 3. Check the draft
 
 ```sh
-gh release view v0.1.0 -R adramelech/MyXterm --json isDraft,isPrerelease,name,assets --jq '{isDraft,isPrerelease,name,assets:[.assets[].name]}'
+gh release view v0.1.0 -R smodugno/MyTerm --json isDraft,isPrerelease,name,assets --jq '{isDraft,isPrerelease,name,assets:[.assets[].name]}'
 ```
 
-Expect `isDraft: true`, `isPrerelease: false`, the name "MyXterm v0.1.0 (release; macOS signed and notarized)", and
-`myxterm-macos-arm64-v0.1.0.{dmg,zip}`, `myxterm-windows-x86_64-v0.1.0.{msi,zip}`,
-`myxterm_0.1.0_amd64.deb`, `myxterm-0.1.0-1.x86_64.rpm`, `MyXterm-0.1.0-x86_64.AppImage`,
-`myxterm-linux-x86_64-v0.1.0.tar.gz`, `SHA256SUMS`, `latest.json` and the `-store.msix`. Install the `.dmg` once and
+Expect `isDraft: true`, `isPrerelease: false`, the name "MyTerm v0.1.0 (release; macOS signed and notarized)", and
+`MyTerm-macos-arm64-v0.1.0.{dmg,zip}`, `MyTerm-windows-x86_64-v0.1.0.{msi,zip}`,
+`MyTerm_0.1.0_amd64.deb`, `MyTerm-0.1.0-1.x86_64.rpm`, `MyTerm-0.1.0-x86_64.AppImage`,
+`MyTerm-linux-x86_64-v0.1.0.tar.gz`, `SHA256SUMS`, `latest.json` and the `-store.msix`. Install the `.dmg` once and
 check About: 0.1.0.
 
 ## 4. Sign the update metadata (owner, offline key)
 
 ```sh
-zsh ~/myxterm-keys/sign-updates.sh v0.1.0
+zsh ~/MyTerm-keys/sign-updates.sh v0.1.0
 ```
 
 It checks every package's build provenance (built by `release-build.yml` at `refs/tags/v0.1.0`), that `latest.json`
 names these files with their real SHA-256 and size and version 0.1.0 (it prints the channel: `stable`), signs with the
-release key (password from the Keychain item `myxterm-release-key`), verifies the signature against the
+release key (password from the Keychain item `MyTerm-release-key`), verifies the signature against the
 `release.pub` in the repository and uploads `latest.json.minisig`. Sign **before** publishing: stable copies read
 `releases/latest/download/latest.json` as soon as the release is public, and unsigned metadata is refused.
 
 ## 5. Publish
 
 ```sh
-gh release edit v0.1.0 -R adramelech/MyXterm --draft=false --prerelease=false --latest
-gh release view v0.1.0 -R adramelech/MyXterm --json isDraft,isPrerelease,isLatest
-curl -sIL https://github.com/adramelech/MyXterm/releases/latest/download/latest.json.minisig | grep -i '^HTTP'
+gh release edit v0.1.0 -R smodugno/MyTerm --draft=false --prerelease=false --latest
+gh release view v0.1.0 -R smodugno/MyTerm --json isDraft,isPrerelease,isLatest
+curl -sIL https://github.com/smodugno/MyTerm/releases/latest/download/latest.json.minisig | grep -i '^HTTP'
 ```
 
 ## 6. After publishing
 
 - **In-app update:** on a copy of 0.1.0-rc.5, Help > Updates > Check now offers 0.1.0 "Verified" (previews on by
   default for an RC; with the switch off it comes from the stable URL).
-- **Homebrew:** `adramelech/homebrew-tap`'s `update-casks.yml` runs every 6 hours; start it now with
-  `gh workflow run update-casks.yml -R adramelech/homebrew-tap`. `scripts/update-casks.sh` writes `Casks/myxterm.rb`
-  from the newest non-pre-release `v*` release (here 0.1.0, `conflicts_with cask: "myxterm@rc"`) and moves
-  `Casks/myxterm@rc.rb` to the newest release of any kind (also 0.1.0). The workflow audits both casks
-  (`brew audit --strict`) before it commits. Check: `brew update && brew info --cask adramelech/tap/myxterm`.
-- **Scoop:** merge adramelech/scoop-bucket pull request #1 (stable manifest `myxterm`, `checkver` on GitHub's latest
-  release), then run Actions > Excavator: it moves `myxterm` and `myxterm-rc` to 0.1.0 with the hash from
+- **Homebrew:** `smodugno/homebrew-tap`'s `update-casks.yml` runs every 6 hours; start it now with
+  `gh workflow run update-casks.yml -R smodugno/homebrew-tap`. `scripts/update-casks.sh` writes `Casks/MyTerm.rb`
+  from the newest non-pre-release `v*` release (here 0.1.0, `conflicts_with cask: "MyTerm@rc"`) and moves
+  `Casks/MyTerm@rc.rb` to the newest release of any kind (also 0.1.0). The workflow audits both casks
+  (`brew audit --strict`) before it commits. Check: `brew update && brew info --cask smodugno/tap/MyTerm`.
+- **Scoop:** merge smodugno/scoop-bucket pull request #1 (stable manifest `MyTerm`, `checkver` on GitHub's latest
+  release), then run Actions > Excavator: it moves `MyTerm` and `MyTerm-rc` to 0.1.0 with the hash from
   `SHA256SUMS`.
 - **Website:** `/download` buttons show v0.1.0 (stable is preferred over any release candidate; the page caches the
   GitHub answer for 10 minutes); `/docs/changelog#v0.1.0` and `/roadmap` are live. If the news post was dated in step
   1.4 it is live too; otherwise publish it now in a small pull request (step 1.4 with today's date). After that merge,
-  `indexnow.yml` runs by itself; `gh workflow run indexnow.yml -R adramelech/MyXterm` re-submits by hand.
+  `indexnow.yml` runs by itself; `gh workflow run indexnow.yml -R smodugno/MyTerm` re-submits by hand.
 - **Records:** `docs/features.toml` / `docs/bugs.toml` notes that name "no stable release", `docs/PROJECT_STATUS.md`,
   the next action, and the owner-local listings (winget, AUR) if they are pursued.

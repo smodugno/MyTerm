@@ -11,8 +11,8 @@
 //! - version 2 adds the relayed transport (ADR-0014 point 13): for a tunnelled session the app relays the server's
 //!   bytes as `Wire` frames with a credit window each way ([`WIRE`]), and the request carries no address.
 
-use myxterm_remote_display::pipe::{DecodeError, MAX_STRING, Reader, Writer};
-use myxterm_tlstrust::CertInfo;
+use myterm_remote_display::pipe::{DecodeError, MAX_STRING, Reader, Writer};
+use myterm_tlstrust::CertInfo;
 use zeroize::Zeroizing;
 
 /// Pipe version both sides must agree on.
@@ -27,7 +27,7 @@ pub const MAX_PIXELS: u32 = 8192 * 4320;
 pub const DEFAULT_MAX_PIXELS: u32 = 3840 * 2160;
 /// Longest user name or password, in bytes (the RFB core's cap): longer is refused, never cut.
 pub const MAX_CREDENTIAL: usize = 1024;
-/// Server text shown in MyXterm's cards: at most this many characters after escaping (then "…").
+/// Server text shown in MyTerm's cards: at most this many characters after escaping (then "…").
 pub const SERVER_TEXT_CAP: usize = 300;
 /// Most server or client bytes in one wire frame.
 pub const MAX_WIRE: u32 = 16 << 10;
@@ -40,7 +40,7 @@ pub const WIRE_WINDOW_OUT: u32 = 64 << 10;
 const _: () = assert!(WIRE_WINDOW_IN >= 4 * MAX_WIRE && WIRE_WINDOW_OUT >= 4 * MAX_WIRE);
 
 /// The wire messages for the shared relay (review VNC-TUNNEL-R1 M1).
-pub const WIRE: myxterm_remote_display::relay::WireSpec = myxterm_remote_display::relay::WireSpec {
+pub const WIRE: myterm_remote_display::relay::WireSpec = myterm_remote_display::relay::WireSpec {
     data_cmd: tag::WIRE,
     ack_cmd: tag::WIRE_ACK,
     end_cmd: tag::WIRE_END,
@@ -340,7 +340,7 @@ pub enum CredentialKind {
     UserPassword,
 }
 
-/// The security types a server offered, all 256 of them (lossless: the cards for types MyXterm does not speak, such
+/// The security types a server offered, all 256 of them (lossless: the cards for types MyTerm does not speak, such
 /// as "only Apple DH", need no new message).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Offered(pub [u8; 32]);
@@ -417,11 +417,11 @@ pub enum FailKind {
     /// n0: width, n1: height.
     DesktopTooLarge,
     DesktopEmpty,
-    /// n0: the core's error code (crate `myxterm-rfb`, mapped by the engine; every core error has one).
+    /// n0: the core's error code (crate `MyTerm-rfb`, mapped by the engine; every core error has one).
     Protocol,
     /// A shown tab's full update brought no byte in time.
     RefreshTimeout,
-    /// The server stopped reading what MyXterm sends.
+    /// The server stopped reading what MyTerm sends.
     Stalled,
     /// n0: the limit in MiB.
     MemoryLimit,
@@ -429,7 +429,7 @@ pub enum FailKind {
     CredentialShape,
     /// n0: [`EngineError`] code.
     Engine,
-    /// The server sent bytes while MyXterm waited for the user. n0: [`TimeoutAt`] code of the wait.
+    /// The server sent bytes while MyTerm waited for the user. n0: [`TimeoutAt`] code of the wait.
     UnexpectedData,
     /// The server closed the connection before the desktop was shown. n0: the [`Stage`] reached (0-4).
     ClosedBeforeConnected,
@@ -437,7 +437,7 @@ pub enum FailKind {
     TooManyResizes,
 }
 
-/// Network failure codes (MyXterm's own, not an OS error number).
+/// Network failure codes (MyTerm's own, not an OS error number).
 pub mod net_error {
     pub const OTHER: u32 = 0;
     pub const RESOLVE: u32 = 1;
@@ -510,7 +510,7 @@ impl std::fmt::Display for ServerText {
 
 /// Escaped and capped.
 fn clean(b: &[u8]) -> String {
-    let mut out = myxterm_tlstrust::escape(b);
+    let mut out = myterm_tlstrust::escape(b);
     if out.chars().count() > SERVER_TEXT_CAP {
         out = out.chars().take(SERVER_TEXT_CAP).collect::<String>() + "…";
     }
@@ -524,7 +524,7 @@ pub enum Event {
         version: u16,
     },
     Stage(Stage),
-    /// The version the server speaks, what it offered and what MyXterm's policy chose. The helper waits for `Go`.
+    /// The version the server speaks, what it offered and what MyTerm's policy chose. The helper waits for `Go`.
     Security {
         minor: u8,
         offered: Offered,

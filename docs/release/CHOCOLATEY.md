@@ -1,14 +1,14 @@
 # Chocolatey (community repository)
 
-Users install with `choco install myxterm` and update with `choco upgrade myxterm`. Package id `myxterm`, page
-https://community.chocolatey.org/packages/myxterm (exists once the first version is approved).
+Users install with `choco install MyTerm` and update with `choco upgrade MyTerm`. Package id `MyTerm`, page
+https://community.chocolatey.org/packages/MyTerm (exists once the first version is approved).
 
 ## What the package is
 
-- Source: `packaging/chocolatey/` (`myxterm.nuspec`, `tools/chocolateyinstall.ps1`, `tools/chocolateyuninstall.ps1`).
+- Source: `packaging/chocolatey/` (`MyTerm.nuspec`, `tools/chocolateyinstall.ps1`, `tools/chocolateyuninstall.ps1`).
 - **No binaries inside.** The install script downloads the official MSI
-  (`myxterm-windows-x86_64-v<version>.msi`) from the GitHub release and checks it against the SHA-256 in that release's
-  `SHA256SUMS`, then runs it with `/qn /norestart` (per-machine, `C:\Program Files\MyXterm`, see
+  (`MyTerm-windows-x86_64-v<version>.msi`) from the GitHub release and checks it against the SHA-256 in that release's
+  `SHA256SUMS`, then runs it with `/qn /norestart` (per-machine, `C:\Program Files\MyTerm`, see
   `WINDOWS_INSTALLER.md`). Because nothing is embedded, no `VERIFICATION.txt` or `LICENSE.txt` is needed.
 - Uninstall runs `msiexec /x <product code>` through Chocolatey; the user's settings and sessions stay
   (`WINDOWS_INSTALLER.md`, "Uninstall keeps your data").
@@ -19,8 +19,8 @@ https://community.chocolatey.org/packages/myxterm (exists once the first version
 ## How a version gets published
 
 `.github/workflows/choco-publish.yml`, on a `windows-latest` runner: fill version and checksum → `choco pack` → check
-the package holds only the two scripts → `choco install myxterm --source <the local .nupkg folder>` → check the
-Installed apps entry, `myxterm.exe` and the Start menu shortcut → `choco uninstall myxterm` → check all of it is gone
+the package holds only the two scripts → `choco install MyTerm --source <the local .nupkg folder>` → check the
+Installed apps entry, `MyTerm.exe` and the Start menu shortcut → `choco uninstall MyTerm` → check all of it is gone
 → `choco push --source https://push.chocolatey.org/`. The push never happens if any check before it fails.
 
 | Trigger | Release packaged | Pushed? |
@@ -33,7 +33,7 @@ Installed apps entry, `myxterm.exe` and the Start menu shortcut → `choco unins
 `CHOCO_API_KEY` is set, start it by hand from `main`:
 
 ```bash
-gh workflow run choco-publish.yml -R adramelech/MyXterm --ref main -f tag=v0.1.2 -f push=true
+gh workflow run choco-publish.yml -R smodugno/MyTerm --ref main -f tag=v0.1.2 -f push=true
 ```
 
 Every later `v*` release is pushed by itself when it is published.
@@ -46,7 +46,7 @@ Every later `v*` release is pushed by itself when it is published.
    `CHOCO_API_KEY`, paste the key. Or, without the key ever being shown in a terminal:
 
    ```bash
-   gh secret set CHOCO_API_KEY -R adramelech/MyXterm
+   gh secret set CHOCO_API_KEY -R smodugno/MyTerm
    ```
 
    (`gh` asks for the value and reads it from the keyboard.)
@@ -55,7 +55,7 @@ Without the secret the workflow still packs and tests, then skips the push with 
 blocked. Only the push step receives the key, and only on a release or a manual run with `push` ticked (never on pull
 requests). If the key leaks: regenerate it on the same API Keys page and set the secret again.
 
-The nuspec's `<owners>` is `adramelech`; if the Chocolatey user name is different, change it to that name.
+The nuspec's `<owners>` is `smodugno`; if the Chocolatey user name is different, change it to that name.
 
 ## Moderation: every version is checked by a person
 
@@ -66,7 +66,7 @@ validator, verifier and moderators arrive by email to the Chocolatey account and
 version that needs changes is fixed in `packaging/chocolatey/` and pushed again as a new run (the same version number
 can be re-pushed while it is still unapproved; an approved version can never be replaced, only followed by a newer one).
 
-Checking where a version stands: https://community.chocolatey.org/packages/myxterm/<version> (shows "waiting for
+Checking where a version stands: https://community.chocolatey.org/packages/MyTerm/<version> (shows "waiting for
 moderation", "approved" or the reviewer's comments).
 
 ## Not covered

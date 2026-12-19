@@ -6,7 +6,7 @@ summary: Six services Telnet, quatre implémentations SSH et les outils réseau,
 source: 41bbdb8031f6
 ---
 
-Tester contre son propre code prouve seulement que ce code est d’accord avec lui-même. Le 28 novembre 2026, le client Telnet, le moteur SSH intégré et les outils réseau de MyXterm ont été confrontés à des services publics prévus pour un usage anonyme. Le compte rendu complet se trouve dans [PUBLIC_INTEROP_2026-11-28.md](https://github.com/adramelech/MyXterm/blob/f9b76f6e4d3b69458f12ea57a6480626d7d6d765/docs/testing/PUBLIC_INTEROP_2026-11-28.md).
+Tester contre son propre code prouve seulement que ce code est d’accord avec lui-même. Le 28 novembre 2026, le client Telnet, le moteur SSH intégré et les outils réseau de MyTerm ont été confrontés à des services publics prévus pour un usage anonyme. Le compte rendu complet se trouve dans [PUBLIC_INTEROP_2026-11-28.md](https://github.com/smodugno/MyTerm/blob/f9b76f6e4d3b69458f12ea57a6480626d7d6d765/docs/testing/PUBLIC_INTEROP_2026-11-28.md).
 
 ## Les règles
 
@@ -14,15 +14,15 @@ Chaque essai était léger et en lecture seule : une connexion par serveur et p
 
 ## Telnet : six serveurs, un bug
 
-Une sonde a fait passer le vrai client par une dérivation qui enregistre chaque octet dans les deux sens. Elle a ensuite vérifié que le texte affiché par MyXterm était identique octet pour octet à un décodage indépendant de ce que le serveur avait envoyé. Les serveurs étaient telehack.com, freechess.org, nethack.alt.org, towel.blinkenlights.nl, aardmud.org et un BBS amateur. À eux tous, ils proposaient l’authentification, le chiffrement, la compression MUD, GMCP et le mode ligne, que le client a refusés. Le flux affiché correspondait à la référence sur chaque serveur, sans boucle de négociation.
+Une sonde a fait passer le vrai client par une dérivation qui enregistre chaque octet dans les deux sens. Elle a ensuite vérifié que le texte affiché par MyTerm était identique octet pour octet à un décodage indépendant de ce que le serveur avait envoyé. Les serveurs étaient telehack.com, freechess.org, nethack.alt.org, towel.blinkenlights.nl, aardmud.org et un BBS amateur. À eux tous, ils proposaient l’authentification, le chiffrement, la compression MUD, GMCP et le mode ligne, que le client a refusés. Le flux affiché correspondait à la référence sur chaque serveur, sans boucle de négociation.
 
-**Le bug :** le BBS demande le type de terminal avant d’accepter formellement l’offre de MyXterm de l’envoyer. Le client ne répondait qu’une fois l’option convenue, si bien que le serveur n’apprenait jamais qu’il parlait à `xterm-256color`. Comme MyXterm avait fait l’offre, une telle demande vaut acceptation, comme dans le telnet BSD. Corrigé dans [559f224](https://github.com/adramelech/MyXterm/commit/559f224), avec un test de non-régression qui échoue sur l’ancien code.
+**Le bug :** le BBS demande le type de terminal avant d’accepter formellement l’offre de MyTerm de l’envoyer. Le client ne répondait qu’une fois l’option convenue, si bien que le serveur n’apprenait jamais qu’il parlait à `xterm-256color`. Comme MyTerm avait fait l’offre, une telle demande vaut acceptation, comme dans le telnet BSD. Corrigé dans [559f224](https://github.com/smodugno/MyTerm/commit/559f224), avec un test de non-régression qui échoue sur l’ancien code.
 
 ## SSH : quatre implémentations, un bug
 
 Le moteur intégré s’est connecté à github.com, gitlab.com, test.rebex.net et un serveur ssh-chat, en ne proposant qu’une clé jetable fraîchement générée et enregistrée nulle part. Il utilisait un fichier known_hosts temporaire et n’a jamais lu `~/.ssh`. Les essais couvraient la première utilisation, une clé épinglée, une clé épinglée hachée et une épingle volontairement fausse. Les empreintes de clés d’hôte correspondaient à celles que publient GitHub et GitLab, et sur les deux, une mauvaise épingle a été refusée avec « host key changed » avant le début de l’authentification. Sur ssh-chat, qui accepte n’importe quelle clé publique, la clé jetable s’est connectée et le moteur s’est déconnecté aussitôt sans ouvrir de canal.
 
-**Le bug :** lors de la connexion à ssh-chat, le moteur affichait un HMAC à côté de `chacha20-poly1305`. Ce HMAC est négocié mais jamais utilisé, car les chiffrements AEAD portent leur propre contrôle d’intégrité, et `ssh -v` affiche `<implicit>` pour eux. Montrer un algorithme qui ne protège rien est trompeur dans un affichage de sécurité. Corrigé dans [035a9d1](https://github.com/adramelech/MyXterm/commit/035a9d1), avec des tests.
+**Le bug :** lors de la connexion à ssh-chat, le moteur affichait un HMAC à côté de `chacha20-poly1305`. Ce HMAC est négocié mais jamais utilisé, car les chiffrements AEAD portent leur propre contrôle d’intégrité, et `ssh -v` affiche `<implicit>` pour eux. Montrer un algorithme qui ne protège rien est trompeur dans un affichage de sécurité. Corrigé dans [035a9d1](https://github.com/smodugno/MyTerm/commit/035a9d1), avec des tests.
 
 ## Les outils réseau
 

@@ -1,4 +1,4 @@
-//! MyXterm encrypted vault file, format v1 (VAULT-002). The byte-exact specification is
+//! MyTerm encrypted vault file, format v1 (VAULT-002). The byte-exact specification is
 //! `docs/security/VAULT_FORMAT.md`; the threat model is `docs/security/VAULT_THREAT_MODEL.md`; the decision is
 //! ADR-0008.
 //!

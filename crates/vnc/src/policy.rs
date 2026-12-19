@@ -43,7 +43,7 @@ pub fn path_for(via_host: Option<&str>, target_host: &str) -> Path {
     if loopback_literal(target_host) {
         return Path::TunnelLoopback;
     }
-    let canonical = |h: &str| myxterm_tlstrust::pins::canonical_host(h.trim());
+    let canonical = |h: &str| myterm_tlstrust::pins::canonical_host(h.trim());
     match (canonical(via), canonical(target_host)) {
         (Some(v), Some(t)) if v == t => Path::TunnelSameHost,
         _ => Path::TunnelOnward,
@@ -55,7 +55,7 @@ pub fn prod_needs_tls(prod: bool, path: Path) -> bool {
     prod && path != Path::TunnelLoopback
 }
 
-/// Why the allowed set is narrower than everything MyXterm speaks. All false: every choice is allowed.
+/// Why the allowed set is narrower than everything MyTerm speaks. All false: every choice is allowed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Narrowed {
     /// PROD on any path but a loopback literal through a tunnel: never without TLS (ADR 5).
@@ -128,7 +128,7 @@ pub fn ask_before_unencrypted(path: Path, unencrypted: bool, record: Option<Word
 }
 
 /// A failure that means the server stopped waiting while a card waited for the user (VNC-UI-R4 M5): the card stays
-/// and the answer starts a new attempt. Not MyXterm's own 5-minute wait for the answer (that ends with its card).
+/// and the answer starts a new attempt. Not MyTerm's own 5-minute wait for the answer (that ends with its card).
 pub fn server_stopped_waiting(kind: FailKind, numbers: &[u32; 10]) -> bool {
     match kind {
         FailKind::Timeout => !matches!(numbers[0], timeout_at::GO_WAIT | timeout_at::PASSWORD_WAIT),
@@ -152,12 +152,12 @@ pub enum Button {
     Disconnect,
     Close,
     Reconnect,
-    /// Reconnect once with the largest desktop MyXterm allows.
+    /// Reconnect once with the largest desktop MyTerm allows.
     ReconnectLarger,
     EditSession,
     /// "Connect without TLS…": a new attempt without TLS, which shows the first-unencrypted card.
     ConnectWithoutTls,
-    /// Open in the system VNC app ("MyXterm cannot check that app's encryption").
+    /// Open in the system VNC app ("MyTerm cannot check that app's encryption").
     SystemClient,
     /// Open the tunnel's SSH session in a terminal tab (to check and save its host key).
     OpenSshSession,
@@ -177,7 +177,7 @@ pub enum CardKind {
 pub struct Card {
     pub kind: CardKind,
     pub title: String,
-    /// MyXterm's own sentences. Server text (a reason, the desktop name) only goes under Details, never here.
+    /// MyTerm's own sentences. Server text (a reason, the desktop name) only goes under Details, never here.
     pub body: String,
     pub buttons: Vec<Button>,
 }
@@ -273,7 +273,7 @@ fn policy_card(ctx: &Context, what: String) -> Card {
             prod_tunnel_body(t, &lower)
         }
         _ if why.is_empty() => what,
-        _ => format!("{why} {what} MyXterm stopped before sending a password or any input."),
+        _ => format!("{why} {what} MyTerm stopped before sending a password or any input."),
     };
     if ctx.narrowed.prod && ctx.tunnel.is_none() {
         body.push(' ');
@@ -297,7 +297,7 @@ fn downgrade_card(prod: bool, minor: u32, offered: &str) -> Card {
         kind: CardKind::Downgrade,
         title: "This server used TLS before".into(),
         body: format!(
-            "It now offers no TLS (RFB 3.{minor}, offers: {offered}). MyXterm stopped before sending a password or \
+            "It now offers no TLS (RFB 3.{minor}, offers: {offered}). MyTerm stopped before sending a password or \
              any input.{clear}"
         ),
         // Disconnect first and focused; Reconnect is narrowed the same way and sends nothing more (review F2).
@@ -309,13 +309,13 @@ fn downgrade_card(prod: bool, minor: u32, offered: &str) -> Card {
 /// for a while after failed or cancelled attempts. Not a downgrade, and nothing here weakens the session.
 fn refused_below_policy_card(ctx: &Context, minor: u32) -> Card {
     let still = if ctx.narrowed.had_tls() {
-        "This server used TLS before, so MyXterm still connects to it only with TLS."
+        "This server used TLS before, so MyTerm still connects to it only with TLS."
     } else if ctx.narrowed.prod {
-        "PROD never connects without encryption, so MyXterm still connects only with TLS."
+        "PROD never connects without encryption, so MyTerm still connects only with TLS."
     } else if ctx.narrowed.require_tls {
-        "This session requires TLS, so MyXterm still connects only with TLS."
+        "This session requires TLS, so MyTerm still connects only with TLS."
     } else {
-        "MyXterm still connects to it only with TLS."
+        "MyTerm still connects to it only with TLS."
     };
     let reason = if ctx.has_detail {
         " The server's reason is under Details."
@@ -360,7 +360,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
                     "No answer for 5 minutes. Nothing was sent."
                 }
                 timeout_at::CONNECT => "The host did not answer.",
-                timeout_at::WRITE => "The server stopped reading what MyXterm sends.",
+                timeout_at::WRITE => "The server stopped reading what MyTerm sends.",
                 _ => "The server did not answer in time.",
             },
             &retry,
@@ -377,14 +377,14 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
         FailKind::UnsupportedVersion => {
             let (major, minor) = (numbers[0], numbers[1]);
             let body = if major == 0 && minor == 0 {
-                "This is a VNC repeater, which MyXterm does not support.".to_string()
+                "This is a VNC repeater, which MyTerm does not support.".to_string()
             } else if major > 3 {
                 format!(
                     "This server speaks its own protocol version ({major}.{minor}, as RealVNC 4 and later do), which \
-                     MyXterm does not support."
+                     MyTerm does not support."
                 )
             } else {
-                format!("This server speaks RFB {major}.{minor}, which MyXterm does not support.")
+                format!("This server speaks RFB {major}.{minor}, which MyTerm does not support.")
             };
             ended("Version not supported", body, &[Close, SystemClient])
         }
@@ -395,7 +395,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
                 (
                     numbers[0],
                     ctx.offered
-                        .map_or("nothing MyXterm may use".into(), |o| type_names(&o)),
+                        .map_or("nothing MyTerm may use".into(), |o| type_names(&o)),
                 )
             };
             if ctx.narrowed.had_tls() {
@@ -409,7 +409,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
                 ended(
                     "Security not supported",
                     format!(
-                        "The server offers only security MyXterm does not support yet (RFB 3.{minor}, offers: \
+                        "The server offers only security MyTerm does not support yet (RFB 3.{minor}, offers: \
                          {offered})."
                     ),
                     &[Close, SystemClient],
@@ -459,7 +459,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
         }
         FailKind::BytesBeforeTls => ended(
             "TLS did not start",
-            "The server sent unencrypted data where TLS should start. MyXterm stopped; nothing was sent.",
+            "The server sent unencrypted data where TLS should start. MyTerm stopped; nothing was sent.",
             &[Close, Reconnect],
         ),
         FailKind::Tls => ended(
@@ -479,7 +479,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
                 && w.saturating_mul(h) <= MAX_PIXELS;
             ended(
                 "Desktop too large",
-                format!("The desktop is {w}×{h}, larger than MyXterm allows by default."),
+                format!("The desktop is {w}×{h}, larger than MyTerm allows by default."),
                 if fits {
                     &[ReconnectLarger, Close]
                 } else {
@@ -495,7 +495,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
         FailKind::Protocol => ended(
             "Protocol error",
             format!(
-                "The server sent something MyXterm can't read (error {}).",
+                "The server sent something MyTerm can't read (error {}).",
                 numbers[0]
             ),
             &retry,
@@ -507,7 +507,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
         ),
         FailKind::Stalled => ended(
             "Connection stalled",
-            "The server stopped reading what MyXterm sends.",
+            "The server stopped reading what MyTerm sends.",
             &retry,
         ),
         FailKind::MemoryLimit => ended(
@@ -520,7 +520,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
         ),
         FailKind::CredentialShape => ended(
             "Sign-in not possible",
-            "The server asked for a sign-in MyXterm could not answer.",
+            "The server asked for a sign-in MyTerm could not answer.",
             &[Close],
         ),
         FailKind::Engine => ended(
@@ -539,7 +539,7 @@ pub fn card_for(kind: FailKind, numbers: &[u32; 10], ctx: &Context) -> Card {
         ),
         FailKind::UnexpectedData => ended(
             "Server spoke out of turn",
-            "The server sent data while MyXterm waited for you. MyXterm stopped; nothing was sent.",
+            "The server sent data while MyTerm waited for you. MyTerm stopped; nothing was sent.",
             &retry,
         ),
         FailKind::ClosedBeforeConnected => ended(
@@ -568,7 +568,7 @@ pub fn prod_unencrypted_card() -> Card {
         kind: CardKind::Policy,
         title: "Not connected: PROD needs encryption".into(),
         body: format!(
-            "PROD never connects without encryption, and this server offers no TLS. MyXterm stopped before sending \
+            "PROD never connects without encryption, and this server offers no TLS. MyTerm stopped before sending \
              anything. {PROD_WAY_OUT}"
         ),
         buttons: vec![Button::Close, Button::EditSession],
@@ -613,7 +613,7 @@ pub enum JumpRefused {
 
 /// Whether the VNC tab refuses a tunnel session with a jump chain (review VNC-TUNNEL-R2 S4): on Windows (the `-J`
 /// child is not in a job we can name yet and writes the user's known_hosts) and in the portable layout (the hop would
-/// use the user's known_hosts, not MyXterm's). Windows is named first when both hold.
+/// use the user's known_hosts, not MyTerm's). Windows is named first when both hold.
 pub fn jump_refused(windows: bool, portable: bool, has_jump: bool) -> Option<JumpRefused> {
     match (has_jump, windows, portable) {
         (false, _, _) => None,
@@ -657,7 +657,7 @@ pub const SSH_DETAILS_CAP: usize = 300;
 pub fn ssh_details(lines: &[String]) -> String {
     let joined = lines
         .iter()
-        .map(|l| myxterm_tlstrust::escape(l.as_bytes()))
+        .map(|l| myterm_tlstrust::escape(l.as_bytes()))
         .collect::<Vec<_>>()
         .join("\n");
     if joined.chars().count() > SSH_DETAILS_CAP {
@@ -676,7 +676,7 @@ pub fn tunnel_card(end: TunnelEnd, n: &TunnelNames) -> Card {
         TunnelEnd::HostKeyUnknown => ended(
             "SSH host key not trusted yet",
             format!(
-                "MyXterm has no saved host key for \u{201c}{via}\u{201d} ({ssh}){}, and a tunnel never accepts a \
+                "MyTerm has no saved host key for \u{201c}{via}\u{201d} ({ssh}){}, and a tunnel never accepts a \
                  new key by itself. Open that SSH session once, check the fingerprint and choose Trust and save, \
                  then reconnect here. Nothing was sent to the VNC server.",
                 if n.jump {
@@ -691,7 +691,7 @@ pub fn tunnel_card(end: TunnelEnd, n: &TunnelNames) -> Card {
             "SSH host key changed",
             format!(
                 "\u{201c}{via}\u{201d} ({ssh}) presented a different host key than the one saved. This can mean an \
-                 attack. MyXterm stopped; nothing was sent to the VNC server. Check with the server's owner before \
+                 attack. MyTerm stopped; nothing was sent to the VNC server. Check with the server's owner before \
                  changing the saved key (Keys > Known hosts)."
             ),
             &[Close],
@@ -763,7 +763,7 @@ pub fn tunnel_card(end: TunnelEnd, n: &TunnelNames) -> Card {
         ),
         TunnelEnd::SshRefusedOptions => ended(
             "SSH client too old",
-            "This computer's ssh did not accept MyXterm's settings. Details show its message.",
+            "This computer's ssh did not accept MyTerm's settings. Details show its message.",
             &[Close],
         ),
         TunnelEnd::ViaMissing => {
@@ -809,7 +809,7 @@ pub fn prod_unencrypted_card_for(tunnel: Option<&TunnelNames>) -> Card {
 fn prod_tunnel_body(t: &TunnelNames, what: &str) -> String {
     format!(
         "PROD never connects without encryption. Through this tunnel the part from \u{201c}{}\u{201d} to {} is not \
-         encrypted, and {what} If the VNC server runs on the SSH server itself, set the host to 127.0.0.1. MyXterm \
+         encrypted, and {what} If the VNC server runs on the SSH server itself, set the host to 127.0.0.1. MyTerm \
          stopped before sending a password or any input. {PROD_WAY_OUT}",
         t.via, t.target
     )
@@ -1283,7 +1283,7 @@ mod tests {
         own[0] = timeout_at::PASSWORD_WAIT;
         assert!(
             !server_stopped_waiting(FailKind::Timeout, &own),
-            "MyXterm's own wait"
+            "MyTerm's own wait"
         );
         own[0] = timeout_at::GO_WAIT;
         assert!(!server_stopped_waiting(FailKind::Timeout, &own));
@@ -1481,7 +1481,7 @@ mod tests {
             card.body
         );
         assert!(card.body.ends_with(&format!(
-            "If the VNC server runs on the SSH server itself, set the host to 127.0.0.1. MyXterm stopped before \
+            "If the VNC server runs on the SSH server itself, set the host to 127.0.0.1. MyTerm stopped before \
              sending a password or any input. {PROD_WAY_OUT}"
         )));
         assert_eq!(card.buttons, [Button::Close, Button::EditSession]);

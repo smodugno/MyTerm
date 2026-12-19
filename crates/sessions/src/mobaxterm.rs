@@ -1,5 +1,5 @@
 //! Read-only MobaXterm session import (SESS-007): `.mxtsessions` / `.moba` exports and the `[Bookmarks]` /
-//! `[Bookmarks_N]` sections of `MobaXterm.ini` (same format). One-way: MyXterm never writes MobaXterm files.
+//! `[Bookmarks_N]` sections of `MobaXterm.ini` (same format). One-way: MyTerm never writes MobaXterm files.
 //!
 //! Format (undocumented by the vendor; verified against MobaXterm's own `ServersListToMxtSessions.sh` and the
 //! community write-up at <https://gist.github.com/Ruzgfpegk/ab597838e4abbe8de30d7224afd062ea>):
@@ -322,7 +322,7 @@ impl Parser {
         if !field(14).is_empty() {
             *self
                 .unsupported
-                .entry("private key path (choose the key again in MyXterm)")
+                .entry("private key path (choose the key again in MyTerm)")
                 .or_default() += 1;
         }
         if field(15).chars().any(|c| c != '|') {
@@ -395,14 +395,14 @@ impl Parser {
             return self.skip(
                 key,
                 label,
-                "goes through an SSH gateway; add it in MyXterm with \"Tunnel through\" a saved SSH session".into(),
+                "goes through an SSH gateway; add it in MyTerm with \"Tunnel through\" a saved SSH session".into(),
             );
         }
         if !rdp_gateway.is_empty() {
             return self.skip(
                 key,
                 label,
-                "goes through an RD Gateway, which MyXterm doesn't support yet".into(),
+                "goes through an RD Gateway, which MyTerm doesn't support yet".into(),
             );
         }
 
@@ -876,7 +876,7 @@ mod tests {
             imp.unsupported_fields,
             vec![
                 "command executed at login (1 session, not imported)",
-                "private key path (choose the key again in MyXterm) (2 sessions, not imported)",
+                "private key path (choose the key again in MyTerm) (2 sessions, not imported)",
                 "proxy settings (1 session, not imported)",
             ]
         );

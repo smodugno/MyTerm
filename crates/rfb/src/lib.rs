@@ -1,4 +1,4 @@
-//! MyXterm's RFB (VNC) client core, sans-IO (PROTO-004, ADR-0014).
+//! MyTerm's RFB (VNC) client core, sans-IO (PROTO-004, ADR-0014).
 //!
 //! Bytes from the server go in, bytes for the server and typed steps come out. There is no socket, no clock and no
 //! thread here: the VNC helper process (`engines/vnc-engine`) owns the connection, the TLS upgrade and the deadlines;

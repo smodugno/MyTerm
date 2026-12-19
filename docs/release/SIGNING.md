@@ -1,7 +1,7 @@
-# Code signing: getting MyXterm past SmartScreen and Gatekeeper
+# Code signing: getting MyTerm past SmartScreen and Gatekeeper
 
 Status 2026-12-03: **Apple: active, signed and notarized since 2026-12-03.** Every `main` and `v*` build signs
-`MyXterm.app` and the `.dmg` with `Developer ID Application: Pavel Stegnii (GSP98WGP7L)`, notarizes and staples both
+`MyTerm.app` and the `.dmg` with `Developer ID Application: Pavel Stegnii (GSP98WGP7L)`, notarizes and staples both
 (section 3, "What CI does"). First verified on main build 0bbbf8d (run 47037657767): on a Mac, `spctl -a -vv -t install`
 on the downloaded `.dmg` and `spctl -a -vv` on the app inside both say `accepted, source=Notarized Developer ID`, and
 `xcrun stapler validate` passes for both. **Windows: unsigned** (SignPath declined, see section 1; the Store package is
@@ -40,7 +40,7 @@ off; "More info → Run anyway" / "Open Anyway" is acceptable for preview builds
 package is the signed Windows route and the `.msi` / `.zip` stay marked unsigned, unless a certificate from
 "Alternatives" above is bought. The steps below are kept for the re-application.
 1. Go to SignPath's open-source programme page (signpath.org) and apply for the project.
-2. Paste the application text from the section below; repository `https://github.com/adramelech/MyXterm`.
+2. Paste the application text from the section below; repository `https://github.com/smodugno/MyTerm`.
 3. When approved, SignPath gives an organisation ID, a project slug and a CI user API token. Add them as GitHub
    repository secrets (Settings → Secrets and variables → Actions):
    `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_API_TOKEN` (and the signing-policy slug they name).
@@ -48,7 +48,7 @@ package is the signed Windows route and the `.msi` / `.zip` stay marked unsigned
 
 ### 2. Microsoft Partner Center (Store + winget, free)
 1. Create an individual developer account at Microsoft Partner Center with your Microsoft account.
-2. Reserve the app name (MyXterm is subject to the trademark decision, T13.4).
+2. Reserve the app name (MyTerm is subject to the trademark decision, T13.4).
 3. Note the publisher identity string the account shows (`CN=…`); it goes into `packaging/msix/store-identity.json`
    (full checklist: `MICROSOFT_STORE.md`).
 
@@ -73,13 +73,13 @@ Exchange (.p12) → `cert.p12` → a new, strong export password (keep it in you
 any repository folder and delete it after 3.5.
 
 **3.4 App Store Connect API key (notarization).** appstoreconnect.apple.com → Users and Access → Integrations →
-App Store Connect API → Team Keys → **+** → name `MyXterm notarization`, Access **Developer** → Generate. Note the
+App Store Connect API → Team Keys → **+** → name `MyTerm notarization`, Access **Developer** → Generate. Note the
 **Key ID** and the **Issuer ID** (above the table), then **Download API Key**: `AuthKey_<KEYID>.p8` (downloadable once).
 
 **3.5 GitHub environment and secrets.** The secrets live in the environment `macos-signing`, which only the branch
 `main` and `v*` tags may use, so no pull request or other branch ever sees them. Create or update it (safe to rerun):
 ```sh
-repo=adramelech/MyXterm
+repo=smodugno/MyTerm
 gh api -X PUT "repos/$repo/environments/macos-signing" --input - <<'JSON'
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
@@ -93,7 +93,7 @@ and tags → branch `main`, tag `v*`. Add no required reviewers: they would hold
 Set the secrets from the files, never pasting a value into a command line or a chat (run in the folder that holds the
 files; `gh secret set` without a value prompts with hidden input):
 ```sh
-repo=adramelech/MyXterm
+repo=smodugno/MyTerm
 base64 -i cert.p12 | gh secret set MACOS_CERT_P12_BASE64 --env macos-signing --repo "$repo"
 gh secret set MACOS_CERT_PASSWORD --env macos-signing --repo "$repo"        # prompts: the .p12 export password
 base64 -i AuthKey_<KEYID>.p8 | gh secret set ASC_KEY_P8_BASE64 --env macos-signing --repo "$repo"
@@ -106,8 +106,8 @@ Then delete `cert.p12` (the key stays in the login keychain) and keep `AuthKey_<
 delete it (a lost key is revoked and replaced in App Store Connect).
 
 **3.6 Verify.** Start the workflow by hand on `main`: `gh workflow run release-build.yml --ref main --repo
-adramelech/MyXterm` (or Actions → release-build → Run workflow → main). In the `sign-macos` job, "Sign and notarize
-MyXterm.app (Developer ID)" and "Sign and notarize the .dmg (Developer ID)" must show `Accepted` from the notary
+smodugno/MyTerm` (or Actions → release-build → Run workflow → main). In the `sign-macos` job, "Sign and notarize
+MyTerm.app (Developer ID)" and "Sign and notarize the .dmg (Developer ID)" must show `Accepted` from the notary
 service, `The validate action worked!` from the stapler and `source=Notarized Developer ID` from `spctl`; the archives
 carry `SIGNED.txt`. Then download the `.dmg` artifact on a Mac and open it: no Gatekeeper prompt.
 
@@ -183,7 +183,7 @@ runner's files or a later step's scripts. So the work is split:
 | `sign-windows` (windows-latest) | sparse checkout of `scripts/release` + `packaging/windows`; unpacks the unsigned zip, `signtool`, WiX (`candle`, `light`, `smoke`), administrative extraction of the `.msi`; never starts a program | environment `windows-signing` (on `main` and `v*` only): `WINDOWS_CERT_PFX_BASE64`, `WINDOWS_CERT_PASSWORD`, variable `WINDOWS_TIMESTAMP_URL` |
 
 `build` uploads the macOS and Windows packages as `unsigned-<file name>`; the signing jobs upload the final names
-(`myxterm-macos-arm64-<tag>.zip`/`.dmg`, `myxterm-macos-x86_64-<tag>.zip`/`.dmg`, `myxterm-windows-x86_64-<tag>.zip`/`.msi`), and only those are what
+(`MyTerm-macos-arm64-<tag>.zip`/`.dmg`, `MyTerm-macos-x86_64-<tag>.zip`/`.dmg`, `MyTerm-windows-x86_64-<tag>.zip`/`.msi`), and only those are what
 `SHA256SUMS`, the preview and draft releases, `latest.json` and the Store package (`msix`, from the signing job's zip)
 are made from. On a pull request, another branch or a fork the signing jobs get no environment and no secret and
 still run: they repack the unsigned files (macOS: around the ad-hoc signed app; Windows: a rehearsal of the repack and
@@ -194,7 +194,7 @@ they sign); `build` starts the same programs unsigned, and the signing jobs chec
 What a signing job signs is still what `build` produced: the split keeps the keys away from build code, it does not
 make a compromised dependency's output trustworthy (`cargo deny`, pinned and reviewed dependencies do that part).
 
-- **macOS, every run:** a rehearsal signs a *copy* of `MyXterm.app` ad hoc with the same options a Developer ID build
+- **macOS, every run:** a rehearsal signs a *copy* of `MyTerm.app` ad hoc with the same options a Developer ID build
   gets (hardened runtime, `packaging/macos/entitlements.plist`) and starts it (`--version`, `--self-check`). This proves
   the options and the entitlements file; it does not prove that the window and a shell work under the hardened
   runtime (that needs a person: manual checklist).
@@ -210,7 +210,7 @@ make a compromised dependency's output trustworthy (`cargo deny`, pinned and rev
 - **Windows, every run:** both programs are linked with Control Flow Guard (`/guard:cf`), ASLR, high-entropy VA and
   NX, and the build checks the PE header for them. A self-test signs copies of both programs with a throw-away
   self-signed certificate and checks the signature, so the hook is known to work before a real certificate exists.
-- **Windows, with the secrets (job `sign-windows`):** `myxterm.exe` and `myxterm-rdp-engine.exe` from the build's
+- **Windows, with the secrets (job `sign-windows`):** `MyTerm.exe` and `MyTerm-rdp-engine.exe` from the build's
   unsigned zip are signed (SHA-256, RFC 3161 timestamp), the zip is made again with `SIGNED.txt`, the `.msi` is
   rebuilt around the signed programs from the same WiX source with the same MSI version
   (`scripts/release/windows-msi.sh`) and signed; the Store `.msix` is packed from that zip. Every file must verify as
@@ -218,7 +218,7 @@ make a compromised dependency's output trustworthy (`cargo deny`, pinned and rev
   files of the `.msi` that `build` installed, upgraded, repaired and uninstalled, with only the two programs changed
   (administrative extraction and SHA-256 per file), and pass ICE validation; it is not installed again (that would
   run the program in the job that holds the certificate).
-- **Store**: done (ADR-0012): the release workflow's `msix` job packs the release `myxterm.exe` into an unsigned
+- **Store**: done (ADR-0012): the release workflow's `msix` job packs the release `MyTerm.exe` into an unsigned
   MSIX for Store upload and tests a test-signed copy on the runner; the publisher comes from
   `packaging/msix/store-identity.json` (step 2.3). The first submission is manual; later `v*` tags submit
   automatically (`MICROSOFT_STORE.md`, Automatic submission).
@@ -235,7 +235,7 @@ rebuilt `.msi`); its unsigned rehearsal runs on every build.
 
 ## SignPath application text (ready to paste)
 
-> **Project:** MyXterm — https://github.com/adramelech/MyXterm (website https://myxterm.org)
+> **Project:** MyTerm — https://github.com/smodugno/MyTerm (website https://MyTerm.org)
 >
 > **What it is:** a free, open-source (Apache-2.0) remote-infrastructure workstation for macOS, Windows and Linux:
 > terminal, SSH, SFTP/FTP(S), tunnels, serial consoles, Telnet, RDP/VNC launchers and network tools, for network,
@@ -248,12 +248,12 @@ rebuilt `.msi`); its unsigned rehearsal runs on every build.
 > branch-protected `main`; Actions are pinned by commit SHA; builds are reproducible from the public source;
 > dependency licences and advisories are checked in CI (`cargo deny`, secret scanning).
 >
-> **Maintainer:** Pavel Stegnii (GitHub `adramelech`). Contributions under DCO sign-off.
+> **Maintainer:** Pavel Stegnii (GitHub `smodugno`). Contributions under DCO sign-off.
 >
-> **Artifacts to sign:** `myxterm.exe` (x86_64) and, later, its MSI installer.
+> **Artifacts to sign:** `MyTerm.exe` (x86_64) and, later, its MSI installer.
 
 ## Verification after signing
-- Windows: `Get-AuthenticodeSignature myxterm.exe` → `Status: Valid`; download on a clean VM and check whether
+- Windows: `Get-AuthenticodeSignature MyTerm.exe` → `Status: Valid`; download on a clean VM and check whether
   SmartScreen still warns (record it; reputation takes time).
-- macOS: `spctl -a -vv MyXterm.app` → `accepted, source=Notarized Developer ID`; open the downloaded `.dmg` on a
+- macOS: `spctl -a -vv MyTerm.app` → `accepted, source=Notarized Developer ID`; open the downloaded `.dmg` on a
   clean Mac with no warning.

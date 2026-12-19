@@ -1,6 +1,6 @@
-# Contributing to MyXterm
+# Contributing to MyTerm
 
-Thanks for your interest! MyXterm is a release candidate (v0.1.0-rc.5): it is developed on macOS, and its Windows and Linux packages are built and checked in CI. The most useful
+Thanks for your interest! MyTerm is a release candidate (v0.1.0-rc.5): it is developed on macOS, and its Windows and Linux packages are built and checked in CI. The most useful
 contributions right now are bug reports, workflow descriptions from real infrastructure work, testing on Windows and
 Linux, and reviews of the design documents in `docs/`.
 
@@ -25,11 +25,11 @@ This adds `Signed-off-by: Your Name <you@example.com>`, certifying you have the 
 5. CI must pass on macOS, Windows and Linux, including performance and visual-regression gates once they exist. Tests are never disabled to get green CI.
 
 ## Building
-See [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md). In short: Rust 1.100, then `cargo run -p myxterm-desktop`; run
+See [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md). In short: Rust 1.100, then `cargo run -p MyTerm-desktop`; run
 `./scripts/gate.sh` before every commit.
 
 ## Translating and reviewing the website
-The website (myxterm.org) has translated pages under `/<lang>/`; the app itself and the issue tracker are in English
+The website (MyTerm.org) has translated pages under `/<lang>/`; the app itself and the issue tracker are in English
 (issues are also accepted in Russian). Translations are reviewed like code.
 
 - **Where:** one catalog per language, `website/i18n/<lang>.toml`, with that language's glossary
@@ -51,7 +51,7 @@ The website (myxterm.org) has translated pages under `/<lang>/`; the app itself 
   (release and platform status, security, privacy, prices, comparisons) must never be stale: the build fails. CI fails
   when anything has been stale for more than 14 days. `python3 scripts/website/i18n.py status --stale` lists what to do.
 - **Comparison pages:** every claim matches the English page, with the same sources and dates; the trademark
-  disclaimer is translated in full. Never call MyXterm a free/new/other version or a clone of a product it is compared
+  disclaimer is translated in full. Never call MyTerm a free/new/other version or a clone of a product it is compared
   with; the phrases to avoid are in the glossary and in the catalog's `banned` list.
 - **Reviewing:** a native speaker reads the catalog (or the preview of the generated pages) and comments on the pull
   request, or sends a pull request against the catalog. Reviewers are credited by name or handle, as they choose, on

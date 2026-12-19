@@ -1,6 +1,6 @@
 //! Interop tests against the Docker OpenSSH fixtures (`test-infrastructure/ssh`, `cargo xtask ssh-fixtures up`).
 //!
-//! Opt-in: `MYXTERM_SSH_FIXTURES=1`. Client keys are read from `MYXTERM_SSH_FIXTURE_KEYS` (default
+//! Opt-in: `myterm_SSH_FIXTURES=1`. Client keys are read from `myterm_SSH_FIXTURE_KEYS` (default
 //! `test-infrastructure/ssh/.generated`). Fixture containers generate fresh host keys at start, so every test uses a
 //! temporary known_hosts file and accepts first use explicitly through the test broker; nothing touches
 //! `~/.ssh/known_hosts`. Fixture credentials are public test values (README of the fixtures).
@@ -8,7 +8,7 @@
 mod support;
 
 use hmac::{Hmac, KeyInit, Mac};
-use myxterm_ssh::{
+use myterm_ssh::{
     AgentSource, Answer, AuthMethods, ChannelEvent, ConnectConfig, Connection, Error, HopConfig,
     KnownHosts, LocalForward, PromptKindTag, Pty, Secret, connect,
 };
@@ -22,17 +22,17 @@ const HOST: &str = "127.0.0.1";
 const PASSWORD: &str = "tester-password";
 
 fn enabled() -> bool {
-    if std::env::var("MYXTERM_SSH_FIXTURES").as_deref() == Ok("1") {
+    if std::env::var("myterm_SSH_FIXTURES").as_deref() == Ok("1") {
         return true;
     }
     eprintln!(
-        "SKIP: set MYXTERM_SSH_FIXTURES=1 with the fixtures running (cargo xtask ssh-fixtures up)"
+        "SKIP: set myterm_SSH_FIXTURES=1 with the fixtures running (cargo xtask ssh-fixtures up)"
     );
     false
 }
 
 fn keys_dir() -> PathBuf {
-    std::env::var_os("MYXTERM_SSH_FIXTURE_KEYS")
+    std::env::var_os("myterm_SSH_FIXTURE_KEYS")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -89,7 +89,7 @@ async fn key_auth_exec_and_shell_echo() {
         .await
         .unwrap();
     shell
-        .write(b"stty size; echo myxterm-$((6*7))\n")
+        .write(b"stty size; echo MyTerm-$((6*7))\n")
         .await
         .unwrap();
     let mut seen = Vec::new();
@@ -99,7 +99,7 @@ async fn key_auth_exec_and_shell_echo() {
                 seen.extend_from_slice(&d);
                 let text = String::from_utf8_lossy(&seen);
                 // The echoed command line contains "$((6*7))"; only the output has the computed value.
-                if text.contains("myxterm-42") && text.contains("30 100") {
+                if text.contains("MyTerm-42") && text.contains("30 100") {
                     return true;
                 }
             }
@@ -303,11 +303,11 @@ struct KbdBroker {
     rounds: std::sync::Mutex<Vec<String>>,
 }
 
-impl myxterm_ssh::Broker for KbdBroker {
-    async fn prompt(&self, p: myxterm_ssh::Prompt) -> Answer {
+impl myterm_ssh::Broker for KbdBroker {
+    async fn prompt(&self, p: myterm_ssh::Prompt) -> Answer {
         match p.kind {
-            myxterm_ssh::PromptKind::HostKey { .. } => Answer::AcceptHostKey,
-            myxterm_ssh::PromptKind::KeyboardInteractive { prompts, .. } => {
+            myterm_ssh::PromptKind::HostKey { .. } => Answer::AcceptHostKey,
+            myterm_ssh::PromptKind::KeyboardInteractive { prompts, .. } => {
                 let answers = prompts
                     .iter()
                     .map(|q| {
@@ -410,7 +410,7 @@ async fn agent_auth_with_private_agent() {
         broker
             .notices()
             .iter()
-            .any(|(_, n)| matches!(n, myxterm_ssh::Notice::AgentSigning { .. }))
+            .any(|(_, n)| matches!(n, myterm_ssh::Notice::AgentSigning { .. }))
     );
     conn.disconnect().await;
 
@@ -477,7 +477,7 @@ async fn stalled_channel_does_not_freeze_the_shell() {
     );
     let buffered = flood.reader.buffered();
     assert!(
-        buffered <= myxterm_ssh::CHANNEL_WINDOW as usize + 64 * 1024,
+        buffered <= myterm_ssh::CHANNEL_WINDOW as usize + 64 * 1024,
         "{buffered} bytes buffered for a paused reader"
     );
     let mut received = 0usize;
@@ -492,7 +492,7 @@ async fn stalled_channel_does_not_freeze_the_shell() {
     assert_eq!(received, 268435456);
     assert_eq!(
         flood.reader.close_reason(),
-        Some(myxterm_ssh::ChannelCloseReason::Closed)
+        Some(myterm_ssh::ChannelCloseReason::Closed)
     );
     let t = std::time::Instant::now();
     conn.disconnect().await;

@@ -1,4 +1,4 @@
-//! `cargo xtask bundle-macos [--fast]`: builds the binary and wraps it in `target/<profile>/MyXterm.app`.
+//! `cargo xtask bundle-macos [--fast]`: builds the binary and wraps it in `target/<profile>/MyTerm.app`.
 //! `release` = shipping build (fat LTO, 1 CGU, ~75 s after any change); `fast` = everyday build (no LTO, 16 CGUs,
 //! incremental, ~2 s after a one-file change).
 //! Identity values mirror docs/PROJECT_INFO.md. Unsigned until a Developer ID exists (owner gate).
@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::process::Command;
 
-const BUNDLE_ID: &str = "org.myxterm.MyXterm";
+const BUNDLE_ID: &str = "org.MyTerm.MyTerm";
 /// Where the app icon lives in the repo, and the files copied into `Contents/Resources`.
 const ICON_DIR: &str = "packaging/icon/macos";
 const ICON_FILES: [&str; 2] = ["AppIcon.icns", "Assets.car"];
@@ -26,11 +26,11 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
             "--profile",
             profile,
             "-p",
-            "myxterm-desktop",
+            "MyTerm-desktop",
             "-p",
-            "myxterm-vnc-engine",
+            "MyTerm-vnc-engine",
         ])
-        .env("MYXTERM_COMMIT", &commit)
+        .env("myterm_COMMIT", &commit)
         .current_dir(root)
         .status()
         .map_err(|e| format!("cargo: {e}"))?;
@@ -39,7 +39,7 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     }
     build_rdp_engine(root, profile)?;
     let out = root.join("target").join(profile);
-    let app = out.join("MyXterm.app");
+    let app = out.join("MyTerm.app");
     let macos = app.join("Contents/MacOS");
     let resources = app.join("Contents/Resources");
     if app.exists() {
@@ -47,18 +47,18 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     }
     std::fs::create_dir_all(&macos).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&resources).map_err(|e| e.to_string())?;
-    std::fs::copy(out.join("myxterm"), macos.join("MyXterm"))
+    std::fs::copy(out.join("MyTerm"), macos.join("MyTerm"))
         .map_err(|e| format!("copy binary: {e}"))?;
     // The RDP helper sits next to the app's executable, where the app looks for it (PROTO-003).
     std::fs::copy(
-        out.join("myxterm-rdp-engine"),
-        macos.join("myxterm-rdp-engine"),
+        out.join("MyTerm-rdp-engine"),
+        macos.join("MyTerm-rdp-engine"),
     )
     .map_err(|e| format!("copy RDP engine: {e}"))?;
     // The VNC helper, same place (PROTO-004; a member of the main workspace, built with the app above).
     std::fs::copy(
-        out.join("myxterm-vnc-engine"),
-        macos.join("myxterm-vnc-engine"),
+        out.join("MyTerm-vnc-engine"),
+        macos.join("MyTerm-vnc-engine"),
     )
     .map_err(|e| format!("copy VNC engine: {e}"))?;
     // The app icon (docs/design/APP_ICON.md): macOS 26 draws the layered icon from Assets.car (CFBundleIconName);
@@ -79,8 +79,8 @@ pub fn macos(root: &Path, profile: &str) -> Result<String, String> {
     adhoc_sign(
         &app,
         &[
-            macos.join("myxterm-rdp-engine"),
-            macos.join("myxterm-vnc-engine"),
+            macos.join("MyTerm-rdp-engine"),
+            macos.join("MyTerm-vnc-engine"),
         ],
     )?;
     Ok(format!(
@@ -129,7 +129,7 @@ fn adhoc_sign(app: &Path, helpers: &[std::path::PathBuf]) -> Result<(), String> 
     ])
 }
 
-/// Builds `myxterm-rdp-engine` (its own workspace, RDP_EMBED_R1 B1) into the same `target/<profile>`.
+/// Builds `MyTerm-rdp-engine` (its own workspace, RDP_EMBED_R1 B1) into the same `target/<profile>`.
 pub fn build_rdp_engine(root: &Path, profile: &str) -> Result<(), String> {
     let status = Command::new("cargo")
         .args([
@@ -150,9 +150,9 @@ pub fn build_rdp_engine(root: &Path, profile: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `MYXTERM_VERSION` (set by the release workflow from the tag), else the desktop crate's version.
+/// `myterm_VERSION` (set by the release workflow from the tag), else the desktop crate's version.
 fn workspace_version(root: &Path) -> Result<String, String> {
-    if let Ok(v) = std::env::var("MYXTERM_VERSION")
+    if let Ok(v) = std::env::var("myterm_VERSION")
         && !v.is_empty()
     {
         return Ok(v);
@@ -182,10 +182,10 @@ fn info_plist(version: &str, commit: &str) -> String {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>MyXterm</string>
-  <key>CFBundleDisplayName</key><string>MyXterm</string>
+  <key>CFBundleName</key><string>MyTerm</string>
+  <key>CFBundleDisplayName</key><string>MyTerm</string>
   <key>CFBundleIdentifier</key><string>{BUNDLE_ID}</string>
-  <key>CFBundleExecutable</key><string>MyXterm</string>
+  <key>CFBundleExecutable</key><string>MyTerm</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{short}</string>
   <key>CFBundleVersion</key><string>{build}</string>
@@ -195,8 +195,8 @@ fn info_plist(version: &str, commit: &str) -> String {
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
-  <key>NSAppleEventsUsageDescription</key><string>A program you started in a MyXterm tab wants to control another app.</string>
-  <key>NSHumanReadableCopyright</key><string>© 2026 Pavel Stegnii and MyXterm contributors. Apache-2.0. Free and open source forever.</string>
+  <key>NSAppleEventsUsageDescription</key><string>A program you started in a MyTerm tab wants to control another app.</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Pavel Stegnii and MyTerm contributors. Apache-2.0. Free and open source forever.</string>
 </dict>
 </plist>
 "#

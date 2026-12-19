@@ -682,7 +682,7 @@ impl ChildStream {
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::null())
             // The launch-time Bitwarden session key never reaches a child (same list as
-            // myxterm_vault::external::CHILD_ENV_BLANK; this crate has no vault dependency).
+            // myterm_vault::external::CHILD_ENV_BLANK; this crate has no vault dependency).
             .env_remove("BW_SESSION")
             .kill_on_drop(true);
         let mut child = cmd.spawn()?;
@@ -736,7 +736,7 @@ impl AsyncWrite for ChildStream {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// stdio relay: the system-OpenSSH engine's ProxyCommand (`myxterm --proxy-connect ...`).
+// stdio relay: the system-OpenSSH engine's ProxyCommand (`MyTerm --proxy-connect ...`).
 
 /// `<socks5|http> <proxy-host> <proxy-port> <target-host> <target-port>`: connects through the proxy and relays
 /// stdin/stdout until either side closes. No credentials (the built-in engine handles proxy passwords). Every value
@@ -745,7 +745,7 @@ pub fn stdio_main(args: &[String]) -> i32 {
     match stdio_run(args, Duration::from_secs(30)) {
         Ok(()) => 0,
         Err(e) => {
-            eprintln!("myxterm proxy: {e}");
+            eprintln!("MyTerm proxy: {e}");
             1
         }
     }
@@ -801,7 +801,7 @@ fn stdio_run(args: &[String], timeout: Duration) -> Result<(), String> {
 //
 // OpenSSH runs a ProxyCommand with `$SHELL -c "exec ..."`, and no single quoting scheme is right for every shell (csh
 // and tcsh run history substitution inside single quotes; PowerShell, nushell and others quote differently). So user
-// text never reaches the shell: the ProxyCommand is `<myxterm> --proxy-exec <hex argv> %h %p`, whose words are only
+// text never reaches the shell: the ProxyCommand is `<MyTerm> --proxy-exec <hex argv> %h %p`, whose words are only
 // `[0-9a-f]`, the quoted executable and two OpenSSH tokens, and the helper decodes the argv, fills in `%h %p` as
 // literal values and starts the program directly (exec on Unix), like the built-in engine does.
 
@@ -843,7 +843,7 @@ pub fn decode_argv(hex: &str) -> Result<Vec<String>, String> {
     Ok(argv)
 }
 
-/// Replaces `%r` with `user` (MyXterm knows the session's user; OpenSSH's `%r` would reach the shell unquoted) and
+/// Replaces `%r` with `user` (MyTerm knows the session's user; OpenSSH's `%r` would reach the shell unquoted) and
 /// keeps `%h %p %%` for the helper.
 pub fn fill_user(argv: &[String], user: &str) -> Result<Vec<String>, String> {
     validate_command(argv)?;
@@ -874,7 +874,7 @@ pub fn fill_user(argv: &[String], user: &str) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// Target names the helper accepts for `%h`: what MyXterm's own host check allows (letters, digits, `. - _ : %`).
+/// Target names the helper accepts for `%h`: what MyTerm's own host check allows (letters, digits, `. - _ : %`).
 fn valid_exec_host(h: &str) -> bool {
     !h.is_empty()
         && h.len() <= 253
@@ -889,7 +889,7 @@ pub fn exec_main(args: &[String]) -> i32 {
     match exec_run(args) {
         Ok(code) => code,
         Err(e) => {
-            eprintln!("myxterm proxy: {e}");
+            eprintln!("MyTerm proxy: {e}");
             1
         }
     }

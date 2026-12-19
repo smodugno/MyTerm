@@ -1,6 +1,6 @@
 //! The panic hook end to end, in its own process (it is process-wide): one test, in order.
 
-use myxterm_paths::crash::{self, Build, FOLDER, KEEP, MAX_PER_RUN};
+use myterm_paths::crash::{self, Build, FOLDER, KEEP, MAX_PER_RUN};
 use std::fs;
 use std::path::Path;
 
@@ -24,7 +24,7 @@ fn panics_leave_bounded_local_reports_and_only_a_main_thread_panic_leaves_a_note
     crash::install(
         dir.clone(),
         Build {
-            app: "MyXterm",
+            app: "MyTerm",
             version: "9.9.9".into(),
             commit: "abc1234".into(),
         },
@@ -47,7 +47,7 @@ fn panics_leave_bounded_local_reports_and_only_a_main_thread_panic_leaves_a_note
     let names = reports(&dir);
     assert_eq!(names.len(), 1);
     let text = fs::read_to_string(dir.join(&names[0])).unwrap();
-    assert!(text.starts_with("MyXterm crash report\n"), "{text}");
+    assert!(text.starts_with("MyTerm crash report\n"), "{text}");
     assert!(text.contains("version: 9.9.9 (abc1234)\n"));
     assert!(text.contains("thread: files (a background task: the app kept running)\n"));
     assert!(

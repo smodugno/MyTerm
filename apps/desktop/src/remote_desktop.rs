@@ -1,4 +1,4 @@
-//! RDP and VNC sessions opened in the system client (SESS-111). MyXterm doesn't embed a viewer yet (PROTO-003/004).
+//! RDP and VNC sessions opened in the system client (SESS-111). MyTerm doesn't embed a viewer yet (PROTO-003/004).
 //!
 //! What runs, per OS (picked by [`plan`], a pure function so every OS's argv is unit-tested everywhere):
 //! - **RDP** · macOS: a generated `.rdp` file opened with `/usr/bin/open` (Microsoft's Windows App or the older
@@ -16,7 +16,7 @@
 //! password anywhere in this module: the client asks for it. The `.rdp` file is written into a private directory
 //! (0700, the file 0600 on Unix), holds only address, user name and screen mode, and is deleted after launch.
 
-use myxterm_sessions::{Entry, Kind, RDP_PORT, VNC_PORT};
+use myterm_sessions::{Entry, Kind, RDP_PORT, VNC_PORT};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -343,7 +343,7 @@ fn remmina(t: &Target, probe: &Probe) -> Option<Launch> {
 }
 
 /// Whether [`plan`] finds a system RDP client here. With none, an RDP session left on "As in Settings" opens in a
-/// MyXterm tab when the helper is installed (a fresh Linux install has no Remmina/FreeRDP), instead of an error.
+/// MyTerm tab when the helper is installed (a fresh Linux install has no Remmina/FreeRDP), instead of an error.
 /// macOS always has a fallback (`open` reports a missing `.rdp` handler itself), so this is `true` there.
 pub fn rdp_client_available(os: Os, probe: &Probe) -> bool {
     let t = Target {
@@ -451,7 +451,7 @@ pub fn plan(os: Os, t: &Target, probe: &Probe, rdp_path: &Path) -> Result<Launch
 
 /// Where one launch's `.rdp` file goes: its own fresh folder in the private directory, and the file named after the
 /// session, because Windows App and mstsc title the remote window with the file name ("win-lab", not
-/// "myxterm-18ec…-0"). The folder is created by [`write_private`].
+/// "MyTerm-18ec…-0"). The folder is created by [`write_private`].
 pub fn rdp_path(dir: &Path, session_name: &str) -> PathBuf {
     use std::sync::atomic::{AtomicU64, Ordering};
     static N: AtomicU64 = AtomicU64::new(0);
@@ -460,7 +460,7 @@ pub fn rdp_path(dir: &Path, session_name: &str) -> PathBuf {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     dir.join(format!(
-        "myxterm-{nanos:x}-{}-{}",
+        "MyTerm-{nanos:x}-{}-{}",
         std::process::id(),
         N.fetch_add(1, Ordering::Relaxed)
     ))
@@ -522,7 +522,7 @@ pub fn write_private(path: &Path, content: &[u8]) -> std::io::Result<()> {
     f.sync_all()
 }
 
-/// Deletes `.rdp` files older than `age` in `dir` (left behind if MyXterm quit before its delayed delete ran).
+/// Deletes `.rdp` files older than `age` in `dir` (left behind if MyTerm quit before its delayed delete ran).
 pub fn sweep(dir: &Path, age: std::time::Duration) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -532,7 +532,7 @@ pub fn sweep(dir: &Path, age: std::time::Duration) {
         let Some(name) = p.file_name().and_then(|f| f.to_str()) else {
             continue;
         };
-        if !name.starts_with("myxterm-") {
+        if !name.starts_with("MyTerm-") {
             continue;
         }
         let old = e
@@ -622,7 +622,7 @@ pub fn open_failure(stderr: &str, t: &Target) -> String {
 // the window; dropping it stops the tunnels it started.
 
 use gpui::{AppContext, Context, EventEmitter, Task};
-use myxterm_tunnels::{
+use myterm_tunnels::{
     Event as TunnelEvent, Kind as TunnelKind, RunOptions, SshVia, State, Tunnel, Tunnels, Via,
 };
 use std::collections::HashMap;
@@ -661,7 +661,7 @@ pub struct Launcher {
 impl EventEmitter<Notice> for Launcher {}
 
 /// No system RDP client could open this saved session (none is installed, or no app opens `.rdp` files): the
-/// workspace opens it in a MyXterm tab when the built-in engine can run, else shows `message`.
+/// workspace opens it in a MyTerm tab when the built-in engine can run, else shows `message`.
 pub struct NoSystemClient {
     pub session: String,
     pub message: String,
@@ -925,7 +925,7 @@ impl Launcher {
                 Ok(client) => {
                     let how = match &tunnel {
                         Some((_, via)) => format!(
-                            " through an SSH tunnel via \"{via}\" (127.0.0.1:{port}; it closes with the client, or when MyXterm quits)"
+                            " through an SSH tunnel via \"{via}\" (127.0.0.1:{port}; it closes with the client, or when MyTerm quits)"
                         ),
                         None => String::new(),
                     };
@@ -989,7 +989,7 @@ fn run(
     };
     let mut cmd = std::process::Command::new(&l.program);
     cmd.args(&l.args)
-        // Never inherit a Bitwarden session key from MyXterm's launch environment (VAULT-102 F10).
+        // Never inherit a Bitwarden session key from MyTerm's launch environment (VAULT-102 F10).
         .env_remove("BW_SESSION")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
@@ -1073,7 +1073,7 @@ fn watch(
 /// Whether opening `e` is a PROD launch (two presses). VNC: the session or its tunnel session is PROD (review
 /// VNC-TUNNEL-R1 M8, the same rule as the VNC tab); RDP keeps its own session's environment only.
 fn launch_is_prod(e: &Entry, via: Option<&Entry>, protocol: Protocol) -> bool {
-    let prod = |e: &Entry| myxterm_sessions::is_prod_tag(e.environment.as_deref());
+    let prod = |e: &Entry| myterm_sessions::is_prod_tag(e.environment.as_deref());
     prod(e)
         || (protocol == Protocol::Vnc
             && e.desktop.tunnel_via.is_some()
@@ -1083,7 +1083,7 @@ fn launch_is_prod(e: &Entry, via: Option<&Entry>, protocol: Protocol) -> bool {
 
 /// The SSH carrier for an RDP/VNC tunnel through saved session `via`. A session with a proxy is refused: the tunnel
 /// runner can't use proxies yet, and connecting to its host directly would bypass the proxy (SSH_PROXIES_R1 B4).
-fn tunnel_carrier(via: &myxterm_sessions::Entry) -> Result<SshVia, String> {
+fn tunnel_carrier(via: &myterm_sessions::Entry) -> Result<SshVia, String> {
     if via.ssh.proxy.is_some() || !via.ssh.proxy_command.is_empty() {
         return Err(format!(
             "\"{}\" goes through a proxy, and remote-desktop tunnels can't use proxies yet. Pick another session for the tunnel.",
@@ -1156,13 +1156,13 @@ mod tests {
 
     #[test]
     fn a_proxied_session_is_never_a_direct_tunnel_carrier() {
-        let mut e = myxterm_sessions::entry("gw", "gw.example", Some("ops"), None);
+        let mut e = myterm_sessions::entry("gw", "gw.example", Some("ops"), None);
         assert!(tunnel_carrier(&e).is_ok());
         e.ssh.proxy_command = vec!["nc".into(), "%h".into(), "%p".into()];
         assert!(tunnel_carrier(&e).unwrap_err().contains("proxy"));
         e.ssh.proxy_command.clear();
-        e.ssh.proxy = Some(myxterm_sessions::Proxy {
-            kind: myxterm_sessions::ProxyKind::Socks5,
+        e.ssh.proxy = Some(myterm_sessions::Proxy {
+            kind: myterm_sessions::ProxyKind::Socks5,
             host: "proxy.corp".into(),
             port: 1080,
             username: None,
@@ -1172,7 +1172,7 @@ mod tests {
     }
 
     fn rdp(host: &str, user: Option<&str>) -> Target {
-        let mut e = myxterm_sessions::entry("win", host, user, None);
+        let mut e = myterm_sessions::entry("win", host, user, None);
         e.kind = Kind::Rdp;
         target(&e).expect("valid")
     }
@@ -1208,7 +1208,7 @@ mod tests {
 
     #[test]
     fn validation_matches_ssh_rules() {
-        let mut e = myxterm_sessions::entry("x", "", None, None);
+        let mut e = myterm_sessions::entry("x", "", None, None);
         e.kind = Kind::Rdp;
         assert!(target(&e).is_err(), "host is required");
         e.host = "-oProxyCommand=x".into();
@@ -1309,7 +1309,7 @@ mod tests {
             "counted in characters"
         );
 
-        let mut e = myxterm_sessions::entry("x", "win01.example", Some("a|b"), None);
+        let mut e = myterm_sessions::entry("x", "win01.example", Some("a|b"), None);
         e.kind = Kind::Rdp;
         assert_eq!(target(&e).unwrap_err(), "invalid user name `a|b`");
         e.user = Some("John\nSmith".into());
@@ -1385,12 +1385,12 @@ mod tests {
     #[test]
     fn macos_rdp_opens_a_file_with_the_microsoft_app_or_falls_back() {
         let t = rdp("win01.example", Some("ops"));
-        let file = Path::new("/tmp/x/myxterm-1.rdp");
+        let file = Path::new("/tmp/x/MyTerm-1.rdp");
         let none = |_: &str| None;
         let app = |p: &Path| p == Path::new("/Applications/Windows App.app");
         let l = plan(Os::Mac, &t, &probe(&none, &app), file).expect("plan");
         assert_eq!(l.program, PathBuf::from("/usr/bin/open"));
-        assert_eq!(l.args, ["/tmp/x/myxterm-1.rdp"]);
+        assert_eq!(l.args, ["/tmp/x/MyTerm-1.rdp"]);
         assert_eq!(l.client, "Windows App");
         assert!(l.hands_off);
         assert!(
@@ -1415,7 +1415,7 @@ mod tests {
 
     #[test]
     fn macos_vnc_uses_a_vnc_url() {
-        let mut e = myxterm_sessions::entry("kvm", "192.0.2.30", Some("ops"), Some(5901));
+        let mut e = myterm_sessions::entry("kvm", "192.0.2.30", Some("ops"), Some(5901));
         e.kind = Kind::Vnc;
         let t = target(&e).expect("valid");
         let none = |_: &str| None;
@@ -1436,7 +1436,7 @@ mod tests {
         let t = rdp("10.1.2.3", Some("ops")).through_local_port(53211);
         let none = |_: &str| None;
         let mstsc = |p: &Path| p == Path::new("C:\\Windows\\System32").join("mstsc.exe");
-        let file = Path::new("C:\\Users\\u\\AppData\\Local\\MyXterm\\rdp\\myxterm-1.rdp");
+        let file = Path::new("C:\\Users\\u\\AppData\\Local\\MyTerm\\rdp\\MyTerm-1.rdp");
         let l = plan(Os::Windows, &t, &probe(&none, &mstsc), file).expect("plan");
         assert_eq!(
             l.program,
@@ -1456,7 +1456,7 @@ mod tests {
 
     #[test]
     fn windows_vnc_finds_installed_viewers_in_order() {
-        let mut e = myxterm_sessions::entry("kvm", "kvm.example", None, None);
+        let mut e = myterm_sessions::entry("kvm", "kvm.example", None, None);
         e.kind = Kind::Vnc;
         let t = target(&e).expect("valid");
         let none = |_: &str| None;
@@ -1525,7 +1525,7 @@ mod tests {
 
     #[test]
     fn linux_vnc_uses_vncviewer_then_remmina() {
-        let mut e = myxterm_sessions::entry("kvm", "2001:db8::7", None, Some(5902));
+        let mut e = myterm_sessions::entry("kvm", "2001:db8::7", None, Some(5902));
         e.kind = Kind::Vnc;
         let t = target(&e).expect("valid");
         let viewer = |n: &str| (n == "vncviewer").then(|| PathBuf::from("/usr/bin/vncviewer"));
@@ -1540,7 +1540,7 @@ mod tests {
     fn a_credential_on_the_session_never_reaches_args_or_file() {
         // The entry refers to a keychain credential and its notes even hold a secret: neither is ever read here.
         for kind in [Kind::Rdp, Kind::Vnc] {
-            let mut e = myxterm_sessions::entry("win", "win01.example", Some("ops"), None);
+            let mut e = myterm_sessions::entry("win", "win01.example", Some("ops"), None);
             e.kind = kind;
             e.credential = Some("cred-1".into());
             e.notes = Some(format!("password {SECRET}"));
@@ -1556,7 +1556,7 @@ mod tests {
 
     #[test]
     fn the_rdp_file_is_private_named_after_the_session_and_swept() {
-        let dir = std::env::temp_dir().join(format!("myxterm-rdp-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-rdp-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
         let p = rdp_path(&dir, "win-lab");
@@ -1581,7 +1581,7 @@ mod tests {
         }
         let other = dir.join("keep.txt");
         std::fs::write(&other, "x").expect("write");
-        let old_style = dir.join("myxterm-1-2-3.rdp");
+        let old_style = dir.join("MyTerm-1-2-3.rdp");
         write_private(&old_style, b"x").expect("write");
         sweep(&dir, std::time::Duration::from_secs(3600));
         assert!(p.exists(), "fresh files stay");
@@ -1606,16 +1606,16 @@ mod tests {
     }
 
     /// Manual check on a desktop session: really launches this OS's clients at an address nothing listens on
-    /// (they show "can't connect"). `MYXTERM_LAUNCH_TEST=1 cargo nextest run -p myxterm-desktop --run-ignored all
+    /// (they show "can't connect"). `myterm_LAUNCH_TEST=1 cargo nextest run -p MyTerm-desktop --run-ignored all
     /// real_client_launch`. Quit the clients afterwards.
     #[test]
     #[ignore = "opens GUI clients on the desktop"]
     fn real_client_launch() {
-        if std::env::var_os("MYXTERM_LAUNCH_TEST").is_none() {
+        if std::env::var_os("myterm_LAUNCH_TEST").is_none() {
             return;
         }
         let (tx, _rx) = futures::channel::mpsc::unbounded::<Msg>();
-        let mut e = myxterm_sessions::entry("launch test", "127.0.0.1", None, Some(59001));
+        let mut e = myterm_sessions::entry("launch test", "127.0.0.1", None, Some(59001));
         e.kind = Kind::Vnc;
         let vnc = run(&target(&e).expect("valid"), "launch test", None, tx.clone());
         eprintln!("VNC: {vnc:?}");

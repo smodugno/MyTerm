@@ -1,9 +1,9 @@
-# cargo-deny configuration for MyXterm. DRAFT from task T1.4 (2026-11-27).
+# cargo-deny configuration for MyTerm. DRAFT from task T1.4 (2026-11-27).
 #
 # Run from the repo root: `cargo deny check` (or `cargo deny check licenses`).
 # Background and per-dependency evidence: docs/research/DEPENDENCY_EVALUATION.md.
 #
-# Policy (THIRD_PARTY_LICENSES.md): MyXterm is distributed under Apache-2.0. Code
+# Policy (THIRD_PARTY_LICENSES.md): MyTerm is distributed under Apache-2.0. Code
 # linked into our binaries must carry a permissive license, or MPL-2.0, which is
 # copyleft per file only (if we modify an MPL file we publish that file; using an
 # unmodified crate only requires notices and a pointer to its source).

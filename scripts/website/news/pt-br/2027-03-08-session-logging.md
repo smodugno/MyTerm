@@ -6,7 +6,7 @@ summary: Logs por painel em modo simples ou bruto, carimbos de hora, nomes segur
 source: d3131f33174b
 ---
 
-Um log de sessão só serve se você puder confiar que ele está completo. O pior log é aquele que parou em silêncio há uma hora. O log de sessão do MyXterm chegou em 28 de novembro de 2026 ([8084000](https://github.com/adramelech/MyXterm/commit/8084000) para o motor de log, [9d4ab3d](https://github.com/adramelech/MyXterm/commit/9d4ab3d) para o app), e foi construído em torno da ideia de não falhar em silêncio.
+Um log de sessão só serve se você puder confiar que ele está completo. O pior log é aquele que parou em silêncio há uma hora. O log de sessão do MyTerm chegou em 28 de novembro de 2026 ([8084000](https://github.com/smodugno/MyTerm/commit/8084000) para o motor de log, [9d4ab3d](https://github.com/smodugno/MyTerm/commit/9d4ab3d) para o app), e foi construído em torno da ideia de não falhar em silêncio.
 
 ## Como ativar
 
@@ -14,8 +14,8 @@ Pane > "Start or stop logging" (também na paleta de comandos) registra um paine
 
 As configurações:
 
-- **Pasta:** por padrão, a pasta `logs` dentro da pasta de dados do MyXterm.
-- **Modelo de nome de arquivo:** `{folder}/{session}_{date}_{time}.log`, também com `{host}`, `{user}` e `{pid}`. Caracteres que o sistema não aceita viram `_`, nomes reservados do Windows são substituídos, caracteres não ASCII são mantidos, e nenhum modelo pode apontar para fora da pasta de logs ([f36583c](https://github.com/adramelech/MyXterm/commit/f36583c) endureceu essa regra para o Windows).
+- **Pasta:** por padrão, a pasta `logs` dentro da pasta de dados do MyTerm.
+- **Modelo de nome de arquivo:** `{folder}/{session}_{date}_{time}.log`, também com `{host}`, `{user}` e `{pid}`. Caracteres que o sistema não aceita viram `_`, nomes reservados do Windows são substituídos, caracteres não ASCII são mantidos, e nenhum modelo pode apontar para fora da pasta de logs ([f36583c](https://github.com/smodugno/MyTerm/commit/f36583c) endureceu essa regra para o Windows).
 - **Plain ou Raw.** Plain é o texto como você o viu, sem sequências de escape e com retornos de carro e backspaces aplicados. Raw é cada byte.
 - **Carimbos de hora** por linha em ISO 8601, no horário local ou em UTC.
 - **Rotação** para um novo arquivo após 10 MB, 100 MB ou 1 GB, sempre no fim de uma linha, nunca no meio.
@@ -34,4 +34,4 @@ O terminal nunca espera pelo disco. A sessão entrega a saída a uma fila limita
 
 ## O que ainda não está pronto
 
-Em 28 de novembro de 2026, shells locais no Windows ainda não podem ser registrados; o comando avisa isso. O log não foi conferido em execução no Windows nem no Linux, um disco realmente cheio não foi testado (só um erro injetado), e ainda não há benchmark de desempenho com saída pesada. Obrigar o log nos painéis de produção existe no código, mas ainda não existe um arquivo de políticas para ativar isso. Status: TERM-014 no [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+Em 28 de novembro de 2026, shells locais no Windows ainda não podem ser registrados; o comando avisa isso. O log não foi conferido em execução no Windows nem no Linux, um disco realmente cheio não foi testado (só um erro injetado), e ainda não há benchmark de desempenho com saída pesada. Obrigar o log nos painéis de produção existe no código, mas ainda não existe um arquivo de políticas para ativar isso. Status: TERM-014 no [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

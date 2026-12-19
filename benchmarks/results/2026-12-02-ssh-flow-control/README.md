@@ -1,7 +1,7 @@
 # SSH: consumer-driven flow control (F-COR-1) before/after
 
 Date: 2026-12-02. Host: MacBook Pro M1 Pro (8 cores), macOS 26.6, debug test build (dependencies at opt-level 3,
-the engine crate unoptimized). Test: `cargo test -p myxterm-ssh --test flow_bench -- --ignored --nocapture
+the engine crate unoptimized). Test: `cargo test -p MyTerm-ssh --test flow_bench -- --ignored --nocapture
 --test-threads=1` (in-process russh server on loopback, 2-worker tokio runtime like the app's SSH runtime; system
 `/usr/libexec/sftp-server` for SFTP). 64 MiB per throughput run.
 

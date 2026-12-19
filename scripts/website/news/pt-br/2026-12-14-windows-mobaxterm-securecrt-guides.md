@@ -11,7 +11,7 @@ Os resultados de busca mostram o que as pessoas querem saber antes de trocar de 
 
 ## Uma alternativa ao MobaXterm para Windows
 
-[Uma alternativa ao MobaXterm para Windows: o que conferir antes de migrar](/articles/mobaxterm-alternative-windows) começa pelo que o MobaXterm faz por você: abas, SFTP, RDP, serial, o servidor X e os comandos Unix no terminal local. Depois mostra de onde cada peça pode vir no Windows, traz um checklist para qualquer alternativa e cita os candidatos de sempre. O artigo também diz com clareza o que o MyXterm ainda não faz: não há servidor X integrado nem macros, e a aba RDP não tem gateway, segundo monitor nem redirecionamento de unidades ou de som.
+[Uma alternativa ao MobaXterm para Windows: o que conferir antes de migrar](/articles/mobaxterm-alternative-windows) começa pelo que o MobaXterm faz por você: abas, SFTP, RDP, serial, o servidor X e os comandos Unix no terminal local. Depois mostra de onde cada peça pode vir no Windows, traz um checklist para qualquer alternativa e cita os candidatos de sempre. O artigo também diz com clareza o que o MyTerm ainda não faz: não há servidor X integrado nem macros, e a aba RDP não tem gateway, segundo monitor nem redirecionamento de unidades ou de som.
 
 ## Como funciona a chave do MobaXterm Professional
 
@@ -21,8 +21,8 @@ Os resultados de busca mostram o que as pessoas querem saber antes de trocar de 
 
 [Existe licença grátis do SecureCRT?](/articles/securecrt-free-license) trata da avaliação de 30 dias da VanDyke e dos preços, de por que chaves do SecureCRT publicadas no GitHub não são uma licença, de como distinguir um projeto de código aberto de verdade de um depósito de chaves e de quais clientes SSH grátis você pode baixar do GitHub.
 
-Os três seguem a mesma regra do resto do site: os fatos sobre outros produtos vêm das páginas dos fornecedores, com a data em que as lemos, e os fatos sobre o MyXterm vêm do repositório, incluindo o que ainda não foi testado. O próprio MyXterm continua grátis, com uma única edição e sem chave de licença.
+Os três seguem a mesma regra do resto do site: os fatos sobre outros produtos vêm das páginas dos fornecedores, com a data em que as lemos, e os fatos sobre o MyTerm vêm do repositório, incluindo o que ainda não foi testado. O próprio MyTerm continua grátis, com uma única edição e sem chave de licença.
 
 ## Fale com a gente
 
-Erramos em algo, ou há uma pergunta que merece um artigo? Abra uma discussão no [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) ou [abra uma issue](https://github.com/adramelech/MyXterm/issues). Costumamos responder em poucas horas, no máximo em alguns dias.
+Erramos em algo, ou há uma pergunta que merece um artigo? Abra uma discussão no [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) ou [abra uma issue](https://github.com/smodugno/MyTerm/issues). Costumamos responder em poucas horas, no máximo em alguns dias.

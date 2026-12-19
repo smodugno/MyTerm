@@ -6,7 +6,7 @@
 #![allow(dead_code)]
 
 use bytes::Bytes;
-use myxterm_ssh::{
+use myterm_ssh::{
     Answer, AuthOutcome, Broker, HopLabel, HostKey, Notice, Prompt, PromptKind, PromptKindTag,
     Secret,
 };

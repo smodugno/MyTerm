@@ -43,7 +43,7 @@ pub(crate) struct Facts {
     pub address: bool,
     /// Copy SSH command: `None` hides it (not SSH), `Err` greys it (a field failed validation).
     pub ssh_command: Option<Result<(), &'static str>>,
-    /// The tab's saved session signs in with a login password MyXterm stores: "Change saved password…".
+    /// The tab's saved session signs in with a login password MyTerm stores: "Change saved password…".
     pub password: bool,
     /// A remote session of the tab is up (terminal panes or the RDP connection): Disconnect is offered.
     pub live_remote: bool,
@@ -1096,7 +1096,7 @@ mod tests {
         let tmp = std::env::temp_dir();
         let tmp = tmp.to_str().unwrap();
         assert_eq!(local_dir(Some(tmp)), Some(std::path::PathBuf::from(tmp)));
-        assert_eq!(local_dir(Some("/no/such/dir/myxterm-test")), None);
+        assert_eq!(local_dir(Some("/no/such/dir/MyTerm-test")), None);
         assert_eq!(local_dir(Some("relative/dir")), None);
         assert_eq!(local_dir(Some("")), None);
         assert_eq!(local_dir(None), None);

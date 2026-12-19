@@ -6,7 +6,7 @@
 use super::*;
 use crate::session_tree::{self as st, Group, Index, Key, Row};
 use gpui::{ScrollStrategy, UniformListScrollHandle};
-use myxterm_sessions::Op;
+use myterm_sessions::Op;
 use std::collections::HashSet;
 
 /// "Open all" never opens more than this at once.
@@ -65,7 +65,7 @@ pub(super) enum ConfirmAction {
     },
     /// Save a parsed import (RC1 S12.01: the summary comes first, nothing is written before Import).
     Import(Box<import_view::PendingImport>),
-    /// Restore a MyXterm backup in place of the saved sessions and labels (SESS-007).
+    /// Restore a MyTerm backup in place of the saved sessions and labels (SESS-007).
     RestoreBackup(Box<import_view::PendingBackup>),
 }
 
@@ -732,7 +732,7 @@ impl Workspace {
             "p" if self.menu_password.as_deref() == Some(id) => {
                 self.open_password_sheet(id, window, cx);
             }
-            "r" | "d" | "m" if e.origin == myxterm_sessions::Origin::Saved => {
+            "r" | "d" | "m" if e.origin == myterm_sessions::Origin::Saved => {
                 self.menu = None;
                 if self.store.as_ref().is_some_and(|s| s.get(id).is_none()) {
                     return true;
@@ -755,7 +755,7 @@ impl Workspace {
                     _ => self.request_delete(vec![id.to_string()], Vec::new(), window, cx),
                 }
             }
-            "b" if e.origin == myxterm_sessions::Origin::Saved
+            "b" if e.origin == myterm_sessions::Origin::Saved
                 && self.arranged_by_hand(&e.folder) =>
             {
                 self.menu = None;
@@ -1322,7 +1322,7 @@ impl SessionRowData {
             env: e.environment.clone(),
             depth,
             kind: e.kind,
-            draggable: in_tree && e.origin == myxterm_sessions::Origin::Saved,
+            draggable: in_tree && e.origin == myterm_sessions::Origin::Saved,
         }
     }
 }
@@ -1540,7 +1540,7 @@ pub(super) struct TreeEdit {
 pub(super) struct UndoItem {
     seq: u64,
     label: String,
-    undo: myxterm_sessions::Undo,
+    undo: myterm_sessions::Undo,
     /// The store revision right after the operation: undo only applies while nothing else changed since.
     after: u64,
     collapsed: HashSet<Vec<String>>,
@@ -1566,7 +1566,7 @@ impl Workspace {
     pub(super) fn tree_lock_reason(&self) -> Option<&'static str> {
         match &self.store {
             None => Some("Saved sessions are unavailable"),
-            Some(s) if s.read_only() => Some("Saved by a newer MyXterm: read-only here"),
+            Some(s) if s.read_only() => Some("Saved by a newer MyTerm: read-only here"),
             Some(s) if s.locked().is_some() => Some("The portable data folder is read-only"),
             Some(_) if self.tree.locked => Some("The session tree is locked (Settings › Hosts)"),
             Some(_) => None,
@@ -1837,7 +1837,7 @@ impl Workspace {
                 if name.is_empty() {
                     return self.end_edit(from_blur, window, cx);
                 }
-                if let Err(why) = myxterm_sessions::validate_folder_name(&name) {
+                if let Err(why) = myterm_sessions::validate_folder_name(&name) {
                     return fail(self, why, window, cx);
                 }
                 let mut path = parent.clone();
@@ -1856,7 +1856,7 @@ impl Workspace {
                 if name.is_empty() || path.last() == Some(&name) {
                     return self.end_edit(from_blur, window, cx);
                 }
-                if let Err(why) = myxterm_sessions::validate_folder_name(&name) {
+                if let Err(why) = myterm_sessions::validate_folder_name(&name) {
                     return fail(self, why, window, cx);
                 }
                 let done = format!(
@@ -2031,7 +2031,7 @@ impl Workspace {
                 by_id
                     .get(id.as_str())
                     .and_then(|e| e.environment.as_deref())
-                    .is_some_and(myxterm_sessions::is_prod_env)
+                    .is_some_and(myterm_sessions::is_prod_env)
             })
             .count();
         let open = ids.iter().filter(|id| self.is_open(id)).count();
@@ -3245,7 +3245,7 @@ impl Workspace {
             && !exact
             && typed
                 .iter()
-                .all(|n| myxterm_sessions::validate_folder_name(n).is_ok())
+                .all(|n| myterm_sessions::validate_folder_name(n).is_ok())
             && items.iter().all(|i| !matches!(i, PickItem::Folder(_)))
         {
             items.push(PickItem::Create(typed));
@@ -3505,7 +3505,7 @@ fn chip(v: &DraggedNodes, ws: &gpui::WeakEntity<Workspace>, cx: &mut App) -> Ent
 mod tests {
     /// RC1 S12.02: F2 on a session goes through the tree's undo history (one `Op::RenameSession`), so ⌘Z right after
     /// it restores the old name instead of "Can't undo: the saved sessions changed since". Fails while the rename
-    /// wrote with `Store::update`. The store side: myxterm-sessions `renaming_a_session_is_one_undoable_operation`.
+    /// wrote with `Store::update`. The store side: MyTerm-sessions `renaming_a_session_is_one_undoable_operation`.
     #[test]
     fn renaming_a_session_in_the_tree_is_undoable() {
         let src = include_str!("sidebar_tree.rs");
@@ -3753,7 +3753,7 @@ mod manual_order_ui_tests {
     }
 
     fn on_disk() -> Vec<(String, Option<u32>)> {
-        let data = myxterm_sessions::data_dir().expect("data dir");
+        let data = myterm_sessions::data_dir().expect("data dir");
         let store = Store::load(data.join("sessions.toml")).expect("reload");
         let mut v: Vec<(String, Option<u32>)> = store
             .entries()

@@ -1,4 +1,4 @@
-# French keyword brief for myxterm.org/fr/
+# French keyword brief for MyTerm.org/fr/
 
 How French-speaking network engineers, sysadmins and SREs (France, Belgium, Switzerland, Quebec) search for this kind
 of tool, and which phrase each translated page is written around. Written on 28 November 2026, before the French
@@ -53,7 +53,7 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | Page | Primary | Secondary |
 |---|---|---|
 | /fr/ | client SSH gratuit et gestionnaire de connexions | gestionnaire de connexions SSH; terminal à onglets; alternative à MobaXterm |
-| /fr/download | télécharger MyXterm | client SSH pour Windows, macOS et Linux |
+| /fr/download | télécharger MyTerm | client SSH pour Windows, macOS et Linux |
 | /fr/download-windows | client SSH et SFTP gratuit pour Windows | client SFTP pour Windows; alternative à PuTTY |
 | /fr/download-macos | client SSH et SFTP gratuit pour Mac | client SFTP pour Mac; « Existe-t-il un MobaXterm pour Mac ? » (only as a question, FAQ) |
 | /fr/download-linux | client SSH et SFTP gratuit pour Linux | client SFTP pour Ubuntu; gestionnaire de connexions SSH pour Linux |
@@ -61,9 +61,9 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /fr/ssh-client-mac-linux | client SSH pour Mac et Linux | gestionnaire SSH pour Mac; terminal à onglets |
 | /fr/termius-securecrt-alternative | alternative à Termius et SecureCRT | alternative à Royal TS; clients SSH comparés |
 | /fr/alternatives | alternatives à PuTTY, Termius, SecureCRT | gestionnaires de connexions comparés |
-| /fr/faq | question forms: « MyXterm est-il gratuit ? », « Existe-t-il un MobaXterm pour Mac ou Linux ? » | où sont stockés les mots de passe SSH |
+| /fr/faq | question forms: « MyTerm est-il gratuit ? », « Existe-t-il un MobaXterm pour Mac ou Linux ? » | où sont stockés les mots de passe SSH |
 | /fr/articles/free-ssh-connection-manager | client SSH gratuit (paired with gestionnaire SSH: title « Client et gestionnaire SSH gratuits », after the Search Console query « gestionnaire ssh », 2026-12) | gestionnaire de connexions SSH; client SSH pour Windows, Mac et Linux; alternative à PuTTY / PuTTY pour Mac; alternative à MobaXterm pour Mac (FAQ question); client SSH et SFTP; open source; sans abonnement ni compte |
-| /fr/articles/is-myxterm-safe-to-install | MyXterm est-il sûr (title: « MyXterm est-il sûr ? », H1 and first FAQ question: « MyXterm est-il sûr à installer ? ») | « Windows a protégé votre ordinateur » (SmartScreen title, Windows fr); « développeur non identifié » / « endommagé » (macOS alerts, link to /fr/articles/macos-app-is-damaged); app Mac signée et notarisée; vérifier la notarisation (spctl, codesign); MyXterm dans le Microsoft Store / Homebrew (only « avec RC1 »); somme de contrôle SHA256SUMS |
+| /fr/articles/is-MyTerm-safe-to-install | MyTerm est-il sûr (title: « MyTerm est-il sûr ? », H1 and first FAQ question: « MyTerm est-il sûr à installer ? ») | « Windows a protégé votre ordinateur » (SmartScreen title, Windows fr); « développeur non identifié » / « endommagé » (macOS alerts, link to /fr/articles/macos-app-is-damaged); app Mac signée et notarisée; vérifier la notarisation (spctl, codesign); MyTerm dans le Microsoft Store / Homebrew (only « avec RC1 »); somme de contrôle SHA256SUMS |
 | /fr/articles/mobaxterm-for-mac | « Existe-t-il un MobaXterm pour Mac ? » (question form only; title « MobaXterm pour Mac ? Alternatives gratuites 2026 ») (guess) | alternative à MobaXterm pour Mac (guess); alternative gratuite à MobaXterm pour Mac (FAQ question, guess); « Existe-t-il une version de MobaXterm pour macOS ? » (FAQ, guess); XQuartz, Partage d’écran (guess) |
 | /fr/articles/move-mobaxterm-sessions-to-mac-linux | exporter vos sessions MobaXterm (title; H1: « Comment transférer vos sessions MobaXterm vers un Mac ou Linux ») (guess) | transférer les sessions MobaXterm vers Mac ou Linux (guess); « Où MobaXterm stocke-t-il ses sessions ? » (FAQ, guess); comment exporter les sessions MobaXterm (FAQ, guess); MobaXterm.ini (guess) |
 | /fr/articles/termius-without-account-or-subscription | Termius sans compte ni abonnement (guess) | Termius sans compte / sans abonnement (FAQ questions, guess); alternative à Termius gratuite et open source (guess); client SSH local-first (guess) |

@@ -1,5 +1,5 @@
 //! Network tools tab (TOOL-001): ping, TCP port check, DNS lookup, traceroute and Wake-on-LAN, run from this
-//! computer through `myxterm-nettools`.
+//! computer through `MyTerm-nettools`.
 //!
 //! Nothing runs until the user presses Run (or ↩). Each run lives on its own worker thread; this view only receives
 //! its events, so the UI never waits on the network. Every tool keeps its own last result, and switching tools never
@@ -15,7 +15,7 @@ use gpui::{
     App, ClipboardItem, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, Task,
     Window, div, prelude::*, px,
 };
-use myxterm_nettools::{
+use myterm_nettools::{
     self as nt, Event, Hop, Outcome, PingEvent, PingOptions, PingSummary, PortState, Run,
 };
 
@@ -322,7 +322,7 @@ impl NettoolsView {
     fn results_text(&self) -> String {
         let st = self.state();
         let mut out = format!(
-            "MyXterm {} \u{2014} {}\n",
+            "MyTerm {} \u{2014} {}\n",
             self.tool.name(),
             status_label(&st.status())
         );

@@ -5,7 +5,7 @@ use super::*;
 use crate::app_settings::TerminalScheme;
 use crate::list_picker::{ListPicker, PickItem, PickerEvent, Swatch};
 use gpui::{SharedString, Task};
-use myxterm_terminal::Scheme;
+use myterm_terminal::Scheme;
 
 /// The stored Terminal settings (settings.toml `terminal_font`, `terminal_font_size`, `terminal_scheme`).
 #[derive(Debug, Clone, PartialEq)]
@@ -16,7 +16,7 @@ pub(crate) struct TermLook {
     pub scheme: TerminalScheme,
     /// Custom colours over the scheme (issue #238); `None`: the scheme's own. A stored list that doesn't read as
     /// 16 to 19 colours counts as none (the row shows the stored text so it can be fixed).
-    pub colors: Option<myxterm_terminal::ColorOverrides>,
+    pub colors: Option<myterm_terminal::ColorOverrides>,
 }
 
 impl TermLook {
@@ -25,7 +25,7 @@ impl TermLook {
             font: s.terminal_font.clone().filter(|f| !f.trim().is_empty()),
             size: s.terminal_font_size,
             scheme: s.terminal_scheme,
-            colors: myxterm_terminal::ColorOverrides::parse(&s.terminal_colors.join(" "))
+            colors: myterm_terminal::ColorOverrides::parse(&s.terminal_colors.join(" "))
                 .ok()
                 .flatten(),
         }
@@ -109,7 +109,7 @@ pub(crate) fn size_help() -> String {
     )
 }
 
-/// The scheme row's text for a choice under theme `t`: "Automatic · MyXterm Night" or the scheme's name.
+/// The scheme row's text for a choice under theme `t`: "Automatic · MyTerm Night" or the scheme's name.
 pub(crate) fn scheme_label(choice: TerminalScheme, t: theme::Theme) -> String {
     match choice.fixed() {
         Some(s) => s.name().to_string(),
@@ -142,7 +142,7 @@ pub(crate) fn scheme_items(t: theme::Theme) -> Vec<PickItem> {
     let mut v = vec![PickItem {
         id: "auto".into(),
         label: "Automatic".into(),
-        detail: Some(format!("Now {}", auto.name().trim_start_matches("MyXterm ")).into()),
+        detail: Some(format!("Now {}", auto.name().trim_start_matches("MyTerm ")).into()),
         swatch: Some(swatch(auto)),
         font: None,
     }];
@@ -218,7 +218,7 @@ impl Workspace {
     /// Sets the custom colours (issue #238), every pane takes them on its next frame. `None`: the scheme's own.
     pub(super) fn set_term_colors(
         &mut self,
-        colors: Option<myxterm_terminal::ColorOverrides>,
+        colors: Option<myterm_terminal::ColorOverrides>,
         cx: &mut Context<Self>,
     ) {
         self.term_ui.colors_error = None;
@@ -246,7 +246,7 @@ impl Workspace {
             return;
         };
         let text = input.read(cx).text();
-        match myxterm_terminal::ColorOverrides::parse(&text) {
+        match myterm_terminal::ColorOverrides::parse(&text) {
             Ok(colors) => self.set_term_colors(colors, cx),
             Err(e) => {
                 self.term_ui.colors_error = Some(e);
@@ -366,7 +366,7 @@ impl Workspace {
                 let picker = cx.new(|cx| {
                     let mut p = ListPicker::new("Font", items, selected, true, cx);
                     p.set_footer(Some(
-                        "Installed a font just now? Restart MyXterm to see it.".into(),
+                        "Installed a font just now? Restart MyTerm to see it.".into(),
                     ));
                     p
                 });
@@ -704,7 +704,7 @@ impl Workspace {
                                 Self::button_kind(
                                     "set-term-scheme-hc",
                                     "contrast",
-                                    "Use MyXterm Night HC",
+                                    "Use MyTerm Night HC",
                                     ButtonKind::Secondary,
                                 )
                                 .on_click(cx.listener(
@@ -784,8 +784,8 @@ impl Workspace {
                         )
                         .on_click(cx.listener(|ws, _, _, cx| {
                             ws.set_term_colors(
-                                Some(myxterm_terminal::ColorOverrides::from_list(
-                                    &myxterm_terminal::CLASSIC_COLORS,
+                                Some(myterm_terminal::ColorOverrides::from_list(
+                                    &myterm_terminal::CLASSIC_COLORS,
                                 )),
                                 cx,
                             )
@@ -841,11 +841,11 @@ mod tests {
         assert_eq!(scheme_of_id("neon"), TerminalScheme::Auto);
         assert_eq!(
             scheme_label(TerminalScheme::Auto, theme::Theme::Dark),
-            "Automatic \u{b7} MyXterm Night"
+            "Automatic \u{b7} MyTerm Night"
         );
         assert_eq!(
             scheme_label(TerminalScheme::Sand, theme::Theme::Dark),
-            "MyXterm Sand"
+            "MyTerm Sand"
         );
     }
 

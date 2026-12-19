@@ -13,7 +13,7 @@ Este trabalho está em revisão e em testes; ele chega à próxima versão de pr
 
 ### Copiar e colar texto em abas RDP
 
-O texto agora passa nos dois sentidos entre seu computador e a sessão remota ([501154b](https://github.com/adramelech/MyXterm/commit/501154b)).
+O texto agora passa nos dois sentidos entre seu computador e a sessão remota ([501154b](https://github.com/smodugno/MyTerm/commit/501154b)).
 
 - Copie no seu Mac ou PC, clique na área de trabalho remota e cole. No macOS, **⌘C, ⌘X e ⌘V** também funcionam na sessão remota; são enviados como Ctrl+C/X/V, como faz o próprio cliente da Microsoft para Mac.
 - Copie na sessão remota e cole no seu computador.
@@ -25,7 +25,7 @@ Testado manualmente com o Windows Server 2022.
 
 ### Copiar arquivos para e de abas RDP
 
-Arquivos também funcionam, nos dois sentidos ([e3b3dd9](https://github.com/adramelech/MyXterm/commit/e3b3dd9), [caf639c](https://github.com/adramelech/MyXterm/commit/caf639c)).
+Arquivos também funcionam, nos dois sentidos ([e3b3dd9](https://github.com/smodugno/MyTerm/commit/e3b3dd9), [caf639c](https://github.com/smodugno/MyTerm/commit/caf639c)).
 
 - **Do seu computador:** copie arquivos no Finder ou no Explorer e pressione ⌘V ou Ctrl+V numa pasta remota. Você também pode soltar arquivos na área de trabalho remota ou usar **Send files…**. Quando você sai da aba, os arquivos são retirados da área de transferência remota.
 - **Do remoto:** copie arquivos lá, e cópias pequenas (até 256 MB e 200 arquivos) chegam à sua área de transferência, prontas para colar no Finder ou no Explorer. As maiores esperam por **Copy to clipboard** ou **Save remote files…**.
@@ -36,17 +36,17 @@ Testado com o Windows Server 2022: dois arquivos em cada sentido chegaram byte a
 
 ### RDP em aba a partir dos pacotes Linux
 
-Os pacotes `.deb`, `.rpm` e AppImage agora incluem o auxiliar de RDP, então o RDP em aba funciona logo após a instalação ([65b0e65](https://github.com/adramelech/MyXterm/commit/65b0e65)). Num computador sem cliente RDP próprio (sem Remmina nem FreeRDP), as sessões RDP abrem numa aba do MyXterm em vez de mostrar um erro ([1a71b27](https://github.com/adramelech/MyXterm/commit/1a71b27)).
+Os pacotes `.deb`, `.rpm` e AppImage agora incluem o auxiliar de RDP, então o RDP em aba funciona logo após a instalação ([65b0e65](https://github.com/smodugno/MyTerm/commit/65b0e65)). Num computador sem cliente RDP próprio (sem Remmina nem FreeRDP), as sessões RDP abrem numa aba do MyTerm em vez de mostrar um erro ([1a71b27](https://github.com/smodugno/MyTerm/commit/1a71b27)).
 
 ## Corrigido
 
-- **Pacotes Linux em sistemas mais antigos.** O `.rpm` não instalava no Rocky Linux 9, porque o programa precisava de uma biblioteca C mais nova que a do RHEL 9, Debian 12 ou Ubuntu 22.04. Agora ele é compilado para esses sistemas e mais novos, e a compilação verifica isso ([388e297](https://github.com/adramelech/MyXterm/commit/388e297)). Testado no Rocky Linux 9.9: instala e abre.
-- **O arquivo portátil para Linux numa área de trabalho Ubuntu recém-instalada.** O `.tar.gz` não abria porque uma instalação normal do Ubuntu não tem duas pequenas bibliotecas de teclado. Agora o arquivo e o AppImage as trazem junto ([e2d7a8a](https://github.com/adramelech/MyXterm/commit/e2d7a8a)).
-- **Texto branco no tema High contrast.** O texto do terminal em branco puro era desenhado preto sobre preto, então os comandos e quase toda a saída sumiam. Encontrado no Linux; afetava todos os sistemas ([c1e37f6](https://github.com/adramelech/MyXterm/commit/c1e37f6)).
-- **Duas correções da área de transferência encontradas nos testes:** um aviso "files on the remote clipboard" que ficava desatualizado, e o Save quebrando uma cópia para a área de transferência ainda em andamento ([0ee3695](https://github.com/adramelech/MyXterm/commit/0ee3695), [caf639c](https://github.com/adramelech/MyXterm/commit/caf639c)).
+- **Pacotes Linux em sistemas mais antigos.** O `.rpm` não instalava no Rocky Linux 9, porque o programa precisava de uma biblioteca C mais nova que a do RHEL 9, Debian 12 ou Ubuntu 22.04. Agora ele é compilado para esses sistemas e mais novos, e a compilação verifica isso ([388e297](https://github.com/smodugno/MyTerm/commit/388e297)). Testado no Rocky Linux 9.9: instala e abre.
+- **O arquivo portátil para Linux numa área de trabalho Ubuntu recém-instalada.** O `.tar.gz` não abria porque uma instalação normal do Ubuntu não tem duas pequenas bibliotecas de teclado. Agora o arquivo e o AppImage as trazem junto ([e2d7a8a](https://github.com/smodugno/MyTerm/commit/e2d7a8a)).
+- **Texto branco no tema High contrast.** O texto do terminal em branco puro era desenhado preto sobre preto, então os comandos e quase toda a saída sumiam. Encontrado no Linux; afetava todos os sistemas ([c1e37f6](https://github.com/smodugno/MyTerm/commit/c1e37f6)).
+- **Duas correções da área de transferência encontradas nos testes:** um aviso "files on the remote clipboard" que ficava desatualizado, e o Save quebrando uma cópia para a área de transferência ainda em andamento ([0ee3695](https://github.com/smodugno/MyTerm/commit/0ee3695), [caf639c](https://github.com/smodugno/MyTerm/commit/caf639c)).
 
 ## Ainda não testado
 
 Copiar arquivos de uma sessão Windows e colar no Finder, copiar e colar com servidores xrdp e GNOME, salvar em pendrives com FAT ou exFAT, e cópias muito grandes.
 
-Experimentou? Conte o que funcionou numa [issue](https://github.com/adramelech/MyXterm/issues).
+Experimentou? Conte o que funcionou numa [issue](https://github.com/smodugno/MyTerm/issues).

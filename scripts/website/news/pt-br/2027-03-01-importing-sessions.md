@@ -6,15 +6,15 @@ summary: Os importadores de sessões do MobaXterm, PuTTY, SecureCRT e ~/.ssh/con
 source: 6a28b11e1131
 ---
 
-Ninguém troca de terminal se isso significar digitar duzentos hosts de novo. O MyXterm tem importadores desde os primeiros dias. Esta publicação explica o que eles leem e, tão importante quanto, o que não leem.
+Ninguém troca de terminal se isso significar digitar duzentos hosts de novo. O MyTerm tem importadores desde os primeiros dias. Esta publicação explica o que eles leem e, tão importante quanto, o que não leem.
 
 ## ~/.ssh/config
 
-Desde 27 de novembro de 2026, a barra lateral mostra os hosts do seu `~/.ssh/config` em um grupo próprio ([9555bb6](https://github.com/adramelech/MyXterm/commit/9555bb6)). É uma visão só de leitura: o MyXterm nunca escreve nesse arquivo.
+Desde 27 de novembro de 2026, a barra lateral mostra os hosts do seu `~/.ssh/config` em um grupo próprio ([9555bb6](https://github.com/smodugno/MyTerm/commit/9555bb6)). É uma visão só de leitura: o MyTerm nunca escreve nesse arquivo.
 
 ## MobaXterm
 
-Import MobaXterm Sessions… nos menus, ou Import na página Hosts, lê uma exportação `.mxtsessions` ou um arquivo `MobaXterm.ini`. O parser chegou em 27 de novembro ([6001002](https://github.com/adramelech/MyXterm/commit/6001002)) e a ação de importação no mesmo dia ([a18d5de](https://github.com/adramelech/MyXterm/commit/a18d5de)).
+Import MobaXterm Sessions… nos menus, ou Import na página Hosts, lê uma exportação `.mxtsessions` ou um arquivo `MobaXterm.ini`. O parser chegou em 27 de novembro ([6001002](https://github.com/smodugno/MyTerm/commit/6001002)) e a ação de importação no mesmo dia ([a18d5de](https://github.com/smodugno/MyTerm/commit/a18d5de)).
 
 - Ele traz as sessões SSH com suas pastas e gateways SSH. Entende o escape do MobaXterm e texto em páginas de código antigas do Windows.
 - Ele **nunca lê senhas**, mesmo quando o arquivo as contém.
@@ -23,7 +23,7 @@ Import MobaXterm Sessions… nos menus, ou Import na página Hosts, lê uma expo
 
 ## PuTTY e SecureCRT
 
-Os dois importadores chegaram em 27 de novembro ([413e398](https://github.com/adramelech/MyXterm/commit/413e398)) e ganharam itens de menu na mesma noite (Import PuTTY Sessions… e Import SecureCRT Sessions…, além de um seletor de origem na página Hosts, [c850b28](https://github.com/adramelech/MyXterm/commit/c850b28)).
+Os dois importadores chegaram em 27 de novembro ([413e398](https://github.com/smodugno/MyTerm/commit/413e398)) e ganharam itens de menu na mesma noite (Import PuTTY Sessions… e Import SecureCRT Sessions…, além de um seletor de origem na página Hosts, [c850b28](https://github.com/smodugno/MyTerm/commit/c850b28)).
 
 - **PuTTY:** exportações `.reg` (UTF-16 ou UTF-8, incluindo arquivos REGEDIT4 antigos) e a pasta `~/.putty/sessions` no Linux. Ele lê host, porta, usuário, arquivo de chave, compressão, X11, encaminhamento do agente, keepalive e comando remoto. A convenção Folder/Name do PuTTY vira pastas. Configurações de proxy e caminhos de chave `.ppk` ou do Windows são relatados, para você saber o que ajustar à mão.
 - **SecureCRT:** exportações XML e a árvore `Config/Sessions/*.ini`. As senhas salvas são contadas e relatadas, mas nunca decodificadas nem guardadas. O leitor XML rejeita declarações DOCTYPE e não expande entidades, então uma exportação hostil não consegue usar os truques clássicos de XML.
@@ -41,6 +41,6 @@ Em 28 de novembro de 2026:
 - Os importadores do PuTTY e do SecureCRT ainda não foram conferidos com exportações dos programas reais.
 - Ler sessões do PuTTY direto do registro do Windows e uma prévia de simulação antes de importar ainda não existem.
 - Sessões que não são SSH (RDP, VNC, Telnet, serial) não são importadas de nenhuma dessas ferramentas.
-- **O Royal TS está planejado, não iniciado.** Uma comparação por escrito avaliou o que uma importação exigiria. O plano é trazer as conexões e os nomes das credenciais, nunca as senhas ([ROYAL_TSX_GAP_2026-11-28.md](https://github.com/adramelech/MyXterm/blob/main/docs/research/ROYAL_TSX_GAP_2026-11-28.md)).
+- **O Royal TS está planejado, não iniciado.** Uma comparação por escrito avaliou o que uma importação exigiria. O plano é trazer as conexões e os nomes das credenciais, nunca as senhas ([ROYAL_TSX_GAP_2026-11-28.md](https://github.com/smodugno/MyTerm/blob/main/docs/research/ROYAL_TSX_GAP_2026-11-28.md)).
 
-Status: SESS-005, SESS-006 e SESS-008 no [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+Status: SESS-005, SESS-006 e SESS-008 no [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

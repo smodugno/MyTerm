@@ -193,7 +193,7 @@ pub(crate) fn start(
     });
     let reader_shared = shared.clone();
     std::thread::Builder::new()
-        .name("myxterm-stream-read".into())
+        .name("MyTerm-stream-read".into())
         .spawn(move || {
             // The task boundary of this session: a panic anywhere on its reader (the backend's connect or read, the
             // output tee, a status line) ends this session with a reason. No other session shares anything with
@@ -234,7 +234,7 @@ fn local_line(
     listener.send_event(Event::Wakeup);
 }
 
-/// The exit reason of a session whose own I/O thread panicked (a bug in MyXterm, not the remote end).
+/// The exit reason of a session whose own I/O thread panicked (a bug in MyTerm, not the remote end).
 pub(crate) const ENGINE_ERROR: &str = "terminal engine error (this session's I/O task stopped)";
 
 fn finish(shared: &Shared, listener: &Listener, reason: Option<String>) {
@@ -302,7 +302,7 @@ fn reader(
     {
         let (s, c, l) = (shared.clone(), control.clone(), listener.clone());
         let spawned = std::thread::Builder::new()
-            .name("myxterm-stream-write".into())
+            .name("MyTerm-stream-write".into())
             .spawn(move || {
                 // Same boundary for the writer: a panic in the backend's write closes this stream, and the reader
                 // reports the disconnect with this reason.

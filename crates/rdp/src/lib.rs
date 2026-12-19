@@ -1,6 +1,6 @@
-//! MyXterm RDP sessions, app side (PROTO-003, RDP_EMBED_R1, RDP_TLS_GFX_R1).
+//! MyTerm RDP sessions, app side (PROTO-003, RDP_EMBED_R1, RDP_TLS_GFX_R1).
 //!
-//! The protocol engine (IronRDP) does **not** run in the app: each session is a `myxterm-rdp-engine` helper process
+//! The protocol engine (IronRDP) does **not** run in the app: each session is a `MyTerm-rdp-engine` helper process
 //! (`engines/rdp-engine`, RDP_EMBED_R1 B1). That is also forced by the dependency graph: IronRDP's sspi/picky pin
 //! pre-release `rsa`/`pkcs1` versions that cannot share one lockfile with russh. This crate is what the app links:
 //!
@@ -9,7 +9,7 @@
 //! - [`host_security`]: the app's per-host record of NLA / accepted TLS, so a fall to TLS is never silent.
 //! - [`Client`]: spawns and supervises one helper; frames land in a bounded [`Framebuffer`] with damage.
 //! - [`input`]: GPUI key names and mouse positions → RDP scancodes, Unicode events and absolute pointer moves.
-//! - Pin decisions use `myxterm-tlstrust`, shared with FTPS (B2): the helper runs the TLS handshake with MyXterm's
+//! - Pin decisions use `MyTerm-tlstrust`, shared with FTPS (B2): the helper runs the TLS handshake with MyTerm's
 //!   own verifier, so a changed certificate on a pinned host is a hard stop before anything secret is sent.
 //!
 //! Security invariants: Standard RDP Security is never offered or accepted; a session either requires NLA or
@@ -35,7 +35,7 @@ pub use framebuffer::{Damage, Framebuffer, Rect};
 pub use proto::{ConnectRequest, Event, FailKind, FailPhase, NlaPolicy, Stage};
 pub use sequence::Sequence;
 
-/// Scope of RDP pins in the shared pin file (`myxterm_tlstrust::pins`).
+/// Scope of RDP pins in the shared pin file (`myterm_tlstrust::pins`).
 pub const PIN_SCOPE: &str = "rdp";
 
 /// The session settings a failure card words its advice from: the app's own state, never the helper's text
@@ -101,13 +101,13 @@ pub fn failure_card(
             ),
         ),
         FailKind::StandardSecurityOnly => {
-            let base = "the server selected Standard RDP Security (PROTOCOL_RDP), which MyXterm refuses: it \
+            let base = "the server selected Standard RDP Security (PROTOCOL_RDP), which MyTerm refuses: it \
                         doesn't authenticate the server and would expose the password. No password was sent";
             let next = if require {
                 format!(
                     "This session requires NLA, so it offered only NLA, and a server without NLA (xrdp, for \
                      example) then falls back to Standard RDP Security. {interference} If this server has no NLA, \
-                     untick \u{201c}{REQUIRE_NLA_SETTING}\u{201d} so MyXterm also offers TLS."
+                     untick \u{201c}{REQUIRE_NLA_SETTING}\u{201d} so MyTerm also offers TLS."
                 )
             } else {
                 "On the server, allow TLS: for xrdp set security_layer=tls or negotiate in xrdp.ini; on Windows \
@@ -117,7 +117,7 @@ pub fn failure_card(
             (base.into(), next)
         }
         FailKind::UnsupportedSecurity => (
-            "the server selected a security protocol MyXterm didn't offer or can't use (named under Details). No \
+            "the server selected a security protocol MyTerm didn't offer or can't use (named under Details). No \
              password was sent"
                 .into(),
             "Open it in the system client, or check the server's security settings.".into(),
@@ -136,12 +136,12 @@ pub fn failure_card(
         ),
         FailKind::Tls => (
             "the secure connection failed".into(),
-            "Details say why. Reconnect; if it keeps failing, the server's TLS settings may not fit MyXterm's (TLS \
+            "Details say why. Reconnect; if it keeps failing, the server's TLS settings may not fit MyTerm's (TLS \
              1.2 or newer)."
                 .into(),
         ),
         FailKind::Protocol => (
-            "the server sent something MyXterm can't use".into(),
+            "the server sent something MyTerm can't use".into(),
             "Open it in the system client. Details show what went wrong.".into(),
         ),
         FailKind::Engine => (
@@ -157,7 +157,7 @@ pub fn failure_card(
             ),
         ),
         FailKind::GraphicsPipeline => (
-            "the server's graphics broke a rule MyXterm enforces (named under Details)".into(),
+            "the server's graphics broke a rule MyTerm enforces (named under Details)".into(),
             "Reconnect with legacy graphics (Windows servers support it), or open it in the system client.".into(),
         ),
         FailKind::MemoryLimit => (
@@ -165,10 +165,10 @@ pub fn failure_card(
             "Use a smaller window, reconnect with legacy graphics, or open it in the system client.".into(),
         ),
         FailKind::RedirectRefused => (
-            "the server asked to continue the session elsewhere, which MyXterm doesn't follow (named under \
+            "the server asked to continue the session elsewhere, which MyTerm doesn't follow (named under \
              Details). Nothing secret was sent"
                 .into(),
-            "MyXterm follows only a handover to the same computer after an NLA sign-in (GNOME's remote login). \
+            "MyTerm follows only a handover to the same computer after an NLA sign-in (GNOME's remote login). \
              Open it in the system client, or connect to the target directly."
                 .into(),
         ),

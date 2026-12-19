@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # The vendored gpui_windows in third_party/gpui_windows = crates/gpui_windows of Zed at the revision in
-# gpui_windows.env + third_party/gpui_windows/myxterm.patch + three files of ours (LICENSE-APACHE: Zed's root licence
-# at that revision, upstream has a symlink to it; MYXTERM_PATCH.md; myxterm.patch). See
-# third_party/gpui_windows/MYXTERM_PATCH.md.
+# gpui_windows.env + third_party/gpui_windows/MyTerm.patch + three files of ours (LICENSE-APACHE: Zed's root licence
+# at that revision, upstream has a symlink to it; MyTerm_PATCH.md; MyTerm.patch). See
+# third_party/gpui_windows/MyTerm_PATCH.md.
 #
 #   scripts/vendor/gpui_windows.sh check   CI: rebuild the copy from upstream + patch and fail on any drift
-#   scripts/vendor/gpui_windows.sh diff    regenerate myxterm.patch from the edited copy (after changing the patch)
+#   scripts/vendor/gpui_windows.sh diff    regenerate MyTerm.patch from the edited copy (after changing the patch)
 #
 # Re-vendoring for a new gpui revision: change ZED_REV here and in apps/desktop/Cargo.toml, copy the new upstream
-# crate over the copy (keeping our three files), re-apply myxterm.patch by hand, run `diff`, then `check`.
+# crate over the copy (keeping our three files), re-apply MyTerm.patch by hand, run `diff`, then `check`.
 # Needs: git, diff, cmp. Fetches only that one directory (sparse, blob-filtered, depth 1).
 set -euo pipefail
 
@@ -16,7 +16,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 dest="$root/third_party/gpui_windows"
 # shellcheck source=gpui_windows.env
 source "$root/scripts/vendor/gpui_windows.env"
-ours=(LICENSE-APACHE MYXTERM_PATCH.md myxterm.patch)
+ours=(LICENSE-APACHE MyTerm_PATCH.md MyTerm.patch)
 
 die() { echo "gpui_windows.sh: $*" >&2; exit 1; }
 
@@ -40,7 +40,7 @@ fetch() {
 # Copies the vendored tree without our own files to $work/b.
 ours_stripped() {
   mkdir -p "$work/b"
-  (cd "$dest" && tar -cf - --exclude ./LICENSE-APACHE --exclude ./MYXTERM_PATCH.md --exclude ./myxterm.patch .) |
+  (cd "$dest" && tar -cf - --exclude ./LICENSE-APACHE --exclude ./MyTerm_PATCH.md --exclude ./MyTerm.patch .) |
     (cd "$work/b" && tar -xf -)
 }
 
@@ -53,22 +53,22 @@ case "${1:-}" in
     grep -q "rev = \"$ZED_REV\"" "$dest/Cargo.toml" || die "third_party/gpui_windows/Cargo.toml does not use $ZED_REV"
     fetch
     cmp -s "$work/LICENSE-APACHE" "$dest/LICENSE-APACHE" || die "third_party/gpui_windows/LICENSE-APACHE differs from upstream"
-    git -C "$work/a" apply --check -p1 "$dest/myxterm.patch" || die "myxterm.patch does not apply to upstream $ZED_REV"
-    git -C "$work/a" apply -p1 "$dest/myxterm.patch"
+    git -C "$work/a" apply --check -p1 "$dest/MyTerm.patch" || die "MyTerm.patch does not apply to upstream $ZED_REV"
+    git -C "$work/a" apply -p1 "$dest/MyTerm.patch"
     ours_stripped
     if ! diff -r "$work/a" "$work/b" >"$work/drift.txt"; then
       cat "$work/drift.txt" >&2
-      die "third_party/gpui_windows differs from Zed $ZED_REV crates/gpui_windows + myxterm.patch (above)"
+      die "third_party/gpui_windows differs from Zed $ZED_REV crates/gpui_windows + MyTerm.patch (above)"
     fi
-    echo "third_party/gpui_windows = Zed $ZED_REV crates/gpui_windows + myxterm.patch: OK"
+    echo "third_party/gpui_windows = Zed $ZED_REV crates/gpui_windows + MyTerm.patch: OK"
     ;;
   diff)
     fetch
     ours_stripped
     # --no-prefix with directories named a and b gives a/… b/… paths (git apply -p1).
     (cd "$work" && git diff --no-index --no-prefix --no-color a b >"$work/p.patch") || true
-    mv "$work/p.patch" "$dest/myxterm.patch"
-    echo "wrote third_party/gpui_windows/myxterm.patch ($(grep -c '^diff --git' "$dest/myxterm.patch") files)"
+    mv "$work/p.patch" "$dest/MyTerm.patch"
+    echo "wrote third_party/gpui_windows/MyTerm.patch ($(grep -c '^diff --git' "$dest/MyTerm.patch") files)"
     ;;
   *)
     sed -n '2,13p' "$0"

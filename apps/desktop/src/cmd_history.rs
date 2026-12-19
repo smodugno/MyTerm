@@ -17,7 +17,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight, Global, KeyDownEvent,
     UniformListScrollHandle, WeakEntity, Window, div, prelude::*, px, uniform_list,
 };
-use myxterm_terminal::{CellPoint, LineBeforeCursor};
+use myterm_terminal::{CellPoint, LineBeforeCursor};
 
 use crate::terminal_view::TerminalView;
 use crate::text_input::{InputEvent, TextInput};

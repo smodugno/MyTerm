@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Starts one Linux package of MyXterm on a virtual X display and checks that its first window appears and the
+# Starts one Linux package of MyTerm on a virtual X display and checks that its first window appears and the
 # program keeps running (BUG-018 / REG-084: the portable packages crashed in libxkbcommon-x11 before any window).
 #
-#   linux-smoke.sh tar      <myxterm-linux-x86_64-….tar.gz>
-#   linux-smoke.sh appimage <MyXterm-….AppImage>
-#   linux-smoke.sh deb      <myxterm_…_amd64.deb>
+#   linux-smoke.sh tar      <MyTerm-linux-x86_64-….tar.gz>
+#   linux-smoke.sh appimage <MyTerm-….AppImage>
+#   linux-smoke.sh deb      <MyTerm_…_amd64.deb>
 #
 # Meant for a throw-away Debian/Ubuntu container run as root (the release workflow starts it with `docker run`): it
 # installs what a desktop has (X server, Mesa software drivers, the libraries the package documents as needed) with
@@ -30,7 +30,7 @@ echo "== $PRETTY_NAME, package kind: $kind, file: $(basename "$file")"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-# What a desktop session has before MyXterm is installed. Mesa brings the software Vulkan and GL drivers (no GPU here).
+# What a desktop session has before MyTerm is installed. Mesa brings the software Vulkan and GL drivers (no GPU here).
 apt-get install -y -qq --no-install-recommends \
   xvfb x11-utils xkb-data mesa-vulkan-drivers libgl1-mesa-dri libegl1 libgl1 \
   libxkbcommon0 libxcb1 libx11-xcb1 libfontconfig1 libfreetype6 libwayland-client0 libvulkan1 \
@@ -47,14 +47,14 @@ stock_desktop() {
 }
 
 id smoke >/dev/null 2>&1 || useradd -m smoke
-work=$(mktemp -d /tmp/myxterm-smoke.XXXXXX)
+work=$(mktemp -d /tmp/MyTerm-smoke.XXXXXX)
 chmod 755 "$work"
 
 case "$kind" in
   tar)
     stock_desktop
     tar -xzf "$file" -C "$work"
-    exe=$(echo "$work"/*/myxterm) ;;
+    exe=$(echo "$work"/*/MyTerm) ;;
   appimage)
     stock_desktop
     # No FUSE in a container: unpack and start AppRun, which is what the runtime does after mounting.
@@ -63,7 +63,7 @@ case "$kind" in
     exe="$work/squashfs-root/AppRun" ;;
   deb)
     apt-get install -y -qq --no-install-recommends "$file" > /dev/null
-    exe=/usr/bin/myxterm ;;
+    exe=/usr/bin/MyTerm ;;
   *) echo "linux-smoke: unknown kind '$kind'" >&2; exit 2 ;;
 esac
 chown -R smoke:smoke "$work"
@@ -101,7 +101,7 @@ window=""
 for _ in $(seq "$wait_s"); do
   if ! kill -0 "$app" 2>/dev/null; then break; fi
   # Every window of the program names it in its title or class.
-  window=$(xwininfo -root -tree 2>/dev/null | grep -i 'myxterm' | head -n1 || true)
+  window=$(xwininfo -root -tree 2>/dev/null | grep -i 'MyTerm' | head -n1 || true)
   [ -n "$window" ] && break
   sleep 1
 done
@@ -118,7 +118,7 @@ if [ -n "$window" ]; then
     status=1
   fi
 elif kill -0 "$app" 2>/dev/null; then
-  echo "linux-smoke: FAIL: no MyXterm window after ${wait_s}s (the program is still running)" >&2
+  echo "linux-smoke: FAIL: no MyTerm window after ${wait_s}s (the program is still running)" >&2
   xwininfo -root -tree >&2 || true
   status=1
 else

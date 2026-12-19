@@ -6,7 +6,7 @@ summary: Sechs Telnet-Dienste, vier SSH-Implementierungen und die Netzwerk-Tools
 source: 41bbdb8031f6
 ---
 
-Tests gegen den eigenen Code beweisen nur, dass der Code mit sich selbst übereinstimmt. Am 28. November 2026 liefen der Telnet-Client, die eingebaute SSH-Engine und die Netzwerk-Tools von MyXterm gegen öffentliche Dienste, die für die anonyme Nutzung gedacht sind. Der vollständige Bericht steht in [PUBLIC_INTEROP_2026-11-28.md](https://github.com/adramelech/MyXterm/blob/f9b76f6e4d3b69458f12ea57a6480626d7d6d765/docs/testing/PUBLIC_INTEROP_2026-11-28.md).
+Tests gegen den eigenen Code beweisen nur, dass der Code mit sich selbst übereinstimmt. Am 28. November 2026 liefen der Telnet-Client, die eingebaute SSH-Engine und die Netzwerk-Tools von MyTerm gegen öffentliche Dienste, die für die anonyme Nutzung gedacht sind. Der vollständige Bericht steht in [PUBLIC_INTEROP_2026-11-28.md](https://github.com/smodugno/MyTerm/blob/f9b76f6e4d3b69458f12ea57a6480626d7d6d765/docs/testing/PUBLIC_INTEROP_2026-11-28.md).
 
 ## Die Regeln
 
@@ -14,15 +14,15 @@ Jeder Durchlauf war leicht und nur lesend: eine Verbindung pro Server und Modus,
 
 ## Telnet: sechs Server, ein Fehler
 
-Ein Prüfprogramm ließ den echten Client durch einen Abgriff laufen, der jedes Byte in beide Richtungen aufzeichnet. Anschließend prüfte es, dass der von MyXterm angezeigte Text Byte für Byte mit einer unabhängigen Dekodierung dessen übereinstimmt, was der Server gesendet hatte. Die Server waren telehack.com, freechess.org, nethack.alt.org, towel.blinkenlights.nl, aardmud.org und ein Hobby-BBS. Zusammen boten sie Authentifizierung, Verschlüsselung, MUD-Kompression, GMCP und Line Mode an, was der Client ablehnte. Der angezeigte Datenstrom stimmte auf jedem Server mit der Referenz überein, ohne Aushandlungsschleifen.
+Ein Prüfprogramm ließ den echten Client durch einen Abgriff laufen, der jedes Byte in beide Richtungen aufzeichnet. Anschließend prüfte es, dass der von MyTerm angezeigte Text Byte für Byte mit einer unabhängigen Dekodierung dessen übereinstimmt, was der Server gesendet hatte. Die Server waren telehack.com, freechess.org, nethack.alt.org, towel.blinkenlights.nl, aardmud.org und ein Hobby-BBS. Zusammen boten sie Authentifizierung, Verschlüsselung, MUD-Kompression, GMCP und Line Mode an, was der Client ablehnte. Der angezeigte Datenstrom stimmte auf jedem Server mit der Referenz überein, ohne Aushandlungsschleifen.
 
-**Der Fehler:** Das BBS fragt nach dem Terminaltyp, bevor es das Angebot von MyXterm, ihn zu senden, formell annimmt. Der Client antwortete erst, wenn die Option vereinbart war, also erfuhr der Server nie, dass er mit `xterm-256color` sprach. Da MyXterm das Angebot selbst gemacht hat, gilt eine solche Anfrage als Annahme, so verhält sich auch BSD telnet. Behoben in [559f224](https://github.com/adramelech/MyXterm/commit/559f224), mit einem Regressionstest, der mit dem alten Code fehlschlägt.
+**Der Fehler:** Das BBS fragt nach dem Terminaltyp, bevor es das Angebot von MyTerm, ihn zu senden, formell annimmt. Der Client antwortete erst, wenn die Option vereinbart war, also erfuhr der Server nie, dass er mit `xterm-256color` sprach. Da MyTerm das Angebot selbst gemacht hat, gilt eine solche Anfrage als Annahme, so verhält sich auch BSD telnet. Behoben in [559f224](https://github.com/smodugno/MyTerm/commit/559f224), mit einem Regressionstest, der mit dem alten Code fehlschlägt.
 
 ## SSH: vier Implementierungen, ein Fehler
 
 Die eingebaute Engine verband sich mit github.com, gitlab.com, test.rebex.net und einem ssh-chat-Server und bot dabei nur einen frisch erzeugten Wegwerfschlüssel an, der nirgends registriert ist. Sie nutzte eine temporäre known_hosts-Datei und las `~/.ssh` nie. Die Durchläufe deckten die erste Verbindung, einen festgeschriebenen Schlüssel, einen gehashten festgeschriebenen Schlüssel und einen absichtlich falschen Pin ab. Die Fingerprints der Host-Keys stimmten mit denen überein, die GitHub und GitLab veröffentlichen, und bei beiden wurde ein falscher Pin als „host key changed“ abgewiesen, bevor die Authentifizierung begann. Bei ssh-chat, das jeden öffentlichen Schlüssel akzeptiert, meldete sich der Wegwerfschlüssel an, und die Engine trennte sofort, ohne einen Kanal zu öffnen.
 
-**Der Fehler:** Bei der Anmeldung an ssh-chat meldete die Engine einen HMAC neben `chacha20-poly1305`. Dieser HMAC wird ausgehandelt, aber nie verwendet, weil AEAD-Chiffren ihre eigene Integritätsprüfung mitbringen, und `ssh -v` gibt für sie `<implicit>` aus. Einen Algorithmus anzuzeigen, der nichts schützt, ist in einer Sicherheitsanzeige irreführend. Behoben in [035a9d1](https://github.com/adramelech/MyXterm/commit/035a9d1), mit Tests.
+**Der Fehler:** Bei der Anmeldung an ssh-chat meldete die Engine einen HMAC neben `chacha20-poly1305`. Dieser HMAC wird ausgehandelt, aber nie verwendet, weil AEAD-Chiffren ihre eigene Integritätsprüfung mitbringen, und `ssh -v` gibt für sie `<implicit>` aus. Einen Algorithmus anzuzeigen, der nichts schützt, ist in einer Sicherheitsanzeige irreführend. Behoben in [035a9d1](https://github.com/smodugno/MyTerm/commit/035a9d1), mit Tests.
 
 ## Netzwerk-Tools
 

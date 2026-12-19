@@ -1,6 +1,6 @@
 //! Against a real RDP server: xrdp on the Linux CI runner (`.github/workflows/rdp-interop.yml`). Ignored by default;
-//! runs only with `MYXTERM_RDP_TEST=1`. The job creates a throwaway user with a random password and passes it in
-//! `MYXTERM_RDP_TEST_USER` / `MYXTERM_RDP_TEST_PASSWORD`; nothing here has a default password.
+//! runs only with `myterm_RDP_TEST=1`. The job creates a throwaway user with a random password and passes it in
+//! `myterm_RDP_TEST_USER` / `myterm_RDP_TEST_PASSWORD`; nothing here has a default password.
 //!
 //! What it proves on that server: a session that prefers NLA (the default) offers TLS too, and xrdp (no CredSSP)
 //! selects it; first use shows the certificate card with xrdp's certificate; the pinned connection asks for the
@@ -9,14 +9,14 @@
 //! autologon); a wrong pin is a hard stop; a session requiring NLA is refused by xrdp instead of falling back.
 //! The graphics pipeline is advertised throughout (the runner's xrdp 0.9 has none and sends bitmaps).
 
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, FailKind, NlaPolicy, SecretText};
-use myxterm_rdp::{Client, Update};
+use myterm_rdp::proto::{Command, ConnectRequest, Event, FailKind, NlaPolicy, SecretText};
+use myterm_rdp::{Client, Update};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-const ENGINE: &str = env!("CARGO_BIN_EXE_myxterm-rdp-engine");
+const ENGINE: &str = env!("CARGO_BIN_EXE_MyTerm-rdp-engine");
 
 struct Env {
     host: String,
@@ -26,19 +26,19 @@ struct Env {
 }
 
 fn env() -> Option<Env> {
-    if std::env::var("MYXTERM_RDP_TEST").ok().as_deref() != Some("1") {
-        eprintln!("skipped: set MYXTERM_RDP_TEST=1 (CI job rdp-interop)");
+    if std::env::var("myterm_RDP_TEST").ok().as_deref() != Some("1") {
+        eprintln!("skipped: set myterm_RDP_TEST=1 (CI job rdp-interop)");
         return None;
     }
     Some(Env {
-        host: std::env::var("MYXTERM_RDP_TEST_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
-        port: std::env::var("MYXTERM_RDP_TEST_PORT")
+        host: std::env::var("myterm_RDP_TEST_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
+        port: std::env::var("myterm_RDP_TEST_PORT")
             .ok()
             .and_then(|p| p.parse().ok())
             .unwrap_or(3389),
-        user: std::env::var("MYXTERM_RDP_TEST_USER").expect("MYXTERM_RDP_TEST_USER"),
+        user: std::env::var("myterm_RDP_TEST_USER").expect("myterm_RDP_TEST_USER"),
         password: Zeroizing::new(
-            std::env::var("MYXTERM_RDP_TEST_PASSWORD").expect("MYXTERM_RDP_TEST_PASSWORD"),
+            std::env::var("myterm_RDP_TEST_PASSWORD").expect("myterm_RDP_TEST_PASSWORD"),
         ),
     })
 }
@@ -56,7 +56,7 @@ fn request(e: &Env, policy: NlaPolicy, pin: Option<[u8; 32]>) -> ConnectRequest 
         username: e.user.clone(),
         domain: String::new(),
         legacy_graphics: false,
-        clipboard: myxterm_rdp::proto::ClipboardMode::Text,
+        clipboard: myterm_rdp::proto::ClipboardMode::Text,
     }
 }
 
@@ -116,7 +116,7 @@ fn first_use_pin(e: &Env) -> [u8; 32] {
     eprintln!(
         "xrdp certificate: subject {:?}, sha256 {}",
         info.subject,
-        myxterm_tlstrust::fingerprint_hex(&info.sha256)
+        myterm_tlstrust::fingerprint_hex(&info.sha256)
     );
     info.sha256
 }
@@ -233,7 +233,7 @@ fn wait_for_tls_password_request(c: &Client, rx: &Receiver<()>) -> u64 {
 }
 
 #[test]
-#[ignore = "needs an RDP server: MYXTERM_RDP_TEST=1 (CI job rdp-interop)"]
+#[ignore = "needs an RDP server: myterm_RDP_TEST=1 (CI job rdp-interop)"]
 fn xrdp_end_to_end() {
     let Some(e) = env() else { return };
     let pin = first_use_pin(&e);
@@ -309,30 +309,30 @@ fn xrdp_end_to_end() {
     }
 }
 
-/// A manual probe of any server, without a password: `MYXTERM_RDP_PROBE=host:port` (optionally
-/// `MYXTERM_RDP_PROBE_USER`, `MYXTERM_RDP_PROBE_SHOT=/path/shot.ppm`, `MYXTERM_RDP_PROBE_REQUIRE_NLA=1`,
-/// `MYXTERM_RDP_PROBE_LEGACY=1`). Prefers NLA by default. Trusts the certificate for this run only, then: on an NLA
+/// A manual probe of any server, without a password: `myterm_RDP_PROBE=host:port` (optionally
+/// `myterm_RDP_PROBE_USER`, `myterm_RDP_PROBE_SHOT=/path/shot.ppm`, `myterm_RDP_PROBE_REQUIRE_NLA=1`,
+/// `myterm_RDP_PROBE_LEGACY=1`). Prefers NLA by default. Trusts the certificate for this run only, then: on an NLA
 /// sign-in it stops at the password request (nothing secret is ever sent); on TLS without NLA it answers with no
 /// password, waits for the server's own sign-in screen, writes it as a PPM and disconnects. Prints what happened.
 #[test]
-#[ignore = "manual: MYXTERM_RDP_PROBE=host:port"]
+#[ignore = "manual: myterm_RDP_PROBE=host:port"]
 fn probe_without_password() {
-    let Ok(target) = std::env::var("MYXTERM_RDP_PROBE") else {
+    let Ok(target) = std::env::var("myterm_RDP_PROBE") else {
         return;
     };
     let (host, port) = target.rsplit_once(':').expect("host:port");
     let e = Env {
         host: host.trim_matches(|c| c == '[' || c == ']').to_string(),
         port: port.parse().expect("port"),
-        user: std::env::var("MYXTERM_RDP_PROBE_USER").unwrap_or_default(),
+        user: std::env::var("myterm_RDP_PROBE_USER").unwrap_or_default(),
         password: Zeroizing::new(String::new()),
     };
-    let policy = if std::env::var("MYXTERM_RDP_PROBE_REQUIRE_NLA").is_ok() {
+    let policy = if std::env::var("myterm_RDP_PROBE_REQUIRE_NLA").is_ok() {
         NlaPolicy::Require
     } else {
         NlaPolicy::Prefer
     };
-    let legacy = std::env::var("MYXTERM_RDP_PROBE_LEGACY").is_ok();
+    let legacy = std::env::var("myterm_RDP_PROBE_LEGACY").is_ok();
     let with = |pin| {
         let mut r = request(&e, policy, pin);
         r.legacy_graphics = legacy;
@@ -356,7 +356,7 @@ fn probe_without_password() {
         Some(pin) => {
             eprintln!(
                 "probe: certificate not trusted by the OS, sha256 {}; pinned for this run",
-                myxterm_tlstrust::fingerprint_hex(&pin)
+                myterm_tlstrust::fingerprint_hex(&pin)
             );
             drop(c);
             let (c, rx) = start(with(Some(pin)));
@@ -379,11 +379,11 @@ fn probe_without_password() {
             message,
         }) = u
         {
-            let card = myxterm_rdp::failure_card(
+            let card = myterm_rdp::failure_card(
                 *kind,
                 *phase,
                 message,
-                myxterm_rdp::CardContext {
+                myterm_rdp::CardContext {
                     policy,
                     legacy_graphics: legacy,
                 },
@@ -419,7 +419,7 @@ fn probe_without_password() {
     // Let the sign-in screen finish drawing.
     let _ = wait(&c, &rx, 3, |u| matches!(u, Update::Exited(_)));
     eprintln!("probe: connected without NLA, {}x{}", size.0, size.1);
-    if let Ok(path) = std::env::var("MYXTERM_RDP_PROBE_SHOT") {
+    if let Ok(path) = std::env::var("myterm_RDP_PROBE_SHOT") {
         let ppm = c.with_framebuffer(|fb| {
             let mut out = format!("P6\n{} {}\n255\n", fb.width(), fb.height()).into_bytes();
             for p in fb.data().as_chunks::<4>().0 {

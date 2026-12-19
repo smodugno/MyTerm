@@ -1,5 +1,5 @@
 //! Graphics pipeline (MS-RDPEGFX) against legacy bitmap updates, on a real xrdp 0.10 server: the benchmark asked
-//! for by review RDP_TLS_GFX_R1 B-3. Ignored by default; runs only with `MYXTERM_RDP_BENCH=1` on Linux, driven by
+//! for by review RDP_TLS_GFX_R1 B-3. Ignored by default; runs only with `myterm_RDP_BENCH=1` on Linux, driven by
 //! `benchmarks/rdp-gfx/run.sh` (CI workflow `rdp-bench.yml`), which starts xrdp + xorgxrdp in a Debian container
 //! with one throwaway user per connection and a session script that switches its workload when a control file
 //! appears (`$CTL/<user>/{text,video,end}`).
@@ -13,14 +13,14 @@
 //! this process (the app side: the pipe reader writing into the framebuffer) and of the server (xrdp's
 //! connection process and the session's Xorg), the helper's RSS, and per connection its peak RSS (VmHWM).
 //!
-//! Environment: `MYXTERM_RDP_BENCH_USERS` (comma list, one user per connection), `MYXTERM_RDP_TEST_PASSWORD` (the
-//! same throwaway password for all of them), `MYXTERM_RDP_BENCH_CTL` (the control directory, shared with the
-//! container), `MYXTERM_RDP_BENCH_OUT` (where `results.md` and `results.jsonl` go), optional
-//! `MYXTERM_RDP_BENCH_SIZES` (default `1920x1080,3840x2160`), `MYXTERM_RDP_BENCH_ROUNDS` (default 2),
-//! `MYXTERM_RDP_TEST_HOST` / `_PORT` (default 127.0.0.1:3389).
+//! Environment: `myterm_RDP_BENCH_USERS` (comma list, one user per connection), `myterm_RDP_TEST_PASSWORD` (the
+//! same throwaway password for all of them), `myterm_RDP_BENCH_CTL` (the control directory, shared with the
+//! container), `myterm_RDP_BENCH_OUT` (where `results.md` and `results.jsonl` go), optional
+//! `myterm_RDP_BENCH_SIZES` (default `1920x1080,3840x2160`), `myterm_RDP_BENCH_ROUNDS` (default 2),
+//! `myterm_RDP_TEST_HOST` / `_PORT` (default 127.0.0.1:3389).
 
-use myxterm_rdp::proto::{Command, ConnectRequest, Event, NlaPolicy, SecretText};
-use myxterm_rdp::{Client, Update};
+use myterm_rdp::proto::{Command, ConnectRequest, Event, NlaPolicy, SecretText};
+use myterm_rdp::{Client, Update};
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
-const ENGINE: &str = env!("CARGO_BIN_EXE_myxterm-rdp-engine");
+const ENGINE: &str = env!("CARGO_BIN_EXE_MyTerm-rdp-engine");
 /// `/proc` CPU times are in USER_HZ, which is 100 on every Linux ABI.
 const USER_HZ: f64 = 100.0;
 const IDLE: Duration = Duration::from_secs(10);
@@ -55,12 +55,12 @@ struct Cfg {
 }
 
 fn cfg() -> Option<Cfg> {
-    if std::env::var("MYXTERM_RDP_BENCH").ok().as_deref() != Some("1") {
-        eprintln!("skipped: set MYXTERM_RDP_BENCH=1 (benchmarks/rdp-gfx/run.sh)");
+    if std::env::var("myterm_RDP_BENCH").ok().as_deref() != Some("1") {
+        eprintln!("skipped: set myterm_RDP_BENCH=1 (benchmarks/rdp-gfx/run.sh)");
         return None;
     }
     let var = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} is required"));
-    let sizes = std::env::var("MYXTERM_RDP_BENCH_SIZES")
+    let sizes = std::env::var("myterm_RDP_BENCH_SIZES")
         .unwrap_or_else(|_| "1920x1080,3840x2160".into())
         .split(',')
         .map(|s| {
@@ -69,25 +69,25 @@ fn cfg() -> Option<Cfg> {
         })
         .collect();
     Some(Cfg {
-        host: std::env::var("MYXTERM_RDP_TEST_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
-        port: std::env::var("MYXTERM_RDP_TEST_PORT")
+        host: std::env::var("myterm_RDP_TEST_HOST").unwrap_or_else(|_| "127.0.0.1".into()),
+        port: std::env::var("myterm_RDP_TEST_PORT")
             .ok()
             .and_then(|p| p.parse().ok())
             .unwrap_or(3389),
-        users: var("MYXTERM_RDP_BENCH_USERS")
+        users: var("myterm_RDP_BENCH_USERS")
             .split(',')
             .map(|u| u.trim().to_string())
             .collect(),
-        password: Zeroizing::new(var("MYXTERM_RDP_TEST_PASSWORD")),
-        ctl: PathBuf::from(var("MYXTERM_RDP_BENCH_CTL")),
-        out: PathBuf::from(var("MYXTERM_RDP_BENCH_OUT")),
+        password: Zeroizing::new(var("myterm_RDP_TEST_PASSWORD")),
+        ctl: PathBuf::from(var("myterm_RDP_BENCH_CTL")),
+        out: PathBuf::from(var("myterm_RDP_BENCH_OUT")),
         sizes,
-        rounds: std::env::var("MYXTERM_RDP_BENCH_ROUNDS")
+        rounds: std::env::var("myterm_RDP_BENCH_ROUNDS")
             .ok()
             .and_then(|r| r.parse().ok())
             .unwrap_or(3),
-        server_log: var("MYXTERM_RDP_BENCH_SERVER_LOG"),
-        gfx_mark: var("MYXTERM_RDP_BENCH_GFX_MARK").to_lowercase(),
+        server_log: var("myterm_RDP_BENCH_SERVER_LOG"),
+        gfx_mark: var("myterm_RDP_BENCH_GFX_MARK").to_lowercase(),
     })
 }
 
@@ -466,7 +466,7 @@ fn request(
         username: user.to_string(),
         domain: String::new(),
         legacy_graphics: legacy,
-        clipboard: myxterm_rdp::proto::ClipboardMode::Off,
+        clipboard: myterm_rdp::proto::ClipboardMode::Off,
     }
 }
 

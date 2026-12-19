@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-serial"
+name = "myterm-serial"
 version = "0.1.0"
 publish = false
-description = "MyXterm serial console: port discovery, line settings, BREAK, vendor presets"
+description = "MyTerm serial console: port discovery, line settings, BREAK, vendor presets"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -16,7 +16,7 @@ nix = { version = "0.26", default-features = false, features = ["poll"] }
 
 [target.'cfg(windows)'.dependencies]
 # Overlapped COM I/O, so typing never waits for a pending read (BUG-106, issue #217). `serialport` still lists ports.
-myxterm-comport = { path = "../comport" }
+myterm-comport = { path = "../comport" }
 
 [dev-dependencies]
 serialport = { version = "4.10.1", default-features = false }

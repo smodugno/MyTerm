@@ -30,7 +30,7 @@ pub const TIMEOUT: Duration = Duration::from_secs(10);
 /// A download may take long; no single read may stall longer than this.
 pub const DOWNLOAD_IDLE: Duration = Duration::from_secs(30);
 /// Generic: no version, OS or anything else that tells one client from another.
-pub const USER_AGENT: &str = "MyXterm-Update";
+pub const USER_AGENT: &str = "MyTerm-Update";
 pub const MAX_REDIRECTS: usize = 3;
 const HEAD_MAX: usize = 16 * 1024;
 const HEADERS_MAX: usize = 64;
@@ -54,7 +54,7 @@ impl Resolver for SystemResolver {
         let (tx, rx) = std::sync::mpsc::channel();
         let name = (host.to_string(), port);
         std::thread::Builder::new()
-            .name("myxterm-update-dns".into())
+            .name("MyTerm-update-dns".into())
             .spawn(move || {
                 let _ = tx.send(name.to_socket_addrs().map(|a| a.collect::<Vec<_>>()));
             })?;
@@ -714,7 +714,7 @@ pub(crate) mod tests {
         let req = s.requests().pop().expect("one request");
         let lower = req.to_ascii_lowercase();
         assert!(req.starts_with("GET /a/latest.json HTTP/1.1\r\n"), "{req}");
-        assert!(lower.contains("user-agent: myxterm-update\r\n"), "{req}");
+        assert!(lower.contains("user-agent: MyTerm-update\r\n"), "{req}");
         for banned in [
             "cookie",
             "referer",
@@ -933,7 +933,7 @@ pub(crate) mod tests {
         use sha2::Digest;
         let data: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
         let target = Target {
-            url: u("https://github.com/r/myxterm.zip"),
+            url: u("https://github.com/r/MyTerm.zip"),
             sha256: sha2::Sha256::digest(&data).into(),
             size: data.len() as u64,
         };
@@ -962,7 +962,7 @@ pub(crate) mod tests {
             &never,
         );
         assert!(first.is_err(), "{first:?}");
-        let part = dir.path().join("myxterm.zip.part");
+        let part = dir.path().join("MyTerm.zip.part");
         let partial = std::fs::metadata(&part).expect("partial kept").len();
         assert!(partial > 0 && partial < target.size, "{partial}");
         let mut seen = 0;

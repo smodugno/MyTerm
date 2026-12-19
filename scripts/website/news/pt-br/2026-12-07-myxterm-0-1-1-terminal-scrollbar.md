@@ -1,13 +1,13 @@
 ---
-title: MyXterm 0.1.1: uma barra de rolagem para o terminal
-slug: myxterm-0-1-1-terminal-scrollbar
+title: MyTerm 0.1.1: uma barra de rolagem para o terminal
+slug: MyTerm-0-1-1-terminal-scrollbar
 publish: 2026-12-07
 kind: announcement
-summary: O MyXterm 0.1.1 dá ao terminal uma barra de rolagem e rolagem por páginas com Shift+PgUp / Shift+PgDn, após o relato de um usuário.
+summary: O MyTerm 0.1.1 dá ao terminal uma barra de rolagem e rolagem por páginas com Shift+PgUp / Shift+PgDn, após o relato de um usuário.
 source: 356fec8ec573
 ---
 
-O [MyXterm v0.1.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.1) está publicado no GitHub. É uma pequena atualização da [0.1.0](/news/myxterm-0-1-0): o terminal agora tem uma barra de rolagem, uma aba nova no Windows não começa mais com um histórico em branco, e o controle deslizante da barra segue um arraste mantido. Obrigado ao usuário que [relatou a barra que faltava na issue #175](https://github.com/adramelech/MyXterm/issues/175): quando a saída passava de uma tela, nada mostrava onde você estava e não havia nada para arrastar.
+O [MyTerm v0.1.1](https://github.com/smodugno/MyTerm/releases/tag/v0.1.1) está publicado no GitHub. É uma pequena atualização da [0.1.0](/news/MyTerm-0-1-0): o terminal agora tem uma barra de rolagem, uma aba nova no Windows não começa mais com um histórico em branco, e o controle deslizante da barra segue um arraste mantido. Obrigado ao usuário que [relatou a barra que faltava na issue #175](https://github.com/smodugno/MyTerm/issues/175): quando a saída passava de uma tela, nada mostrava onde você estava e não havia nada para arrastar.
 
 ## Novidades
 
@@ -18,7 +18,7 @@ O [MyXterm v0.1.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.1) es
 
 ## Corrigido
 
-- A saída maior que uma tela não tinha barra de rolagem nem como voltar pelo teclado ([#175](https://github.com/adramelech/MyXterm/issues/175)).
+- A saída maior que uma tela não tinha barra de rolagem nem como voltar pelo teclado ([#175](https://github.com/smodugno/MyTerm/issues/175)).
 - Uma aba local nova no Windows mostrava uma barra de rolagem de altura total antes de qualquer coisa rodar, porque o terminal guardava uma linha em branco no histórico quando o console limpava a tela vazia na inicialização. Um histórico só de linhas em branco que nenhum programa escreveu agora é descartado, então uma aba recém-aberta não tem histórico em nenhum sistema (BUG-093).
 - Arrastar o controle deslizante da barra de rolagem não fazia nada quando os movimentos do ponteiro eram informados sem o botão pressionado (entradas de sessões de área de trabalho remota e ferramentas de automação), porque o primeiro movimento assim encerrava o arraste. Agora o controle deslizante segue o ponteiro até o botão ser solto (BUG-094).
 
@@ -33,6 +33,6 @@ Nada mais mudou para os usuários: os outros commits desde a 0.1.0 são testes, 
 
 ## Atualizar
 
-Baixe a 0.1.1 na [página de download](/download). É grátis e de código aberto, sem conta e sem telemetria. Confira cada download com o `SHA256SUMS` ([como](/articles/is-myxterm-safe-to-install)).
+Baixe a 0.1.1 na [página de download](/download). É grátis e de código aberto, sem conta e sem telemetria. Confira cada download com o `SHA256SUMS` ([como](/articles/is-MyTerm-safe-to-install)).
 
-Ainda sente falta de algo no terminal? Abra uma discussão no [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) ou [abra uma issue](https://github.com/adramelech/MyXterm/issues). Costumamos responder em poucas horas, no máximo em alguns dias, e uma correção como esta pode sair no mesmo dia. O que vem a seguir está no [roadmap](/roadmap): uma aba VNC integrada está planejada para o próximo release.
+Ainda sente falta de algo no terminal? Abra uma discussão no [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) ou [abra uma issue](https://github.com/smodugno/MyTerm/issues). Costumamos responder em poucas horas, no máximo em alguns dias, e uma correção como esta pode sair no mesmo dia. O que vem a seguir está no [roadmap](/roadmap): uma aba VNC integrada está planejada para o próximo release.

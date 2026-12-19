@@ -4,7 +4,7 @@ Tiers come from `docs/design/UI_SPEC.md` §8. 0.1.0 is the first stable release;
 targets, not promises. Every tier is free.
 
 ## Where we are (2026-12-05)
-The public version of this summary is [myxterm.org/roadmap](https://myxterm.org/roadmap); statuses come from
+The public version of this summary is [MyTerm.org/roadmap](https://MyTerm.org/roadmap); statuses come from
 `docs/features.toml` (nothing is `verified` yet; most shipped items are `partial`).
 
 **v0.1.0, the first stable release** (release date 2026-12-06; tagged after QA): the release candidates rc.1 to rc.5 plus
@@ -13,8 +13,8 @@ packages not code-signed, the Intel Mac package (APP-112, added to v0.1.0 later)
 for GNOME Remote Desktop, IME composition planned (and not supported in password fields), a prompt wider than its pane
 redrawn badly by bash and zsh after a resize, Shift+punctuation shortcuts that follow the US layout (BUG-047),
 in-app update untested on installed copies). Release
-candidates update to it by themselves; Homebrew `adramelech/tap/myxterm` and Scoop `myxterm/myxterm` are the stable install
-paths, `myxterm@rc` and `myxterm-rc` stay for testers of later release candidates.
+candidates update to it by themselves; Homebrew `smodugno/tap/MyTerm` and Scoop `MyTerm/MyTerm` are the stable install
+paths, `MyTerm@rc` and `MyTerm-rc` stay for testers of later release candidates.
 
 **Done (in 0.1.0 and the preview builds):** local shells, tabs and splits, scrollback search, paste
 guard; SSH via system OpenSSH or the built-in engine (password, MFA, keys, agent, ProxyJump, changed host key = hard
@@ -47,7 +47,7 @@ notices (UPD-001, #94); application-wide threat model (#92); release checks (#84
 #95); OS secret-store calls off the UI thread (BUG-019, #99); PROD dialogs by keyboard (BUG-022, #104); Linux
 portable packages start again (BUG-018, #107); new app icon (#96, #108); Developer ID signing and notarization (#98), checked on build 0bbbf8d
 (spctl: Notarized Developer ID, ticket stapled to app and .dmg). **v0.1.0-rc.1 published 2026-12-03** (tag 98805c1; Mac
-signed and notarized, Windows/Linux unsigned, signed latest.json, Homebrew cask adramelech/tap/myxterm@rc). Landed after
+signed and notarized, Windows/Linux unsigned, signed latest.json, Homebrew cask smodugno/tap/MyTerm@rc). Landed after
 RC1 on 2026-12-03 (in RC2): custom environment labels with a production-like flag
 (#105); change/forget stored passwords and Remember after a mistyped password (BUG-020, #101 via #116); PROD paste
 guard on any line break (BUG-021, #102); RDP redraw after a resize (BUG-014, #97), large RDP clipboard files (BUG-016,
@@ -97,7 +97,7 @@ microsoft/winget-pkgs#500542).
 failed during the licensing exchange ("invalid securityHeaderFlags", BUG-096; upstream IronRDP fix backported; checked by
 hand against an RDS-licensed server); MobaXterm import brings RDP and VNC sessions, not only SSH (BUG-097); Settings that
 don't scroll on a small window (BUG-098).
-myxterm.org is behind Cloudflare, which is throttled or blocked in Russia: GitHub Releases is the mirror for downloads today;
+MyTerm.org is behind Cloudflare, which is throttled or blocked in Russia: GitHub Releases is the mirror for downloads today;
 a GitHub Pages mirror of the site is planned (no date). Asked for, planned: XMODEM / 1K-XMODEM chosen on the fly in the
 same session (XFER-101), quick buttons and macros (AUTO-001), scripts that generate device configs (AUTO-101), a Russian UI
 (APP-111). Asked for, new: SSH key generation in the key manager, a terminal type per session (xterm / vt100 / linux, the
@@ -119,7 +119,7 @@ first stable release; done 2026-12-07: 0.1.1 (a scrollbar and Shift+PgUp / Shift
 2026-12-12: 0.1.2 (mouse in terminal programs, ~/.ssh/config jump hosts, follow terminal folder, MobaXterm RDP/VNC import, window
 size and place, RDS licensing); done 2026-12-14: 0.1.3 (Windows 10 1809 window, font picker, custom colours, opt-in Ctrl+C / Ctrl+V,
 remembered layout, manual session order, become root after sign-in, RDP keep-alive, VNC in a tab). December 2026: a test of signed in-app updates on installed copies (keys built in since RC1 by #94);
-the Microsoft Store listing (submitted 2026-12-04, in certification); Homebrew casks `myxterm` (stable) and `myxterm@rc`; no
+the Microsoft Store listing (submitted 2026-12-04, in certification); Homebrew casks `MyTerm` (stable) and `MyTerm@rc`; no
 Mac App Store (the sandbox blocks shells, ssh-agent, serial ports and ~/.ssh). Done in December 2026: a separate Intel (x86_64)
 macOS package, added to v0.1.0. Done in 0.1.3: a built-in VNC client in a tab (PROTO-004), the default; the VNC clipboard, file transfer and a remembered
 VNC password are not there yet. 2027: the plugin system (PLUG-001) with Git, an encrypted vault UI. Dates are targets, not promises.
@@ -135,7 +135,7 @@ critical or high bug.
 edit, CSV import/export, backups (SESS-007, APP-104); full MobaXterm import incl. passwords with consent (VAULT-103);
 screen-reader support (TERM-013); reproducible performance numbers (BENCH-001).
 
-**Extensions (plan, 2026-12-05; no plugin code runs inside MyXterm before 1.0):** first, extension points that are
+**Extensions (plan, 2026-12-05; no plugin code runs inside MyTerm before 1.0):** first, extension points that are
 settings, not code: keyword highlighting rules (TERM-015, HL-001), login scripts (AUTO-107, SSH-101), external tools
 with structured arguments (SESS-115), dynamic inventory folders from NetBox, Ansible or a command (SESS-110), themes and
 snippets. Then an automation CLI and local API (API-101), opt-in and loopback only, for scripts that run outside the app.
@@ -146,7 +146,7 @@ distribution are decided in its ADR, with a design review, before any code.
 
 **Later (no dates).** All of this is planned, with no date and no promise; it is built gradually, in the order users ask for it.
 Every item stays free, with no account, no mandatory cloud and no telemetry; anything that uses a network is off until the user
-turns it on. Public version: [myxterm.org/roadmap](https://myxterm.org/roadmap#later).
+turns it on. Public version: [MyTerm.org/roadmap](https://MyTerm.org/roadmap#later).
 - Remote desktop: built-in VNC tab (PROTO-004, in 0.1.3, still in progress); Apple Remote Desktop (PROTO-109).
 - More protocols and file transfer: SCP as a regular choice (SFTP-002, fallback today); FTP/FTPS in the Files panel (PROTO-006,
   backend exists); WebDAV (PROTO-110); S3-compatible storage (PROTO-007); WinRM (PROTO-111).

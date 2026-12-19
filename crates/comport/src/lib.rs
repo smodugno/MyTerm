@@ -1,4 +1,4 @@
-//! Windows COM ports opened for overlapped I/O (BUG-106, issue #217), for `myxterm-serial`.
+//! Windows COM ports opened for overlapped I/O (BUG-106, issue #217), for `MyTerm-serial`.
 //!
 //! **Why this crate exists.** `serialport` opens a COM port without `FILE_FLAG_OVERLAPPED`. Windows serializes every
 //! I/O request on such a (synchronous) file object, duplicated handles included, so a `WriteFile` from the session's
@@ -23,7 +23,7 @@
 //!   [`READ_WAIT`]). A driver that ignores that and completes reads empty right away would make the reader spin, so
 //!   after such a read it waits [`EMPTY_READ_BACKOFF`] on the close event: about 50 wake-ups a second on that driver
 //!   only, so "idle costs nothing" does not hold there. The first time it happens on a port, one line goes to stderr
-//!   (`myxterm: serial: ...`) so a report can be tied to the driver. On drivers that honour the read mode it never
+//!   (`MyTerm: serial: ...`) so a report can be tied to the driver. On drivers that honour the read mode it never
 //!   triggers. If a common driver turns out to behave like this, the event-driven fix is an overlapped
 //!   `WaitCommEvent(EV_RXCHAR)`.
 //! - **A driver that never completes a cancelled request** keeps that reader or writer thread (and the port handle)
@@ -34,9 +34,9 @@
 //!   hardware.
 //!
 //! The rest of the app stays `#![forbid(unsafe_code)]`; the `unsafe` these calls need lives in `src/win.rs` (the
-//! same arrangement as `myxterm-kbd-probe` and `myxterm-package-identity`). This file holds the parts that are plain
+//! same arrangement as `MyTerm-kbd-probe` and `MyTerm-package-identity`). This file holds the parts that are plain
 //! arithmetic (DCB flags, timeouts), so their tests run on every OS. On macOS and Linux the crate is empty apart from
-//! them: `myxterm-serial` uses `poll(2)` there.
+//! them: `MyTerm-serial` uses `poll(2)` there.
 
 #![deny(unsafe_code)]
 
@@ -47,7 +47,7 @@ mod win;
 #[cfg(windows)]
 pub use win::{Control, Reader, Writer, open};
 
-/// Parity, as `myxterm-serial` names it.
+/// Parity, as `MyTerm-serial` names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Parity {
     None,
@@ -55,7 +55,7 @@ pub enum Parity {
     Even,
 }
 
-/// Flow control, as `myxterm-serial` names it.
+/// Flow control, as `MyTerm-serial` names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flow {
     None,
@@ -63,7 +63,7 @@ pub enum Flow {
     XonXoff,
 }
 
-/// Line settings for `open` (validated by `myxterm-serial` before they get here).
+/// Line settings for `open` (validated by `MyTerm-serial` before they get here).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Config {
     pub baud: u32,
@@ -193,7 +193,7 @@ pub fn dcb_stop_bits(stop_bits: u8) -> u8 {
 /// sees it: only an optional `\\.\` prefix followed by a device name of ASCII letters, digits, `_`, `.` and `-` (COM
 /// ports and com0com-style `CNCA0`). That rules out UNC paths (`\\host\share\x` would make Windows connect to that
 /// host and offer the user's credentials), `\\.\UNC\...`, `\\?\` paths, drive paths and anything with a separator.
-/// Platform-neutral so it is tested on every OS; `myxterm-serial` applies it on Windows.
+/// Platform-neutral so it is tested on every OS; `MyTerm-serial` applies it on Windows.
 pub fn device_path(path: &str) -> Result<String, String> {
     let name = path.strip_prefix(r"\\.\").unwrap_or(path);
     let refuse = || {

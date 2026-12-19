@@ -5,7 +5,7 @@
 - Runner: ubuntu-24.04, 4 vCPU Intel Xeon 6975P-C, 15.3 GiB RAM, Docker 28.0.4.
 - Server: Debian trixie container (`debian:trixie@sha256:3cda3ca4…`): xrdp 0.10.1-3.1+deb13u2, xorgxrdp 0.10.2-1,
   ffmpeg 7.1.5; on the same runner, loopback, through the benchmark's byte-counting relay.
-- Client: `myxterm-rdp-engine` release build, IronRDP 0.13 session / ironrdp-egfx 0.5.
+- Client: `MyTerm-rdp-engine` release build, IronRDP 0.13 session / ironrdp-egfx 0.5.
 - 3 rounds × {1920x1080, 3840x2160} × {gfx, legacy}, alternating which mode goes first.
 
 Files: `results.md` (the test's own tables), `results.jsonl` (raw numbers per phase and per key press),

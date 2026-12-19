@@ -1,4 +1,4 @@
-# MyXterm website (myxterm.org)
+# MyTerm website (MyTerm.org)
 
 Plain static HTML and CSS with a few small vanilla scripts. No framework, no external fonts or CDNs; the only
 third-party scripts are Google Tag Manager and Google Analytics (see "Analytics"). Everything the site serves is in this folder; the helper scripts that regenerate parts of it live in
@@ -7,17 +7,17 @@ due (see "Scheduled news"); with no post due it changes nothing.
 
 | Path | What |
 |---|---|
-| `index.html` | Landing page: what MyXterm is, download buttons (the visitor's system first, `assets/os.js`), screenshots, a short "What you get", short answers and project facts. The feature checklist and the feature counts live on `/roadmap` and `/docs/features` |
+| `index.html` | Landing page: what MyTerm is, download buttons (the visitor's system first, `assets/os.js`), screenshots, a short "What you get", short answers and project facts. The feature checklist and the feature counts live on `/roadmap` and `/docs/features` |
 | `download.html` | Per-platform download buttons filled from the GitHub Releases API at runtime; build from source |
 | `download-windows.html`, `download-macos.html`, `download-linux.html` | One system each: its live download card, SHA-256 steps, requirements, package formats, install, first-run warning, data locations, uninstall, build from source, platform differences, honest status, FAQ (`FAQPage` from the visible text) |
 | `releases.html` | Every entry on GitHub Releases, read live from the API (not in the sitemap: empty without JavaScript) |
 | `mobaxterm-alternative.html` | Sourced comparison with MobaXterm and migration steps (linked from the home page, the hub and every footer) |
-| `ssh-client-mac-linux.html` | MyXterm as an SSH/SFTP client for Mac and Linux |
-| `termius-securecrt-alternative.html` | Sourced, dated comparison with Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby, including where MyXterm is behind |
-| `alternatives.html` | Hub, nav label "Compare": one comparison table across all tools (vendor-published facts, dated) linking every "alternative to X" page, what MyXterm imports from each, and "which one fits you" guidance |
-| `putty-alternative.html`, `termius-alternative.html`, `securecrt-alternative.html`, `xshell-alternative.html`, `royal-ts-alternative.html`, `remote-desktop-manager-alternative.html`, `tabby-alternative.html`, `mremoteng-alternative.html`, `remmina-alternative.html`, `windterm-alternative.html`, `electerm-alternative.html` | One page per tool: vendor facts with a dated Sources list, who should stay with that tool, where MyXterm differs, where it is behind, migration notes (only importers that exist in `features.toml`), FAQ (`FAQPage` from the visible text), `BreadcrumbList` (the four newest also `WebPage` with dates) |
+| `ssh-client-mac-linux.html` | MyTerm as an SSH/SFTP client for Mac and Linux |
+| `termius-securecrt-alternative.html` | Sourced, dated comparison with Termius, SecureCRT, Royal TS, Remote Desktop Manager, PuTTY and Tabby, including where MyTerm is behind |
+| `alternatives.html` | Hub, nav label "Compare": one comparison table across all tools (vendor-published facts, dated) linking every "alternative to X" page, what MyTerm imports from each, and "which one fits you" guidance |
+| `putty-alternative.html`, `termius-alternative.html`, `securecrt-alternative.html`, `xshell-alternative.html`, `royal-ts-alternative.html`, `remote-desktop-manager-alternative.html`, `tabby-alternative.html`, `mremoteng-alternative.html`, `remmina-alternative.html`, `windterm-alternative.html`, `electerm-alternative.html` | One page per tool: vendor facts with a dated Sources list, who should stay with that tool, where MyTerm differs, where it is behind, migration notes (only importers that exist in `features.toml`), FAQ (`FAQPage` from the visible text), `BreadcrumbList` (the four newest also `WebPage` with dates) |
 | `faq.html` | FAQ (with schema.org `FAQPage` data built from the visible questions) |
-| `docs/guides/index.html`, `docs/guides/<slug>.html` | Guides (part of the docs; nav label "Docs", sidebar "Guides"): step-by-step how-tos (large SSH/RDP inventories, network engineers): useful without MyXterm, MyXterm statuses with feature IDs, a dated Sources list, `Article`, `FAQPage` (from the visible text) and `BreadcrumbList`; diagrams are inline SVG (see "Diagrams") |
+| `docs/guides/index.html`, `docs/guides/<slug>.html` | Guides (part of the docs; nav label "Docs", sidebar "Guides"): step-by-step how-tos (large SSH/RDP inventories, network engineers): useful without MyTerm, MyTerm statuses with feature IDs, a dated Sources list, `Article`, `FAQPage` (from the visible text) and `BreadcrumbList`; diagrams are inline SVG (see "Diagrams") |
 | `articles/index.html`, `articles/<slug>.html`, `articles.xml` | Articles, the engineering blog (nav label "Articles"): bugs we hunted down, how we test, design decisions, and background pieces such as "What is a connection manager?". Same rules as the guides; `BlogPosting` (or `Article`) JSON-LD per post, a `Blog` list on the hub, newest first. `articles.xml` is the Atom feed, written by `news.py build` from each article's JSON-LD. See "Adding an article" |
 | `news.html`, `news.xml` | News posts (newest first) and the devlog below them, and their Atom feed |
 | `news/<slug>.html` | Published news posts, generated by `scripts/website/news.py` from `scripts/website/news/*.md` |
@@ -27,13 +27,13 @@ due (see "Scheduled news"); with no post due it changes nothing.
 | `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | The app icon (`packaging/icon/build.sh`, `docs/design/APP_ICON.md`) |
 | `assets/site.css` | All styles; colours mirror the app's theme roles in `apps/desktop/src/theme.rs` |
 | `assets/releases.js` | GitHub Releases client for `/download` and `/releases` |
-| `assets/theme.js` | Theme button: system, light or dark, kept in localStorage `myxterm-theme`; see "Editing pages" |
+| `assets/theme.js` | Theme button: system, light or dark, kept in localStorage `MyTerm-theme`; see "Editing pages" |
 | `assets/shots1120/`, `assets/crops/` | macOS screenshots (1120 × 700) and the detail crops cut from them |
 | `assets/os/` | The screenshots from Windows (`windows-*.png`, 1120 × 730 with the title bar) and Linux (`linux-*.png`, 1128 × 732) that pages use; `crops.py` skips the rest (`SKIP`) |
 | `assets/remote/` | Live sessions captured on the owner's Mac: Remote Desktop to Windows and Linux, SSH with the Files panel, Commander |
 | `assets/og-card.png` | The 1200 × 630 share image, cut from `assets/remote/ssh-files.png` |
 | `_headers` | Cloudflare Pages response headers (CSP and friends) |
-| `robots.txt`, `sitemap.xml` | Crawling; the sitemap lists the canonical `https://myxterm.org/...` URLs (generated by `news.py` from `SITEMAP_PAGES`) |
+| `robots.txt`, `sitemap.xml` | Crawling; the sitemap lists the canonical `https://MyTerm.org/...` URLs (generated by `news.py` from `SITEMAP_PAGES`) |
 | `llms.txt`, `llms-full.txt` | Summary and full text for language-model search ([llmstxt.org](https://llmstxt.org/)), generated from the HTML |
 | `ru/` | Russian pages, generated by `scripts/website/i18n.py` from the English pages and `i18n/ru.toml` (never edit by hand) |
 | `i18n/` | Translation catalogs (`<lang>.toml`), glossaries and keyword briefs; see "Translations" |
@@ -46,7 +46,7 @@ Nothing here is live yet. These are the owner's calls:
 1. **Trademark opinion before promoting the site** (ACCESS_STATUS Decision 7, deferred to T13.4). The site names
    MobaXterm only descriptively: on the comparison page, in the import line and the footer disclaimer, never in the home
    page title, and never in the phrasings that NAME_CHECK.md mitigation 2 and WEBSITE_R1 rule out.
-2. **Connect `myxterm.org`** to Cloudflare Pages (move the zone to Cloudflare, see below) and decide when the site
+2. **Connect `MyTerm.org`** to Cloudflare Pages (move the zone to Cloudflare, see below) and decide when the site
    goes public. Creating the Cloudflare account and project is the owner's step.
 3. **Keep Cloudflare Web Analytics off** (it is opt-in) so the privacy page stays true. If it is ever turned on,
    update `privacy.html` first.
@@ -64,7 +64,7 @@ Nothing here is live yet. These are the owner's calls:
    `gh release view <tag> --json isDraft`), set `RELEASE` and run `scripts/website/news.py build`. Write new release
    text with the markers, never the version as plain text; JSON-LD and meta descriptions can't carry them, so keep the
    version out of those. What is in which release (roadmap, news) is still written by hand.
-   **Release notes** (`docs/changelog.html`, title "MyXterm release notes (changelog)", linked as "Release notes" from
+   **Release notes** (`docs/changelog.html`, title "MyTerm release notes (changelog)", linked as "Release notes" from
    the footer, the docs menu and `/releases`; `/release-notes`, `/docs/release-notes` and `/changelog` redirect there
    through `MOVED` in `i18n.py`): one hand-written section per published version, newest first, with its date, news
    post, GitHub release and short Added / Fixed / Known issues lists taken from that version's `CHANGELOG.md` section
@@ -79,7 +79,7 @@ Nothing here is live yet. These are the owner's calls:
 
 ## Cloudflare Pages settings
 
-Create the project from the dashboard: Workers & Pages, Create, Pages, Connect to Git, pick `adramelech/MyXterm`.
+Create the project from the dashboard: Workers & Pages, Create, Pages, Connect to Git, pick `smodugno/MyTerm`.
 
 | Setting | Value |
 |---|---|
@@ -98,49 +98,49 @@ how Cloudflare Pages serves `download.html` and `docs/index.html`, so no interna
 with `npx wrangler pages dev website` (no account needed) or any static server that maps `/x` to `x.html`;
 `python3 -m http.server` does not, so extensionless links 404 there.
 
-## Custom domain `myxterm.org`
+## Custom domain `MyTerm.org`
 
 The domain is registered at IONOS and uses IONOS name servers. A Cloudflare Pages custom domain on the **apex**
-(`myxterm.org`) requires the domain to be a zone on Cloudflare:
+(`MyTerm.org`) requires the domain to be a zone on Cloudflare:
 
-1. Cloudflare dashboard: Add a site, `myxterm.org`, Free plan. Cloudflare imports the existing DNS records and shows two
+1. Cloudflare dashboard: Add a site, `MyTerm.org`, Free plan. Cloudflare imports the existing DNS records and shows two
    name servers.
-2. IONOS: Domains, `myxterm.org`, Name servers: replace the IONOS name servers with the two Cloudflare ones. Wait until
+2. IONOS: Domains, `MyTerm.org`, Name servers: replace the IONOS name servers with the two Cloudflare ones. Wait until
    Cloudflare reports the zone as active (usually minutes, up to 24 h).
-3. Pages project: Custom domains, Set up a custom domain, `myxterm.org`. Cloudflare creates the DNS record and the
-   certificate. Repeat for `www.myxterm.org`, then add a redirect rule (Rules, Redirect Rules) from `www.myxterm.org/*`
-   to `https://myxterm.org/${1}` (301) so there is one canonical host.
+3. Pages project: Custom domains, Set up a custom domain, `MyTerm.org`. Cloudflare creates the DNS record and the
+   certificate. Repeat for `www.MyTerm.org`, then add a redirect rule (Rules, Redirect Rules) from `www.MyTerm.org/*`
+   to `https://MyTerm.org/${1}` (301) so there is one canonical host.
 4. SSL/TLS: mode Full (strict); Edge Certificates: Always Use HTTPS on.
-5. Check after deploy (WEBSITE_R1 acceptance 8): `curl -sI https://myxterm.org/download` is 200 with the
+5. Check after deploy (WEBSITE_R1 acceptance 8): `curl -sI https://MyTerm.org/download` is 200 with the
    `Content-Security-Policy` header; no internal link answers 3xx; `https://<project>.pages.dev/` carries
    `X-Robots-Tag: noindex`; `/favicon.ico` and `/favicon.svg` are 200; a missing path shows the 404 page.
 
 Keep the IONOS registration on auto-renew (it expires 2027-11-27); moving DNS to Cloudflare does not move the
 registration.
 
-## Mirror on GitHub Pages (`ru.myxterm.org`)
+## Mirror on GitHub Pages (`ru.MyTerm.org`)
 
 Some networks (Russia since 2025) slow down traffic to Cloudflare. The mirror serves the same pages from GitHub's
 CDN instead. The workflow `.github/workflows/website-mirror.yml` runs the Cloudflare build command, then
 `scripts/website/mirror.py`: it drops `_headers`, `_redirects` and this README, writes `CNAME`, and turns each plain
 redirect rule into a forwarding page (wildcard rules such as `/en/*` have no static equivalent). Pages keep their
-canonical and hreflang links to `https://myxterm.org`, so search engines index the main site, not the copy. The
+canonical and hreflang links to `https://MyTerm.org`, so search engines index the main site, not the copy. The
 mirror opens in Russian: its `/` is the Russian home page and the English home is at `/en/` (`mirror.py`'s last
 argument, `ru`); the main site is not affected. It runs on
 every push to main that touches the site and daily at 07:00 UTC, so scheduled news appears on both on the same day.
 
-Setup (done 2026-12-12): repository Settings, Pages, Source "GitHub Actions"; custom domain `ru.myxterm.org`, Enforce
-HTTPS; Cloudflare DNS `ru` CNAME `adramelech.github.io`, **DNS only** (a proxied record would send the traffic back
-through Cloudflare and break GitHub's certificate); the domain is verified for the `adramelech` account (TXT
-`_github-pages-challenge-adramelech`) so no other account can claim it. Not on the mirror: the
+Setup (done 2026-12-12): repository Settings, Pages, Source "GitHub Actions"; custom domain `ru.MyTerm.org`, Enforce
+HTTPS; Cloudflare DNS `ru` CNAME `smodugno.github.io`, **DNS only** (a proxied record would send the traffic back
+through Cloudflare and break GitHub's certificate); the domain is verified for the `smodugno` account (TXT
+`_github-pages-challenge-smodugno`) so no other account can claim it. Not on the mirror: the
 `Content-Security-Policy` and other `_headers` (GitHub Pages can't set response headers) and Cloudflare Web Analytics.
-Check after a change: `curl -sI https://ru.myxterm.org/` is 200 from GitHub (`server: GitHub.com`), a moved path such
+Check after a change: `curl -sI https://ru.MyTerm.org/` is 200 from GitHub (`server: GitHub.com`), a moved path such
 as `/release-notes` forwards, a missing path shows the 404 page.
 
 ## Download buttons and release asset names
 
 `/download` and the three per-system pages (`/download-windows`, `/download-macos`, `/download-linux`, each with only
-its own system's `data-asset` slots inside `#platforms`) ask `https://api.github.com/repos/adramelech/MyXterm/releases` (no token; the unauthenticated limit is 60
+its own system's `data-asset` slots inside `#platforms`) ask `https://api.github.com/repos/smodugno/MyTerm/releases` (no token; the unauthenticated limit is 60
 requests per hour per IP, so the answer is cached in `sessionStorage` for 10 minutes) and then:
 
 - sorts by `published_at` and skips drafts;
@@ -168,20 +168,20 @@ symbol, debug or signature file (`dSYM`, `pdb`, `symbols`, `debug`, `dbgsym`, `d
 Names that light up every button, for a tag `v0.4.0`:
 
 ```
-myxterm-windows-x86_64-v0.4.0.zip
-myxterm-windows-x86_64-v0.4.0.msi
-myxterm-macos-arm64-v0.4.0.dmg        (or .zip)
-myxterm-macos-x86_64-v0.4.0.dmg       (or .zip)
-myxterm_0.4.0_amd64.deb
-myxterm-0.4.0-1.x86_64.rpm
-MyXterm-0.4.0-x86_64.AppImage
-myxterm-linux-x86_64-v0.4.0.tar.gz
+MyTerm-windows-x86_64-v0.4.0.zip
+MyTerm-windows-x86_64-v0.4.0.msi
+MyTerm-macos-arm64-v0.4.0.dmg        (or .zip)
+MyTerm-macos-x86_64-v0.4.0.dmg       (or .zip)
+MyTerm_0.4.0_amd64.deb
+MyTerm-0.4.0-1.x86_64.rpm
+MyTerm-0.4.0-x86_64.AppImage
+MyTerm-linux-x86_64-v0.4.0.tar.gz
 SHA256SUMS
 ```
 
-The current `release-build.yml` names (`myxterm-<label>-<tag>.zip` / `.tar.gz` with labels `windows-x86_64`,
-`macos-arm64`, `macos-x86_64`, `linux-x86_64`) match: the Intel button takes `myxterm-macos-x86_64-<tag>.dmg`. Links are only accepted inside
-`https://github.com/adramelech/MyXterm/releases/download/`. When GitHub provides an asset `digest` (`sha256:...`) the
+The current `release-build.yml` names (`MyTerm-<label>-<tag>.zip` / `.tar.gz` with labels `windows-x86_64`,
+`macos-arm64`, `macos-x86_64`, `linux-x86_64`) match: the Intel button takes `MyTerm-macos-x86_64-<tag>.dmg`. Links are only accepted inside
+`https://github.com/smodugno/MyTerm/releases/download/`. When GitHub provides an asset `digest` (`sha256:...`) the
 button shows it; the page says that this hash comes from the same API as the file.
 
 Tests (fixture JSON, no network): `node --test scripts/website/releases.test.cjs`.
@@ -192,7 +192,7 @@ Every push to `main` (a merged pull request; website-only changes excepted) runs
 if every package on every platform, the MSIX check and `SHA256SUMS` succeeded, its job `publish-preview`
 (`scripts/release/publish-preview.sh`) publishes all 10 packages plus `SHA256SUMS` as the **unsigned pre-release**
 `preview-<short sha>`, titled "Preview <short sha> (<date>, unsigned test build)", with the commits since the previous
-preview in its notes. Files are named after it (`myxterm-windows-x86_64-preview-<short sha>.zip`, ...), which the
+preview in its notes. Files are named after it (`MyTerm-windows-x86_64-preview-<short sha>.zip`, ...), which the
 patterns above match. A newer push cancels an older run still in progress, so the newest commit wins. Only the newest
 5 `preview-*` pre-releases are kept; older ones are deleted with their tags (stable releases and `v*` tags are never
 touched). Nothing on the site needs to change for a new preview: the buttons pick the newest pre-release on the next
@@ -251,7 +251,7 @@ downloads or testimonials; never mention how the code was written. `lint` checks
 Nothing changes in the repository on a publish day, so a scheduled GitHub Actions workflow
 (`.github/workflows/news-publish.yml`, daily 07:00 UTC, also runnable by hand) asks Cloudflare to rebuild:
 
-1. Cloudflare dashboard: Workers & Pages, the MyXterm project, Settings, Builds: set the build command
+1. Cloudflare dashboard: Workers & Pages, the MyTerm project, Settings, Builds: set the build command
    `python3 scripts/website/news.py build`, the build output directory `website`, and the environment variable
    `PYTHON_VERSION` = `3.12` (Production and Preview).
 2. Same page, **Deploy hooks**: Add deploy hook, name `news-publish`, branch `main`. Copy the URL
@@ -345,7 +345,7 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | Page | Primary | Secondary |
 |---|---|---|
 | `/` | free, open-source SSH client and connection manager | MobaXterm alternative for macOS, Linux and Windows; SSH client with tabs; SSH connection manager |
-| `/download` | download MyXterm | SSH client download for Windows, macOS and Linux |
+| `/download` | download MyTerm | SSH client download for Windows, macOS and Linux |
 | `/download-windows` | free SSH client for Windows | SFTP client for Windows; PuTTY alternative with tabs |
 | `/download-macos` | free SSH client for Mac | SFTP client for Mac; MobaXterm for Mac (question form, FAQ) |
 | `/download-linux` | free SSH client for Linux | SFTP client for Ubuntu; SSH connection manager for Linux |
@@ -371,8 +371,8 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/remote-desktop-manager-license-key` | Remote Desktop Manager price | RDM Free vs Team; free RDM alternative for SSH |
 | `/termius-pro-free` | is Termius free (first H2 and FAQ) | Termius Pro price; Termius Starter limits; free Termius alternative |
 | `/docs/guides/` | SSH and connection manager guides | none |
-| `/articles/` | MyXterm engineering blog | none |
-| `/articles/is-myxterm-safe-to-install` | is MyXterm safe | signed and notarized Mac app; check notarization with spctl; Windows protected your PC (SmartScreen); Microsoft Store; Homebrew cask; SHA256SUMS |
+| `/articles/` | MyTerm engineering blog | none |
+| `/articles/is-MyTerm-safe-to-install` | is MyTerm safe | signed and notarized Mac app; check notarization with spctl; Windows protected your PC (SmartScreen); Microsoft Store; Homebrew cask; SHA256SUMS |
 | `/articles/free-ssh-connection-manager` | free SSH connection manager | free SSH client; open-source SSH client; SSH session manager; SSH client with SFTP; no subscription, no account |
 | `/articles/terminals-and-ssh-clients-2026` | terminal emulators and SSH clients 2026 | terminal emulator comparison; GPU terminal vs SSH client; AI terminal |
 | `/articles/what-is-a-connection-manager` | what is a connection manager | SSH connection manager; remote connection manager; connection manager vs terminal emulator |
@@ -399,7 +399,7 @@ keywords in visible text. The facts stay as they are: no claim gets stronger to 
 | `/articles/x11-forwarding-macos-26-xquartz` | X11 forwarding macOS 26 Tahoe | XQuartz Tahoe black windows; ssh -X vs ssh -Y on Mac; Can't open display; xauth key data not generated |
 | `/docs/guides/manage-many-ssh-sessions` | manage many SSH sessions | organise SSH connections; ssh config Include; ProxyJump jump host; remote host identification has changed |
 | `/docs/guides/network-engineer-ssh-serial-telnet` | terminal for network engineers | serial console settings (9600 8N1); no matching key exchange method found; run a command on many switches; SCP to a switch |
-| `/faq` | question forms: is MyXterm free, is there a MobaXterm for Mac or Linux | where SSH passwords are stored; alternative to Termius, SecureCRT or PuTTY |
+| `/faq` | question forms: is MyTerm free, is there a MobaXterm for Mac or Linux | where SSH passwords are stored; alternative to Termius, SecureCRT or PuTTY |
 | `/docs/features`, `/docs/security` | SSH client features and status; SSH client security model | none |
 
 Russian pages follow their own map in `website/i18n/ru-keywords.md` (written from Russian search phrasing, not
@@ -409,7 +409,7 @@ Never write "free MobaXterm", "MobaXterm clone" or "MobaXterm 2" (NAME_CHECK mit
 to describe compatibility. The same goes for every other product: no "free PuTTY", "<product> clone" or "<product> 2", no
 competitor logos, and each `*-alternative` page names its products in the footer trademark line. Comparisons with other products quote the vendor's own page with the date it was read;
 a fact that can't be checked is left out. Schema.org: `keywords` on `SoftwareApplication` is fine; `alternateName` only
-for spellings of MyXterm itself ("My Xterm"), never another product's name; no ratings, reviews or download counts.
+for spellings of MyTerm itself ("My Xterm"), never another product's name; no ratings, reviews or download counts.
 
 ## Translations
 
@@ -466,7 +466,7 @@ python3 scripts/website/run_tests.py scripts/website/*_test.py   # all Python te
   Contributor rules: `CONTRIBUTING.md`, "Translating and reviewing the website".
 - **Header language menu:** one `<details class="lang-menu">` for any number of languages (the current language's
   name, its code on phones); the footer lists every language as plain links.
-- After deploy, `curl -sI https://myxterm.org/ru` answers 308 to `/ru/` (seen on the preview deployment; the same
+- After deploy, `curl -sI https://MyTerm.org/ru` answers 308 to `/ru/` (seen on the preview deployment; the same
   holds for every language folder). Yandex Webmaster for the Russian and Ukrainian pages needs the owner's account.
 
 ### Adding a language, and right-to-left languages (he, ar)
@@ -491,7 +491,7 @@ add the folder to `LANGS` in `seo_check.py`); for a right-to-left language add i
    Run `news.py build` and commit the generated folder.
 
 What the build does for a right-to-left language: `<html lang="he" dir="rtl">` (also on its news posts); each run of
-Latin words, numbers and technical tokens in a translation (`Windows 11`, `MyXterm`, `SHA-256`, `v0.1.4`, `1.2 MB`)
+Latin words, numbers and technical tokens in a translation (`Windows 11`, `MyTerm`, `SHA-256`, `v0.1.4`, `1.2 MB`)
 is wrapped in `<bdi dir="ltr">` automatically, because translators cannot add tags; the English fallback text of a
 stale segment gets `dir="ltr"`. `code`, `kbd`, `samp`, `pre`, feature IDs and version markers are LTR islands in
 `assets/site.css`, screenshots and drawn diagrams (`<svg data-i18n="diagram">`: left-to-right flows, fixed
@@ -509,7 +509,7 @@ Sans Arabic). Letter-spacing is switched off for these languages (it breaks Arab
 **Rules for translators (he, ar):**
 
 - **Stays LTR and unchanged:** commands, paths, code, terminal output, key names (`<kbd>`), file names, URLs, version
-  strings, feature IDs (`SSH-002`), config keys, and English product names (MyXterm, MobaXterm, Windows, macOS, Linux,
+  strings, feature IDs (`SSH-002`), config keys, and English product names (MyTerm, MobaXterm, Windows, macOS, Linux,
   GitHub, SSH, SFTP). Keep every `<code>`, `<kbd>` and `<samp>` exactly as in `src`; do not translate inside them.
   Do not translate or restyle the app's own UI labels shown in screenshots: quote them as they appear in the English
   app (the app is English-only).
@@ -570,7 +570,7 @@ aria-labelledby="...">` inside `<figure class="diagram">` with a `<title>` and `
 
 ## Search and LLM answers (SEO and GEO)
 
-The goal is to be the accurate, citable source for questions about MyXterm, without spam:
+The goal is to be the accurate, citable source for questions about MyTerm, without spam:
 
 - Every key page opens with a short self-contained answer (what it is, for whom, price, platforms, status) and a
   dated "Last updated" line; FAQ answers start with the direct answer. The home page has an "At a glance" fact list.
@@ -578,7 +578,7 @@ The goal is to be the accurate, citable source for questions about MyXterm, with
 - Structured data: one `@graph` on the home page with `Organization` (`#org`), the founder `Person` (`#founder`),
   `WebSite` (`#website`) and `SoftwareApplication` (`#app`), linked by `@id`. `sameAs` lists only profiles the project
   owns: the GitHub repository, SourceForge, AlternativeTo, Product Hunt, Mastodon and Bluesky (no personal email). No
-  rating, review or download count. `softwareVersion` (with `"releaseNotes": "https://myxterm.org/docs/changelog"`
+  rating, review or download count. `softwareVersion` (with `"releaseNotes": "https://MyTerm.org/docs/changelog"`
   right after it, so `release.py` keeps it current) on the home, `/download`, the three per-system download pages,
   `/mobaxterm-alternative` and `/ssh-client-mac-linux`. `FAQPage` built from the visible FAQ, `BreadcrumbList` on docs
   pages; `dateModified` only where the date is the page's real last change.
@@ -612,7 +612,7 @@ When a page's content changes, update its "Last updated" date (and `dateModified
 
 ## Analytics
 Every page loads Google Tag Manager (container `GTM-TGWDWL9G`) and Google Analytics 4 (measurement ID `G-H48F0XMTFN`,
-property "myxterm.org") for every visitor, with no consent banner (owner decision, 2026-11-29). Each page's `<head>`
+property "MyTerm.org") for every visitor, with no consent banner (owner decision, 2026-11-29). Each page's `<head>`
 starts with:
 
 ```html
@@ -623,7 +623,7 @@ starts with:
 - `assets/consent-default.js` (synchronous, before the GTM tag; the CSP allows no inline scripts, so the dataLayer
   setup of Google's inline snippet lives here) sets Google consent mode: `analytics_storage` granted, every ad signal
   (`ad_storage`, `ad_user_data`, `ad_personalization`) denied, `ads_data_redaction` on, `url_passthrough` off, and
-  pushes the `gtm.start` event. Global Privacy Control or a stored opt-out (localStorage `myxterm-analytics` =
+  pushes the `gtm.start` event. Global Privacy Control or a stored opt-out (localStorage `MyTerm-analytics` =
   `denied`) denies `analytics_storage` and sets `window["ga-disable-G-H48F0XMTFN"]`.
 - `assets/analytics.js` (deferred) loads `gtag.js` for `G-H48F0XMTFN` unless GPC or opt-out, with Google signals and
   ad personalisation off, and fills the `[data-analytics-control]` opt-out button on `/privacy#analytics`. Opting out

@@ -212,7 +212,7 @@ impl<'a> Pending<'a> {
             let e = io::Error::last_os_error();
             if !is_os_error(&e, ERROR_NOT_FOUND) {
                 eprintln!(
-                    "myxterm: serial: couldn't cancel a pending request ({e}); waiting for the driver to end it"
+                    "MyTerm: serial: couldn't cancel a pending request ({e}); waiting for the driver to end it"
                 );
             }
         }
@@ -427,7 +427,7 @@ impl Read for Reader {
                         if !self.noted_fast_empty_reads {
                             self.noted_fast_empty_reads = true;
                             eprintln!(
-                                "myxterm: serial: the port's driver ends reads at once with no data; \
+                                "MyTerm: serial: the port's driver ends reads at once with no data; \
                                  polling it every {} ms while idle",
                                 EMPTY_READ_BACKOFF.as_millis()
                             );
@@ -572,7 +572,7 @@ mod tests {
     fn pair_with(write_timeout: Duration) -> (std::fs::File, Reader, Writer, Control) {
         static N: AtomicU32 = AtomicU32::new(0);
         let name = format!(
-            r"\\.\pipe\myxterm-comport-test-{}-{}",
+            r"\\.\pipe\MyTerm-comport-test-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         );

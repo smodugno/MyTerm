@@ -6,7 +6,7 @@ summary: Sessions série avec détection des ports, préréglages constructeurs 
 source: b771d9d57693
 ---
 
-Tout ne parle pas SSH. Les consoles hors bande, les commutateurs tout juste déballés et le matériel de laboratoire ont encore besoin d’un câble série ou de Telnet. Les deux types de session sont arrivés dans MyXterm le 27 novembre 2026 ([0f97796](https://github.com/adramelech/MyXterm/commit/0f97796)).
+Tout ne parle pas SSH. Les consoles hors bande, les commutateurs tout juste déballés et le matériel de laboratoire ont encore besoin d’un câble série ou de Telnet. Les deux types de session sont arrivés dans MyTerm le 27 novembre 2026 ([0f97796](https://github.com/smodugno/MyTerm/commit/0f97796)).
 
 ## Série
 
@@ -26,10 +26,10 @@ Les erreurs aboutissent à un état DISCONNECTED clair au lieu d’un blocage :
 
 Les sessions Telnet prennent un hôte et un port (23 par défaut) et négocient les options habituelles : suppression du go-ahead, écho, type de terminal, taille de fenêtre et mode binaire. Le moteur est écrit pour que la négociation ne puisse pas tourner en boucle. La bande d’identité affiche TELNET · unencrypted sur chaque volet Telnet, et l’infobulle de l’arbre dit « Telnet · not encrypted » en toutes lettres.
 
-Les deux types tournent sur le même moteur de terminal que tout le reste ([Session::spawn_stream](https://github.com/adramelech/MyXterm/commit/0f97796)) : un fil de lecture avec un seul tampon fixe, une file d’écriture bornée, et une connexion hors du fil d’interface. Ils ont la barre de reconnexion dans le volet quand la ligne tombe ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5)), et la journalisation des sessions fonctionne aussi avec eux.
+Les deux types tournent sur le même moteur de terminal que tout le reste ([Session::spawn_stream](https://github.com/smodugno/MyTerm/commit/0f97796)) : un fil de lecture avec un seul tampon fixe, une file d’écriture bornée, et une connexion hors du fil d’interface. Ils ont la barre de reconnexion dans le volet quand la ligne tombe ([bcb06b5](https://github.com/smodugno/MyTerm/commit/bcb06b5)), et la journalisation des sessions fonctionne aussi avec eux.
 
 ## Testé contre quoi ?
 
 Le code série a été testé sur une paire de pseudo-terminaux : entrée et sortie, fermeture, débranchement et BREAK. Il n’a **pas** encore été vérifié sur du vrai matériel USB, pas plus que la relecture des paramètres de ligne, la réception d’un BREAK ou le fonctionnement sous Windows et Linux. Sous Windows, le lecteur se réveille aussi toutes les 500 ms au lieu d’attendre sans minuterie.
 
-Le client Telnet a été testé contre six services Telnet publics le 28 novembre, et un bug de négociation a été trouvé et corrigé. Cela fera l’objet du prochain article. Au 28 novembre 2026, il n’avait pas été essayé contre de vrais équipements Cisco ou Juniper ni contre des serveurs de consoles. État : SER-001 et PROTO-001 dans [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+Le client Telnet a été testé contre six services Telnet publics le 28 novembre, et un bug de négociation a été trouvé et corrigé. Cela fera l’objet du prochain article. Au 28 novembre 2026, il n’avait pas été essayé contre de vrais équipements Cisco ou Juniper ni contre des serveurs de consoles. État : SER-001 et PROTO-001 dans [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

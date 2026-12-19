@@ -1,6 +1,6 @@
 # Notices under a flood: edge-triggered, no queue (TERM-002, notice path)
 
-**Probe:** `cargo test --profile fast -p myxterm-terminal --test notice_flood -- --ignored --nocapture`
+**Probe:** `cargo test --profile fast -p MyTerm-terminal --test notice_flood -- --ignored --nocapture`
 (`crates/terminal/tests/notice_flood.rs`, test `measure`). A real stream `Session` (120×40, scrollback full) is fed
 from memory, one `read` per 4 KiB chunk, with nothing allocated by the feeding side. A counting allocator covers every
 thread of the test program: "heap growth" is bytes allocated and not freed over the run, so a queue that nobody drains

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Сборка из исходников: macOS, Linux, Windows | MyXterm</title>
-  <meta data-i18n="fact" name="description" content="Как собрать и запустить MyXterm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
+  <title>Сборка из исходников: macOS, Linux, Windows | MyTerm</title>
+  <meta data-i18n="fact" name="description" content="Как собрать и запустить MyTerm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -14,43 +14,43 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/ru/docs/getting-started">
+  <link rel="canonical" href="https://MyTerm.org/ru/docs/getting-started">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/getting-started">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/getting-started">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/getting-started">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/getting-started">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/getting-started">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/getting-started">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/getting-started">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/docs/getting-started">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/getting-started">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/docs/getting-started">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/docs/getting-started">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/docs/getting-started">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/docs/getting-started">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/docs/getting-started">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/docs/getting-started">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/docs/getting-started">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/docs/getting-started">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/docs/getting-started">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Сборка из исходников: macOS, Linux, Windows | MyXterm">
-  <meta property="og:description" content="Как собрать и запустить MyXterm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
-  <meta property="og:url" content="https://myxterm.org/ru/docs/getting-started">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:title" content="Сборка из исходников: macOS, Linux, Windows | MyTerm">
+  <meta property="og:description" content="Как собрать и запустить MyTerm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
+  <meta property="og:url" content="https://MyTerm.org/ru/docs/getting-started">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm на Mac: SSH-сессия, разделённая на две панели, рядом с панелью Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm на Mac: SSH-сессия, разделённая на две панели, рядом с панелью Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Сборка из исходников: macOS, Linux, Windows | MyXterm">
-  <meta name="twitter:description" content="Как собрать и запустить MyXterm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:title" content="Сборка из исходников: macOS, Linux, Windows | MyTerm">
+  <meta name="twitter:description" content="Как собрать и запустить MyTerm из исходного кода на macOS, Linux и Windows: инструменты, зависимости, демо-режим, где лежат данные, профили сборки.">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Документация", "item": "https://myxterm.org/ru/docs/"}, {"@type": "ListItem", "position": 2, "name": "Начало работы", "item": "https://myxterm.org/ru/docs/getting-started"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Документация", "item": "https://MyTerm.org/ru/docs/"}, {"@type": "ListItem", "position": 2, "name": "Начало работы", "item": "https://MyTerm.org/ru/docs/getting-started"}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/ru/">MyXterm</a>
+      <a class="wordmark" href="/ru/">MyTerm</a>
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
           <li><a href="/ru/docs/" aria-current="true">Документация</a></li>
@@ -59,13 +59,13 @@
           <li><a href="/ru/faq">Вопросы</a></li>
           <li><a href="/ru/roadmap">Дорожная карта</a></li>
           <li><a href="/ru/news">Новости</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/docs/getting-started" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/getting-started" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/getting-started" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/getting-started" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/getting-started" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/docs/getting-started" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/docs/getting-started" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -78,18 +78,18 @@
       <article class="doc">
       <h1>Начало работы: сборка из исходного кода</h1>
       
-      <p data-i18n="fact" class="doc-meta">Источник: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, README и <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, на коммите <code>d3c5c87</code>.</p>
+      <p data-i18n="fact" class="doc-meta">Источник: <a href="https://github.com/smodugno/MyTerm/blob/main/docs/BUILD_GUIDE.md">docs/BUILD_GUIDE.md</a>, README и <a href="https://github.com/smodugno/MyTerm/blob/main/CHANGELOG.md">CHANGELOG.md</a>, на коммите <code>d3c5c87</code>.</p>
       <p data-i18n="fact" class="callout" role="note"><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— текущий стабильный релиз. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока не подписаны. Сборки для Windows и Linux компилируются в CI; сборку для Windows вручную запустили на чистой Windows Server 2022, и она прошла самопроверку; установка пакетов для Linux проверена в CI на 10&nbsp;дистрибутивах, но вручную на рабочем столе они ещё не тестировались. Прочитайте об <a href="/ru/docs/changelog#v0.1.0-limitations">известных ограничениях</a> этого релиза.</p>
 
-      <p data-i18n="fact" class="lede">MyXterm собирается из исходного кода с Rust 1.100 и Cargo на macOS, Linux и Windows: клонируйте репозиторий и выполните <code>cargo run --release -p myxterm-desktop</code>.</p>
+      <p data-i18n="fact" class="lede">MyTerm собирается из исходного кода с Rust 1.100 и Cargo на macOS, Linux и Windows: клонируйте репозиторий и выполните <code>cargo run --release -p MyTerm-desktop</code>.</p>
 
       <h2 id="quick">Быстрый старт</h2>
-<pre><code>git clone https://github.com/adramelech/MyXterm.git
-cd MyXterm
-cargo run --release -p myxterm-desktop</code></pre>
+<pre><code>git clone https://github.com/smodugno/MyTerm.git
+cd MyTerm
+cargo run --release -p MyTerm-desktop</code></pre>
 
       <h2 id="toolchain">Инструменты</h2>
-      <p data-i18n="fact">Rust <strong>1.100</strong> (версия закреплена в <code>rust-toolchain.toml</code>; <code>rustup</code> установит её при первой сборке). Рабочее пространство собирает приложение (<code>apps/desktop</code>, бинарный файл <code>myxterm</code>) и его крейты (<code>crates/*</code>).</p>
+      <p data-i18n="fact">Rust <strong>1.100</strong> (версия закреплена в <code>rust-toolchain.toml</code>; <code>rustup</code> установит её при первой сборке). Рабочее пространство собирает приложение (<code>apps/desktop</code>, бинарный файл <code>MyTerm</code>) и его крейты (<code>crates/*</code>).</p>
       <div data-i18n="fact" class="table-wrap" role="region" aria-label="Требования по платформам" tabindex="0">
         <table>
           <thead><tr><th scope="col">ОС</th><th scope="col">Что ещё нужно</th><th scope="col">Статус</th></tr></thead>
@@ -102,14 +102,14 @@ cargo run --release -p myxterm-desktop</code></pre>
       </div>
 
       <h2 id="run">Запуск</h2>
-<pre><code>cargo run --release -p myxterm-desktop          # your own sessions (stored in the platform data dir)
-MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothing is saved</code></pre>
+<pre><code>cargo run --release -p MyTerm-desktop          # your own sessions (stored in the platform data dir)
+MyTerm_DEMO=1 cargo run -p MyTerm-desktop    # synthetic demo inventory; nothing is saved</code></pre>
       <p data-i18n="fact">Полезные переменные окружения:</p>
       <ul data-i18n="fact">
-        <li><code>MYXTERM_DEMO=1</code>: демо-набор хостов с адресами из RFC 5737. Используйте его для всех скриншотов.</li>
-        <li><code>MYXTERM_WINDOW=1280x800</code>: начальный размер окна (скриншоты, проверки на маленьком экране).</li>
+        <li><code>MyTerm_DEMO=1</code>: демо-набор хостов с адресами из RFC 5737. Используйте его для всех скриншотов.</li>
+        <li><code>MyTerm_WINDOW=1280x800</code>: начальный размер окна (скриншоты, проверки на маленьком экране).</li>
       </ul>
-      <p data-i18n="fact">Данные хранятся в <code>~/Library/Application Support/MyXterm</code> (macOS), <code>%APPDATA%\MyXterm</code> (Windows) и <code>$XDG_CONFIG_HOME/myxterm</code> (Linux). Секреты&nbsp;— только в хранилище ключей ОС.</p>
+      <p data-i18n="fact">Данные хранятся в <code>~/Library/Application Support/MyTerm</code> (macOS), <code>%APPDATA%\MyTerm</code> (Windows) и <code>$XDG_CONFIG_HOME/MyTerm</code> (Linux). Секреты&nbsp;— только в хранилище ключей ОС.</p>
 
       <h2 id="newer">Новые функции и где их найти</h2>
       <p data-i18n="fact">На 2&nbsp;декабря 2026&nbsp;г. всё перечисленное ниже есть в предварительных сборках на <a href="/ru/download">странице загрузки</a>. Это проверяется в CI; на Windows и Linux вручную не проверено.</p>
@@ -120,7 +120,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
         <li>SOCKS5 и HTTP CONNECT: <strong>Proxy host</strong>, <strong>Proxy port</strong> (пустое значение означает 1080 для SOCKS5 и 3128 для HTTP) и при необходимости <strong>Proxy user</strong>. Прокси SOCKS5 сам разрешает имена хостов (без локального DNS-запроса).</li>
         <li>Пароль прокси берётся из именованной учётной записи, в списке хостов которой есть этот прокси, и требует встроенного SSH-движка (Advanced SSH).</li>
         <li>Command: программа и её аргументы, например <code>aws ssm start-session --target %h</code> (<code>%h</code>, <code>%p</code>, <code>%r</code>&nbsp;— хост, порт и пользователь). Она запускается напрямую, никогда не через оболочку. В Windows команде прокси нужен встроенный движок.</li>
-        <li>Через прокси идёт первый переход, поэтому он работает и перед jump-хостами (встроенный движок). Если прокси недоступен, подключение не устанавливается: MyXterm никогда не переходит на прямое подключение. Туннели через сессию с прокси пока запрещены.</li>
+        <li>Через прокси идёт первый переход, поэтому он работает и перед jump-хостами (встроенный движок). Если прокси недоступен, подключение не устанавливается: MyTerm никогда не переходит на прямое подключение. Туннели через сессию с прокси пока запрещены.</li>
       </ul>
 
       <h3 id="run-on-hosts">Одна команда на многих хостах</h3>
@@ -142,7 +142,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p data-i18n="fact">Вкладка <strong>Logging</strong> в редакторе сессии задаёт для каждой сессии: вести ли журнал автоматически, папку, шаблон имени файла с живым предпросмотром (коды в стиле PuTTY <code>&amp;H &amp;Y &amp;M &amp;D</code> можно преобразовать), новый файл или дописывание, обычный текст или сырые байты, а также метки времени <span class="st st-partial">частично</span> <span class="id">TERM-014</span>. <strong>Edit › Save output to file…</strong> и <strong>Save output as HTML…</strong> сохраняют буфер прокрутки по запросу. Для PROD выключение автоматического журнала или перенос журнала требует второго нажатия Save.</p>
 
       <h3 id="x11">Проброс X11</h3>
-      <p data-i18n="fact">Включите <strong>X11 forwarding</strong> в разделе Advanced настроек сессии, чтобы графические программы с сервера показывались здесь как окна; это работает с обоими SSH-движками и по умолчанию проброс недоверенный <span class="st st-partial">частично</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>. Нужен локальный X-сервер: XQuartz на macOS (сразу после его установки панель предлагает <strong>Start XQuartz</strong>), Xorg или XWayland вашего рабочего стола в Linux, VcXsrv или X410 в Windows. На сервере нужны <code>X11Forwarding yes</code> и <code>xauth</code>. Проверено вручную с macOS с XQuartz на сервер Ubuntu с обоими движками; Windows и Linux в роли клиента ещё не проверены. Подробности: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/X11_FORWARDING.md">X11_FORWARDING.md</a>.</p>
+      <p data-i18n="fact">Включите <strong>X11 forwarding</strong> в разделе Advanced настроек сессии, чтобы графические программы с сервера показывались здесь как окна; это работает с обоими SSH-движками и по умолчанию проброс недоверенный <span class="st st-partial">частично</span> <span class="id">SSH-018</span> <span class="id">PROTO-005</span>. Нужен локальный X-сервер: XQuartz на macOS (сразу после его установки панель предлагает <strong>Start XQuartz</strong>), Xorg или XWayland вашего рабочего стола в Linux, VcXsrv или X410 в Windows. На сервере нужны <code>X11Forwarding yes</code> и <code>xauth</code>. Проверено вручную с macOS с XQuartz на сервер Ubuntu с обоими движками; Windows и Linux в роли клиента ещё не проверены. Подробности: <a href="https://github.com/smodugno/MyTerm/blob/main/docs/user/X11_FORWARDING.md">X11_FORWARDING.md</a>.</p>
 
       <h3 id="keys">SSH-ключи и известные хосты</h3>
       <p data-i18n="fact"><strong>Tools › SSH keys and known hosts</strong> (также в палитре) показывает ключи в <code>~/.ssh</code> с их отпечатками, генерирует ключи Ed25519 (по умолчанию), ECDSA или RSA, показывает ключи, которые держит ваш SSH-агент, и позволяет удалять записи известных хостов после ввода последних шести символов отпечатка <span class="st st-partial">частично</span> <span class="id">SSH-014</span> <span class="id">SSH-111</span>. <strong>Deploy…</strong> у ключа добавляет его открытую строку в <code>authorized_keys</code> через открытую SSH-вкладку встроенного движка, как <code>ssh-copy-id</code>, предварительно показав точную строку и учётную запись, в которую она попадёт.</p>
@@ -151,7 +151,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p data-i18n="fact">На карточке пароля есть флажок <strong>Remember this password</strong>, по умолчанию он никогда не установлен <span class="st st-partial">частично</span> <span class="id">VAULT-101</span>. Пароль попадает в хранилище ключей ОС только после того, как сервер его принял, как учётные данные именно для этого хоста, и следующий вход использует его. Это работает со встроенным движком, а в macOS и Linux&nbsp;— и с системным ssh, который получает сохранённый пароль, только если ключ хоста уже есть в <code>known_hosts</code>. Пароль, который сервер отверг, больше никогда не отправляется, пока вы его не измените.</p>
 
       <h3 id="zmodem">ZMODEM (sz и rz)</h3>
-      <p data-i18n="fact">Выполните <code>sz file</code> на сервере, коммутаторе или serial-консоли, и MyXterm прямо в панели предложит принять файл; выполните <code>rz</code>, и он предложит отправить выбранные вами файлы <span class="st st-partial">частично</span> <span class="id">XFER-101</span>. Это работает во вкладках SSH, Telnet и serial и в локальных оболочках на macOS и Linux, так что SFTP не нужен. Ничего не сохраняется, пока вы не согласитесь; принятые файлы попадают в «Загрузки» (Downloads), никогда не заменяют существующий файл и никогда не становятся исполняемыми. Ctrl+C или Cancel останавливает передачу. XMODEM и YMODEM пока нет. Подробности: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/user/ZMODEM.md">ZMODEM.md</a>.</p>
+      <p data-i18n="fact">Выполните <code>sz file</code> на сервере, коммутаторе или serial-консоли, и MyTerm прямо в панели предложит принять файл; выполните <code>rz</code>, и он предложит отправить выбранные вами файлы <span class="st st-partial">частично</span> <span class="id">XFER-101</span>. Это работает во вкладках SSH, Telnet и serial и в локальных оболочках на macOS и Linux, так что SFTP не нужен. Ничего не сохраняется, пока вы не согласитесь; принятые файлы попадают в «Загрузки» (Downloads), никогда не заменяют существующий файл и никогда не становятся исполняемыми. Ctrl+C или Cancel останавливает передачу. XMODEM и YMODEM пока нет. Подробности: <a href="https://github.com/smodugno/MyTerm/blob/main/docs/user/ZMODEM.md">ZMODEM.md</a>.</p>
 
       <h3 id="terminal">Терминал: ссылки, отметки команд, буфер обмена с серверов</h3>
       <p data-i18n="fact">Когда tmux, vim или neovim на сервере копируют в системный буфер обмена (OSC 52), текст попадает в ваш буфер только сразу после того, как вы печатали в этой панели, и не больше 1 МБ; читать ваш буфер обмена программы по-прежнему не могут. ⌘-щелчок (Ctrl-щелчок в Windows и Linux) по адресу http или https открывает его в браузере.</p>
@@ -171,19 +171,19 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
 
       <h3 id="remote-desktop">Удалённый рабочий стол: rdp:// и vnc://, RDP во вкладке</h3>
       <p data-i18n="fact">В поле Connect (⌘K или Ctrl+Shift+K) адрес <code>rdp://user@host</code> или <code>vnc://host</code> открывает несохранённую сессию RDP или VNC: RDP&nbsp;— так же, как сохранённая сессия, VNC&nbsp;— в системном клиенте.</p>
-      <p data-i18n="fact">Сессии RDP по умолчанию открываются во вкладке MyXterm. Settings &gt; Remote desktop &gt; <strong>RDP client</strong> выбирает между Built-in и System app, а каждая сессия может выбрать сама в редакторе, в пункте <strong>Open in</strong>. Если выбрано системное приложение, но ни одно не установлено, открывается вкладка; сессия через SSH-туннель открывается в системном приложении. Вкладка выполняет вход внутри панели, использует Network Level Authentication всякий раз, когда сервер её предлагает (и спрашивает перед входом без неё), и работает в отдельном вспомогательном процессе, так что сбой закрывает только эту вкладку. Текст и файлы можно копировать и вставлять в обе стороны. Пока нет: дисков, звука, нескольких мониторов, RD Gateway. Диктовка и другой синтетический ввод доходят до консолей Windows (проверено на лабораторной машине с Windows Server 2022 30&nbsp;ноября). Вспомогательный модуль RDP есть в каждом пакете для Linux.</p>
+      <p data-i18n="fact">Сессии RDP по умолчанию открываются во вкладке MyTerm. Settings &gt; Remote desktop &gt; <strong>RDP client</strong> выбирает между Built-in и System app, а каждая сессия может выбрать сама в редакторе, в пункте <strong>Open in</strong>. Если выбрано системное приложение, но ни одно не установлено, открывается вкладка; сессия через SSH-туннель открывается в системном приложении. Вкладка выполняет вход внутри панели, использует Network Level Authentication всякий раз, когда сервер её предлагает (и спрашивает перед входом без неё), и работает в отдельном вспомогательном процессе, так что сбой закрывает только эту вкладку. Текст и файлы можно копировать и вставлять в обе стороны. Пока нет: дисков, звука, нескольких мониторов, RD Gateway. Диктовка и другой синтетический ввод доходят до консолей Windows (проверено на лабораторной машине с Windows Server 2022 30&nbsp;ноября). Вспомогательный модуль RDP есть в каждом пакете для Linux.</p>
 
       <h3 id="portable">Портативный режим (Windows .zip, Linux .tar.gz)</h3>
-      <p data-i18n="fact">В архивах <code>.zip</code> для Windows и <code>.tar.gz</code> для Linux есть файл <code>MyXterm.portable</code>, поэтому настройки, сохранённые сессии, журналы и доверенные SSH-хосты хранятся в папке <code>data</code> рядом с программой, а в профиль компьютера ничего не пишется. Сохранённые пароли остаются в хранилище ключей того компьютера, на котором их сохранили. <code>myxterm --paths</code> показывает, где лежат данные. Установщики этот режим никогда не включают. Проверено в CI; на настоящей USB-флешке&nbsp;— ещё нет.</p>
+      <p data-i18n="fact">В архивах <code>.zip</code> для Windows и <code>.tar.gz</code> для Linux есть файл <code>MyTerm.portable</code>, поэтому настройки, сохранённые сессии, журналы и доверенные SSH-хосты хранятся в папке <code>data</code> рядом с программой, а в профиль компьютера ничего не пишется. Сохранённые пароли остаются в хранилище ключей того компьютера, на котором их сохранили. <code>MyTerm --paths</code> показывает, где лежат данные. Установщики этот режим никогда не включают. Проверено в CI; на настоящей USB-флешке&nbsp;— ещё нет.</p>
 
       <h3 id="store">Пакет для Microsoft Store</h3>
-      <p data-i18n="fact">Рабочий процесс релиза также собирает пакет MSIX для Microsoft Store, и имя MyXterm там зарезервировано. В Store MyXterm пока нет. Сертификация Store отклонила первый пакет, потому что он отключал виртуализацию файлов и реестра Windows для всего приложения. Начиная с 0.1.2 пакет оставляет её включённой и исключает только две папки данных MyXterm, поэтому версии для Store нужна Windows 11; в Windows 10 используйте пакет .msi, zip или winget. Внутри пакета Store встроенное обновление отключено, а переносимый режим включить нельзя.</p>
+      <p data-i18n="fact">Рабочий процесс релиза также собирает пакет MSIX для Microsoft Store, и имя MyTerm там зарезервировано. В Store MyTerm пока нет. Сертификация Store отклонила первый пакет, потому что он отключал виртуализацию файлов и реестра Windows для всего приложения. Начиная с 0.1.2 пакет оставляет её включённой и исключает только две папки данных MyTerm, поэтому версии для Store нужна Windows 11; в Windows 10 используйте пакет .msi, zip или winget. Внутри пакета Store встроенное обновление отключено, а переносимый режим включить нельзя.</p>
 
       <h2 id="new-0-1-2">Что нового в 0.1.2</h2>
       <p data-i18n="fact">Что изменилось в 0.1.2 и как этим пользоваться. Часть покрыта только автоматическими тестами; в <a href="/ru/docs/changelog#v0.1.2-limitations">примечаниях к релизу</a> сказано, что проверялось вручную.</p>
 
       <h3 id="mouse">Мышь в mc, htop, vim и tmux</h3>
-      <p data-i18n="fact">Программы, которые запрашивают мышь, такие как Midnight Commander, htop, vim с <code>mouse=a</code> и tmux, получают клики, перетаскивание, правые и средние клики и колесо <span class="st st-partial">частично</span> <span class="id">TERM-102</span>. Пока такая программа работает, удерживайте <kbd>Shift</kbd>, чтобы выделить текст или, как обычно, прокрутить вывод назад. Полоса прокрутки всегда остаётся за MyXterm. Движение указателя и вращение колеса доходят только до панели, в которой вы работаете, в окне на переднем плане.</p>
+      <p data-i18n="fact">Программы, которые запрашивают мышь, такие как Midnight Commander, htop, vim с <code>mouse=a</code> и tmux, получают клики, перетаскивание, правые и средние клики и колесо <span class="st st-partial">частично</span> <span class="id">TERM-102</span>. Пока такая программа работает, удерживайте <kbd>Shift</kbd>, чтобы выделить текст или, как обычно, прокрутить вывод назад. Полоса прокрутки всегда остаётся за MyTerm. Движение указателя и вращение колеса доходят только до панели, в которой вы работаете, в окне на переднем плане.</p>
       <ul data-i18n="fact">
         <li>Клик, который уходит в программу, также переводит фокус на её панель, поэтому следующая клавиша попадёт на тот же хост.</li>
         <li>В панели PROD клик, который переводит в неё фокус, только фокусирует её, поэтому случайно нажать кнопку программы нельзя; чтобы использовать там мышь, щёлкните ещё раз. Вставка мышью во вкладках PROD остаётся выключенной.</li>
@@ -193,12 +193,12 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
 
       <h3 id="ssh-config">Хосты из ~/.ssh/config</h3>
       <p data-i18n="fact">Хосты из <code>~/.ssh/config</code> разбираются так же, как их разбирает <code>ssh</code> <span class="st st-partial">частично</span> <span class="id">SSH-011</span>: строки выше первого <code>Host</code>, каждый подходящий блок <code>Host</code> (включая подстановочные знаки и <code>!</code>), блоки <code>Match all</code>, <code>Match host</code> и <code>Match originalhost</code> и файлы <code>Include</code>, по порядку, причём побеждает первое значение. <code>ProxyJump</code> становится цепочкой jump-хостов сессии, а <code>ProxyCommand</code> — её командой прокси, запускаемой без оболочки. Если у хоста несколько строк <code>IdentityFile</code>, используется только первая.</p>
-      <p data-i18n="fact">Если MyXterm не может быть уверен, как <code>ssh</code> дошёл бы до хоста, он не импортирует этот хост и называет его в уведомлении при запуске, а не импортирует без его jump-хоста. Так бывает в таких случаях:</p>
+      <p data-i18n="fact">Если MyTerm не может быть уверен, как <code>ssh</code> дошёл бы до хоста, он не импортирует этот хост и называет его в уведомлении при запуске, а не импортирует без его jump-хоста. Так бывает в таких случаях:</p>
       <ul data-i18n="fact">
         <li><code>ProxyCommand</code>, которой нужна оболочка, например с конвейером, <code>$</code>, <code>~</code> или маркером <code>%</code>, отличным от <code>%h</code>, <code>%p</code>, <code>%r</code> и <code>%%</code>;</li>
-        <li><code>Match exec</code>, <code>Match final</code> или другой <code>Match</code>, который MyXterm не может вычислить, если он задаёт jump-хост или адрес;</li>
+        <li><code>Match exec</code>, <code>Match final</code> или другой <code>Match</code>, который MyTerm не может вычислить, если он задаёт jump-хост или адрес;</li>
         <li><code>CanonicalizeHostname</code> вместе с jump-хостами, заданными в других блоках;</li>
-        <li><code>Port</code>, который не является числом, или <code>HostName</code> с маркером, который MyXterm не раскрывает.</li>
+        <li><code>Port</code>, который не является числом, или <code>HostName</code> с маркером, который MyTerm не раскрывает.</li>
       </ul>
       <p data-i18n="fact">Для такого хоста запишите маршрут простой строкой <code>ProxyJump</code> или создайте сессию вручную вместе с её jump-хостом. Эти правила покрыты автоматическими тестами; вручную на настоящем бастионе их пока не проверяли.</p>
 
@@ -206,7 +206,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p data-i18n="fact">Включите <strong>Follow terminal folder</strong> в панели Files или один раз воспользуйтесь <strong>Go to terminal folder</strong> <span class="st st-partial">частично</span> <span class="id">SFTP-003</span>. Если оболочка сервера сообщает свою папку через OSC 7, панель использует её. На серверах Linux, оболочка которых этого не делает (например, стандартный bash), панель спрашивает сервер при каждом нажатии Enter в терминале: одной фиксированной командой только для чтения по отдельному каналу того же подключения, так что в ваш терминал ничего не вводится. После <code>sudo -i</code>, внутри tmux или screen и на серверах не под Linux подсказка сообщает, что определить папку нельзя; после <code>ssh</code> на другую машину она сообщает, что терминал находится на другом хосте. Проверено вручную на сервере Linux, в том числе из Windows 11; на Check Point пока нет.</p>
 
       <h3 id="window">Размер и положение окна</h3>
-      <p data-i18n="fact">MyXterm открывается там, где вы его оставили: с тем же размером, положением и дисплеем, развёрнутым или в полноэкранном режиме, если он был таким. Он сохраняет окно примерно через секунду после того, как вы перестали его двигать или менять его размер, и при выходе, в <code>window.toml</code> рядом с другими файлами MyXterm; переносимая копия хранит его в своей папке. Если дисплея больше нет или заголовок окна оказался бы за пределами экрана, окно открывается по центру главного дисплея, а окно больше своего дисплея уменьшается до его размера. На маленьких или масштабированных экранах первое окно занимает не больше 90&nbsp;% места под заголовком. Демо-режим и <code>MYXTERM_WINDOW</code> не читают и не записывают сохранённое окно.</p>
+      <p data-i18n="fact">MyTerm открывается там, где вы его оставили: с тем же размером, положением и дисплеем, развёрнутым или в полноэкранном режиме, если он был таким. Он сохраняет окно примерно через секунду после того, как вы перестали его двигать или менять его размер, и при выходе, в <code>window.toml</code> рядом с другими файлами MyTerm; переносимая копия хранит его в своей папке. Если дисплея больше нет или заголовок окна оказался бы за пределами экрана, окно открывается по центру главного дисплея, а окно больше своего дисплея уменьшается до его размера. На маленьких или масштабированных экранах первое окно занимает не больше 90&nbsp;% места под заголовком. Демо-режим и <code>MyTerm_WINDOW</code> не читают и не записывают сохранённое окно.</p>
 
       <h3 id="mobaxterm-import">Импорт из MobaXterm: RDP, VNC и сохранённые учётные данные</h3>
       <p data-i18n="fact"><strong>Session › Import from MobaXterm…</strong> переносит и сессии RDP и VNC, и SSH: хост, порт, имя пользователя (RDP), папку и комментарий <span class="st st-partial">частично</span> <span class="id">SESS-005</span>. Сессии, которые MobaXterm открывает через шлюз SSH или RD Gateway, пропускаются с указанием причины, потому что без шлюза они дошли бы до хоста другим сетевым путём. Режим консоли администратора, удалённая команда, VNC только для просмотра и настройки прокси перечисляются как не применённые. Сессия с сохранёнными учётными данными MobaXterm, записанными в файле как <code>[name]</code>, получает <code>name</code> в качестве имени пользователя, а сводка сообщает, сколько сессий нужно проверить. Пароли никогда не импортируются.</p>
@@ -223,7 +223,7 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
       <p data-i18n="fact">На машине с небольшим объёмом памяти ограничьте число параллельных задач: <code>CARGO_BUILD_JOBS=2 ./scripts/gate.sh</code>.</p>
 
       <h2 id="lab">Необязательные тесты на стенде</h2>
-      <p data-i18n="fact">Некоторые интеграционные тесты (например, <code>crates/files/tests/lab.rs</code>) запускаются, только если указать им собственный тестовый хост через переменную окружения, например <code>MYXTERM_LAB_SFTP</code>. По умолчанию они пропускаются. Никогда не коммитьте настоящие имена хостов или адреса.</p>
+      <p data-i18n="fact">Некоторые интеграционные тесты (например, <code>crates/files/tests/lab.rs</code>) запускаются, только если указать им собственный тестовый хост через переменную окружения, например <code>MyTerm_LAB_SFTP</code>. По умолчанию они пропускаются. Никогда не коммитьте настоящие имена хостов или адреса.</p>
       </article>
       </div>
 
@@ -255,11 +255,11 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Репозиторий</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Релизы</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Политика безопасности</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -270,8 +270,8 @@ MYXTERM_DEMO=1 cargo run -p myxterm-desktop    # synthetic demo inventory; nothi
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>© 2026 Pavel Stegnii и участники проекта MyTerm · Лицензия <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-12-16">16.12.2026</time></p>
     </div>

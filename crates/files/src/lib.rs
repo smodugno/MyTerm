@@ -857,8 +857,8 @@ impl Control {
 /// in memory (zeroed on drop) so a broken connection can log in again on the next operation.
 #[derive(Debug)]
 pub struct FtpSource {
-    pub config: myxterm_ftp::Config,
-    pub credentials: myxterm_ftp::Credentials,
+    pub config: myterm_ftp::Config,
+    pub credentials: myterm_ftp::Credentials,
 }
 
 /// How the worker reaches the server.
@@ -1308,7 +1308,7 @@ fn ssh(remote: &Remote, extra: &[&str]) -> tokio::process::Command {
         .args(extra)
         .arg("--")
         .arg(&remote.destination)
-        // Never inherit a Bitwarden session key from MyXterm's launch environment (VAULT-102 F10).
+        // Never inherit a Bitwarden session key from MyTerm's launch environment (VAULT-102 F10).
         .env_remove("BW_SESSION")
         .kill_on_drop(true);
     c
@@ -2887,12 +2887,12 @@ fn random_hex<const N: usize>() -> String {
     hex(&b)
 }
 
-/// `.name.myxterm-<random>.part`: hidden, per transfer, never shared with another transfer (B1).
+/// `.name.MyTerm-<random>.part`: hidden, per transfer, never shared with another transfer (B1).
 fn part_name(name: &str) -> String {
-    format!(".{name}.myxterm-{}{PART_SUFFIX}", random_tag())
+    format!(".{name}.MyTerm-{}{PART_SUFFIX}", random_tag())
 }
 
-/// Whether `name` looks like a MyXterm temporary (`.x.myxterm-<hex>.part`) or set-aside (`.x.myxterm-<hex>.old`)
+/// Whether `name` looks like a MyTerm temporary (`.x.MyTerm-<hex>.part`) or set-aside (`.x.MyTerm-<hex>.old`)
 /// file. Such files are never removed automatically by a new transfer; this is for listing them.
 pub fn is_temp_name(name: &str) -> bool {
     let Some(rest) = name.strip_prefix('.') else {
@@ -2905,7 +2905,7 @@ pub fn is_temp_name(name: &str) -> bool {
         return false;
     };
     // 96-bit tags (SFTP, local) and 128-bit tags (FTP, no exclusive create).
-    stem.rsplit_once(".myxterm-").is_some_and(|(base, tag)| {
+    stem.rsplit_once(".MyTerm-").is_some_and(|(base, tag)| {
         !base.is_empty()
             && (tag.len() == 24 || tag.len() == 32)
             && tag.bytes().all(|b| b.is_ascii_hexdigit())
@@ -3005,7 +3005,7 @@ async fn create_remote_part_probed<F: RemoteFs>(
 ) -> Result<(String, F::Handle), String> {
     let mut last = String::new();
     for _ in 0..8 {
-        let tagged = format!(".{name}.myxterm-{}{PART_SUFFIX}", random_hex::<16>());
+        let tagged = format!(".{name}.MyTerm-{}{PART_SUFFIX}", random_hex::<16>());
         let part = join_remote(dir, &tagged).ok_or("invalid file name")?;
         match fs.lstat(&part).await {
             Ok(_) => continue,
@@ -3284,7 +3284,7 @@ async fn commit_remote<F: RemoteFs>(
     let dir = parent_remote(target);
     let aside = join_remote(
         &dir,
-        &format!(".{}.myxterm-{}.old", basename(target), random_tag()),
+        &format!(".{}.MyTerm-{}.old", basename(target), random_tag()),
     )
     .ok_or_else(|| format!("{target}: invalid name"))?;
     if fs.lstat(&aside).await.is_ok() {
@@ -4046,7 +4046,7 @@ mod tests {
 
     #[test]
     fn downloads_never_overwrite() {
-        let dir = std::env::temp_dir().join(format!("myxterm-files-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-files-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("mkdir");
         std::fs::write(dir.join("report.txt"), "x").expect("write");
         std::fs::write(dir.join("report (1).txt"), "x").expect("write");
@@ -4209,7 +4209,7 @@ mod tests {
         };
         // Upload, then download it back.
         let src = h.dir.join("hello.txt");
-        std::fs::write(&src, b"hello from myxterm").expect("write");
+        std::fs::write(&src, b"hello from MyTerm").expect("write");
         let up = h.files.upload(src.clone(), h.remote());
         match h.next() {
             Event::TransferDone { id, bytes, .. } => assert_eq!((id, bytes), (up, 18)),
@@ -4227,7 +4227,7 @@ mod tests {
                 assert_eq!(id, down);
                 assert_eq!(
                     std::fs::read(local_or_remote).expect("read"),
-                    b"hello from myxterm"
+                    b"hello from MyTerm"
                 );
             }
             other => panic!("expected download done, got {other:?}"),
@@ -4340,15 +4340,15 @@ mod tests {
         let b = part_name("report.txt");
         assert_ne!(a, b, "every transfer has its own temporary name");
         assert!(
-            a.starts_with(".report.txt.myxterm-") && a.ends_with(".part"),
+            a.starts_with(".report.txt.MyTerm-") && a.ends_with(".part"),
             "{a}"
         );
         assert!(is_temp_name(&a));
         assert!(
-            !is_temp_name("report.txt.myxterm-part"),
+            !is_temp_name("report.txt.MyTerm-part"),
             "an old-style name is not ours"
         );
-        assert!(!is_temp_name(".x.myxterm-zz.part"));
+        assert!(!is_temp_name(".x.MyTerm-zz.part"));
         assert!(!is_temp_name("notes.part"));
     }
 
@@ -4513,14 +4513,14 @@ mod tests {
             return;
         };
         // B1: a file that looks like a temporary file (old style, or ours from a crash) is never deleted or reused.
-        let old_style = h.dir.join("remote/a.txt.myxterm-part");
+        let old_style = h.dir.join("remote/a.txt.MyTerm-part");
         std::fs::write(&old_style, b"someone's file").expect("write");
         let ours = h.dir.join(format!("remote/{}", part_name("a.txt")));
         std::fs::write(&ours, b"leftover").expect("write");
         let victim = h.dir.join("victim");
         std::fs::write(&victim, b"precious").expect("write");
         #[cfg(unix)]
-        std::os::unix::fs::symlink(&victim, h.dir.join("remote/.a.txt.myxterm-part"))
+        std::os::unix::fs::symlink(&victim, h.dir.join("remote/.a.txt.MyTerm-part"))
             .expect("symlink");
         let src = h.dir.join("a.txt");
         std::fs::write(&src, b"new").expect("write");
@@ -5300,7 +5300,7 @@ mod tests {
         }
     }
 
-    /// Every MyXterm temporary or set-aside file anywhere below `dir`.
+    /// Every MyTerm temporary or set-aside file anywhere below `dir`.
     fn temp_files_under(dir: &Path) -> Vec<String> {
         let mut out = Vec::new();
         let mut stack = vec![dir.to_path_buf()];

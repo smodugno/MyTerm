@@ -22,7 +22,7 @@
 //!
 //! **Output.** stdout is the secret: a zeroizing, never-reallocating buffer capped at [`MAX_STDOUT`]; exactly one
 //! trailing newline is trimmed and anything else with a control character is rejected (F14). stderr is untrusted:
-//! it never appears in MyXterm's own messages ([`Error`]'s `Display`); it is offered separately as [`CliText`] and
+//! it never appears in MyTerm's own messages ([`Error`]'s `Display`); it is offered separately as [`CliText`] and
 //! withheld entirely if it contains anything we know to be secret (F13, F15).
 //!
 //! **Processes.** Unix only. The CLI runs in its own process group; on timeout, cancel or oversized output the whole
@@ -378,10 +378,10 @@ impl ExternalRef {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Errors (structured: MyXterm's own text in Display, CLI text kept apart)
+// Errors (structured: MyTerm's own text in Display, CLI text kept apart)
 // ---------------------------------------------------------------------------------------------------------------
 
-/// What a provider CLI printed on stderr, kept apart from MyXterm's own messages (F15). Untrusted: show it only in a
+/// What a provider CLI printed on stderr, kept apart from MyTerm's own messages (F15). Untrusted: show it only in a
 /// separate, labelled block; never log it.
 #[derive(Clone, PartialEq, Eq, Default)]
 pub enum CliText {
@@ -447,9 +447,9 @@ pub enum TrustProblem {
     NotConfirmed,
     /// The file differs from the one the user confirmed (or the pinned one).
     Changed,
-    /// The pinned file is gone; MyXterm doesn't search again on its own.
+    /// The pinned file is gone; MyTerm doesn't search again on its own.
     Missing,
-    /// Ownership or permissions make it unsafe (MyXterm's own explanation).
+    /// Ownership or permissions make it unsafe (MyTerm's own explanation).
     Unsafe(String),
 }
 
@@ -484,14 +484,14 @@ impl std::fmt::Display for Untrusted {
             ),
             TrustProblem::Missing => write!(
                 f,
-                "the confirmed {cli} is gone; nothing was run, and MyXterm doesn't search for another one on its own. Look again in Credentials"
+                "the confirmed {cli} is gone; nothing was run, and MyTerm doesn't search for another one on its own. Look again in Credentials"
             ),
             TrustProblem::Unsafe(why) => write!(f, "{cli} is not used: {why}"),
         }
     }
 }
 
-/// MyXterm's own message for a provider failure. Never includes CLI text.
+/// MyTerm's own message for a provider failure. Never includes CLI text.
 pub(crate) fn provider_message(kind: ProviderKind, problem: Problem) -> String {
     let cli = kind.cli_name();
     match problem {
@@ -518,7 +518,7 @@ pub(crate) fn provider_message(kind: ProviderKind, problem: Problem) -> String {
         Problem::TooLong => format!("{cli} returned a value too long for a password"),
         Problem::Start => format!("{cli} could not be started"),
         Problem::UnsupportedOs => {
-            "password managers as credential sources are not available on Windows yet (MyXterm can't stop a CLI and its helpers there yet)".to_string()
+            "password managers as credential sources are not available on Windows yet (MyTerm can't stop a CLI and its helpers there yet)".to_string()
         }
         Problem::Busy => format!("too many requests are already waiting for {cli}"),
         Problem::Internal => format!("internal error while running {cli}"),
@@ -527,7 +527,7 @@ pub(crate) fn provider_message(kind: ProviderKind, problem: Problem) -> String {
 
 pub(crate) fn locked_message(kind: ProviderKind) -> String {
     match kind {
-        ProviderKind::Bitwarden => "Bitwarden is locked or not logged in. Run `bw unlock` in a terminal and start MyXterm from that shell; MyXterm never asks for your Bitwarden master password.".into(),
+        ProviderKind::Bitwarden => "Bitwarden is locked or not logged in. Run `bw unlock` in a terminal and start MyTerm from that shell; MyTerm never asks for your Bitwarden master password.".into(),
         ProviderKind::OnePassword => "1Password is locked or not signed in. Unlock the 1Password app and turn on Settings > Developer > Integrate with 1Password CLI.".into(),
         ProviderKind::KeePassXc => "KeePassXC needs the database password, and no password prompt is available here.".into(),
     }
@@ -1005,7 +1005,7 @@ static LAUNCH_SESSION: std::sync::OnceLock<Option<Secret>> = std::sync::OnceLock
 /// Reads `BW_SESSION` from the launch environment once and keeps it in a [`Secret`]. Call early in `main`.
 ///
 /// The variable itself stays in this process's environment block: removing it needs `std::env::remove_var`, which
-/// is `unsafe` in Rust 2024 and every MyXterm crate forbids `unsafe`. What MyXterm guarantees instead: it never sets
+/// is `unsafe` in Rust 2024 and every MyTerm crate forbids `unsafe`. What MyTerm guarantees instead: it never sets
 /// it, never passes it to anything but `bw` (provider runs clear the environment), and blanks it for local shells,
 /// `ssh` and every other child it starts ([`CHILD_ENV_BLANK`]).
 pub fn capture_launch_session() {
@@ -1030,8 +1030,8 @@ pub fn launch_session_present() -> bool {
     LAUNCH_SESSION.get().is_some_and(|s| s.is_some())
 }
 
-/// Variables every child MyXterm starts (local shells, `ssh`, tunnels, tools) gets blanked, so a session key from
-/// MyXterm's launch environment isn't inherited (F10).
+/// Variables every child MyTerm starts (local shells, `ssh`, tunnels, tools) gets blanked, so a session key from
+/// MyTerm's launch environment isn't inherited (F10).
 pub const CHILD_ENV_BLANK: &[&str] = &["BW_SESSION"];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1165,7 +1165,7 @@ fn dir_is_safe(d: &Path) -> bool {
 }
 
 /// Environment variables passed to a provider CLI, by exact name (F9). Everything else is dropped: no
-/// `NODE_OPTIONS` (bw is a Node program), `LD_PRELOAD`, `DYLD_*`, `SSH_ASKPASS*`, `MYXTERM_*`, no 1Password
+/// `NODE_OPTIONS` (bw is a Node program), `LD_PRELOAD`, `DYLD_*`, `SSH_ASKPASS*`, `myterm_*`, no 1Password
 /// service-account or Connect tokens, no debug switches, no inherited `PATH` (rebuilt) or `LC_ALL` (it would
 /// override the English messages we ask for).
 const ENV_KEEP: &[&str] = &[
@@ -1882,7 +1882,7 @@ impl FetchQueue {
             let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(QUEUE_DEPTH);
             let providers = self.providers.clone();
             let name = format!(
-                "myxterm-fetch-{}",
+                "MyTerm-fetch-{}",
                 kind.trust_item().trim_start_matches("trust.")
             );
             // If the thread can't start, the receiver is dropped with the closure: the send below fails and is
@@ -2198,7 +2198,7 @@ mod tests {
             (ProviderKind::KeePassXc, "LD_PRELOAD"),
             (ProviderKind::OnePassword, "DYLD_INSERT_LIBRARIES"),
             (ProviderKind::OnePassword, "SSH_ASKPASS"),
-            (ProviderKind::OnePassword, "MYXTERM_DEV_KEYCHAIN"),
+            (ProviderKind::OnePassword, "myterm_DEV_KEYCHAIN"),
         ] {
             assert!(!k(kind, name), "{name} passed to {kind}");
         }
@@ -2240,7 +2240,7 @@ mod tests {
     }
 
     pub(crate) fn tmpdir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("myxterm-ext-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-ext-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("mkdir");
         #[cfg(unix)]
@@ -2649,7 +2649,7 @@ mod tests {
             assert!(msg.contains("exited with status 3"), "{msg}");
             assert!(
                 !msg.contains("curl"),
-                "CLI text in MyXterm's own message: {msg}"
+                "CLI text in MyTerm's own message: {msg}"
             );
             let cli = e.cli_text().expect("cli text");
             assert!(cli.contains("[ERROR] item not found"), "{cli}");

@@ -1,18 +1,18 @@
 ---
-title: MyXterm arrive sur le Microsoft Store, et RC5 rencontre Windows 11
+title: MyTerm arrive sur le Microsoft Store, et RC5 rencontre Windows 11
 slug: store-submission-and-windows-11
 publish: 2026-12-04
 kind: announcement
-summary: MyXterm 0.1.0-rc.5 est soumis au Microsoft Store et attend sa validation. Nous avons aussi testé RC5 à la main sous Windows 11 : bilan et correctifs.
+summary: MyTerm 0.1.0-rc.5 est soumis au Microsoft Store et attend sa validation. Nous avons aussi testé RC5 à la main sous Windows 11 : bilan et correctifs.
 source: debced16e6dc
 ---
 
-Le 4 décembre 2026, nous avons soumis [MyXterm 0.1.0-rc.5](/news/release-candidate-5) au Microsoft Store. L’examen par Microsoft (certification) prend en général un à trois jours ouvrés ; nous en reparlerons quand la fiche sera en ligne. D’ici là, utilisez le `.msi` ou le `.zip` portable de la [page de téléchargement](/download).
+Le 4 décembre 2026, nous avons soumis [MyTerm 0.1.0-rc.5](/news/release-candidate-5) au Microsoft Store. L’examen par Microsoft (certification) prend en général un à trois jours ouvrés ; nous en reparlerons quand la fiche sera en ligne. D’ici là, utilisez le `.msi` ou le `.zip` portable de la [page de téléchargement](/download).
 
 ## Pourquoi une version Store
 
 - **Plus d’avertissement SmartScreen.** Nos fichiers Windows ne sont pas encore signés, donc Windows avertit au sujet du `.msi` ; Microsoft signe les paquets du Store à la livraison.
-- **Mises à jour par Windows.** Windows installe et met à jour MyXterm comme toute application du Store ; MyXterm n’y cherche pas lui-même les mises à jour. Comme toute version de MyXterm, elle est gratuite et ne demande aucun compte.
+- **Mises à jour par Windows.** Windows installe et met à jour MyTerm comme toute application du Store ; MyTerm n’y cherche pas lui-même les mises à jour. Comme toute version de MyTerm, elle est gratuite et ne demande aucun compte.
 - **La même application.** Compilée par la même CI depuis le même commit que la version GitHub.
 
 Les captures de la fiche viennent de la vraie version Windows, avec des hôtes inventés et des adresses de documentation :
@@ -35,17 +35,17 @@ RC5 a passé deux séries de tests manuels sur notre nouvelle machine sous Windo
 - **Presse-papiers via le Bureau à distance.** Le texte en cyrillique passe intact dans les deux sens entre Mac et Windows.
 - **Thèmes.** Dark, Light et High contrast ; agrandir, restaurer et les dispositions d’ancrage de Windows 11 (Win+Z).
 - **Export.** Sortie du terminal enregistrée en texte et en HTML.
-- **Mémoire.** MyXterm lui-même utilisait environ 15 Mo sans onglet et 149 Mo avec 30 onglets PowerShell, à 0 % de CPU au repos ; la fenêtre de fermeture a compté les 30 sessions.
+- **Mémoire.** MyTerm lui-même utilisait environ 15 Mo sans onglet et 149 Mo avec 30 onglets PowerShell, à 0 % de CPU au repos ; la fenêtre de fermeture a compté les 30 sessions.
 - **Désinstallation.** **Settings › Apps** supprime le programme et garde vos sessions enregistrées.
 
 Le client RDP intégré s’est aussi connecté pour la première fois à Windows 11 avec l’authentification au niveau du réseau (NLA).
 
 ### Trouvé et en cours de correction pour RC6
 
-- **Carte de connexion RDP :** Tab ne passait pas du nom d’utilisateur au mot de passe ; quand un serveur exige NLA et qu’aucun mot de passe n’était saisi, les champs disparaissaient ; un identifiant enregistré pouvait s’appeler « RDP RDP … ». Corrigé ([#138](https://github.com/adramelech/MyXterm/pull/138)).
-- **SSH :** si le fichier de clé d’une session n’existe pas, MyXterm demande un mot de passe sans prévenir au lieu de signaler que le fichier manque.
+- **Carte de connexion RDP :** Tab ne passait pas du nom d’utilisateur au mot de passe ; quand un serveur exige NLA et qu’aucun mot de passe n’était saisi, les champs disparaissaient ; un identifiant enregistré pouvait s’appeler « RDP RDP … ». Corrigé ([#138](https://github.com/smodugno/MyTerm/pull/138)).
+- **SSH :** si le fichier de clé d’une session n’existe pas, MyTerm demande un mot de passe sans prévenir au lieu de signaler que le fichier manque.
 - **Panneau Fichiers :** en renommant un fichier, Ctrl+A ne sélectionne pas l’ancien nom, et le nouveau s’y ajoute.
-- **Barre de titre :** sous Windows, elle suit le mode clair ou sombre de Windows, pas le thème de MyXterm.
+- **Barre de titre :** sous Windows, elle suit le mode clair ou sombre de Windows, pas le thème de MyTerm.
 
 ### Pas encore testé
 
@@ -54,4 +54,4 @@ Le client RDP intégré s’est aussi connecté pour la première fois à Window
 - Le Narrateur au-delà des bases, et 60 onglets (la machine de test a 4 Go de mémoire).
 - Le transfert X11 et le Bureau à distance vers un autre ordinateur depuis Windows.
 
-Un problème ? Dites-le-nous dans [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions).
+Un problème ? Dites-le-nous dans [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions).

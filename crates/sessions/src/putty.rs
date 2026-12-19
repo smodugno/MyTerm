@@ -87,7 +87,7 @@ impl std::error::Error for ImportError {}
 /// Where PuTTY on Linux/macOS keeps sessions, in PuTTY's order of preference: `$XDG_CONFIG_HOME/putty/sessions`
 /// (default `~/.config/putty/sessions`) and `~/.putty/sessions`. Only existing directories are returned.
 pub fn unix_session_dirs() -> Vec<PathBuf> {
-    let home = myxterm_paths::home_dir();
+    let home = myterm_paths::home_dir();
     let xdg = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| home.as_ref().map(|h| h.join(".config")));
@@ -545,7 +545,7 @@ fn putty_session(b: &mut Builder, escaped_name: &str, f: &Fields, from_registry:
             .unwrap_or(0)
             != 0
     {
-        b.unsupported("proxy settings were not imported (MyXterm proxies come later)");
+        b.unsupported("proxy settings were not imported (MyTerm proxies come later)");
     }
     if f.get("portforwardings")
         .is_some_and(|p| !p.trim().is_empty())
@@ -729,7 +729,7 @@ impl Builder {
             let n = self.out.saved_passwords;
             let s = if n == 1 { "" } else { "s" };
             list.push(format!(
-                "saved passwords were not imported (enter them again in MyXterm's credentials) ({n} session{s})"
+                "saved passwords were not imported (enter them again in MyTerm's credentials) ({n} session{s})"
             ));
         }
         self.out.unsupported_fields = list;
@@ -814,7 +814,7 @@ mod tests {
 
     fn tmpdir(tag: &str) -> PathBuf {
         let d =
-            std::env::temp_dir().join(format!("myxterm-putty-test-{}-{tag}", std::process::id()));
+            std::env::temp_dir().join(format!("MyTerm-putty-test-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).expect("mkdir");
         d
@@ -909,12 +909,9 @@ mod tests {
             imp.unsupported_fields
                 .contains(&"PuTTY key format: convert with puttygen (1 session)".to_string())
         );
-        assert!(
-            imp.unsupported_fields.contains(
-                &"proxy settings were not imported (MyXterm proxies come later) (1 session)"
-                    .to_string()
-            )
-        );
+        assert!(imp.unsupported_fields.contains(
+            &"proxy settings were not imported (MyTerm proxies come later) (1 session)".to_string()
+        ));
         if !cfg!(windows) {
             assert!(
                 imp.unsupported_fields
@@ -1074,7 +1071,7 @@ mod tests {
     #[test]
     fn unix_dir_errors_and_oversized_files() {
         assert!(matches!(
-            parse_unix_dir(Path::new("/nonexistent/myxterm/putty")),
+            parse_unix_dir(Path::new("/nonexistent/MyTerm/putty")),
             Err(ImportError::Io(..))
         ));
         let d = tmpdir("big");

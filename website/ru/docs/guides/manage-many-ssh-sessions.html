@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Как управлять сотнями SSH- и RDP-сессий | MyXterm</title>
+  <title>Как управлять сотнями SSH- и RDP-сессий | MyTerm</title>
   <meta name="description" content="Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -14,37 +14,37 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions">
+  <link rel="canonical" href="https://MyTerm.org/ru/docs/guides/manage-many-ssh-sessions">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/docs/guides/manage-many-ssh-sessions">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Как управлять сотнями SSH- и RDP-сессий | MyXterm">
+  <meta property="og:title" content="Как управлять сотнями SSH- и RDP-сессий | MyTerm">
   <meta property="og:description" content="Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.">
-  <meta property="og:url" content="https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:url" content="https://MyTerm.org/ru/docs/guides/manage-many-ssh-sessions">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm на Mac: SSH-сессия, разделённая на две панели, рядом с панелью Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm на Mac: SSH-сессия, разделённая на две панели, рядом с панелью Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Как управлять сотнями SSH- и RDP-сессий | MyXterm">
+  <meta name="twitter:title" content="Как управлять сотнями SSH- и RDP-сессий | MyTerm">
   <meta name="twitter:description" content="Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://myxterm.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Руководства", "item": "https://myxterm.org/ru/docs/guides/"}, {"@type": "ListItem", "position": 4, "name": "Как управлять сотнями SSH- и RDP-сессий", "item": "https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "Как управлять сотнями SSH- и RDP-сессий и не запутаться", "description": "Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.", "datePublished": "2026-12-01", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions", "image": "https://myxterm.org/assets/crops/editor-detail.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://MyTerm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Документация", "item": "https://MyTerm.org/ru/docs/"}, {"@type": "ListItem", "position": 3, "name": "Руководства", "item": "https://MyTerm.org/ru/docs/guides/"}, {"@type": "ListItem", "position": 4, "name": "Как управлять сотнями SSH- и RDP-сессий", "item": "https://MyTerm.org/ru/docs/guides/manage-many-ssh-sessions"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "Как управлять сотнями SSH- и RDP-сессий и не запутаться", "description": "Имена, папки, метки окружения, Include в ssh_config, jump-хосты, ключи хостов и секреты: список SSH- и RDP-хостов, который работает и на 1000 машин.", "datePublished": "2026-12-01", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/ru/"}, "mainEntityOfPage": "https://MyTerm.org/ru/docs/guides/manage-many-ssh-sessions", "image": "https://MyTerm.org/assets/crops/editor-detail.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Как организовать сотни SSH-подключений?", "acceptedAnswer": {"@type": "Answer", "text": "Выберите один список хостов источником истины, называйте хосты по площадке, роли, окружению и номеру, используйте папки для расположения и метку для окружения, а jump-хосты и учётные данные храните как настройки каждой сессии или папки."}}, {"@type": "Question", "name": "Что выбрать: ~/.ssh/config или графический менеджер подключений?", "acceptedAnswer": {"@type": "Answer", "text": "Используйте ~/.ssh/config, если все ваши хосты по SSH и команда проверяет изменения как текст. Используйте менеджер подключений, когда в списке есть RDP, VNC, serial или Telnet или когда людям нужны поиск, пометка окружений и импорт. Многие команды держат файл конфигурации главным и импортируют его."}}, {"@type": "Question", "name": "Как подключиться через jump-хост?", "acceptedAnswer": {"@type": "Answer", "text": "Используйте ProxyJump: ssh -J user@bastion user@target в командной строке или строку ProxyJump в ~/.ssh/config. Тогда ваш ноутбук проверяет оба ключа хоста, а закрытый ключ никогда не нужно копировать на бастион."}}, {"@type": "Question", "name": "Что делать, если SSH сообщает, что идентификация удалённого хоста изменилась?", "acceptedAnswer": {"@type": "Answer", "text": "Остановитесь и проверьте новый отпечаток другим путём, например на консоли или у того, кто пересобирал хост. Только после этого удалите старую запись через ssh-keygen -R и подключитесь снова."}}, {"@type": "Question", "name": "Где хранить пароли SSH?", "acceptedAnswer": {"@type": "Answer", "text": "Не в списке сессий. Где можно, используйте ключи с агентом, а пароли храните в хранилище ключей операционной системы или в менеджере паролей, и пусть сессии, которым они нужны, ссылаются на них по имени."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
@@ -52,7 +52,7 @@
   <a class="skip" href="#main">Перейти к содержимому</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/ru/">MyXterm</a>
+      <a class="wordmark" href="/ru/">MyTerm</a>
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
           <li><a href="/ru/docs/" aria-current="true">Документация</a></li>
@@ -61,13 +61,13 @@
           <li><a href="/ru/faq">Вопросы</a></li>
           <li><a href="/ru/roadmap">Дорожная карта</a></li>
           <li><a href="/ru/news">Новости</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/docs/guides/manage-many-ssh-sessions" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/docs/guides/manage-many-ssh-sessions" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/guides/manage-many-ssh-sessions" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/guides/manage-many-ssh-sessions" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/guides/manage-many-ssh-sessions" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/docs/guides/manage-many-ssh-sessions" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/docs/guides/manage-many-ssh-sessions" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -131,7 +131,7 @@
       <h2 id="folders">Папки для «где», метки для «что»</h2>
       <p>Папки&nbsp;— это одна иерархия, поэтому дайте им одну задачу. Для большинства команд это <em>расположение</em>: клиент, затем площадка, затем, возможно, сетевая зона. Окружение проходит поперёк всего этого. На одной площадке боевое и лабораторное оборудование стоят рядом, поэтому делайте окружение меткой (PROD, STG, LAB), а не уровнем папок.</p>
       <p>Трёх уровней папок вполне достаточно. Если нужен четвёртый, значит, имена несут слишком мало информации. Для двадцати хостов, с которыми вы работаете каждый день, используйте избранное и список недавних, а не перекладывайте дерево, чтобы держать их наверху.</p>
-      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="Открыть окно целиком: страница Hosts в MyXterm: сохранённые сессии в виде карточек, у каждой пользователь, адрес и метка PROD или STG."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="Страница Hosts в MyXterm: сохранённые сессии в виде карточек, у каждой пользователь, адрес и метка PROD или STG."></a><figcaption>Папки по площадкам, окружение меткой: страница Hosts в MyXterm. Демонстрационные данные. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="Открыть окно целиком: страница Hosts в MyTerm: сохранённые сессии в виде карточек, у каждой пользователь, адрес и метка PROD или STG."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="Страница Hosts в MyTerm: сохранённые сессии в виде карточек, у каждой пользователь, адрес и метка PROD или STG."></a><figcaption>Папки по площадкам, окружение меткой: страница Hosts в MyTerm. Демонстрационные данные. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
 
       <h2 id="include">Разбейте длинный ssh_config через Include</h2>
       <p>OpenSSH умеет подключать другие файлы через <code>Include</code> начиная с версии 7.3, вышедшей 1&nbsp;августа 2016&nbsp;г. <a class="src" href="#s-ssh73">[1]</a>. Относительные пути отсчитываются от <code>~/.ssh</code>, шаблоны (glob) работают <a class="src" href="#s-sshconfig">[2]</a>. Файл на площадку или команду делает диффы маленькими:</p>
@@ -200,7 +200,7 @@ Host ams1-*
         <li>Пусть вставка в продакшен сначала спрашивает подтверждение, хотя бы для многострочной вставки.</li>
         <li>Закрывайте вкладки продакшена, когда закончили. Простаивающая вкладка PROD&nbsp;— просто ловушка с таймером.</li>
       </ul>
-      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/editor-dark.png" aria-label="Открыть окно целиком: редактор сессии с выбранным окружением PROD и живым предпросмотром команды ssh."><img src="/assets/crops/editor-detail.png" width="680" height="700" loading="lazy" decoding="async" alt="Редактор сессии MyXterm для web-eu-01: вкладка SSH, хост 192.0.2.11, пользователь deploy, вход по SSH-ключам или через агент, окружение PROD и предпросмотр команды ssh внизу."></a><figcaption>Окружение&nbsp;— поле сессии, а редактор показывает эквивалентную команду ssh. Демонстрационные данные. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/editor-dark.png" aria-label="Открыть окно целиком: редактор сессии с выбранным окружением PROD и живым предпросмотром команды ssh."><img src="/assets/crops/editor-detail.png" width="680" height="700" loading="lazy" decoding="async" alt="Редактор сессии MyTerm для web-eu-01: вкладка SSH, хост 192.0.2.11, пользователь deploy, вход по SSH-ключам или через агент, окружение PROD и предпросмотр команды ssh внизу."></a><figcaption>Окружение&nbsp;— поле сессии, а редактор показывает эквивалентную команду ssh. Демонстрационные данные. <span class="view-hint">Открыть окно целиком</span></figcaption></figure>
 
       <h2 id="layout">Структура, которая выдерживает тысячу хостов</h2>
       <div class="table-wrap" role="region" aria-label="Рекомендации по структуре списка хостов" tabindex="0">
@@ -227,8 +227,8 @@ Host ams1-*
           <thead><tr><th scope="col">Инструмент</th><th scope="col">Как упорядочен список</th><th scope="col">Импорт и экспорт хостов</th><th scope="col">Пароли и учётные данные</th></tr></thead>
           <tbody>
             <tr><th scope="row"><a href="/ru/putty-alternative">PuTTY</a></th><td data-label="Упорядочивание">Сохранённые сессии в реестре Windows или в <code>~/.putty</code> в Unix <a class="src" href="#s-putty-faq">[4]</a>; удобная работа с большим числом сессий&nbsp;— в списке пожеланий <a class="src" href="#s-putty-wish">[5]</a></td><td data-label="Импорт и экспорт">В Windows сессии хранятся в одном разделе реестра <a class="src" href="#s-putty-ch4">[6]</a>, который <code>reg export</code> сохраняет в файл</td><td data-label="Пароли">Пароли не запоминает, намеренно <a class="src" href="#s-putty-faq">[4]</a></td></tr>
-            <tr><th scope="row"><a href="/ru/mobaxterm-alternative">MobaXterm</a></th><td data-label="Упорядочивание">Сессии в папках; бесплатная редакция Home хранит не больше 12 <a class="src" href="#s-moba">[7]</a></td><td data-label="Импорт и экспорт">Они хранятся в экспорте <code>.mxtsessions</code> или в <code>MobaXterm.ini</code> (их и читает импорт MyXterm)</td><td data-label="Пароли">Сохранённые пароли, защищённые мастер-паролем <a class="src" href="#s-moba">[7]</a></td></tr>
-            <tr><th scope="row"><a href="/ru/securecrt-alternative">SecureCRT</a></th><td data-label="Упорядочивание">Сессии в папках, по файлу на сессию в его папке <code>Config</code></td><td data-label="Импорт и экспорт">XML-экспорт настроек (его и читает импорт MyXterm)</td><td data-label="Пароли">-</td></tr>
+            <tr><th scope="row"><a href="/ru/mobaxterm-alternative">MobaXterm</a></th><td data-label="Упорядочивание">Сессии в папках; бесплатная редакция Home хранит не больше 12 <a class="src" href="#s-moba">[7]</a></td><td data-label="Импорт и экспорт">Они хранятся в экспорте <code>.mxtsessions</code> или в <code>MobaXterm.ini</code> (их и читает импорт MyTerm)</td><td data-label="Пароли">Сохранённые пароли, защищённые мастер-паролем <a class="src" href="#s-moba">[7]</a></td></tr>
+            <tr><th scope="row"><a href="/ru/securecrt-alternative">SecureCRT</a></th><td data-label="Упорядочивание">Сессии в папках, по файлу на сессию в его папке <code>Config</code></td><td data-label="Импорт и экспорт">XML-экспорт настроек (его и читает импорт MyTerm)</td><td data-label="Пароли">-</td></tr>
             <tr><th scope="row"><a href="/ru/xshell-alternative">Xshell</a></th><td data-label="Упорядочивание">Папки и дерево в диалоге Sessions <a class="src" href="#s-xshell">[8]</a></td><td data-label="Импорт и экспорт">Импорт и экспорт сессий <a class="src" href="#s-xshell">[8]</a></td><td data-label="Пароли">Мастер ключей с импортом и экспортом ключей и агент Xagent <a class="src" href="#s-xshell">[8]</a></td></tr>
             <tr><th scope="row"><a href="/ru/termius-alternative">Termius</a></th><td data-label="Упорядочивание">-</td><td data-label="Импорт и экспорт">Синхронизация между мобильными устройствами и компьютером на тарифе Pro <a class="src" href="#s-termius">[9]</a></td><td data-label="Пароли">Локальное хранилище на бесплатном тарифе; личное облачное хранилище на Pro и командные хранилища на Team и Business, со сквозным шифрованием по описанию производителя <a class="src" href="#s-termius">[9]</a></td></tr>
             <tr><th scope="row"><a href="/ru/royal-ts-alternative">Royal TS / TSX</a></th><td data-label="Упорядочивание">Документы с папками, совместимые между его приложениями для Windows, macOS и мобильных систем <a class="src" href="#s-royal">[10]</a></td><td data-label="Импорт и экспорт">Списки подключений можно отдавать без личных учётных данных через сетевую папку, облачное хранилище или Royal Server <a class="src" href="#s-royal">[10]</a></td><td data-label="Пароли">Встроенные учётные данные, наследуемые от папок; интеграция с LastPass и KeePass <a class="src" href="#s-royal">[10]</a></td></tr>
@@ -244,8 +244,8 @@ Host ams1-*
       </div>
       <p data-i18n="fact">Стоит заметить две закономерности. Командные инструменты (Royal TS, Remote Desktop Manager, Termius на платных тарифах) решают задачу «одного источника истины», храня инвентарь на сервере или в общем файле; однопользовательские оставляют это вам. А по секретам инструменты чётко делятся: одни не хранят их вовсе (PuTTY), другие держат собственное зашифрованное хранилище, третьи отдают эту работу менеджеру паролей. Чем бы вы ни пользовались, проверьте, переносятся ли пароли вместе с инвентарём. Обычно не должны. <a href="/ru/alternatives">Полное сравнение</a>&nbsp;— платформы, цены и лицензии.</p>
 
-      <h2 id="myxterm">Как с этим справляется MyXterm</h2>
-      <p data-i18n="fact">MyXterm&nbsp;— бесплатный менеджер подключений и терминал с открытым исходным кодом (Apache-2.0) для macOS, Linux и Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— текущий стабильный релиз. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока не подписаны.</strong> Что уже есть из описанного выше:</p>
+      <h2 id="MyTerm">Как с этим справляется MyTerm</h2>
+      <p data-i18n="fact">MyTerm&nbsp;— бесплатный менеджер подключений и терминал с открытым исходным кодом (Apache-2.0) для macOS, Linux и Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— текущий стабильный релиз. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока не подписаны.</strong> Что уже есть из описанного выше:</p>
       <ul data-i18n="fact">
         <li>Дерево сессий с папками, избранным и метками окружения; массовое редактирование и настройки по умолчанию для папок ещё не готовы <span class="st st-partial">частично</span> <span class="id">SESS-002</span>.</li>
         <li>Импорт <code>~/.ssh/config</code> (Host, Match, HostName, User, Port, ProxyJump, ProxyCommand, IdentityFile, Include), разбираемого для каждого хоста так, как это делает <code>ssh</code>; хост, маршрут которого нельзя определить с уверенностью, пропускается и называется в уведомлении, а не импортируется без своего jump-хоста <span class="st st-partial">частично</span> <span class="id">SSH-011</span>, и сессий MobaXterm, PuTTY и SecureCRT <span class="st st-partial">частично</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>.</li>
@@ -279,7 +279,7 @@ Host ams1-*
         <p>Не в списке сессий. Где можно, используйте ключи с агентом, а пароли храните в хранилище ключей операционной системы или в менеджере паролей, и пусть сессии, которым они нужны, ссылаются на них по имени.</p>
       </section>
       <h2 id="sources">Источники</h2>
-      <p data-i18n="fact" class="small muted">Источники 1–3 прочитаны 1&nbsp;декабря 2026&nbsp;г., остальные&nbsp;— в дату, указанную у каждого. Статусы MyXterm взяты из <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> в тот же день; <q>частично</q> значит, что функция работает в приложении, но ещё не соответствует всем критериям приёмки.</p>
+      <p data-i18n="fact" class="small muted">Источники 1–3 прочитаны 1&nbsp;декабря 2026&nbsp;г., остальные&nbsp;— в дату, указанную у каждого. Статусы MyTerm взяты из <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a> в тот же день; <q>частично</q> значит, что функция работает в приложении, но ещё не соответствует всем критериям приёмки.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-ssh73">Примечания к релизу OpenSSH 7.3 (Include, ProxyJump): <a href="https://www.openssh.org/txt/release-7.3">openssh.org/txt/release-7.3</a></li>
         <li id="s-sshconfig">OpenSSH <code>ssh_config(5)</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
@@ -329,11 +329,11 @@ Host ams1-*
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Репозиторий</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Релизы</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Политика безопасности</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -344,9 +344,9 @@ Host ams1-*
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
-      <p>PuTTY, Termius, Tabby, SecureCRT, Xshell, Royal TS, Remote Desktop Manager, mRemoteNG, Remmina, WindTerm, electerm и Windows Terminal&nbsp;— товарные знаки их владельцев; MyXterm не связан ни с одним из них, не одобрен и не спонсируется ими. Они названы только для описания совместимости и различий.</p>
+      <p>© 2026 Pavel Stegnii и участники проекта MyTerm · Лицензия <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>PuTTY, Termius, Tabby, SecureCRT, Xshell, Royal TS, Remote Desktop Manager, mRemoteNG, Remmina, WindTerm, electerm и Windows Terminal&nbsp;— товарные знаки их владельцев; MyTerm не связан ни с одним из них, не одобрен и не спонсируется ими. Они названы только для описания совместимости и различий.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-12-11">11.12.2026</time></p>
     </div>

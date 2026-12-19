@@ -21,7 +21,7 @@
 ## 1. MobaXterm parity table
 
 ### 1.1 Session types
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 1 | SSH session | MX-D#4_1 | SESS-001 partial · SESS-004 partial · SSH-001 planned (P0) | E2 | **P0 now** | Today: system OpenSSH. Native russh engine (`crates/ssh`) is on a feature branch, not merged |
 | 2 | Telnet (+ ^M on Return, passive negotiation) | MX-D#1_2, M#144–145 | PROTO-001 planned (P0) | I | **P0 now** (WP-F) | Console servers and lab gear |
@@ -39,7 +39,7 @@
 | 14 | Browser session (IE/WebView2) | M#198 | PROTO-008 planned (P2) | I | **won't do** ↓ | An embedded browser is a large attack surface. Use the system browser through a SOCKS tunnel (TUN-001) |
 
 ### 1.2 Session management ("connections manager")
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 15 | Sessions sidebar tree: folders, drag & drop, F2 rename | MX-D#1_2, M#88 | SESS-002 partial (P0) | E1 E3 | **P0 now** (WP-G) | Left to do: inheritance, bulk edit, tag filter |
 | 16 | Unlimited sessions (Home capped at 12) | MX-DL | SESS-001 partial (P0) | E2 | **P0 now** | The 10k benchmark does not exist yet |
@@ -61,7 +61,7 @@
 | 32 | Ping host from the session menu | M#101 | TOOL-001 planned (P1) | E2 | P1 | Plus **SESS-112 (new)** health column |
 
 ### 1.3 Credentials / password manager
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 33 | Store passwords, master password | MX-D#3_1 | VAULT-001 partial (P0) · VAULT-002 planned (P1) | E3 | **P0 now** (WP-D) | Keychain only. The vault crate merged at `bdfa64d` but is not wired into the app |
 | 34 | Manage stored passwords (view/delete) | M#26 | VAULT-001 · SSH-014 planned (P0) | E3 | **P0 now** (WP-D) | Credentials tool tab |
@@ -71,7 +71,7 @@
 | 38 | *(not in MobaXterm)* 1Password / Bitwarden / KeePassXC lookups | CA#2 | VAULT-102 planned (P1) | **E3** | **P0 now ↑** | The owner named password managers. It also beats MobaXterm here |
 
 ### 1.4 Terminal
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 39 | **Split: 2 (vertical/horizontal) or 4 terminals** | MX-D#1_3 | TERM-004 planned (P0) | **E4** | **P0 now** (WP-A) | Nested splits plus 2/4 presets: **TERM-120 (new)** |
 | 40 | Tabs: colours, pin, close others, activity dot | M#31–33 | TERM-003 partial (P0) | I | P0 | |
@@ -99,7 +99,7 @@
 | 62 | Configurable shortcuts | M#70 | APP-009 planned (P0) | E5 | P0 | Ctrl+Shift on Windows/Linux has landed (CHANGELOG) |
 
 ### 1.5 SSH
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 63 | Execute a command after connect; keep the session open | M#116 | SSH-101 planned (P0) | E2 | P0 | The editor already has a remote-command field |
 | 64 | Compression; locale forwarding | M#117–118 | SSH-102, SSH-103 planned (P1) | I | P1 | The editor has a compression toggle |
@@ -121,7 +121,7 @@
 | 80 | X11 forwarding toggle; remote desktop over SSH | M#141–142 | SSH-018 planned (P1) | I | P1 | Uses the system X server (row 102) |
 
 ### 1.6 SSH browser / files
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 81 | Browser auto-opens beside the SSH terminal | MX-F, M#152 | SFTP-001 partial · SFTP-003 planned (P0) | **E1** | **P0 now** (WP-H) | Windows shows "needs built-in engine" until WP-C |
 | 82 | SCP fallback modes | M#153 | SFTP-002 planned (P0) | I | P0 | |
@@ -136,7 +136,7 @@
 | 91 | Throughput tuning | M#158 | SFTP-001 (P0) | I | P0 | Own pipelined engine (SSH_STACK_EVAL) |
 
 ### 1.7 Editor, diff, monitoring, X server
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 92 | MobaTextEditor | MX-F, M#173–175 | EDIT-001 planned (P1) | I | P1 | External editor with safe save first (SFTP-006) |
 | 93 | MobaFind (find in folder) | M#176 | EDIT-101 planned (P1) | I | P1 | |
@@ -147,7 +147,7 @@
 | 98 | X11 access control, magic cookie | M#185 | SSH-018 (P1) | I | P1 | Untrusted forwarding by default |
 
 ### 1.8 Automation
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 99 | **MultiExec**: type into all terminals; choose terminals; sync scrolling | MX-F, MX-D#1_3, M#206 | AUTO-003 planned (P1) | **E4** | **P0 now ↑** (WP-B) | UI_SPEC §3 rule 9 says Run-on-N ships first, so the same package ships an AUTO-002 slice first |
 | 100 | Run commands on N hosts | — | AUTO-002 planned (P1) | E4 | **P0 now ↑** (WP-B) | Preview, canary, per-host results |
@@ -155,12 +155,12 @@
 | 102 | Graphical (mouse) macros | M#205 | — | I | **won't do** | Blind clicks on remote desktops are unsafe |
 
 ### 1.9 Tunnels
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 103 | MobaSSHTunnel: local/remote/dynamic, named, autostart, auto-reconnect, reorder | MX-F, M#207–211 | TUN-001 planned (P0) | E2 | **P0 now** (WP-E) | Home caps tunnels at 2; we have no cap (REG-050) |
 
 ### 1.10 Embedded servers ("Services")
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 104 | TFTP, HTTP servers | MX-D#2_1, M#213–214 | SRV-001 planned (P2) | I | P2 | Off by default, loopback, auto-stop. TFTP matters for firmware pushes |
 | 105 | FTP server | M#215 | SRV-001 (P2) | I | **won't do** | Clear-text. The SFTP server (row 106) covers the need |
@@ -169,7 +169,7 @@
 | 108 | Iperf server | M#220 | TOOL-001 (P1) | I | P1 | |
 
 ### 1.11 Network tools
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 109 | Ping, DNS (dig/nslookup), WoL, curl/httping | M#228–229 | TOOL-001 planned (P1) | I | **P1 now** (WP-J, small and isolated) | |
 | 110 | Network scanner, port scanner | M#224–225 | TOOL-101 planned (P2) | I | P2 | Single-host port test goes in TOOL-001 |
@@ -178,7 +178,7 @@
 | 113 | whois | none found in MX-D or MX-F | — | I | P2: add to TOOL-001 | MobaXterm whois support **not verified** |
 
 ### 1.12 Environment, extensibility, deployment, app shell
-| # | MobaXterm capability | Src | MyXterm ID: status (tier) | Owner | Rec | Note |
+| # | MobaXterm capability | Src | MyTerm ID: status (tier) | Owner | Rec | Note |
 |---|---|---|---|---|---|---|
 | 114 | Cygwin userland, MobApt packages, /drives helpers, git prompt | MX-F, M#73, M#78–80 | — | I | **won't do** | Run the OS's own shells and package managers. TERM-111 detects WSL, Git-Bash and MSYS2 |
 | 115 | Bundled extras, games, screensaver | M#84–85 | — | I | **won't do** | Not workstation features |
@@ -207,7 +207,7 @@
 
 ## 2. Competitors: standout features and what to adopt
 
-Adopt = **Y** (makes MyXterm better than MobaXterm), **=** (already planned), **N** (rejected; reason given).
+Adopt = **Y** (makes MyTerm better than MobaXterm), **=** (already planned), **N** (rejected; reason given).
 
 | Competitor | Standout feature | Source | Adopt | features.toml |
 |---|---|---|---|---|
@@ -470,7 +470,7 @@ notes = "Needs the vault review gate; MobaXterm store format not verified; nothi
 | TOOL-001 | Add whois (P2 slice) | Task brief; MobaXterm whois not verified |
 
 ## 6. Could not verify
-- Anything on Windows or Linux: no MyXterm build has run on either (ENGINEERING_RULES §10: "not verified").
+- Anything on Windows or Linux: no MyTerm build has run on either (ENGINEERING_RULES §10: "not verified").
 - MobaXterm **whois** support; complete Tools menu list (the manual has no full list, MX-D).
 - iTerm2 broadcast input and Xshell "send to all sessions": known features, but not on the fetched pages. Warp synchronized-inputs page returned 404.
 - Termius Split View limit of 16 and the broadcast-in-split-view rule: from search-result summaries of `termius.com/blog/broadcast-input`. The page itself was not fetched.

@@ -12,8 +12,8 @@
 //!   (the file is reported damaged and left untouched), never silently dropped on the next save.
 //! - A file over a cap ([`MAX_WORKSPACES`], [`MAX_TABS`], [`MAX_PANES`]) opens read-only; it is never truncated.
 //! - Session ids that no longer exist are kept: only an explicit save by the user rewrites a workspace.
-//! - Writes are atomic: temp file, fsync, rename; the previous file is kept as `.bak` (`myxterm_paths::store`, 0600).
-//! - Two MyXterm windows (two processes) never silently overwrite each other's workspaces: a save merges by id with
+//! - Writes are atomic: temp file, fsync, rename; the previous file is kept as `.bak` (`myterm_paths::store`, 0600).
+//! - Two MyTerm windows (two processes) never silently overwrite each other's workspaces: a save merges by id with
 //!   what the other wrote meanwhile, and refuses a clash (the same workspace changed in both) with a message.
 //!
 //! The last session lives in its own file so a quit never rewrites the curated workspaces (R1 M10).
@@ -491,13 +491,13 @@ pub struct Workspaces {
     /// Why the file is never written here (newer version, over a cap, locked data folder).
     read_only: Option<String>,
     /// The file as last read or written here, and the lists it held (the base of a merge, F-SEC-1).
-    disk: myxterm_paths::store::Fingerprint,
+    disk: myterm_paths::store::Fingerprint,
     base: (Vec<SavedWorkspace>, Vec<SavedWorkspace>),
     /// After a refused save: the file as it is now, taken over once the refused change is rolled back.
     on_disk: Option<(
         Vec<SavedWorkspace>,
         Vec<SavedWorkspace>,
-        myxterm_paths::store::Fingerprint,
+        myterm_paths::store::Fingerprint,
     )>,
 }
 
@@ -509,7 +509,7 @@ impl Workspaces {
             workspaces: Vec::new(),
             templates: Vec::new(),
             read_only: None,
-            disk: myxterm_paths::store::Fingerprint::MISSING,
+            disk: myterm_paths::store::Fingerprint::MISSING,
             base: Default::default(),
             on_disk: None,
         }
@@ -518,13 +518,13 @@ impl Workspaces {
     /// Loads `path`; a missing file is an empty set. A damaged file is an error and is never overwritten.
     pub fn load(path: impl Into<PathBuf>) -> Result<Workspaces, Error> {
         let path = path.into();
-        let bytes = match myxterm_paths::store::read_for_load(&path) {
+        let bytes = match myterm_paths::store::read_for_load(&path) {
             Ok(Some(b)) => b,
             Ok(None) => return Ok(Workspaces::empty(path)),
             Err(e) => return Err(Error::Io(path, e)),
         };
         let mut w = Self::parse(path, &bytes)?;
-        w.disk = myxterm_paths::store::Fingerprint::of(Some(&bytes));
+        w.disk = myterm_paths::store::Fingerprint::of(Some(&bytes));
         w.base = (w.workspaces.clone(), w.templates.clone());
         Ok(w)
     }
@@ -541,7 +541,7 @@ impl Workspaces {
             (
                 f.workspaces.into_iter().map(from_lenient).collect(),
                 f.templates.into_iter().map(from_lenient).collect(),
-                Some("Workspaces were saved by a newer MyXterm: shown read-only here".to_string()),
+                Some("Workspaces were saved by a newer MyTerm: shown read-only here".to_string()),
             )
         } else {
             let f: File =
@@ -575,7 +575,7 @@ impl Workspaces {
             workspaces,
             templates,
             read_only,
-            disk: myxterm_paths::store::Fingerprint::MISSING,
+            disk: myterm_paths::store::Fingerprint::MISSING,
             base: Default::default(),
             on_disk: None,
         })
@@ -589,7 +589,7 @@ impl Workspaces {
         r: &crate::Restore,
     ) -> Result<(Workspaces, PathBuf), Error> {
         let path = path.into();
-        let kept = myxterm_paths::store::replace_keeping(&path, &r.bytes)
+        let kept = myterm_paths::store::replace_keeping(&path, &r.bytes)
             .map_err(|e| Error::Io(path.clone(), e))?;
         Ok((Workspaces::load(&path)?, kept))
     }
@@ -817,15 +817,15 @@ impl Workspaces {
         r
     }
 
-    /// Writes the file. If another MyXterm changed it since it was read or written here, both are merged by id
+    /// Writes the file. If another MyTerm changed it since it was read or written here, both are merged by id
     /// (this set then holds the merged lists); the same workspace changed in both is refused and nothing is written.
     pub fn save(&mut self) -> Result<(), Error> {
         self.writable()?;
         let path = self.path.clone();
         let mut merged = None;
         let mut clash_state = None;
-        let disk = myxterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
-            use myxterm_paths::store::{OnDisk, merge_keyed};
+        let disk = myterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
+            use myterm_paths::store::{OnDisk, merge_keyed};
             let (workspaces, templates) = match on_disk {
                 OnDisk::Unchanged | OnDisk::Changed(None) => self.snapshot(),
                 OnDisk::Changed(Some(b)) => {
@@ -837,7 +837,7 @@ impl Workspaces {
                     if let Some(why) = theirs.read_only.clone() {
                         return Err(Error::ReadOnly(why));
                     }
-                    let fp = myxterm_paths::store::Fingerprint::of(Some(&b));
+                    let fp = myterm_paths::store::Fingerprint::of(Some(&b));
                     let clash = |ids: Vec<String>| {
                         let names: Vec<String> = ids
                             .iter()
@@ -852,7 +852,7 @@ impl Workspaces {
                             })
                             .collect();
                         Error::Invalid(format!(
-                            "Not saved: {} was also changed in another MyXterm window at the same time. That version was kept.",
+                            "Not saved: {} was also changed in another MyTerm window at the same time. That version was kept.",
                             if names.is_empty() { "a workspace".to_string() } else { names.join(", ") }
                         ))
                     };
@@ -881,7 +881,7 @@ impl Workspaces {
                 .map_err(|e| Error::Parse(path.clone(), e.to_string()))?;
             merged = Some((workspaces, templates));
             Ok(format!(
-                "# MyXterm workspaces: tabs and the saved sessions they open. No passwords, keys or terminal output.\n\n{text}"
+                "# MyTerm workspaces: tabs and the saved sessions they open. No passwords, keys or terminal output.\n\n{text}"
             )
             .into_bytes())
         })
@@ -967,10 +967,10 @@ pub fn save_last(path: &Path, w: &SavedWorkspace) -> Result<(), Error> {
     let text = toml::to_string_pretty(&file)
         .map_err(|e| Error::Parse(path.to_path_buf(), e.to_string()))?;
     let text = format!(
-        "# MyXterm: the tabs open when the app last ran (Settings → Restore last session). Hosts and folders, no secrets.\n\n{text}"
+        "# MyTerm: the tabs open when the app last ran (Settings → Restore last session). Hosts and folders, no secrets.\n\n{text}"
     );
     // Only ever replaced (the last window to quit wins, by design): no change check.
-    myxterm_paths::store::write_atomic(path, text.as_bytes(), true)
+    myterm_paths::store::write_atomic(path, text.as_bytes(), true)
         .map_err(|e| Error::Io(path.to_path_buf(), e))
 }
 
@@ -1001,7 +1001,7 @@ mod tests {
 
     fn dir() -> PathBuf {
         let d = std::env::temp_dir().join(format!(
-            "myxterm-ws-test-{}-{}",
+            "MyTerm-ws-test-{}-{}",
             std::process::id(),
             new_id("d")
         ));
@@ -1046,7 +1046,7 @@ mod tests {
         );
         assert_eq!(w.active, 1);
         let text = std::fs::read_to_string(&p).unwrap();
-        assert!(text.starts_with("# MyXterm workspaces"));
+        assert!(text.starts_with("# MyTerm workspaces"));
         assert!(!text.contains("password ="), "never a secret field");
         let _ = std::fs::remove_dir_all(d);
     }
@@ -1257,7 +1257,7 @@ mod tests {
         assert!(e.is_prod());
     }
 
-    /// F-SEC-1: two MyXterm windows saving workspaces lose nothing, and a clash is refused, not overwritten.
+    /// F-SEC-1: two MyTerm windows saving workspaces lose nothing, and a clash is refused, not overwritten.
     #[test]
     fn two_windows_merge_and_a_clash_is_refused() {
         let d = dir();
@@ -1273,7 +1273,7 @@ mod tests {
         }
         a.rename(&shared, "Renamed in A").unwrap();
         let e = b.rename(&shared, "Renamed in B").unwrap_err();
-        assert!(e.to_string().contains("another MyXterm window"), "{e}");
+        assert!(e.to_string().contains("another MyTerm window"), "{e}");
         assert_eq!(
             b.get(&shared).unwrap().name,
             "Renamed in A",

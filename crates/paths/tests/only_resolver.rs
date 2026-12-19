@@ -1,4 +1,4 @@
-//! APP-101: every file MyXterm writes goes through `myxterm-paths`, so portable mode can't be bypassed by a new
+//! APP-101: every file MyTerm writes goes through `MyTerm-paths`, so portable mode can't be bypassed by a new
 //! writer. This scans the workspace sources and fails on a direct look-up of a profile directory outside this crate.
 //! Comment lines are skipped (docs may name `%APPDATA%`); the few legitimate readers are listed with their reason.
 
@@ -23,17 +23,17 @@ const FORBIDDEN: &[&str] = &[
     "Library/Caches",
 ];
 
-/// (file, pattern, why it is not a MyXterm data location).
+/// (file, pattern, why it is not a MyTerm data location).
 const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "apps/desktop/src/self_check.rs",
         "\"APPDATA\"",
-        "--self-check --registry-probe: a child process writes a test file straight into %APPDATA% on purpose, outside MyXterm's folders, to check MSIX virtualization (ADR-0012); never MyXterm data",
+        "--self-check --registry-probe: a child process writes a test file straight into %APPDATA% on purpose, outside MyTerm's folders, to check MSIX virtualization (ADR-0012); never MyTerm data",
     ),
     (
         "crates/vault/src/external.rs",
         "\"XDG_",
-        "names of variables passed through to password-manager CLIs; MyXterm writes nothing there",
+        "names of variables passed through to password-manager CLIs; MyTerm writes nothing there",
     ),
     (
         "crates/sessions/src/putty.rs",
@@ -90,7 +90,7 @@ fn hits(pattern: &str, line: &str) -> bool {
 }
 
 #[test]
-fn profile_directories_are_resolved_only_by_myxterm_paths() {
+fn profile_directories_are_resolved_only_by_myterm_paths() {
     let root = workspace();
     let mut files = Vec::new();
     for top in ["crates", "apps", "engines", "xtask"] {
@@ -146,7 +146,7 @@ fn profile_directories_are_resolved_only_by_myxterm_paths() {
     }
     assert!(
         bad.is_empty(),
-        "profile directories must come from myxterm_paths (portable mode, APP-101):\n{}",
+        "profile directories must come from myterm_paths (portable mode, APP-101):\n{}",
         bad.join("\n")
     );
 }

@@ -2,7 +2,7 @@
 title: Coloreado de la salida: Standard, Rich y un control de contraste
 slug: output-colouring
 publish: 2027-01-11
-summary: MyXterm colorea errores, advertencias y cambios de estado en la salida de texto del terminal. Dos perfiles, severidades syslog de red y colores legibles.
+summary: MyTerm colorea errores, advertencias y cambios de estado en la salida de texto del terminal. Dos perfiles, severidades syslog de red y colores legibles.
 image: assets/crops/highlight-detail.png
 image_alt: Registro de un terminal local con errores, advertencias y cambios de estado resaltados.
 image_full: assets/shots1120/terminal-highlight-dark.png
@@ -10,7 +10,7 @@ image_caption: Coloreado de la salida en un terminal local. Datos de demostraci�
 source: fc376a57b5eb
 ---
 
-Buena parte de lo que leen a diario los ingenieros de redes y de sistemas es texto sin color: syslog, comandos `show`, registros de servicios. MyXterm puede colorear esa salida según su significado. La primera parte llegó el 28 de noviembre de 2026 ([d0bad0f](https://github.com/adramelech/MyXterm/commit/d0bad0f), sobre el motor de reglas de [5391e01](https://github.com/adramelech/MyXterm/commit/5391e01)), y los perfiles llegaron esa misma tarde.
+Buena parte de lo que leen a diario los ingenieros de redes y de sistemas es texto sin color: syslog, comandos `show`, registros de servicios. MyTerm puede colorear esa salida según su significado. La primera parte llegó el 28 de noviembre de 2026 ([d0bad0f](https://github.com/smodugno/MyTerm/commit/d0bad0f), sobre el motor de reglas de [5391e01](https://github.com/smodugno/MyTerm/commit/5391e01)), y los perfiles llegaron esa misma tarde.
 
 ## Qué se colorea y qué no
 
@@ -22,14 +22,14 @@ El interruptor es Settings > Terminal > Highlight output, activado por defecto. 
 
 ## Dos perfiles
 
-La primera versión marcaba demasiado. Sobre un corpus de 101 líneas de muestra dibujaba unos 160 tramos coloreados por cada 100 líneas. Eso convierte todo en una alarma. El 28 de noviembre las reglas se dividieron en perfiles ([5662d75](https://github.com/adramelech/MyXterm/commit/5662d75), [27d72c6](https://github.com/adramelech/MyXterm/commit/27d72c6)):
+La primera versión marcaba demasiado. Sobre un corpus de 101 líneas de muestra dibujaba unos 160 tramos coloreados por cada 100 líneas. Eso convierte todo en una alarma. El 28 de noviembre las reglas se dividieron en perfiles ([5662d75](https://github.com/smodugno/MyTerm/commit/5662d75), [27d72c6](https://github.com/smodugno/MyTerm/commit/27d72c6)):
 
 - **Standard** (el predeterminado): errores, advertencias, cambios de estado a up o established y marcas de tiempo discretas. 59 tramos por cada 100 líneas sobre el mismo corpus.
 - **Rich** (Settings > Terminal > Rich colouring): añade direcciones IPv4 e IPv6, direcciones MAC, nombres de interfaz como `Gi0/1`, `eth0` o `ae1.100`, URL y palabras genéricas de éxito. 150 tramos por cada 100 líneas.
 
 Las palabras rutinarias dejaron de ser alarmas: `idle`, `notice`, `blocked`, `drop`, un `down` suelto y `0 errors` ya no se pintan de rojo.
 
-Para el equipamiento de red, las etiquetas syslog de Cisco y Arista con la forma `%FACILITY-SEVERITY-MNEMONIC` se leen por su severidad: de 0 a 3 son errores, 4 es una advertencia y de 5 a 7 quedan sin color ([90ccea3](https://github.com/adramelech/MyXterm/commit/90ccea3)). El detonante fue ver `%LINK-3-UPDOWN` sin colorear en pantalla.
+Para el equipamiento de red, las etiquetas syslog de Cisco y Arista con la forma `%FACILITY-SEVERITY-MNEMONIC` se leen por su severidad: de 0 a 3 son errores, 4 es una advertencia y de 5 a 7 quedan sin color ([90ccea3](https://github.com/smodugno/MyTerm/commit/90ccea3)). El detonante fue ver `%LINK-3-UPDOWN` sin colorear en pantalla.
 
 ## El control de contraste
 
@@ -37,4 +37,4 @@ Los colores no son fijos. Cada significado (error, advertencia, éxito, direcci�
 
 ## Lo que falta
 
-A 28 de noviembre de 2026: cargar un archivo de reglas propio en la aplicación, un interruptor por sesión o por carpeta, conjuntos de reglas para Junos, FortiOS, PAN-OS y Check Point, y un benchmark del tiempo de fotograma. Todo figura como pendiente en TERM-015 en [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+A 28 de noviembre de 2026: cargar un archivo de reglas propio en la aplicación, un interruptor por sesión o por carpeta, conjuntos de reglas para Junos, FortiOS, PAN-OS y Check Point, y un benchmark del tiempo de fotograma. Todo figura como pendiente en TERM-015 en [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

@@ -1,4 +1,4 @@
-# German keyword brief for myxterm.org/de/
+# German keyword brief for MyTerm.org/de/
 
 How German-speaking network engineers, sysadmins and SREs (Germany, Austria, Switzerland) search for this kind of
 tool, and which phrase each translated page is written around. Written on 28 November 2026, before the German titles
@@ -47,7 +47,7 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | Page | Primary | Secondary |
 |---|---|---|
 | /de/ | kostenloser SSH-Client und Verbindungsmanager | SSH-Verbindungsmanager; SSH-Client mit Tabs; MobaXterm-Alternative |
-| /de/download | MyXterm herunterladen / Download | SSH-Client für Windows, macOS und Linux |
+| /de/download | MyTerm herunterladen / Download | SSH-Client für Windows, macOS und Linux |
 | /de/download-windows | kostenloser SSH-Client für Windows | SFTP-Client für Windows; PuTTY-Alternative mit Tabs |
 | /de/download-macos | kostenloser SSH-Client für Mac | SFTP-Client für Mac; „Gibt es MobaXterm für den Mac?“ (only as a question, FAQ) |
 | /de/download-linux | kostenloser SSH-Client für Linux | SFTP-Client für Ubuntu; SSH-Verbindungsmanager für Linux |
@@ -55,9 +55,9 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /de/ssh-client-mac-linux | SSH-Client für Mac und Linux | SSH-Manager für Mac; Terminal mit Tabs |
 | /de/termius-securecrt-alternative | Alternative zu Termius und SecureCRT | Alternative zu Royal TS; SSH-Clients im Vergleich |
 | /de/alternatives | Alternativen zu PuTTY, Termius, SecureCRT | SSH-Verbindungsmanager im Vergleich |
-| /de/faq | question forms: „Ist MyXterm kostenlos?“, „Gibt es MobaXterm für Mac oder Linux?“ | wo SSH-Passwörter gespeichert werden |
+| /de/faq | question forms: „Ist MyTerm kostenlos?“, „Gibt es MobaXterm für Mac oder Linux?“ | wo SSH-Passwörter gespeichert werden |
 | /de/articles/free-ssh-connection-manager | SSH-Client kostenlos (as „Kostenloser SSH-Client …“, paired with SSH-Verbindungsmanager; "kostenlos", not "gratis") | SSH-Verbindungsmanager; SSH-Client für Windows, Mac und Linux; PuTTY-Alternative / PuTTY für Mac; MobaXterm-Alternative für Mac (FAQ question); SSH-Client mit SFTP; Open Source; ohne Abo und ohne Konto |
-| /de/articles/is-myxterm-safe-to-install | Ist MyXterm sicher (title: „Ist MyXterm sicher?“, H1 and first FAQ question: „Ist MyXterm sicher zu installieren?“) | „Der Computer wurde durch Windows geschützt“ (SmartScreen title, Windows de); „nicht verifizierter Entwickler“ / „beschädigt“ (macOS alerts, link to /de/articles/macos-app-is-damaged); signierte und notarisierte Mac-App; Notarisierung prüfen (spctl, codesign); MyXterm im Microsoft Store / Homebrew (only „mit RC1“); Prüfsumme SHA256SUMS |
+| /de/articles/is-MyTerm-safe-to-install | Ist MyTerm sicher (title: „Ist MyTerm sicher?“, H1 and first FAQ question: „Ist MyTerm sicher zu installieren?“) | „Der Computer wurde durch Windows geschützt“ (SmartScreen title, Windows de); „nicht verifizierter Entwickler“ / „beschädigt“ (macOS alerts, link to /de/articles/macos-app-is-damaged); signierte und notarisierte Mac-App; Notarisierung prüfen (spctl, codesign); MyTerm im Microsoft Store / Homebrew (only „mit RC1“); Prüfsumme SHA256SUMS |
 | /de/articles/mobaxterm-for-mac | „Gibt es MobaXterm für Mac?“ (guess; title „MobaXterm für Mac? Kostenlose Alternativen 2026“, H1 and FAQ only as a question) | MobaXterm-Alternative für Mac / MobaXterm-Alternativen für Mac (guess; first paragraph, H2 of the comparison); kostenlose Alternative zu MobaXterm für den Mac (guess, FAQ question; never „kostenlose MobaXterm…“); Bildschirmfreigabe, XQuartz |
 | /de/articles/move-mobaxterm-sessions-to-mac-linux | MobaXterm-Sessions exportieren (guess; title „MobaXterm-Sessions auf Mac oder Linux exportieren“, first sentence) | MobaXterm-Sessions übertragen (guess, H1 „So übertragen Sie Ihre MobaXterm-Sessions auf einen Mac oder Linux“); MobaXterm.ini; MobaXterm-Sessions importieren (guess, H2); „Wo speichert MobaXterm seine Sessions?“ (guess, FAQ) |
 | /de/articles/termius-without-account-or-subscription | Termius ohne Konto und ohne Abo (guess; „Konto“ as on the rest of the site, not „Account“) | kostenlose Open-Source-Alternative zu Termius (observed (snippet), korben.info/de, see Terms); Termius ohne Abo kostenlos (guess, FAQ); Local-first-SSH (guess, H1); SSH-Client ohne Konto (guess, H2) |

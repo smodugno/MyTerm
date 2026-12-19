@@ -3,7 +3,7 @@
 ## Links
 
 Programs can print text that links somewhere else (OSC 8): `ls --hyperlink=auto`, `gcc` diagnostics, `systemctl`,
-`git`, `delta` and others. MyXterm shows such text normally; when you point at it, it is underlined and a plate at the
+`git`, `delta` and others. MyTerm shows such text normally; when you point at it, it is underlined and a plate at the
 bottom of the pane shows **the address it really goes to**, with the host in bold. The text on screen is chosen by the
 program and can say anything; the plate is what counts.
 
@@ -29,7 +29,7 @@ Plain web addresses without OSC 8 still open with ⌘/Ctrl-click as before.
 
 ## Prompt marks
 
-If your shell marks its prompts (OSC 133), MyXterm can:
+If your shell marks its prompts (OSC 133), MyTerm can:
 
 - jump to the previous / next prompt: **⌘↑ / ⌘↓** (macOS), **Ctrl+Shift+PgUp / PgDn** (Windows, Linux), also in the
   palette;
@@ -49,22 +49,22 @@ Recent fish versions (4.0 and later) send these marks themselves.
 ### bash (`~/.bashrc`)
 
 ```bash
-__myxterm_d() { printf '\033]133;D;%s\007' "$?"; }
-PROMPT_COMMAND="__myxterm_d${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+__MyTerm_d() { printf '\033]133;D;%s\007' "$?"; }
+PROMPT_COMMAND="__MyTerm_d${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
 PS1='\[\033]133;A\007\]'"$PS1"'\[\033]133;B\007\]'
 PS0='\033]133;C\007'
 ```
 
-`__myxterm_d` must come first in `PROMPT_COMMAND` so it sees the command's exit code. `PS0` needs bash 4.4 or later.
+`__MyTerm_d` must come first in `PROMPT_COMMAND` so it sees the command's exit code. `PS0` needs bash 4.4 or later.
 
 ### zsh (`~/.zshrc`)
 
 ```zsh
-__myxterm_d() { print -n "\e]133;D;$?\a" }
-__myxterm_c() { print -n "\e]133;C\a" }
-precmd_functions=(__myxterm_d $precmd_functions)
+__MyTerm_d() { print -n "\e]133;D;$?\a" }
+__MyTerm_c() { print -n "\e]133;C\a" }
+precmd_functions=(__MyTerm_d $precmd_functions)
 autoload -Uz add-zsh-hook
-add-zsh-hook preexec __myxterm_c
+add-zsh-hook preexec __MyTerm_c
 PS1=$'%{\e]133;A\a%}'"$PS1"$'%{\e]133;B\a%}'
 ```
 
@@ -72,5 +72,5 @@ Put these lines after any prompt theme so the theme doesn't replace `PS1` afterw
 
 ## If something looks wrong
 
-`MYXTERM_PTY_PARSER=alacritty` (environment variable, set before starting MyXterm) switches local shells on macOS and
+`MyTerm_PTY_PARSER=alacritty` (environment variable, set before starting MyTerm) switches local shells on macOS and
 Linux back to the previous parser for this release: links are then not filtered and prompt marks are not recorded.

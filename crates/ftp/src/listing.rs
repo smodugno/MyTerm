@@ -49,7 +49,7 @@ impl RemoteName {
     /// Why actions on this name are disabled, if they are (v1: names that are not valid UTF-8, M6).
     pub fn disabled_reason(&self) -> Option<&'static str> {
         (!self.utf8)
-            .then_some("this name is not valid UTF-8; MyXterm can list it but not act on it yet")
+            .then_some("this name is not valid UTF-8; MyTerm can list it but not act on it yet")
     }
 }
 

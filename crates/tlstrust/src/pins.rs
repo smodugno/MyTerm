@@ -269,7 +269,7 @@ impl PinStore {
 
     fn save(&self) -> std::io::Result<()> {
         let mut text =
-            String::from("# MyXterm trusted server certificates (SHA-256). Not secret.\n");
+            String::from("# MyTerm trusted server certificates (SHA-256). Not secret.\n");
         for (k, fp) in &self.pins {
             text.push_str(k);
             text.push(' ');
@@ -305,7 +305,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("myxterm-pins-{}-{name}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("MyTerm-pins-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d.join("cert_pins.txt")
     }

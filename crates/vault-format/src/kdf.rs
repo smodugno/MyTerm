@@ -253,5 +253,5 @@ pub(crate) fn derive(
 /// One derivation with `params` on a fixed dummy password and salt, for timing (calibration, benchmarks). The
 /// output is wiped. The caller measures the elapsed time.
 pub fn kdf_probe(params: &KdfParams) -> Result<(), Error> {
-    derive(b"myxterm calibration probe", &[0x5a; 32], params).map(drop)
+    derive(b"MyTerm calibration probe", &[0x5a; 32], params).map(drop)
 }

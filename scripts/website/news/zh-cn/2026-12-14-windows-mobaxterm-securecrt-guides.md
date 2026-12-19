@@ -11,7 +11,7 @@ source: 8fa8ce470fd2
 
 ## Windows 上的 MobaXterm 替代品
 
-[Windows 上的 MobaXterm 替代品：切换之前要检查什么](/articles/mobaxterm-alternative-windows)首先说明 MobaXterm 为你做了什么：标签页、SFTP、RDP、串口、X 服务器，以及本地终端中的 Unix 命令。接着说明在 Windows 上每一部分可以从哪里获得，给出适用于任何替代品的检查清单，并列出常见的候选工具。文章还直接说明了 MyXterm 目前还做不到的事：没有内置的 X 服务器，没有宏，RDP 标签页不支持网关、第二个显示器，也不支持驱动器和声音重定向。
+[Windows 上的 MobaXterm 替代品：切换之前要检查什么](/articles/mobaxterm-alternative-windows)首先说明 MobaXterm 为你做了什么：标签页、SFTP、RDP、串口、X 服务器，以及本地终端中的 Unix 命令。接着说明在 Windows 上每一部分可以从哪里获得，给出适用于任何替代品的检查清单，并列出常见的候选工具。文章还直接说明了 MyTerm 目前还做不到的事：没有内置的 X 服务器，没有宏，RDP 标签页不支持网关、第二个显示器，也不支持驱动器和声音重定向。
 
 ## MobaXterm Professional 密钥如何运作
 
@@ -21,8 +21,8 @@ source: 8fa8ce470fd2
 
 [有免费的 SecureCRT 许可证吗？](/articles/securecrt-free-license)介绍了 VanDyke 的 30 天评估版和价格，为什么发布在 GitHub 上的 SecureCRT 密钥不是许可证，如何区分真正的开源项目和密钥堆放，以及可以从 GitHub 获取哪些免费的 SSH 客户端。
 
-这三篇都遵循与网站其余部分相同的规则：其他产品的事实来自其厂商的页面，并注明我们阅读的日期；MyXterm 的事实来自代码仓库，并注明尚未测试的部分。MyXterm 本身仍然免费，只有一个版本，也没有许可证密钥。
+这三篇都遵循与网站其余部分相同的规则：其他产品的事实来自其厂商的页面，并注明我们阅读的日期；MyTerm 的事实来自代码仓库，并注明尚未测试的部分。MyTerm 本身仍然免费，只有一个版本，也没有许可证密钥。
 
 ## 告诉我们
 
-我们哪里说错了？或者你希望我们就哪个问题写一篇文章？请在 [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) 中发起讨论，或[提交 Issue](https://github.com/adramelech/MyXterm/issues)。我们通常会在几小时内回复，最多不超过几天。
+我们哪里说错了？或者你希望我们就哪个问题写一篇文章？请在 [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) 中发起讨论，或[提交 Issue](https://github.com/smodugno/MyTerm/issues)。我们通常会在几小时内回复，最多不超过几天。

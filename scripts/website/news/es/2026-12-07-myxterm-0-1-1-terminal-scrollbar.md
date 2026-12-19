@@ -1,13 +1,13 @@
 ---
-title: MyXterm 0.1.1: una barra de desplazamiento para el terminal
-slug: myxterm-0-1-1-terminal-scrollbar
+title: MyTerm 0.1.1: una barra de desplazamiento para el terminal
+slug: MyTerm-0-1-1-terminal-scrollbar
 publish: 2026-12-07
 kind: announcement
-summary: MyXterm 0.1.1 da al terminal una barra de desplazamiento y desplazamiento por páginas con Shift+PgUp / Shift+PgDn, tras el aviso de un usuario.
+summary: MyTerm 0.1.1 da al terminal una barra de desplazamiento y desplazamiento por páginas con Shift+PgUp / Shift+PgDn, tras el aviso de un usuario.
 source: 356fec8ec573
 ---
 
-[MyXterm v0.1.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.1) está publicado en GitHub. Es una actualización pequeña de [0.1.0](/news/myxterm-0-1-0): el terminal ahora tiene una barra de desplazamiento, una pestaña nueva en Windows ya no empieza con un historial en blanco, y el control deslizante de la barra sigue un arrastre mantenido. Gracias al usuario que [comunicó la barra que faltaba en la incidencia #175](https://github.com/adramelech/MyXterm/issues/175): cuando la salida pasaba de una pantalla, nada mostraba dónde estaba y no había nada que arrastrar.
+[MyTerm v0.1.1](https://github.com/smodugno/MyTerm/releases/tag/v0.1.1) está publicado en GitHub. Es una actualización pequeña de [0.1.0](/news/MyTerm-0-1-0): el terminal ahora tiene una barra de desplazamiento, una pestaña nueva en Windows ya no empieza con un historial en blanco, y el control deslizante de la barra sigue un arrastre mantenido. Gracias al usuario que [comunicó la barra que faltaba en la incidencia #175](https://github.com/smodugno/MyTerm/issues/175): cuando la salida pasaba de una pantalla, nada mostraba dónde estaba y no había nada que arrastrar.
 
 ## Novedades
 
@@ -18,7 +18,7 @@ source: 356fec8ec573
 
 ## Corregido
 
-- La salida más larga que una pantalla no tenía barra de desplazamiento ni forma de volver atrás con el teclado ([#175](https://github.com/adramelech/MyXterm/issues/175)).
+- La salida más larga que una pantalla no tenía barra de desplazamiento ni forma de volver atrás con el teclado ([#175](https://github.com/smodugno/MyTerm/issues/175)).
 - Una pestaña local nueva en Windows mostraba una barra de desplazamiento de altura completa antes de ejecutar nada, porque el terminal conservaba una fila en blanco en su historial cuando la consola borraba su pantalla vacía al arrancar. Un historial de solo filas en blanco que ningún programa escribió ahora se descarta, así que una pestaña recién abierta no tiene historial en ningún sistema (BUG-093).
 - Arrastrar el control deslizante de la barra de desplazamiento no hacía nada cuando los movimientos del puntero se notificaban sin el botón pulsado (entradas de sesiones de escritorio remoto y herramientas de automatización), porque el primer movimiento así terminaba el arrastre. Ahora el control deslizante sigue al puntero hasta que se suelta el botón (BUG-094).
 
@@ -33,6 +33,6 @@ Nada más ha cambiado para los usuarios: los otros commits desde 0.1.0 son prueb
 
 ## Actualizar
 
-Descargue 0.1.1 desde la [página de descarga](/download). Es gratuito y de código abierto, sin cuenta y sin telemetría. Compruebe cada descarga con `SHA256SUMS` ([cómo](/articles/is-myxterm-safe-to-install)).
+Descargue 0.1.1 desde la [página de descarga](/download). Es gratuito y de código abierto, sin cuenta y sin telemetría. Compruebe cada descarga con `SHA256SUMS` ([cómo](/articles/is-MyTerm-safe-to-install)).
 
-¿Echa algo en falta en el terminal? Inicie un debate en [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) o [abra una incidencia](https://github.com/adramelech/MyXterm/issues). Solemos responder en unas horas y, como mucho, en unos pocos días, y una corrección como esta puede llegar el mismo día. Lo que viene después está en la [hoja de ruta](/roadmap): una pestaña VNC integrada está prevista para la próxima versión.
+¿Echa algo en falta en el terminal? Inicie un debate en [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) o [abra una incidencia](https://github.com/smodugno/MyTerm/issues). Solemos responder en unas horas y, como mucho, en unos pocos días, y una corrección como esta puede llegar el mismo día. Lo que viene después está en la [hoja de ruta](/roadmap): una pestaña VNC integrada está prevista para la próxima versión.

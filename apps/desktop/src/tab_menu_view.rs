@@ -182,7 +182,7 @@ impl Workspace {
         let saved = self
             .tab_session(tab)
             .and_then(|id| self.entry_by_id(&id).cloned())
-            .filter(|e| e.origin == myxterm_sessions::Origin::Saved);
+            .filter(|e| e.origin == myterm_sessions::Origin::Saved);
         let edit = match &saved {
             Some(_) => Ok(()),
             None => Err("Not a saved session"),
@@ -261,7 +261,7 @@ impl Workspace {
                     Some(id)
                         if self
                             .entry_by_id(id)
-                            .is_some_and(|e| e.origin == myxterm_sessions::Origin::Saved) =>
+                            .is_some_and(|e| e.origin == myterm_sessions::Origin::Saved) =>
                     {
                         Ok(())
                     }

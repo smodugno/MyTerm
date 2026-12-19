@@ -2,14 +2,14 @@
 //!
 //! Windows draws the title bar of a window with server-side decorations light unless the window asks for the dark one
 //! with `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`. GPUI sets it from the Windows app mode when the window
-//! opens and whenever that mode changes; MyXterm's own theme (Dark, Light, High contrast, or "follow system") decides
+//! opens and whenever that mode changes; MyTerm's own theme (Dark, Light, High contrast, or "follow system") decides
 //! instead, so the app calls [`set_dark`] after GPUI, every time its effective theme changes.
 //!
 //! macOS and Linux: nothing to do ([`set_dark`] returns `false`). macOS draws its title bar from the window's
 //! appearance; on Linux the window manager draws it.
 //!
 //! This crate exists so that the `unsafe` this OS call needs lives in one small reviewed file and the rest of the app
-//! stays `#![forbid(unsafe_code)]` (the same arrangement as `myxterm-kbd-probe`). It changes nothing but this one
+//! stays `#![forbid(unsafe_code)]` (the same arrangement as `MyTerm-kbd-probe`). It changes nothing but this one
 //! attribute of the window it is given.
 
 #![deny(unsafe_code)]

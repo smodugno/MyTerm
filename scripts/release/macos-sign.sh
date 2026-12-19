@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Developer ID signing and notarization of MyXterm.app and its .dmg (docs/release/SIGNING.md). Run by the macOS job of
+# Developer ID signing and notarization of MyTerm.app and its .dmg (docs/release/SIGNING.md). Run by the macOS job of
 # .github/workflows/release-build.yml, and only when the owner's secrets exist; `rehearse` needs no secret.
 #
-#   macos-sign.sh rehearse <MyXterm.app>   ad-hoc sign a COPY with the hardened runtime + entitlements and start it
+#   macos-sign.sh rehearse <MyTerm.app>   ad-hoc sign a COPY with the hardened runtime + entitlements and start it
 #                                          (proves the options and the entitlements file; the app itself is untouched)
 #   macos-sign.sh import-cert              MACOS_CERT_P12_BASE64 + MACOS_CERT_PASSWORD -> a temporary keychain
-#   macos-sign.sh app <MyXterm.app>        sign (helper, then bundle), notarize, staple, assert Gatekeeper accepts it
+#   macos-sign.sh app <MyTerm.app>        sign (helper, then bundle), notarize, staple, assert Gatekeeper accepts it
 #   macos-sign.sh dmg <file.dmg>           sign, notarize, staple, assert
 #   macos-sign.sh cleanup                  delete the temporary keychain and key files
 #
@@ -18,9 +18,9 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 entitlements="$here/../../packaging/macos/entitlements.plist"
 tmp=${RUNNER_TEMP:-${TMPDIR:-/tmp}}
-keychain="$tmp/myxterm-signing.keychain-db"
-p8="$tmp/myxterm-asc-key.p8"
-helpers_rel=("Contents/MacOS/myxterm-rdp-engine" "Contents/MacOS/myxterm-vnc-engine")
+keychain="$tmp/MyTerm-signing.keychain-db"
+p8="$tmp/MyTerm-asc-key.p8"
+helpers_rel=("Contents/MacOS/MyTerm-rdp-engine" "Contents/MacOS/MyTerm-vnc-engine")
 
 note() { echo "::notice::$*"; }
 fail() { echo "::error::$*"; exit 1; }
@@ -92,20 +92,20 @@ cmd=${1:?usage: macos-sign.sh rehearse|import-cert|app|dmg|cleanup [path]}
 case "$cmd" in
   rehearse)
     app=${2:?}
-    copy="$tmp/hardened-rehearsal/MyXterm.app"
+    copy="$tmp/hardened-rehearsal/MyTerm.app"
     rm -rf "$tmp/hardened-rehearsal" && mkdir -p "$tmp/hardened-rehearsal"
     ditto "$app" "$copy"
     sign_app - "$copy"
     # Both programs start under the hardened runtime with these entitlements (no window: --version, --self-check).
-    "$copy/Contents/MacOS/MyXterm" --version
-    "$copy/Contents/MacOS/MyXterm" --self-check
+    "$copy/Contents/MacOS/MyTerm" --version
+    "$copy/Contents/MacOS/MyTerm" --self-check
     rm -rf "$tmp/hardened-rehearsal"
     echo "hardened-runtime rehearsal passed (ad-hoc signature on a copy; the packaged app is unchanged)"
     ;;
   import-cert)
     : "${MACOS_CERT_P12_BASE64:?}" "${MACOS_CERT_PASSWORD:?}"
     pw=$(openssl rand -hex 24)
-    p12="$tmp/myxterm-cert.p12"
+    p12="$tmp/MyTerm-cert.p12"
     (umask 077 && printf '%s' "$MACOS_CERT_P12_BASE64" | base64 --decode > "$p12")
     security delete-keychain "$keychain" 2> /dev/null || true
     security create-keychain -p "$pw" "$keychain"
@@ -130,7 +130,7 @@ case "$cmd" in
     id=$(identity); [[ -n "$id" ]] || fail "no signing identity: run import-cert first"
     sign_app "$id" "$app"
     if have_notary_credentials; then
-      zip="$tmp/MyXterm-notarize.zip"
+      zip="$tmp/MyTerm-notarize.zip"
       ditto -c -k --keepParent "$app" "$zip"
       notarize "$zip"
       rm -f "$zip"
@@ -140,10 +140,10 @@ case "$cmd" in
       echo "$verdict"
       grep -q 'source=Notarized Developer ID' <<< "$verdict" || fail "Gatekeeper does not see a notarized Developer ID app"
       [[ -n "${GITHUB_ENV:-}" ]] && echo "MAC_SIGNING=notarized" >> "$GITHUB_ENV"
-      note "MyXterm.app: signed with the Developer ID, notarized and stapled"
+      note "MyTerm.app: signed with the Developer ID, notarized and stapled"
     else
       [[ -n "${GITHUB_ENV:-}" ]] && echo "MAC_SIGNING=signed" >> "$GITHUB_ENV"
-      echo "::warning::MyXterm.app is signed with the Developer ID but NOT notarized (no ASC_* or APPLE_ID/APPLE_APP_PASSWORD secrets): Gatekeeper still warns"
+      echo "::warning::MyTerm.app is signed with the Developer ID but NOT notarized (no ASC_* or APPLE_ID/APPLE_APP_PASSWORD secrets): Gatekeeper still warns"
     fi
     ;;
   dmg)
@@ -165,7 +165,7 @@ case "$cmd" in
     ;;
   cleanup)
     security delete-keychain "$keychain" 2> /dev/null || true
-    rm -f "$p8" "$tmp/myxterm-cert.p12" "$tmp/MyXterm-notarize.zip"
+    rm -f "$p8" "$tmp/MyTerm-cert.p12" "$tmp/MyTerm-notarize.zip"
     ;;
   *) fail "unknown command $cmd" ;;
 esac

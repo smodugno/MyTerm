@@ -3,7 +3,7 @@
 mod mock;
 
 use mock::{Mock, Opts, ca_with_leaves, self_signed, server_config};
-use myxterm_ftp::{
+use myterm_ftp::{
     CertPin, Config, Credentials, EntryKind, Error, ListSource, Modified, Password, Security,
     Session, Trust, sha256_fingerprint,
 };
@@ -74,7 +74,7 @@ async fn plain_login_mlsd_and_operations() {
         .unwrap();
     assert!(!s.is_encrypted());
     assert!(s.features().mlsd && s.features().utf8);
-    assert_eq!(s.encoding(), myxterm_ftp::Encoding::Utf8);
+    assert_eq!(s.encoding(), myterm_ftp::Encoding::Utf8);
     assert_eq!(s.pwd().await.unwrap(), b"/");
 
     let l = s.list(b"/pub").await.unwrap();
@@ -346,7 +346,7 @@ async fn raw_names_and_iac_doubling() {
     let mut s = Session::connect(&config(&mock, Security::Unencrypted), &user("pw-for-tests"))
         .await
         .unwrap();
-    assert_eq!(s.encoding(), myxterm_ftp::Encoding::Raw);
+    assert_eq!(s.encoding(), myterm_ftp::Encoding::Raw);
     let l = s.list(b"/").await.unwrap();
     let cafe = l
         .entries
@@ -630,8 +630,8 @@ async fn changed_certificate_is_a_hard_stop() {
     assert_eq!(presented.sha256, actual);
     let text = e.to_string();
     assert!(
-        text.contains(&myxterm_ftp::fingerprint_hex(&old))
-            && text.contains(&myxterm_ftp::fingerprint_hex(&actual))
+        text.contains(&myterm_ftp::fingerprint_hex(&old))
+            && text.contains(&myterm_ftp::fingerprint_hex(&actual))
     );
     assert_eq!(mock.log(), ["AUTH TLS"]);
 }

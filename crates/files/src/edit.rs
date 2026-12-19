@@ -652,7 +652,7 @@ async fn upload_snapshot<F: RemoteFs>(
                 format!("{}:{}", id(o.0), id(o.1))
             };
             let detail = format!(
-                "replacing {target} would change its owner from {} to {} (the server didn't let MyXterm keep it)",
+                "replacing {target} would change its owner from {} to {} (the server didn't let MyTerm keep it)",
                 show(from),
                 show(to)
             );

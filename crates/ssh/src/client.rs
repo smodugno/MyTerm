@@ -569,7 +569,7 @@ fn russh_config(cfg: &ConnectConfig, known_algs: &[Algorithm]) -> Arc<client::Co
         ..Preferred::DEFAULT
     };
     Arc::new(client::Config {
-        client_id: russh::SshId::Standard(Cow::Borrowed("SSH-2.0-MyXterm")),
+        client_id: russh::SshId::Standard(Cow::Borrowed("SSH-2.0-MyTerm")),
         preferred,
         inactivity_timeout: None,
         keepalive_interval: cfg.keepalive.map(|k| k.interval),

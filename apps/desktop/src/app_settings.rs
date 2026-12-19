@@ -1,8 +1,8 @@
 //! Small persisted app preferences (`settings.toml` next to `sessions.toml`). No secrets ever.
 //!
-//! - Written atomically and durably, 0600, previous version kept as `.bak` (`myxterm_paths::store`, F-SEC-1).
-//! - A second MyXterm window never silently undoes this one's preferences: a save writes only the keys this window
-//!   changed since it read the file, on top of what is on disk now; every other key (including ones a newer MyXterm
+//! - Written atomically and durably, 0600, previous version kept as `.bak` (`myterm_paths::store`, F-SEC-1).
+//! - A second MyTerm window never silently undoes this one's preferences: a save writes only the keys this window
+//!   changed since it read the file, on top of what is on disk now; every other key (including ones a newer MyTerm
 //!   wrote that this build doesn't know) keeps the value on disk.
 //! - A damaged file (not TOML) is never overwritten (F-SEC-2): it is kept as `settings.toml.damaged-<time>`, the
 //!   previous version (`settings.toml.bak`) is loaded if it reads, else the defaults, and a banner that stays until
@@ -29,10 +29,10 @@ pub enum ThemeChoice {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum RdpClient {
-    /// A MyXterm tab (the bundled RDP engine). Without the engine the system app opens instead.
+    /// A MyTerm tab (the bundled RDP engine). Without the engine the system app opens instead.
     #[default]
     Builtin,
-    /// The system's RDP app (Windows App, mstsc, Remmina, FreeRDP). Without one, a MyXterm tab opens instead.
+    /// The system's RDP app (Windows App, mstsc, Remmina, FreeRDP). Without one, a MyTerm tab opens instead.
     System,
 }
 
@@ -45,7 +45,7 @@ fn is_builtin_vnc(c: &VncClient) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum VncClient {
-    /// A MyXterm tab (the bundled VNC engine). Without the engine the system app opens instead.
+    /// A MyTerm tab (the bundled VNC engine). Without the engine the system app opens instead.
     #[default]
     Builtin,
     /// The system's VNC app (Screen Sharing, TigerVNC, Remmina...).
@@ -96,7 +96,7 @@ impl MousePaste {
     }
 }
 
-/// Settings → Terminal → Colour scheme (TERM-126): Automatic follows the theme (MyXterm Night / Day / Night HC);
+/// Settings → Terminal → Colour scheme (TERM-126): Automatic follows the theme (MyTerm Night / Day / Night HC);
 /// any other choice stays whatever the theme (UI_SPEC §9: a scheme the user chose never changes by itself).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
@@ -121,8 +121,8 @@ impl TerminalScheme {
     ];
 
     /// The fixed scheme, or `None` for Automatic.
-    pub fn fixed(self) -> Option<myxterm_terminal::Scheme> {
-        use myxterm_terminal::Scheme as S;
+    pub fn fixed(self) -> Option<myterm_terminal::Scheme> {
+        use myterm_terminal::Scheme as S;
         match self {
             TerminalScheme::Auto => None,
             TerminalScheme::Night => Some(S::Night),
@@ -193,11 +193,11 @@ pub struct Settings {
     /// "Lock arrangement" (SESSION_TREE_R1 §2.3): no drag, cut/paste, rename or delete in the Sessions tree.
     #[serde(default)]
     pub lock_arrangement: bool,
-    /// "RDP client" (PROTO-003): MyXterm's own RDP tab (default) or the system's RDP app. A session's own "Open in"
+    /// "RDP client" (PROTO-003): MyTerm's own RDP tab (default) or the system's RDP app. A session's own "Open in"
     /// choice wins over this. The older `rdp_in_tab` switch (default off) is no longer read.
     #[serde(default)]
     pub rdp_client: RdpClient,
-    /// "VNC client" (PROTO-004): MyXterm's own VNC tab (default) or the system's VNC app. A session's own "Open in"
+    /// "VNC client" (PROTO-004): MyTerm's own VNC tab (default) or the system's VNC app. A session's own "Open in"
     /// choice wins over this.
     #[serde(default, skip_serializing_if = "is_builtin_vnc")]
     pub vnc_client: VncClient,
@@ -257,7 +257,7 @@ pub struct Settings {
     #[serde(default, skip_serializing_if = "is_auto_scheme")]
     pub terminal_scheme: TerminalScheme,
     /// Settings → Terminal → Custom colours (issue #238): `#RRGGBB` words over the scheme, 16 ANSI colours and
-    /// optionally foreground, background and cursor (see `myxterm_terminal::ColorOverrides::parse`). Empty: the
+    /// optionally foreground, background and cursor (see `myterm_terminal::ColorOverrides::parse`). Empty: the
     /// scheme's own colours.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub terminal_colors: Vec<String>,
@@ -267,7 +267,7 @@ fn is_auto_scheme(s: &TerminalScheme) -> bool {
     *s == TerminalScheme::Auto
 }
 
-/// Session log format (see `myxterm_sessionlog::Format`).
+/// Session log format (see `myterm_sessionlog::Format`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "kebab-case")]
 pub enum LogFormat {
@@ -305,7 +305,7 @@ pub struct LogSettings {
     /// While logging is failed, nothing typed reaches the session until the user retries or stops logging.
     pub lock_input: bool,
     /// When the expanded file name exists: a new numbered file (default) or append (TERM-014, PuTTY parity).
-    pub if_exists: myxterm_sessions::LogIfExists,
+    pub if_exists: myterm_sessions::LogIfExists,
     /// Plain logs: header and footer lines (session, host, start and end time). On by default, so a new-file log is
     /// framed like an appended one (BUG-050); always on for appended logs. Stored as `header_footer`: the old key
     /// `header` holds the old default (`false`, saved in every settings file) that nobody chose, so it is ignored.
@@ -324,12 +324,12 @@ impl Default for LogSettings {
         LogSettings {
             enabled: false,
             folder: String::new(),
-            template: myxterm_sessionlog::DEFAULT_TEMPLATE.to_string(),
+            template: myterm_sessionlog::DEFAULT_TEMPLATE.to_string(),
             format: LogFormat::Plain,
             timestamps: LogStamps::Off,
             rotate_mb: 0,
             lock_input: false,
-            if_exists: myxterm_sessions::LogIfExists::New,
+            if_exists: myterm_sessions::LogIfExists::New,
             header: true,
             sub_folder: None,
             resume: None,
@@ -339,7 +339,7 @@ impl Default for LogSettings {
 
 /// Where logs go when the folder setting is empty: `<data dir>/logs`, or `data/logs` beside a portable executable.
 pub fn default_log_folder() -> Option<PathBuf> {
-    myxterm_paths::logs_dir()
+    myterm_paths::logs_dir()
 }
 
 impl LogSettings {
@@ -349,10 +349,8 @@ impl LogSettings {
         let mut root = self.base_root()?;
         if let Some(sub) = &self.sub_folder {
             for piece in sub.split(['/', '\\']) {
-                let p = myxterm_sessionlog::sanitize_piece(
-                    piece.trim(),
-                    myxterm_sessionlog::Os::CURRENT,
-                );
+                let p =
+                    myterm_sessionlog::sanitize_piece(piece.trim(), myterm_sessionlog::Os::CURRENT);
                 if !p.is_empty() && p != "." && p != ".." {
                     root.push(p);
                 }
@@ -370,7 +368,7 @@ impl LogSettings {
     pub fn base_root(&self) -> Result<PathBuf, String> {
         let f = self.folder.trim();
         if f.is_empty() {
-            if myxterm_paths::ensure_writable().is_err() {
+            if myterm_paths::ensure_writable().is_err() {
                 return Err(
                     "The portable data folder is read-only, so logs can't be written there: choose a log folder in Settings."
                         .into(),
@@ -394,30 +392,30 @@ impl LogSettings {
     /// The logger configuration for a pane (the input lock is the pane session's own).
     pub fn config(
         &self,
-        input_lock: Option<myxterm_terminal::InputLock>,
-    ) -> Result<myxterm_sessionlog::Config, String> {
-        myxterm_sessionlog::validate(&self.template).map_err(|e| {
+        input_lock: Option<myterm_terminal::InputLock>,
+    ) -> Result<myterm_sessionlog::Config, String> {
+        myterm_sessionlog::validate(&self.template).map_err(|e| {
             format!("Can't start logging: the file name template is invalid ({e}).")
         })?;
-        Ok(myxterm_sessionlog::Config {
+        Ok(myterm_sessionlog::Config {
             root: self
                 .root()
                 .map_err(|e| format!("Can't start logging: {e}"))?,
             template: self.template.clone(),
             format: match self.format {
-                LogFormat::Plain => myxterm_sessionlog::Format::Plain,
-                LogFormat::Raw => myxterm_sessionlog::Format::Raw,
+                LogFormat::Plain => myterm_sessionlog::Format::Plain,
+                LogFormat::Raw => myterm_sessionlog::Format::Raw,
             },
             timestamps: match self.timestamps {
-                LogStamps::Off => myxterm_sessionlog::Timestamps::Off,
-                LogStamps::Local => myxterm_sessionlog::Timestamps::Local,
-                LogStamps::Utc => myxterm_sessionlog::Timestamps::Utc,
+                LogStamps::Off => myterm_sessionlog::Timestamps::Off,
+                LogStamps::Local => myterm_sessionlog::Timestamps::Local,
+                LogStamps::Utc => myterm_sessionlog::Timestamps::Utc,
             },
             rotate_bytes: (self.rotate_mb > 0).then(|| u64::from(self.rotate_mb) * 1_000_000),
             input_lock: if self.lock_input { input_lock } else { None },
             if_exists: match self.if_exists {
-                myxterm_sessions::LogIfExists::New => myxterm_sessionlog::IfExists::New,
-                myxterm_sessions::LogIfExists::Append => myxterm_sessionlog::IfExists::Append,
+                myterm_sessions::LogIfExists::New => myterm_sessionlog::IfExists::New,
+                myterm_sessions::LogIfExists::Append => myterm_sessionlog::IfExists::Append,
             },
             header: self.header,
             resume: self.resume.clone(),
@@ -427,7 +425,7 @@ impl LogSettings {
 
 /// Whether this run may write session logs: demo mode never does.
 pub fn logging_allowed() -> Result<(), &'static str> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         Err("Demo mode never writes session logs.")
     } else {
         Ok(())
@@ -492,17 +490,17 @@ pub fn settings_path() -> Option<PathBuf> {
 }
 
 fn path() -> Option<PathBuf> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         return None; // demo mode never persists preferences
     }
-    myxterm_sessions::data_dir().map(|d| d.join("settings.toml"))
+    myterm_sessions::data_dir().map(|d| d.join("settings.toml"))
 }
 
 /// `settings.toml` as this process last read or wrote it.
 pub struct SettingsFile {
     path: PathBuf,
     /// The file on disk as last read or written here, and its keys (some may be ones this build doesn't know).
-    disk: myxterm_paths::store::Fingerprint,
+    disk: myterm_paths::store::Fingerprint,
     disk_table: toml::Table,
     /// What this window's preferences were when last read or written: a key whose value is still this one was not
     /// changed here, so a save leaves the value on disk alone.
@@ -576,7 +574,7 @@ fn merge_tables(base: &toml::Table, ours: &toml::Table, theirs: &toml::Table) ->
     out
 }
 
-const HEADER: &str = "# MyXterm preferences\n\n";
+const HEADER: &str = "# MyTerm preferences\n\n";
 
 fn parse_table(bytes: &[u8]) -> Result<toml::Table, String> {
     std::str::from_utf8(bytes)
@@ -621,13 +619,13 @@ impl SettingsFile {
     pub fn open(path: PathBuf) -> (SettingsFile, Settings, Option<String>) {
         let mut f = SettingsFile {
             path,
-            disk: myxterm_paths::store::Fingerprint::MISSING,
+            disk: myterm_paths::store::Fingerprint::MISSING,
             disk_table: toml::Table::new(),
             base: toml::Table::new(),
             blocked: false,
         };
         let name = f.path.display().to_string();
-        let bytes = match myxterm_paths::store::read(&f.path) {
+        let bytes = match myterm_paths::store::read(&f.path) {
             Ok(b) => b,
             Err(e) => {
                 f.blocked = true;
@@ -636,13 +634,13 @@ impl SettingsFile {
                     f,
                     s,
                     Some(format!(
-                        "Preferences couldn't be read ({name}: {e}). MyXterm started with defaults and won't save preferences in this run, so the file stays as it is. Session logging is off unless a session turns it on."
+                        "Preferences couldn't be read ({name}: {e}). MyTerm started with defaults and won't save preferences in this run, so the file stays as it is. Session logging is off unless a session turns it on."
                     )),
                 );
             }
         };
-        f.disk = myxterm_paths::store::Fingerprint::of(bytes.as_deref());
-        let bak = myxterm_paths::store::backup_path(&f.path);
+        f.disk = myterm_paths::store::Fingerprint::of(bytes.as_deref());
+        let bak = myterm_paths::store::backup_path(&f.path);
         let Some(bytes) = bytes else {
             // Missing beside a backup (an interrupted save on a stick without atomic rename): the backup.
             if let Some((s, notice)) = f.load_backup(&bak) {
@@ -676,11 +674,11 @@ impl SettingsFile {
                         f,
                         s,
                         Some(format!(
-                            "Preferences were damaged ({why}) and couldn't be set aside ({e}). MyXterm started with defaults and won't save preferences in this run: session logging is off unless a session turns it on."
+                            "Preferences were damaged ({why}) and couldn't be set aside ({e}). MyTerm started with defaults and won't save preferences in this run: session logging is off unless a session turns it on."
                         )),
                     );
                 }
-                f.disk = myxterm_paths::store::Fingerprint::MISSING;
+                f.disk = myterm_paths::store::Fingerprint::MISSING;
                 if let Some((s, notice)) = f.load_backup(&bak) {
                     return (
                         f,
@@ -698,7 +696,7 @@ impl SettingsFile {
                     f,
                     s,
                     Some(format!(
-                        "Preferences were damaged ({why}) and were kept as {}. MyXterm started with default preferences: session logging is off until you turn it on again in Settings → Logging.",
+                        "Preferences were damaged ({why}) and were kept as {}. MyTerm started with default preferences: session logging is off until you turn it on again in Settings → Logging.",
                         aside.display()
                     )),
                 )
@@ -709,7 +707,7 @@ impl SettingsFile {
     /// Puts the chosen copy in place of this file (APP-104): the file as it is now is kept beside it as
     /// `settings.toml.before-restore-<UTC time>`, never deleted. From then on this file saves nothing: the preferences
     /// in memory are the old ones, and the restored file is read at the next start. Returns where the old file is.
-    pub fn restore(&mut self, copy: &myxterm_sessions::Restore) -> std::io::Result<PathBuf> {
+    pub fn restore(&mut self, copy: &myterm_sessions::Restore) -> std::io::Result<PathBuf> {
         let kept = copy.put_over(&self.path)?;
         self.blocked = true;
         Ok(kept)
@@ -737,8 +735,8 @@ impl SettingsFile {
         let ours = toml::Table::try_from(s).map_err(std::io::Error::other)?;
         let path = self.path.clone();
         let mut written = None;
-        let disk = myxterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
-            use myxterm_paths::store::OnDisk;
+        let disk = myterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
+            use myterm_paths::store::OnDisk;
             let table = match on_disk {
                 // Keys this window didn't change keep the disk's value, including keys this build doesn't know.
                 OnDisk::Unchanged => merge_tables(&self.base, &ours, &self.disk_table),
@@ -781,13 +779,13 @@ static RESTORED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 /// the daily snapshots that verify, newest first; `items` counts their top-level keys. A copy that holds a value this
 /// build can't read is listed too (it loads like the file would, key by key). Reads every copy, so call it off the UI
 /// thread.
-pub fn restore_choices(path: &std::path::Path) -> Vec<myxterm_sessions::Restore> {
-    myxterm_sessions::copies(path, |_, b| parse_table(b).ok().map(|t| t.len()))
+pub fn restore_choices(path: &std::path::Path) -> Vec<myterm_sessions::Restore> {
+    myterm_sessions::copies(path, |_, b| parse_table(b).ok().map(|t| t.len()))
 }
 
 /// Puts `copy` in place of settings.toml (APP-104), under the same lock as every save, and stops saving preferences
 /// until the next start. Returns where the previous file was kept.
-pub fn restore_over(copy: &myxterm_sessions::Restore) -> std::io::Result<PathBuf> {
+pub fn restore_over(copy: &myterm_sessions::Restore) -> std::io::Result<PathBuf> {
     let mut g = FILE.lock().unwrap_or_else(|e| e.into_inner());
     if g.is_none() {
         let p = path().ok_or_else(|| std::io::Error::other("preferences aren't saved here"))?;
@@ -827,7 +825,7 @@ pub fn saved_theme() -> ThemeChoice {
 
 /// Writes `settings.toml` (see the module notes). A read-only portable folder saves nothing (the startup banner says so).
 pub fn save(s: &Settings) -> std::io::Result<()> {
-    if myxterm_paths::ensure_writable().is_err() {
+    if myterm_paths::ensure_writable().is_err() {
         return Ok(());
     }
     let mut g = FILE.lock().unwrap_or_else(|e| e.into_inner());
@@ -1105,17 +1103,17 @@ mod tests {
             "files from before logging never start logging"
         );
         assert_eq!(old.logging, LogSettings::default());
-        assert_eq!(old.logging.template, myxterm_sessionlog::DEFAULT_TEMPLATE);
+        assert_eq!(old.logging.template, myterm_sessionlog::DEFAULT_TEMPLATE);
         let on = Settings {
             logging: LogSettings {
                 enabled: true,
-                folder: "~/MyXterm logs".into(),
+                folder: "~/MyTerm logs".into(),
                 template: "{host}_{date}.log".into(),
                 format: LogFormat::Raw,
                 timestamps: LogStamps::Utc,
                 rotate_mb: 100,
                 lock_input: true,
-                if_exists: myxterm_sessions::LogIfExists::Append,
+                if_exists: myterm_sessions::LogIfExists::Append,
                 header: true,
                 ..LogSettings::default()
             },
@@ -1130,7 +1128,7 @@ mod tests {
         assert!(partial.logging.enabled);
         assert_eq!(
             partial.logging.template,
-            myxterm_sessionlog::DEFAULT_TEMPLATE
+            myterm_sessionlog::DEFAULT_TEMPLATE
         );
     }
 
@@ -1145,10 +1143,10 @@ mod tests {
             l.folder = "~/logs".into();
             assert!(l.root().expect("home").ends_with("logs"));
         }
-        let abs = std::env::temp_dir().join("myxterm-logs");
+        let abs = std::env::temp_dir().join("MyTerm-logs");
         l.folder = abs.to_string_lossy().into_owned();
         assert_eq!(l.root().expect("abs"), abs);
-        let lock = myxterm_terminal::InputLock::default();
+        let lock = myterm_terminal::InputLock::default();
         let c = l.config(Some(lock.clone())).expect("config");
         assert!(c.input_lock.is_none(), "lock only when asked for");
         assert_eq!(c.rotate_bytes, None);
@@ -1158,7 +1156,7 @@ mod tests {
         let c = l.config(Some(lock)).expect("config");
         assert!(c.input_lock.is_some());
         assert_eq!(c.rotate_bytes, Some(10_000_000));
-        assert_eq!(c.format, myxterm_sessionlog::Format::Raw);
+        assert_eq!(c.format, myterm_sessionlog::Format::Raw);
         l.template = "{nope}".into();
         assert!(
             l.config(None)
@@ -1173,10 +1171,10 @@ mod tests {
     /// carried over. A choice saved under the new key is kept.
     #[test]
     fn plain_logs_have_header_and_footer_lines_in_every_mode() {
-        let abs = std::env::temp_dir().join("myxterm-logs");
+        let abs = std::env::temp_dir().join("MyTerm-logs");
         for if_exists in [
-            myxterm_sessions::LogIfExists::New,
-            myxterm_sessions::LogIfExists::Append,
+            myterm_sessions::LogIfExists::New,
+            myterm_sessions::LogIfExists::Append,
         ] {
             let l = LogSettings {
                 folder: abs.to_string_lossy().into_owned(),
@@ -1214,7 +1212,7 @@ mod tests {
     /// refused (SESSION_LOGGING_R1 M1).
     #[test]
     fn a_session_folder_stays_inside_the_log_folder() {
-        let abs = std::env::temp_dir().join("myxterm-logs");
+        let abs = std::env::temp_dir().join("MyTerm-logs");
         let mut l = LogSettings {
             folder: abs.to_string_lossy().into_owned(),
             sub_folder: Some("../../DC-East/./Core/..".into()),
@@ -1232,7 +1230,7 @@ mod tests {
 
     fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
-            "myxterm-settings-test-{}-{name}",
+            "MyTerm-settings-test-{}-{name}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&d);
@@ -1314,7 +1312,7 @@ mod tests {
         assert!(again.logging.enabled && again.highlight_rich);
     }
 
-    /// A value this build can't read (a newer MyXterm's theme) costs that key only, never logging; the file keeps it.
+    /// A value this build can't read (a newer MyTerm's theme) costs that key only, never logging; the file keeps it.
     #[test]
     fn an_unreadable_value_costs_only_that_key() {
         let d = dir("lenient");
@@ -1386,7 +1384,7 @@ mod tests {
         assert!(
             matches!(
                 list.first().map(|r| &r.from),
-                Some(myxterm_sessions::RestoreFrom::Backup(_))
+                Some(myterm_sessions::RestoreFrom::Backup(_))
             ),
             "{list:?}"
         );

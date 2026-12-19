@@ -34,7 +34,7 @@ pub const MAX_OSC: usize = 4096;
 pub const MAX_OSC52: usize = (1 << 20) / 3 * 4 + 64;
 /// `;` allowed inside an OSC 8 body: vte splits an OSC into at most 16 parameters ("8", params, 14 URI parts).
 const MAX_LINK_SEMIS: u16 = 14;
-/// The URI scheme MyXterm writes in place of a validated OSC 8 target.
+/// The URI scheme MyTerm writes in place of a validated OSC 8 target.
 pub const HANDLE_SCHEME: &str = "mxl:";
 
 const HOLD: usize = MAX_LINK_PARAMS + 1 + MAX_URI;
@@ -522,7 +522,7 @@ pub fn parse_handle(uri: &str) -> Option<u64> {
     d.parse().ok()
 }
 
-/// A URI MyXterm keeps as a link: printable ASCII, an RFC 3986 scheme of at least two characters (so `C:\…` is
+/// A URI MyTerm keeps as a link: printable ASCII, an RFC 3986 scheme of at least two characters (so `C:\…` is
 /// not a URI), at most [`MAX_URI`] bytes.
 pub fn valid_uri(uri: &[u8]) -> bool {
     if uri.is_empty() || uri.len() > MAX_URI || !uri.iter().all(|b| (0x21..=0x7E).contains(b)) {

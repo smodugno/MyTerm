@@ -3,7 +3,7 @@
 //! The weak file is the committed fuzz seed (Argon2id m = 64 KiB, t = 1, password "fuzz"), so this package needs no
 //! test-only constructor to get below-floor parameters: it reads them from a file, as an attacker would plant them.
 
-use myxterm_vault_format::{self as vf, Error, FLOOR_M_KIB, FLOOR_T, KdfParams, OsRng};
+use myterm_vault_format::{self as vf, Error, FLOOR_M_KIB, FLOOR_T, KdfParams, OsRng};
 use std::time::Duration;
 
 const WEAK: &[u8] = include_bytes!("../../fuzz/seeds/small_params.bin");
@@ -11,7 +11,7 @@ const WEAK: &[u8] = include_bytes!("../../fuzz/seeds/small_params.bin");
 /// Set in CI for the standalone run of this package: there the build must not have the hooks.
 #[test]
 fn built_without_test_hooks_when_required() {
-    if std::env::var_os("MYXTERM_REQUIRE_NO_TEST_HOOKS").is_some() {
+    if std::env::var_os("myterm_REQUIRE_NO_TEST_HOOKS").is_some() {
         assert!(
             !vf::insecure_test_hooks_enabled(),
             "insecure-test-hooks is enabled in this build"

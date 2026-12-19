@@ -1,4 +1,4 @@
-# MyXterm design research: platform guidelines and cross-platform conventions
+# MyTerm design research: platform guidelines and cross-platform conventions
 
 Card T3.0 · version 1.0 · 2026-11-27 · status: **research input, not a decision**
 Related: [COMPETITOR_UX_ANALYSIS.md](COMPETITOR_UX_ANALYSIS.md) · [USER_PAIN_POINTS.md](USER_PAIN_POINTS.md) · [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md) · [REFERENCE_SOURCES.md](REFERENCE_SOURCES.md) · [UI_SPEC.md](UI_SPEC.md) v1.1
@@ -13,7 +13,7 @@ Related: [COMPETITOR_UX_ANALYSIS.md](COMPETITOR_UX_ANALYSIS.md) · [USER_PAIN_PO
 - **Quoting.** Everything is paraphrased, with at most one short quote per source.
 
 ## 1. Apple Human Interface Guidelines (macOS 26 era)
-| Topic | Finding | Consequence for MyXterm |
+| Topic | Finding | Consequence for MyTerm |
 |---|---|---|
 | Menu bar | Fixed order: App · File · Edit · Format · View · app menus · Window · Help. **View and Window menus are expected even for single-window apps.** Items stay visible (disabled when not applicable), not hidden. The App menu holds About, Settings… (⌘,), Services, Hide, Quit. | The R1 §2.1 menu tree must map onto this order. Tabs and panes belong in Window (Show Previous/Next Tab, Move Tab to New Window, Merge All Windows). Sidebar, docks and Focus level belong in View. |
 | Toolbars | A toolbar is optional, but every toolbar item must also exist as a menu command, because people can hide toolbars. | This supports "no toolbar row". It also obliges every title-row control (workspace switcher, box, indicators) and every identity-strip action to have a menu equivalent. |
@@ -73,7 +73,7 @@ Related: [COMPETITOR_UX_ANALYSIS.md](COMPETITOR_UX_ANALYSIS.md) · [USER_PAIN_PO
 - 4.1.3 Status Messages is met through the platform accessibility APIs: UIA, NSAccessibility and AT-SPI.
 - 1.4.12 Text Spacing applies only where the UI is markup that lets users override spacing, which is relevant if the M02 stack is a webview.
 
-| Criterion | Level | Application to MyXterm | UI_SPEC status |
+| Criterion | Level | Application to MyTerm | UI_SPEC status |
 |---|---|---|---|
 | 2.4.11 Focus Not Obscured (Minimum) / 2.4.12 (Enhanced) | AA / AAA | The focused element must not be (fully / at all) hidden by our own overlays. | §18 "overlays and toasts never cover the focused element" meets AAA 2.4.12. |
 | 2.4.13 Focus Appearance | AAA | Indicator at least as large as a 2 px perimeter, with ≥ 3:1 change. | Adopt as the token rule for `focus.ring` (T3.2). |
@@ -88,8 +88,8 @@ Related: [COMPETITOR_UX_ANALYSIS.md](COMPETITOR_UX_ANALYSIS.md) · [USER_PAIN_PO
 | 2.3.3 Animation from Interactions | AAA | Interaction-triggered motion can be disabled. | §3.10: 0 ms under reduced motion. |
 | 4.1.3 Status Messages | AA | Announce toasts, transfer completion and reconnects without moving focus. | R1 §2.44: polite/assertive live regions, rate-limited. |
 
-## 6. Cross-platform conventions that matter for MyXterm
-| Concern | macOS | Windows | GNOME | KDE | MyXterm stance (UI_SPEC) and research note |
+## 6. Cross-platform conventions that matter for MyTerm
+| Concern | macOS | Windows | GNOME | KDE | MyTerm stance (UI_SPEC) and research note |
 |---|---|---|---|---|---|
 | Where menus live | Global menu bar (required View/Window/Help) | Menu bar or hamburger; bare Alt shows keytips | Primary "Main Menu" hamburger, ≤ 12 items, no Quit | Hamburger ≤ ~15 items, else menubar (Ctrl+M) | macOS native menu bar; Win/Linux `[=]` with the full tree. Research: offer an optional real menubar on Win/Linux (RF-4). |
 | Settings item & chord | App ▸ Settings… ⌘, | No standard; Windows Terminal uses Ctrl+, | Preferences, Ctrl+, | Preferences, Ctrl+Shift+, | `Cmd+,` / `Ctrl+,` (Ctrl+, has no control-sequence meaning). Name it "Settings" on macOS/Windows and "Preferences" on GNOME/KDE. |
@@ -121,7 +121,7 @@ Related: [COMPETITOR_UX_ANALYSIS.md](COMPETITOR_UX_ANALYSIS.md) · [USER_PAIN_PO
   - Off-screen restore and DPI-change bugs are endemic.
   - Windows 11 now restores window locations per monitor setup itself, which may fight app-level restore (RF-11).
   - Tiling WMs (sway/i3/Hyprland) ignore CSD requests, enforce tile sizes and float only parented dialogs. Every dialog needs a parent window and a small minimum size.
-  - Wayland focus handoff needs XDG activation tokens, or GNOME shows "MyXterm is ready" banners for our own detached windows.
+  - Wayland focus handoff needs XDG activation tokens, or GNOME shows "MyTerm is ready" banners for our own detached windows.
   - macOS 14+ uses cooperative activation (`yieldActivation`/`activate`).
 - **Large data and virtualized lists.**
   - NN/g response-time limits: 0.1 s feels instant, 1 s keeps flow, 10 s loses attention.
@@ -163,7 +163,7 @@ UI_SPEC is unchanged. Each item names the evidence and a proposal for the design
 | RF-3 | H | §9 density table (fixed px), T3.3 matrix | Fixed row and control heights don't grow with OS text scaling (Windows 100–225 % text-only; GNOME Large Text / "don't hard-code sizes"; KDE "test at font size 14"; Apple about 200 %). | Windows text-scaling guidance; GNOME typography; KDE accessibility; Apple accessibility | Treat the density px values as values at text scale 1.0, scaling with the OS text factor (rows grow, never clip). Add text scale 150 %/200 % to the T3.3 VR matrix and the gallery. |
 | RF-4 | H | §6, R1 §2.1 (bare Alt opens nothing; terminal owns F-keys; one `[=]` tree) | Windows expects bare-Alt keytips and access keys on all menu items, F6 pane cycling and F1 help. GNOME and KDE expect F10 menu and F9 side pane. KDE wants a real menubar above about 15 items. GNOME wants a short primary menu without Quit. | Win32 keyboard guidance; Windows access keys; keyboard accessibility (F6); GNOME menus + keyboard reference; KDE layout & navigation | Keep the terminal rule. (a) When focus is **outside** a terminal, honour F6/Shift+F6, F10 and Shift+F10/Menu key, F1. (b) Access-key mnemonics inside open menus on Win/Linux. (c) Optional real menubar row on Win/Linux (Ctrl+Shift+M is taken, so bind it via the menu/Leader). (d) The GNOME/KDE hamburger shows a curated top level with "All commands…" leading to the full tree. |
 | RF-5 | M | §2 / R1 §2.1 title row, "Use native title bar" | GNOME Wayland can't provide server-side decorations (Mutter lacks xdg-decoration). Windows expects a 48 epx title bar with a search box, snap layouts on the maximise button, and inactive-state dimming. | GNOME Mutter issue / Discourse thread; Windows title-bar design; snap-layout docs | On GNOME Wayland the native option = toolkit CSD with portal `button-placement`. On Windows keep 34–38 px as a recorded deviation, but make snap layouts and inactive state gating checks in M04. |
-| RF-6 | M | §9 "No blur/translucency/vibrancy" | macOS 26 Liquid Glass makes system-drawn menus, the menu bar, popovers and system sidebars translucent automatically. | Apple HIG Materials, Sidebars | Scope the rule to *MyXterm-drawn surfaces*. Accept system glass for native menus (users can set Reduce Transparency). Never use a system floating sidebar for the Sessions view. |
+| RF-6 | M | §9 "No blur/translucency/vibrancy" | macOS 26 Liquid Glass makes system-drawn menus, the menu bar, popovers and system sidebars translucent automatically. | Apple HIG Materials, Sidebars | Scope the rule to *MyTerm-drawn surfaces*. Accept system glass for native menus (users can set Reduce Transparency). Never use a system floating sidebar for the Sessions view. |
 | RF-7 | H | R1 §2.44 "auto-dismiss … never for errors", max 3 toasts | After a VPN flap, 50 tabs produce 50 sticky errors: an alert storm. SRE and PagerDuty guidance is dedupe, group and keep it actionable. Windows and Apple ask to retract stale notifications. | Google SRE book ch. 6; PagerDuty alert fatigue; Windows notification UX | Group same-cause events into one toast with a count ("12 sessions disconnected · Reconnect non-PROD"). An error toast **auto-resolves** when its condition clears (the history entry stays). Respect OS Do Not Disturb / Focus. |
 | RF-8 | M | §6 box on `Cmd+K` (DES-003 C1) | Known risk, new evidence. Cmd+K = clear in Terminal.app, iTerm2, Ghostty and VS Code's terminal. In Raycast ⌘K is the *action panel on the selected result*. | Ghostty discussion #15302; VS Code terminal docs; Raycast manual (action panel) | Keep C1, with the measurement the review set. Additionally, a second `Cmd+K` / `Ctrl+Shift+K` while the box is open opens an **action panel for the selected row** (Connect in split, Open Files, Copy as ssh, Diagnostics), so the chord has one mental model. A one-time hint on the first ⌘K in a terminal: "Clear is ⌘⇧K". |
 | RF-9 | L | §3.10 motion ≤ 120 ms | NN/g says 200–300 ms for larger spatial changes aids orientation, and Windows motion runs 167–333 ms. The spec is stricter. Expert complaints (macOS Spaces, AeroSpace's no-animation rationale) support the strict cap. | NN/g animation duration; Windows motion; Apple Community Spaces threads; AeroSpace README | Keep the cap. Add **static orientation cues** where motion would have carried meaning: detach, move tab to window, new split. A one-shot outline on the moved item that clears on the next input, not on a timer, so idle stays at zero frames. |

@@ -1,6 +1,6 @@
 # App icon
 
-The MyXterm icon, "Trail": on a dark glass tile, a white `>` chevron and a blue cursor bar `_` whose end trails into a
+The MyTerm icon, "Trail": on a dark glass tile, a white `>` chevron and a blue cursor bar `_` whose end trails into a
 thin path that climbs to a small remote node (a ring). The prompt says "terminal"; the trail says "to a remote host".
 It is drawn on Apple's icon grid so that it sits in the macOS Dock like a native utility. This page records what Apple asks for, what
 was measured on a real system, what is shipped, how to rebuild it and how to replace the design.
@@ -99,12 +99,12 @@ no design tools.
 | `packaging/icon/macos/AppIcon.icns` | The flattened icon. **macOS before 26.** |
 | `packaging/icon/png/mac-1024.png`, `mac-dark-1024.png` | The flattened Mac icon as PNG (README, store listings). |
 | `packaging/icon/png/tile-<n>.png` | The tile without margin art or shadow, for Windows, the web and the MSIX logos (`scripts/website/icons.py` reads them). |
-| `packaging/windows/myxterm.ico` | 16, 20, 24, 32, 40, 48, 64, 128, 256 px. |
+| `packaging/windows/MyTerm.ico` | 16, 20, 24, 32, 40, 48, 64, 128, 256 px. |
 | `website/favicon.ico` (16/32/48), `favicon.svg`, `apple-touch-icon.png` (180, full-bleed square) | Browser tab and iOS home screen. |
 
 ### Putting it in the macOS bundle
 
-Copy both files into `MyXterm.app/Contents/Resources/` and set both keys in `Info.plist`:
+Copy both files into `MyTerm.app/Contents/Resources/` and set both keys in `Info.plist`:
 
 ```xml
 <key>CFBundleIconFile</key><string>AppIcon</string>
@@ -139,7 +139,7 @@ packaging/icon/build.sh
 
 - Needs Python 3 with Pillow, and an SVG rasteriser: `rsvg-convert` on PATH, or the CairoSVG package (which needs
   libcairo, for example Homebrew's). If the Python at hand lacks them, the script creates a private venv under
-  `$MYXTERM_ICON_VENV` (default `$TMPDIR/myxterm-icon-venv`) and installs Pillow and CairoSVG there. Nothing is
+  `$MyTerm_ICON_VENV` (default `$TMPDIR/MyTerm-icon-venv`) and installs Pillow and CairoSVG there. Nothing is
   installed system-wide.
 - `AppIcon.icns` needs `iconutil` (macOS). `Assets.car` needs `actool` from Xcode 26 or later. Without them the script
   says so and leaves the committed file in place.
@@ -179,7 +179,7 @@ Verified on the development Mac (macOS 26.6.2, Apple silicon):
 
 Not verified:
 
-- The real `MyXterm.app` in the real Dock, Finder, Launchpad and the app switcher (the bundle is wired up separately).
+- The real `MyTerm.app` in the real Dock, Finder, Launchpad and the app switcher (the bundle is wired up separately).
 - Any macOS before 26: the flattened icon follows the measured template but was not seen on such a system.
 - The clear and tinted appearances on a real desktop (only `ictool` renders).
 - On macOS 26 the system draws the layered icon at 16 and 32 px from the full drawing (the hinted drawings are only in

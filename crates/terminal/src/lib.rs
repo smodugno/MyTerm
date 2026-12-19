@@ -1,4 +1,4 @@
-//! MyXterm terminal sessions.
+//! MyTerm terminal sessions.
 //!
 //! A [`Session`] owns one child process on a PTY ([`Session::spawn`]) or one byte stream such as a serial port or a
 //! telnet socket ([`Session::spawn_stream`]), plus the VT engine that interprets its output. The UI never touches the
@@ -6,7 +6,7 @@
 //! That boundary lets the interim engine (`alacritty_terminal`, ADR-0002) be replaced by our compact grid (ADR-0001)
 //! without touching the UI.
 
-// The PTY tap's one unsafe forwarding lives in its own crate (`myxterm-pty-tap`), so this crate forbids unsafe.
+// The PTY tap's one unsafe forwarding lives in its own crate (`MyTerm-pty-tap`), so this crate forbids unsafe.
 #![forbid(unsafe_code)]
 
 pub mod cold_tier;
@@ -76,7 +76,7 @@ pub struct Command {
     pub scrollback_max_bytes: Option<usize>,
 }
 
-/// The environment a session's child starts with, on top of MyXterm's own (the PTY layer can only add or override).
+/// The environment a session's child starts with, on top of MyTerm's own (the PTY layer can only add or override).
 fn child_env(cmd: &Command) -> HashMap<String, String> {
     let mut env: HashMap<String, String> = cmd.env.iter().cloned().collect();
     let term = env
@@ -87,15 +87,15 @@ fn child_env(cmd: &Command) -> HashMap<String, String> {
             .or_insert_with(|| "truecolor".into());
     } else {
         // A session that chose another terminal type (vt100 for old gear, TERM-126) makes no truecolor claim, not even
-        // one inherited from MyXterm's launch environment: the two would contradict each other.
+        // one inherited from MyTerm's launch environment: the two would contradict each other.
         env.entry("COLORTERM".into()).or_default();
     }
     env.entry("TERM_PROGRAM".into())
-        .or_insert_with(|| "MyXterm".into());
+        .or_insert_with(|| "MyTerm".into());
     env.entry("TERM_PROGRAM_VERSION".into())
         .or_insert_with(|| env!("CARGO_PKG_VERSION").into());
-    // A Bitwarden session key in MyXterm's launch environment is never inherited by shells or ssh (VAULT-102
-    // F10; the PTY layer can only override, so it is blanked). Same list as myxterm_vault::external::CHILD_ENV_BLANK.
+    // A Bitwarden session key in MyTerm's launch environment is never inherited by shells or ssh (VAULT-102
+    // F10; the PTY layer can only override, so it is blanked). Same list as myterm_vault::external::CHILD_ENV_BLANK.
     env.insert("BW_SESSION".into(), String::new());
     env
 }
@@ -341,9 +341,9 @@ struct PtyFeed {
 }
 
 #[cfg(unix)]
-impl myxterm_pty_tap::Observer for PtyObserver {
-    fn observe(&mut self, bytes: &mut [u8]) -> myxterm_pty_tap::Verdict {
-        use myxterm_pty_tap::Verdict;
+impl myterm_pty_tap::Observer for PtyObserver {
+    fn observe(&mut self, bytes: &mut [u8]) -> myterm_pty_tap::Verdict {
+        use myterm_pty_tap::Verdict;
         let keep = self.filter.filter(bytes);
         if keep == 0 {
             return Verdict::Taken;
@@ -371,7 +371,7 @@ impl myxterm_pty_tap::Observer for PtyObserver {
         };
         let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut feeder = f.feeder.lock().unwrap_or_else(|e| e.into_inner());
-            // Data lock only: alacritty holds this thread's lease (see myxterm-pty-tap).
+            // Data lock only: alacritty holds this thread's lease (see MyTerm-pty-tap).
             let mut t = f.term.lock_unfair();
             // A synchronized update left open past its deadline is applied before more output goes in. The UI's
             // timer does this for a pane it draws; a pane nobody draws gets one output notice and no timer, and
@@ -394,17 +394,17 @@ impl myxterm_pty_tap::Observer for PtyObserver {
     }
 }
 
-/// Set `MYXTERM_PTY_PARSER=alacritty` to let alacritty parse local PTY output again (no OSC 8 filter, no OSC 133
+/// Set `myterm_PTY_PARSER=alacritty` to let alacritty parse local PTY output again (no OSC 8 filter, no OSC 133
 /// marks): the fallback switch for one release (design review OSC8_OSC133_R1 S10).
 #[cfg(unix)]
 fn own_pty_parser() -> bool {
-    std::env::var_os("MYXTERM_PTY_PARSER").is_none_or(|v| v != "alacritty")
+    std::env::var_os("myterm_PTY_PARSER").is_none_or(|v| v != "alacritty")
 }
 
 /// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports and the output tee see every chunk
-/// (`myxterm-pty-tap`).
+/// (`MyTerm-pty-tap`).
 #[cfg(unix)]
-type LoopPty = myxterm_pty_tap::TapPty<PtyObserver>;
+type LoopPty = myterm_pty_tap::TapPty<PtyObserver>;
 #[cfg(not(unix))]
 type LoopPty = tty::Pty;
 
@@ -579,9 +579,9 @@ impl Session {
                 listener: listener.clone(),
                 dead: false,
             };
-            myxterm_pty_tap::TapPty::new(pty, observer)?
+            myterm_pty_tap::TapPty::new(pty, observer)?
         };
-        // Windows: the ConPTY reader can't be wrapped (see myxterm-pty-tap), so its output can't be observed yet.
+        // Windows: the ConPTY reader can't be wrapped (see MyTerm-pty-tap), so its output can't be observed yet.
         #[cfg(unix)]
         let (tee, filter_slot) = (Some(tee), Some(filter_slot));
         #[cfg(not(unix))]
@@ -1574,11 +1574,11 @@ mod tests {
     fn runs_a_program_and_renders_its_output() {
         let cmd = Command {
             program: Some("/bin/sh".into()),
-            args: vec!["-c".into(), "printf 'hello-myxterm'; sleep 2".into()],
+            args: vec!["-c".into(), "printf 'hello-MyTerm'; sleep 2".into()],
             ..Default::default()
         };
         let s = Session::spawn(&cmd, size(), |_| {}).expect("spawn");
-        assert!(wait_for(&s, "hello-myxterm"));
+        assert!(wait_for(&s, "hello-MyTerm"));
     }
 
     /// VAULT-102 F10: a Bitwarden session key never reaches a shell, even if something put it in the env list.

@@ -274,7 +274,7 @@ impl Capture {
             w,
             "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
              <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">\n\
-             <meta name=\"generator\" content=\"MyXterm\">\n<title>"
+             <meta name=\"generator\" content=\"MyTerm\">\n<title>"
         )?;
         escape(&mut w, &clean_title(title))?;
         write!(

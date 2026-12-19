@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>SSH“not using a post-quantum key exchange”警告的解决方法 | MyXterm</title>
+  <title>SSH“not using a post-quantum key exchange”警告的解决方法 | MyTerm</title>
   <meta name="description" content="OpenSSH 的“not using a post-quantum key exchange algorithm”警告是什么意思，如何在服务器上解决，以及如何只对一台主机关闭它。">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -14,38 +14,38 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="canonical" href="https://MyTerm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/openssh-post-quantum-key-exchange-warning">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/openssh-post-quantum-key-exchange-warning">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/openssh-post-quantum-key-exchange-warning">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/openssh-post-quantum-key-exchange-warning">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/openssh-post-quantum-key-exchange-warning">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/openssh-post-quantum-key-exchange-warning">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/openssh-post-quantum-key-exchange-warning">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/openssh-post-quantum-key-exchange-warning">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="SSH“not using a post-quantum key exchange”警告的解决方法 | MyXterm">
+  <meta property="og:title" content="SSH“not using a post-quantum key exchange”警告的解决方法 | MyTerm">
   <meta property="og:description" content="OpenSSH 的“not using a post-quantum key exchange algorithm”警告是什么意思，如何在服务器上解决，以及如何只对一台主机关闭它。">
-  <meta property="og:url" content="https://myxterm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:url" content="https://MyTerm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Mac 上的 MyXterm：一个 SSH 会话拆分为两个窗格，旁边是“文件”面板（SFTP）。">
+  <meta property="og:image:alt" content="Mac 上的 MyTerm：一个 SSH 会话拆分为两个窗格，旁边是“文件”面板（SFTP）。">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="SSH“not using a post-quantum key exchange”警告的解决方法 | MyXterm">
+  <meta name="twitter:title" content="SSH“not using a post-quantum key exchange”警告的解决方法 | MyTerm">
   <meta name="twitter:description" content="OpenSSH 的“not using a post-quantum key exchange algorithm”警告是什么意思，如何在服务器上解决，以及如何只对一台主机关闭它。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="MyXterm 文章" href="/articles.xml">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyTerm 文章" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://myxterm.org/zh-cn/"}, {"@type": "ListItem", "position": 2, "name": "文章", "item": "https://myxterm.org/zh-cn/articles/"}, {"@type": "ListItem", "position": 3, "name": "后量子密钥交换警告", "item": "https://myxterm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "“** WARNING: connection is not using a post-quantum key exchange algorithm”：含义与处理方法", "description": "OpenSSH 的“not using a post-quantum key exchange algorithm”警告是什么意思，如何在服务器上解决，以及如何只对一台主机关闭它。", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/zh-cn/"}, "mainEntityOfPage": "https://myxterm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://MyTerm.org/zh-cn/"}, {"@type": "ListItem", "position": 2, "name": "文章", "item": "https://MyTerm.org/zh-cn/articles/"}, {"@type": "ListItem", "position": 3, "name": "后量子密钥交换警告", "item": "https://MyTerm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "“** WARNING: connection is not using a post-quantum key exchange algorithm”：含义与处理方法", "description": "OpenSSH 的“not using a post-quantum key exchange algorithm”警告是什么意思，如何在服务器上解决，以及如何只对一台主机关闭它。", "datePublished": "2026-12-04", "dateModified": "2026-12-04", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/zh-cn/"}, "mainEntityOfPage": "https://MyTerm.org/zh-cn/articles/openssh-post-quantum-key-exchange-warning", "image": "https://MyTerm.org/assets/og-card.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "看到后量子警告时，我的 SSH 连接不安全吗？", "acceptedAnswer": {"@type": "Answer", "text": "对今天的攻击者来说并非如此。会话使用经典密钥交换加密，现有的计算机无法破解。这条警告针对的是有人现在录下流量，日后用量子计算机解密，所以对需要长年保密的数据最重要。"}}, {"@type": "Question", "name": "如何只对一台主机关闭后量子警告？", "acceptedAnswer": {"@type": "Answer", "text": "在 ~/.ssh/config 中，针对该服务器的 Host 或 Match host 块里添加 WarnWeakCrypto no-pq-kex，或者在命令行上传入 -o WarnWeakCrypto=no-pq-kex。把服务器升级到 OpenSSH 9.0 或更新版本，消除的是问题的根源，而不只是提示信息。"}}, {"@type": "Question", "name": "为什么我在 macOS 上看不到这条警告？", "acceptedAnswer": {"@type": "Answer", "text": "macOS 在 /etc/ssh/crypto.conf 中设置了 KexAlgorithms，优先使用 ecdh-sha2-nistp256，而 OpenSSH 只在配置里没有设置 KexAlgorithms 时才发出警告。在 macOS 26.6 上，即使服务器支持 mlkem768x25519-sha256，系统自带的 ssh 也会协商这个经典方法，并且不显示警告。"}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "此浏览器中已开启 Google Analytics。", "analytics_off": "你已选择退出：此浏览器中的 Google Analytics 已关闭。", "analytics_gpc": "你的浏览器发送了 Global Privacy Control，因此 Google Analytics 已关闭。", "analytics_opt_out": "退出分析统计", "analytics_opt_in": "重新开启分析统计"}</script>
 </head>
@@ -53,7 +53,7 @@
   <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/zh-cn/">MyXterm</a>
+      <a class="wordmark" href="/zh-cn/">MyTerm</a>
       <nav class="site-nav" aria-label="主导航">
         <ul>
           <li><a href="/zh-cn/docs/">文档</a></li>
@@ -62,13 +62,13 @@
           <li><a href="/zh-cn/faq">常见问题</a></li>
           <li><a href="/zh-cn/roadmap">路线图</a></li>
           <li><a href="/zh-cn/news">新闻</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="主题：跟随系统" title="主题：跟随系统" data-label-light="主题：浅色" data-label-dark="主题：深色"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="语言: 简体中文 ZH-CN"><span class="lang-name" lang="zh-CN">简体中文</span><span class="lang-code" aria-hidden="true">ZH-CN</span></summary><nav aria-label="语言"><a class="lang-link" href="/articles/openssh-post-quantum-key-exchange-warning" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/openssh-post-quantum-key-exchange-warning" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/openssh-post-quantum-key-exchange-warning" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/openssh-post-quantum-key-exchange-warning" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/openssh-post-quantum-key-exchange-warning" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/openssh-post-quantum-key-exchange-warning" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/openssh-post-quantum-key-exchange-warning" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/zh-cn/download">下载</a>
-      <details class="mobile-menu"><summary>菜单</summary><nav aria-label="移动端主导航"><a href="/zh-cn/docs/">文档</a><a href="/zh-cn/articles/">文章</a><a href="/zh-cn/alternatives">对比</a><a href="/zh-cn/faq">常见问题</a><a href="/zh-cn/roadmap">路线图</a><a href="/zh-cn/news">新闻</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="主题：跟随系统" title="主题：跟随系统" data-label-light="主题：浅色" data-label-dark="主题：深色"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>菜单</summary><nav aria-label="移动端主导航"><a href="/zh-cn/docs/">文档</a><a href="/zh-cn/articles/">文章</a><a href="/zh-cn/alternatives">对比</a><a href="/zh-cn/faq">常见问题</a><a href="/zh-cn/roadmap">路线图</a><a href="/zh-cn/news">新闻</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="主题：跟随系统" title="主题：跟随系统" data-label-light="主题：浅色" data-label-dark="主题：深色"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -89,7 +89,7 @@
       <pre data-i18n="skip"><code>Match host old-server.example.com
     WarnWeakCrypto no-pq-kex</code></pre>
 
-      <nav class="on-this-page" aria-label="本页内容"><strong>本页内容</strong><ul><li><a href="#means">警告的含义</a></li><li><a href="#server">在服务器上解决</a></li><li><a href="#client">在客户端关闭</a></li><li><a href="#mac">在 Mac 上，没有警告不代表使用了后量子算法</a></li><li><a href="#myxterm">MyXterm 提供什么</a></li><li><a href="#faq">常见问题</a></li><li><a href="#sources">来源</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="本页内容"><strong>本页内容</strong><ul><li><a href="#means">警告的含义</a></li><li><a href="#server">在服务器上解决</a></li><li><a href="#client">在客户端关闭</a></li><li><a href="#mac">在 Mac 上，没有警告不代表使用了后量子算法</a></li><li><a href="#MyTerm">MyTerm 提供什么</a></li><li><a href="#faq">常见问题</a></li><li><a href="#sources">来源</a></li></ul></nav>
 
       <h2 id="means">警告的含义</h2>
       <p>每个 SSH 连接都从密钥交换开始：双方在不经网络传输密钥的前提下，约定一个本次会话使用的密钥。经典方法（<code>curve25519-sha256</code>、<code>ecdh-sha2-nistp256</code>、各种 <code>diffie-hellman</code> 组）对今天的计算机来说是安全的。而足够大的量子计算机可能破解它们。</p>
@@ -129,11 +129,11 @@
     KexAlgorithms ^mlkem768x25519-sha256</code></pre>
       <p data-i18n="fact">我们以命令行选项（<code>-o</code>）的方式试过这个设置，连接随后使用了 <code>mlkem768x25519-sha256</code>。由于上述原因，警告仍然不会出现，所以请用 <code>ssh -v</code> 检查，而不要等着看有没有提示。</p>
 
-      <h2 id="myxterm">MyXterm 提供什么</h2>
-      <p data-i18n="fact">MyXterm 是我们开发的免费开源 SSH 客户端；最新稳定版是 <data class="rel" value="v0.1.3">v0.1.3</data>。它有两个 SSH 引擎，在这一点上两者不同。</p>
+      <h2 id="MyTerm">MyTerm 提供什么</h2>
+      <p data-i18n="fact">MyTerm 是我们开发的免费开源 SSH 客户端；最新稳定版是 <data class="rel" value="v0.1.3">v0.1.3</data>。它有两个 SSH 引擎，在这一点上两者不同。</p>
       <ul data-i18n="fact">
         <li><strong>内置引擎</strong>（Windows 上的默认引擎）首先提供 <code>mlkem768x25519-sha256</code>，然后依次是 <code>curve25519-sha256</code>、NIST ECDH 曲线和 SHA-2 Diffie-Hellman 组；有一个单元测试固定了这个顺序 <a class="src" href="#s-client">[6]</a>。在我们2026年11月28日的互操作性测试中，它与 github.com 和 gitlab.com 协商出了混合算法 <a class="src" href="#s-interop">[7]</a>。它不提供 <code>sntrup761x25519-sha512</code>。服务器只支持经典密钥交换时，它自己不会输出任何警告，应用目前也不显示协商出的算法；连接诊断视图<span class="st st-planned">计划中</span> <span class="id">SSH-002</span>。</li>
-        <li><strong>系统 OpenSSH</strong>（macOS 和 Linux 上的默认引擎）就是在标签页里运行你自己的 <code>ssh</code>。你看到的警告与在终端里完全一样，你写的 <code>WarnWeakCrypto</code> 行会生效，在 Mac 上，上面所说的 Apple 排序同样适用。MyXterm 不会覆盖它 <a class="src" href="#s-features">[8]</a>。</li>
+        <li><strong>系统 OpenSSH</strong>（macOS 和 Linux 上的默认引擎）就是在标签页里运行你自己的 <code>ssh</code>。你看到的警告与在终端里完全一样，你写的 <code>WarnWeakCrypto</code> 行会生效，在 Mac 上，上面所说的 Apple 排序同样适用。MyTerm 不会覆盖它 <a class="src" href="#s-features">[8]</a>。</li>
       </ul>
       <p data-i18n="fact">按会话设置算法顺序的功能尚未实现 <span class="st st-partial">部分完成</span> <span class="id">SSH-106</span>。</p>
 
@@ -152,16 +152,16 @@
       </section>
 
       <h2 id="sources">来源</h2>
-      <p data-i18n="fact" class="small muted">阅读日期：2026年12月4日。macOS 上的观察结果来自我们当天的测试；MyXterm 的相关说明来自同一天的代码仓库。</p>
+      <p data-i18n="fact" class="small muted">阅读日期：2026年12月4日。macOS 上的观察结果来自我们当天的测试；MyTerm 的相关说明来自同一天的代码仓库。</p>
       <ol data-i18n="fact" class="small">
         <li id="s-pq">OpenSSH，Post-Quantum Cryptography：<a href="https://www.openssh.org/pq.html">openssh.org/pq.html</a></li>
         <li id="s-100">OpenSSH 10.0 发行说明，2025年4月9日：<a href="https://www.openssh.org/txt/release-10.0">openssh.org/txt/release-10.0</a></li>
         <li id="s-101">OpenSSH 10.1 发行说明，2025年10月6日：<a href="https://www.openssh.org/txt/release-10.1">openssh.org/txt/release-10.1</a></li>
         <li id="s-man">OpenBSD 手册，ssh_config(5)，<code>WarnWeakCrypto</code> 和 <code>KexAlgorithms</code>：<a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
         <li id="s-src">OpenSSH portable 10.3p1 源代码，sshconnect.c 中的 <code>ssh_login()</code>：<a href="https://github.com/openssh/openssh-portable/blob/V_10_3_P1/sshconnect.c">github.com/openssh/openssh-portable/blob/V_10_3_P1/sshconnect.c</a></li>
-        <li id="s-client">MyXterm 内置 SSH 引擎，密钥交换顺序及测试 <code>post_quantum_key_exchange_is_offered_first</code>：<a href="https://github.com/adramelech/MyXterm/blob/main/crates/ssh/src/client.rs">crates/ssh/src/client.rs</a></li>
-        <li id="s-interop">MyXterm 公开互操作性测试，2026年11月28日：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/PUBLIC_INTEROP_2026-11-28.md">docs/testing/PUBLIC_INTEROP_2026-11-28.md</a></li>
-        <li id="s-features">MyXterm 功能列表，SSH-106 和 SSH-002：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">docs/features.toml</a></li>
+        <li id="s-client">MyTerm 内置 SSH 引擎，密钥交换顺序及测试 <code>post_quantum_key_exchange_is_offered_first</code>：<a href="https://github.com/smodugno/MyTerm/blob/main/crates/ssh/src/client.rs">crates/ssh/src/client.rs</a></li>
+        <li id="s-interop">MyTerm 公开互操作性测试，2026年11月28日：<a href="https://github.com/smodugno/MyTerm/blob/main/docs/testing/PUBLIC_INTEROP_2026-11-28.md">docs/testing/PUBLIC_INTEROP_2026-11-28.md</a></li>
+        <li id="s-features">MyTerm 功能列表，SSH-106 和 SSH-002：<a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">docs/features.toml</a></li>
       </ol>
       <p class="updated">最后更新于 <time datetime="2026-12-04">2026-12-04</time></p>
       </article>
@@ -193,11 +193,11 @@
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">代码仓库</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">讨论</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">安全政策</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">代码仓库</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Issues</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">讨论</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Releases</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">安全政策</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -208,8 +208,8 @@
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii 和 MyXterm 贡献者 · 基于 <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> 许可 · 开发者：Pavel Stegnii，<a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
+      <p>© 2026 Pavel Stegnii 和 MyTerm 贡献者 · 基于 <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> 许可 · 开发者：Pavel Stegnii，<a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>OpenSSH 是 OpenBSD Foundation 的项目。GitHub 和 GitLab 是其各自所有者的商标。提及它们只是为了说明兼容性。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
       <p class="updated footer-updated">最后更新于 <time datetime="2026-12-04">2026-12-04</time></p>

@@ -1,9 +1,9 @@
-# MyXterm vault file, format v1
+# MyTerm vault file, format v1
 
 Status: **v1, implemented** in `crates/vault-format` (2026-11-28). Decision: ADR-0008. Threat model:
 [`VAULT_THREAT_MODEL.md`](VAULT_THREAT_MODEL.md). Test vector: `crates/vault-format/tests/vectors/`.
 
-This document is the specification. A reader or writer built only from it must interoperate with MyXterm; the test
+This document is the specification. A reader or writer built only from it must interoperate with MyTerm; the test
 vector (§12) is rebuilt byte for byte by an independent implementation to keep it that way.
 
 ## 1. Conventions
@@ -171,11 +171,11 @@ model T4).
 
 | Error class | Meaning for the user |
 |---|---|
-| not a vault | This is not a MyXterm vault file |
+| not a vault | This is not a MyTerm vault file |
 | damaged | The file is damaged; offer the backup copy. Also covers an edit, with a recomputed checksum, of a field that only the payload tag protects (generation, slot count, `header_len`, the slot list) |
 | wrong password | The header checksum is intact and the master password does not unlock the password slot. An edit, with a recomputed checksum, of a slot-bound field (`vault_id`, `key_id`, KDF parameters, salt, wrap nonce, wrapped key) also lands here, so after repeated failures the app offers the backup too |
 | wrong device key | The device key is not enrolled or does not unlock it; fall back to the password |
-| newer format | Written by a newer MyXterm; update. Never rewritten |
+| newer format | Written by a newer MyTerm; update. Never rewritten |
 | KDF settings out of range | Refused before allocating; the file asks for more than this reader allows |
 | too large | Over 64 MiB |
 

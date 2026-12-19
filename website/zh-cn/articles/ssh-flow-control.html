@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>为什么我们的 SSH 引擎会切断没有任何问题的服务器 | MyXterm</title>
+  <title>为什么我们的 SSH 引擎会切断没有任何问题的服务器 | MyTerm</title>
   <meta name="description" content="我们的 SSH 引擎曾在速度很快的正常服务器上关闭通道：russh 在数据到达时就重新打开了窗口。补丁、它的供应链成本、测试和数据。">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -14,45 +14,45 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/zh-cn/articles/ssh-flow-control">
+  <link rel="canonical" href="https://MyTerm.org/zh-cn/articles/ssh-flow-control">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/ssh-flow-control">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="为什么我们的 SSH 引擎会切断没有任何问题的服务器 | MyXterm">
+  <meta property="og:title" content="为什么我们的 SSH 引擎会切断没有任何问题的服务器 | MyTerm">
   <meta property="og:description" content="我们的 SSH 引擎曾在速度很快的正常服务器上关闭通道：russh 在数据到达时就重新打开了窗口。补丁、它的供应链成本、测试和数据。">
-  <meta property="og:url" content="https://myxterm.org/zh-cn/articles/ssh-flow-control">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:url" content="https://MyTerm.org/zh-cn/articles/ssh-flow-control">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Mac 上的 MyXterm：一个 SSH 会话拆分为两个窗格，旁边是“文件”面板（SFTP）。">
+  <meta property="og:image:alt" content="Mac 上的 MyTerm：一个 SSH 会话拆分为两个窗格，旁边是“文件”面板（SFTP）。">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="为什么我们的 SSH 引擎会切断没有任何问题的服务器 | MyXterm">
+  <meta name="twitter:title" content="为什么我们的 SSH 引擎会切断没有任何问题的服务器 | MyTerm">
   <meta name="twitter:description" content="我们的 SSH 引擎曾在速度很快的正常服务器上关闭通道：russh 在数据到达时就重新打开了窗口。补丁、它的供应链成本、测试和数据。">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="MyXterm 文章" href="/articles.xml">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyTerm 文章" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://myxterm.org/zh-cn/"}, {"@type": "ListItem", "position": 2, "name": "文章", "item": "https://myxterm.org/zh-cn/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH 流量控制", "item": "https://myxterm.org/zh-cn/articles/ssh-flow-control"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为什么我们的 SSH 引擎会切断没做错任何事的服务器", "description": "我们的 SSH 引擎曾在速度很快的正常服务器上关闭通道：russh 在数据到达时就重新打开了窗口。补丁、它的供应链成本、测试和数据。", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/zh-cn/"}, "mainEntityOfPage": "https://myxterm.org/zh-cn/articles/ssh-flow-control", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "首页", "item": "https://MyTerm.org/zh-cn/"}, {"@type": "ListItem", "position": 2, "name": "文章", "item": "https://MyTerm.org/zh-cn/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH 流量控制", "item": "https://MyTerm.org/zh-cn/articles/ssh-flow-control"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "为什么我们的 SSH 引擎会切断没做错任何事的服务器", "description": "我们的 SSH 引擎曾在速度很快的正常服务器上关闭通道：russh 在数据到达时就重新打开了窗口。补丁、它的供应链成本、测试和数据。", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/zh-cn/"}, "mainEntityOfPage": "https://MyTerm.org/zh-cn/articles/ssh-flow-control", "image": "https://MyTerm.org/assets/og-card.png"}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "此浏览器中已开启 Google Analytics。", "analytics_off": "你已选择退出：此浏览器中的 Google Analytics 已关闭。", "analytics_gpc": "你的浏览器发送了 Global Privacy Control，因此 Google Analytics 已关闭。", "analytics_opt_out": "退出分析统计", "analytics_opt_in": "重新开启分析统计"}</script>
 </head>
 <body>
   <a class="skip" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/zh-cn/">MyXterm</a>
+      <a class="wordmark" href="/zh-cn/">MyTerm</a>
       <nav class="site-nav" aria-label="主导航">
         <ul>
           <li><a href="/zh-cn/docs/">文档</a></li>
@@ -61,13 +61,13 @@
           <li><a href="/zh-cn/faq">常见问题</a></li>
           <li><a href="/zh-cn/roadmap">路线图</a></li>
           <li><a href="/zh-cn/news">新闻</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="主题：跟随系统" title="主题：跟随系统" data-label-light="主题：浅色" data-label-dark="主题：深色"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="语言: 简体中文 ZH-CN"><span class="lang-name" lang="zh-CN">简体中文</span><span class="lang-code" aria-hidden="true">ZH-CN</span></summary><nav aria-label="语言"><a class="lang-link" href="/articles/ssh-flow-control" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/ssh-flow-control" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/ssh-flow-control" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/ssh-flow-control" hreflang="uk" lang="uk">Українська</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/zh-cn/download">下载</a>
-      <details class="mobile-menu"><summary>菜单</summary><nav aria-label="移动端主导航"><a href="/zh-cn/docs/">文档</a><a href="/zh-cn/articles/">文章</a><a href="/zh-cn/alternatives">对比</a><a href="/zh-cn/faq">常见问题</a><a href="/zh-cn/roadmap">路线图</a><a href="/zh-cn/news">新闻</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="主题：跟随系统" title="主题：跟随系统" data-label-light="主题：浅色" data-label-dark="主题：深色"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>菜单</summary><nav aria-label="移动端主导航"><a href="/zh-cn/docs/">文档</a><a href="/zh-cn/articles/">文章</a><a href="/zh-cn/alternatives">对比</a><a href="/zh-cn/faq">常见问题</a><a href="/zh-cn/roadmap">路线图</a><a href="/zh-cn/news">新闻</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="主题：跟随系统" title="主题：跟随系统" data-label-light="主题：浅色" data-label-dark="主题：深色"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -78,7 +78,7 @@
       <h1>为什么我们的 SSH 引擎会切断没做错任何事的服务器</h1>
       <p class="guide-meta">作者 Pavel Stegnii · 发布于 <time datetime="2026-12-03">2026-12-03</time> · <a href="/zh-cn/articles/">全部文章</a></p>
       <div class="tldr">
-        <p><strong>简短版本：</strong>当服务器发送数据的速度超过应用读取的速度时，MyXterm 内置的 SSH 引擎会关闭通道：Shell 在积压 16 MiB 未读输出后关闭，X11 窗口在积压 4 MiB 后关闭。而服务器并没有做错任何事。真正的原因在我们使用的 SSH 库里：它在数据到达时就重新打开通道的接收窗口，而不是等读取方取走数据时才打开。现在我们带有一个经过检查的小补丁，暂停的通道只持有一个 2 MiB 的窗口，并保持打开。已于 2026年12月2日合并，见 pull request #80。</p>
+        <p><strong>简短版本：</strong>当服务器发送数据的速度超过应用读取的速度时，MyTerm 内置的 SSH 引擎会关闭通道：Shell 在积压 16 MiB 未读输出后关闭，X11 窗口在积压 4 MiB 后关闭。而服务器并没有做错任何事。真正的原因在我们使用的 SSH 库里：它在数据到达时就重新打开通道的接收窗口，而不是等读取方取走数据时才打开。现在我们带有一个经过检查的小补丁，暂停的通道只持有一个 2 MiB 的窗口，并保持打开。已于 2026年12月2日合并，见 pull request #80。</p>
       </div>
 
       <nav class="on-this-page" aria-label="本页内容"><strong>本页内容</strong><ul><li><a href="#window">SSH 如何表示“慢一点”</a></li><li><a href="#trap">库中的陷阱</a></li><li><a href="#interim">我们的第一个方案，以及它为什么不对</a></li><li><a href="#fix">修复：按消费发放额度</a></li><li><a href="#cost">打补丁的库要付出什么代价</a></li><li><a href="#tests">我们如何测试</a></li><li><a href="#numbers">修复前后对比</a></li><li><a href="#open">仍未解决的问题</a></li><li><a href="#sources">来源</a></li></ul></nav>
@@ -132,7 +132,7 @@
       <h2 id="fix">修复：按消费发放额度</h2>
       <p>正确的做法需要修改 russh 内部，所以我们带了一个补丁 <a class="src" href="#s-patch">[3]</a>。它是一个单独的补丁文件，包含测试和注释在内约 340 行改动，位于一个默认关闭的客户端选项之后。开启 <code>consumer_window_adjust</code> 后，收到的数据只会消耗窗口：</p>
       <pre data-i18n="skip"><code>if self.common.config.consumer_window_adjust {
-    // MyXterm: the window re-opens when the consumer credits it (WindowCredit).
+    // MyTerm: the window re-opens when the consumer credits it (WindowCredit).
     enc.consume_window(channel_num, data.len());
 } else if enc.adjust_window_size(channel_num, &amp;data, target)? {</code></pre>
       <p>应用通过 <code>WindowCredit::consumed(bytes)</code> 把窗口还回去。这个调用是同步的，不会阻塞，也不会分配内存：它只是给每个通道的计数器累加，并唤醒会话循环，循环里多了一个分支，为每个有额度的通道发送一条 <code>WINDOW_ADJUST</code>。额度永远不会把窗口推到超过其配置的大小，对已关闭通道的额度不起任何作用，而且每个通道都有自己的计数器，所以过期的句柄不可能给复用同一个 ID 的新通道补充额度。</p>
@@ -170,14 +170,14 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
       <p>我们反复学到的教训：上限不是流量控制。如果协议里有表示“慢一点”的办法，修复就应该放在发送这个信号的地方，即使那个地方在别人的库里。</p>
 
       <h2 id="sources">来源</h2>
-      <p data-i18n="fact" class="small muted">阅读日期：2026年12月3日。Pull request、提交、决策记录和基准测试结果都在 MyXterm 仓库中。</p>
+      <p data-i18n="fact" class="small muted">阅读日期：2026年12月3日。Pull request、提交、决策记录和基准测试结果都在 MyTerm 仓库中。</p>
       <ol data-i18n="fact" class="small">
-        <li id="s-pr80">Pull request #80，<q>consumer-driven SSH flow control via a vendored russh patch</q>：<a href="https://github.com/adramelech/MyXterm/pull/80">github.com/adramelech/MyXterm/pull/80</a>，提交 <a href="https://github.com/adramelech/MyXterm/commit/671f0f6">671f0f6</a> 和 <a href="https://github.com/adramelech/MyXterm/commit/e59108c">e59108c</a></li>
-        <li id="s-adr">ADR-0004，基于 russh 的原生 SSH 引擎，第 5 点（流量控制）：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
-        <li id="s-patch">russh 补丁的改动内容，以及相关的上游 issue 和 pull request：<a href="https://github.com/adramelech/MyXterm/blob/main/third_party/russh/MYXTERM_PATCH.md">third_party/russh/MYXTERM_PATCH.md</a></li>
-        <li id="s-bugs">BUG-010、BUG-011 和 BUG-012：<a href="https://github.com/adramelech/MyXterm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
+        <li id="s-pr80">Pull request #80，<q>consumer-driven SSH flow control via a vendored russh patch</q>：<a href="https://github.com/smodugno/MyTerm/pull/80">github.com/smodugno/MyTerm/pull/80</a>，提交 <a href="https://github.com/smodugno/MyTerm/commit/671f0f6">671f0f6</a> 和 <a href="https://github.com/smodugno/MyTerm/commit/e59108c">e59108c</a></li>
+        <li id="s-adr">ADR-0004，基于 russh 的原生 SSH 引擎，第 5 点（流量控制）：<a href="https://github.com/smodugno/MyTerm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
+        <li id="s-patch">russh 补丁的改动内容，以及相关的上游 issue 和 pull request：<a href="https://github.com/smodugno/MyTerm/blob/main/third_party/russh/MyTerm_PATCH.md">third_party/russh/MyTerm_PATCH.md</a></li>
+        <li id="s-bugs">BUG-010、BUG-011 和 BUG-012：<a href="https://github.com/smodugno/MyTerm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
         <li id="s-rfc">RFC 4254，第 5.2 节，数据传输与窗口调整：<a href="https://www.rfc-editor.org/rfc/rfc4254#section-5.2">rfc-editor.org/rfc/rfc4254</a></li>
-        <li id="s-bench">基准测试，2026年12月2日：<a href="https://github.com/adramelech/MyXterm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
+        <li id="s-bench">基准测试，2026年12月2日：<a href="https://github.com/smodugno/MyTerm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
       </ol>
       <p class="updated">最后更新于 <time datetime="2026-12-03">2026-12-03</time></p>
       </article>
@@ -210,11 +210,11 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">代码仓库</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">讨论</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">安全政策</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">代码仓库</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Issues</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">讨论</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Releases</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">安全政策</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -225,8 +225,8 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii 和 MyXterm 贡献者 · 基于 <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> 许可 · 开发者：Pavel Stegnii，<a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
+      <p>© 2026 Pavel Stegnii 和 MyTerm 贡献者 · 基于 <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> 许可 · 开发者：Pavel Stegnii，<a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm 是独立项目，与 Mobatek 或 MobaXterm 没有关联。MobaXterm 是 Mobatek 的商标。本站使用会设置 Cookie 的 Google Analytics 统计访问量（<a href="/zh-cn/privacy#analytics">隐私与退出方式</a>）；下载页面和发布页面还会向公开的 GitHub API 请求版本列表。</p>
       <p>Rust 和 Cargo 是 Rust Foundation 的商标。Docker 是 Docker, Inc. 的商标。</p>
       <p>Apple 和 macOS 是 Apple Inc. 的商标。Windows 是 Microsoft Corporation 的商标。Linux 是 Linus Torvalds 的注册商标。Apple 和 Linux 图标来自 <a href="https://simpleicons.org/">Simple Icons</a>（CC0）；Windows 图标是为本站绘制的通用窗口图形。</p>
       <p class="updated footer-updated">最后更新于 <time datetime="2026-12-03">2026-12-03</time></p>

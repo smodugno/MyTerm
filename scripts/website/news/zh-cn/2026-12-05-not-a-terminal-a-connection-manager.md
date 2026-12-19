@@ -1,13 +1,13 @@
 ---
-title: MyXterm 不是终端模拟器，而是连接管理器
+title: MyTerm 不是终端模拟器，而是连接管理器
 slug: not-a-terminal-a-connection-manager
 publish: 2026-12-05
 kind: announcement
-summary: Ghostty、iTerm2 和 tmux 改善的是你本机上的 Shell。MyXterm 和 MobaXterm 一样，管理的是你与许多其他计算机之间的连接。
+summary: Ghostty、iTerm2 和 tmux 改善的是你本机上的 Shell。MyTerm 和 MobaXterm 一样，管理的是你与许多其他计算机之间的连接。
 source: 02d47fc2bb29
 ---
 
-第一次听说 MyXterm 的人，常常会问它和 Ghostty、iTerm2、WezTerm、Windows Terminal 或 tmux 相比如何。简短的回答是：它们都是好工具，但解决的是另一个问题。MyXterm 属于另一个类别，也就是 MobaXterm、SecureCRT 和 Royal TS 所在的类别。
+第一次听说 MyTerm 的人，常常会问它和 Ghostty、iTerm2、WezTerm、Windows Terminal 或 tmux 相比如何。简短的回答是：它们都是好工具，但解决的是另一个问题。MyTerm 属于另一个类别，也就是 MobaXterm、SecureCRT 和 Royal TS 所在的类别。
 
 ## 终端模拟器
 
@@ -15,11 +15,11 @@ source: 02d47fc2bb29
 
 ## 终端复用器
 
-tmux 和 GNU Screen 把一个终端拆分成多个窗口和窗格，并在你断开连接后让 Shell 继续运行。它们通常运行在服务器本身上。在 MyXterm 里它们同样好用：打开一个 SSH 标签页并启动 tmux，和在别处一样。
+tmux 和 GNU Screen 把一个终端拆分成多个窗口和窗格，并在你断开连接后让 Shell 继续运行。它们通常运行在服务器本身上。在 MyTerm 里它们同样好用：打开一个 SSH 标签页并启动 tmux，和在别处一样。
 
 ## 连接管理器
 
-连接管理器从另一端出发：从你负责维护的那一列机器开始。MobaXterm、SecureCRT 和 Royal TS 就是这样的工具，MyXterm 也是。在 MyXterm 中：
+连接管理器从另一端出发：从你负责维护的那一列机器开始。MobaXterm、SecureCRT 和 Royal TS 就是这样的工具，MyTerm 也是。在 MyTerm 中：
 
 - **已保存的会话。** 主机按文件夹组成树状结构，并有一个可搜索的“主机”页面，从十台到一万台都能容纳。每台主机都保存着自己的协议、端口、用户、密钥和选项。
 - **一个窗口里的多种协议。** SSH、Telnet 和串口终端，RDP 和 VNC 桌面，全都在标签页中。
@@ -30,11 +30,11 @@ tmux 和 GNU Screen 把一个终端拆分成多个窗口和窗格，并在你断
 
 终端模拟器让你的本地 Shell 更好用。连接管理器帮你在许多其他计算机上工作而不至于混淆。网络、安全和运维工程师一天中的大部分时间，都花在第二类工具上。
 
-MyXterm 免费开源，支持 macOS、Windows 和 Linux，没有付费版。如果你从 MobaXterm 转过来，[对比页面](/mobaxterm-alternative)会告诉你哪些相同，哪些还缺失。各平台的版本见[下载页面](/download)。
+MyTerm 免费开源，支持 macOS、Windows 和 Linux，没有付费版。如果你从 MobaXterm 转过来，[对比页面](/mobaxterm-alternative)会告诉你哪些相同，哪些还缺失。各平台的版本见[下载页面](/download)。
 
 ## 新增
 
-本文没有新增内容：它解释的是 MyXterm 是什么。
+本文没有新增内容：它解释的是 MyTerm 是什么。
 
 ## 已修复
 
@@ -44,4 +44,4 @@ MyXterm 免费开源，支持 macOS、Windows 和 Linux，没有付费版。如�
 
 本文没有随附应用中的新内容。
 
-有问题或想法？请在 [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) 发起讨论，或在 [GitHub Issues](https://github.com/adramelech/MyXterm/issues) 报告 bug：你可以期待在几小时或几天内得到答复和修复。
+有问题或想法？请在 [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) 发起讨论，或在 [GitHub Issues](https://github.com/smodugno/MyTerm/issues) 报告 bug：你可以期待在几小时或几天内得到答复和修复。

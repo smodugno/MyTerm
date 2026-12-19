@@ -1,4 +1,4 @@
-//! `myxterm --self-check [--keep] [--registry-probe]`: a launch diagnostic with no window (ADR-0012). The MSIX job in
+//! `MyTerm --self-check [--keep] [--registry-probe]`: a launch diagnostic with no window (ADR-0012). The MSIX job in
 //! `.github/workflows/release-build.yml` runs it through the app execution alias of the installed, test-signed
 //! package, so every check below runs with the package's identity, from `C:\Program Files\WindowsApps\…`:
 //!
@@ -6,10 +6,10 @@
 //! - that path is accepted as a system-OpenSSH `ProxyCommand` program (`--proxy-connect` / `--proxy-exec`);
 //! - the app can start itself again (`--version`), and through `--proxy-exec` (decode, then start with no shell);
 //! - the RDP helper next to it starts (run without `--engine` it refuses with exit code 2, which proves the launch);
-//! - the config and cache folders from `myxterm-paths` can be written and read back;
-//! - Windows only: Credential Manager stores, returns and deletes a test entry (`org.myxterm.MyXterm/myxterm-self-check`);
+//! - the config and cache folders from `MyTerm-paths` can be written and read back;
+//! - Windows only: Credential Manager stores, returns and deletes a test entry (`org.MyTerm.MyTerm/MyTerm-self-check`);
 //! - Windows only, with `--registry-probe`: a child process (`reg.exe`, the way a shell in a tab would) writes
-//!   `HKCU\Software\MyXtermSelfCheck` (value `probe`), so the job can check from outside the package whether a child's
+//!   `HKCU\Software\MyTermSelfCheck` (value `probe`), so the job can check from outside the package whether a child's
 //!   registry write reached the real registry (MSIX registry write virtualization), and `cmd.exe` writes the file
 //!   [`CHILD_FILE`] straight into `%APPDATA%`, outside the app's own excluded folder, so the job can check that a
 //!   shell's new files there reach the real folder and survive an uninstall (MSIX file-system write virtualization).
@@ -26,11 +26,11 @@ use std::process::{Command, Stdio};
 /// The test file written into the config and cache folders.
 pub const FILE: &str = "self-check.txt";
 /// The Credential Manager entry id (stored as `<service>/<id>`).
-pub const CREDENTIAL_ID: &str = "myxterm-self-check";
+pub const CREDENTIAL_ID: &str = "MyTerm-self-check";
 /// The registry key a child process writes with `--registry-probe` (under HKCU).
-pub const REGISTRY_KEY: &str = r"HKCU\Software\MyXtermSelfCheck";
-/// The file a child process creates in `%APPDATA%` with `--registry-probe` (outside `%APPDATA%\MyXterm`).
-pub const CHILD_FILE: &str = "MyXtermSelfCheckChild.txt";
+pub const REGISTRY_KEY: &str = r"HKCU\Software\MyTermSelfCheck";
+/// The file a child process creates in `%APPDATA%` with `--registry-probe` (outside `%APPDATA%\MyTerm`).
+pub const CHILD_FILE: &str = "MyTermSelfCheckChild.txt";
 
 /// The options `--self-check` takes.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -50,7 +50,7 @@ fn parse(args: &[String]) -> Option<Options> {
     }
     Some(o)
 }
-const CONTENT: &[u8] = b"MyXterm self-check: safe to delete\n";
+const CONTENT: &[u8] = b"MyTerm self-check: safe to delete\n";
 
 #[derive(Default)]
 struct Report {
@@ -76,7 +76,7 @@ pub fn main(args: &[String]) -> i32 {
         registry_probe,
     }) = parse(args)
     else {
-        eprintln!("usage: myxterm --self-check [--keep] [--registry-probe]");
+        eprintln!("usage: MyTerm --self-check [--keep] [--registry-probe]");
         return 2;
     };
     let mut r = Report::default();
@@ -94,7 +94,7 @@ pub fn main(args: &[String]) -> i32 {
         }
     };
     println!("exe: {}", exe.display());
-    match myxterm_package_identity::current() {
+    match myterm_package_identity::current() {
         Some(p) => {
             println!("package: {}", p.display_name());
             println!(
@@ -123,19 +123,19 @@ pub fn main(args: &[String]) -> i32 {
     }
     println!(
         "store: {}",
-        if myxterm_paths::is_store_build() {
+        if myterm_paths::is_store_build() {
             "yes"
         } else {
             "no"
         }
     );
-    println!("data: {}", myxterm_paths::layout().summary());
+    println!("data: {}", myterm_paths::layout().summary());
 
     r.check("ProxyCommand program", crate::connect::quote_program(&exe));
     r.check("relaunch (--version)", own_version(&exe, &[]));
     r.check("relaunch through --proxy-exec", proxy_exec(&exe));
     r.check("RDP helper", rdp_engine());
-    let l = myxterm_paths::layout();
+    let l = myterm_paths::layout();
     for (what, dir) in [
         ("config folder", l.config_dir()),
         ("cache folder", l.cache_dir()),
@@ -182,13 +182,13 @@ fn own_version(exe: &Path, prefix: &[&str]) -> Result<String, String> {
     }
 }
 
-/// `myxterm --proxy-exec <hex [exe, --version]> localhost 22`: the path a system-OpenSSH ProxyCommand takes.
+/// `MyTerm --proxy-exec <hex [exe, --version]> localhost 22`: the path a system-OpenSSH ProxyCommand takes.
 fn proxy_exec(exe: &Path) -> Result<String, String> {
     let program = exe
         .to_str()
         .ok_or("the program path isn't valid text")?
         .to_string();
-    let hex = myxterm_ssh::proxy::encode_argv(&[program, "--version".into()])?;
+    let hex = myterm_ssh::proxy::encode_argv(&[program, "--version".into()])?;
     let out = Command::new(exe)
         .args(["--proxy-exec", &hex, "localhost", "22"])
         .stdin(Stdio::null())
@@ -210,8 +210,8 @@ fn proxy_exec(exe: &Path) -> Result<String, String> {
 /// The helper refuses to run without `--engine` (exit 2, a one-line message): reaching that refusal proves it was
 /// found and started. It is never given `--engine` here, so it never waits for a connection request.
 fn rdp_engine() -> Result<String, String> {
-    let engine = myxterm_rdp::engine_path()
-        .ok_or_else(|| format!("{} is not next to the executable", myxterm_rdp::ENGINE_NAME))?;
+    let engine = myterm_rdp::engine_path()
+        .ok_or_else(|| format!("{} is not next to the executable", myterm_rdp::ENGINE_NAME))?;
     let mut cmd = Command::new(&engine);
     cmd.stdin(Stdio::null());
     // CREATE_NO_WINDOW: a console helper started from the GUI app would otherwise flash a console window (#324).
@@ -221,7 +221,7 @@ fn rdp_engine() -> Result<String, String> {
         .output()
         .map_err(|e| format!("can't start {}: {e}", engine.display()))?;
     let err = String::from_utf8_lossy(&out.stderr);
-    if out.status.code() == Some(2) && err.contains("started by MyXterm") {
+    if out.status.code() == Some(2) && err.contains("started by MyTerm") {
         Ok(format!("{} starts", engine.display()))
     } else {
         Err(format!(
@@ -236,7 +236,7 @@ fn rdp_engine() -> Result<String, String> {
 /// Creates [`FILE`] in `dir` (never over an existing file), reads it back and (unless `keep`) removes it again.
 fn write_read(dir: Option<&Path>, keep: bool) -> Result<String, String> {
     use std::io::Write;
-    myxterm_paths::ensure_writable()?;
+    myterm_paths::ensure_writable()?;
     let dir = dir.ok_or("not resolved (no profile folder)")?;
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let file = dir.join(FILE);
@@ -278,10 +278,10 @@ fn keychain(keep: bool) -> Result<String, String> {
     if !cfg!(windows) {
         return Ok("skipped (Windows only)".into());
     }
-    use myxterm_vault::{Secret, SecretStore};
-    let store = myxterm_vault::platform_store();
-    let target = format!("{}/{CREDENTIAL_ID}", myxterm_vault::service_name());
-    let value = Secret::from_slice(b"MyXterm self-check (not a password)");
+    use myterm_vault::{Secret, SecretStore};
+    let store = myterm_vault::platform_store();
+    let target = format!("{}/{CREDENTIAL_ID}", myterm_vault::service_name());
+    let value = Secret::from_slice(b"MyTerm self-check (not a password)");
     if store
         .get(CREDENTIAL_ID)
         .map_err(|e| format!("read {target}: {e}"))?
@@ -421,17 +421,17 @@ mod tests {
 
     #[test]
     fn inside_compares_whole_folder_names_without_case() {
-        let dir = Path::new(r"C:\Program Files\WindowsApps\X.MyXterm_1.0.0.0_x64__ab");
+        let dir = Path::new(r"C:\Program Files\WindowsApps\X.myterm_1.0.0.0_x64__ab");
         assert!(inside(
-            Path::new(r"c:\program files\windowsapps\x.myxterm_1.0.0.0_x64__ab\myxterm.exe"),
+            Path::new(r"c:\program files\windowsapps\x.myterm_1.0.0.0_x64__ab\MyTerm.exe"),
             dir
         ));
         assert!(!inside(
-            Path::new(r"C:\Program Files\WindowsApps\X.MyXterm_1.0.0.0_x64__abc\myxterm.exe"),
+            Path::new(r"C:\Program Files\WindowsApps\X.myterm_1.0.0.0_x64__abc\MyTerm.exe"),
             dir
         ));
         assert!(!inside(
-            Path::new(r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\myxterm.exe"),
+            Path::new(r"C:\Users\me\AppData\Local\Microsoft\WindowsApps\MyTerm.exe"),
             dir
         ));
         assert!(inside(Path::new("/a/b/c"), Path::new("/a/b/")));
@@ -456,7 +456,7 @@ mod tests {
     #[test]
     fn the_test_files_are_written_read_and_removed() {
         let dir =
-            std::env::temp_dir().join(format!("myxterm-self-check-test-{}", std::process::id()));
+            std::env::temp_dir().join(format!("MyTerm-self-check-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let ok = write_read(Some(&dir), false).expect("write");
         assert!(ok.ends_with(FILE), "{ok}");

@@ -6,7 +6,7 @@ summary: Logs pro Bereich als Plain oder Raw, mit Zeitstempeln, sicheren Dateina
 source: d3131f33174b
 ---
 
-Ein Session-Log ist nur nützlich, wenn Sie sich darauf verlassen können, dass es vollständig ist. Das schlimmste Log ist das, das vor einer Stunde stillschweigend aufgehört hat. Das Session-Logging von MyXterm kam am 28. November 2026 ([8084000](https://github.com/adramelech/MyXterm/commit/8084000) für die Logging-Engine, [9d4ab3d](https://github.com/adramelech/MyXterm/commit/9d4ab3d) für die App) und ist darauf ausgelegt, nicht still zu versagen.
+Ein Session-Log ist nur nützlich, wenn Sie sich darauf verlassen können, dass es vollständig ist. Das schlimmste Log ist das, das vor einer Stunde stillschweigend aufgehört hat. Das Session-Logging von MyTerm kam am 28. November 2026 ([8084000](https://github.com/smodugno/MyTerm/commit/8084000) für die Logging-Engine, [9d4ab3d](https://github.com/smodugno/MyTerm/commit/9d4ab3d) für die App) und ist darauf ausgelegt, nicht still zu versagen.
 
 ## Einschalten
 
@@ -14,8 +14,8 @@ Pane > „Start or stop logging“ (auch in der Befehlspalette) protokolliert ei
 
 Die Einstellungen:
 
-- **Ordner:** standardmäßig der Ordner `logs` im Datenordner von MyXterm.
-- **Vorlage für Dateinamen:** `{folder}/{session}_{date}_{time}.log`, auch mit `{host}`, `{user}` und `{pid}`. Zeichen, die das Betriebssystem nicht erlaubt, werden zu `_`, reservierte Windows-Namen werden ersetzt, Nicht-ASCII bleibt erhalten, und keine Vorlage kann aus dem Log-Ordner hinauszeigen ([f36583c](https://github.com/adramelech/MyXterm/commit/f36583c) hat diese Regel für Windows verschärft).
+- **Ordner:** standardmäßig der Ordner `logs` im Datenordner von MyTerm.
+- **Vorlage für Dateinamen:** `{folder}/{session}_{date}_{time}.log`, auch mit `{host}`, `{user}` und `{pid}`. Zeichen, die das Betriebssystem nicht erlaubt, werden zu `_`, reservierte Windows-Namen werden ersetzt, Nicht-ASCII bleibt erhalten, und keine Vorlage kann aus dem Log-Ordner hinauszeigen ([f36583c](https://github.com/smodugno/MyTerm/commit/f36583c) hat diese Regel für Windows verschärft).
 - **Plain oder Raw.** Plain ist der Text, wie Sie ihn gesehen haben, mit entfernten Escape-Sequenzen und angewendeten Wagenrückläufen und Rückschritten. Raw ist jedes Byte.
 - **Zeitstempel** pro Zeile im Format ISO 8601, in Ortszeit oder UTC.
 - **Rotation** in eine neue Datei nach 10 MB, 100 MB oder 1 GB, immer am Ende einer Zeile, nie mittendrin.
@@ -34,4 +34,4 @@ Das Terminal wartet nie auf die Platte. Die Session übergibt die Ausgabe an ein
 
 ## Noch nicht fertig
 
-Stand 28. November 2026 lassen sich lokale Shells unter Windows noch nicht protokollieren; der Befehl sagt das. Das Logging wurde zur Laufzeit unter Windows und Linux noch nicht geprüft, eine wirklich volle Platte wurde nicht getestet (nur ein eingeschleuster Fehler), und einen Performance-Benchmark unter starker Ausgabe gibt es noch nicht. Erzwungenes Logging in Produktivbereichen existiert im Code, aber noch keine Richtliniendatei, die es einschaltet. Stand: TERM-014 in [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+Stand 28. November 2026 lassen sich lokale Shells unter Windows noch nicht protokollieren; der Befehl sagt das. Das Logging wurde zur Laufzeit unter Windows und Linux noch nicht geprüft, eine wirklich volle Platte wurde nicht getestet (nur ein eingeschleuster Fehler), und einen Performance-Benchmark unter starker Ausgabe gibt es noch nicht. Erzwungenes Logging in Produktivbereichen existiert im Code, aber noch keine Richtliniendatei, die es einschaltet. Stand: TERM-014 in [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

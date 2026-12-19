@@ -1,11 +1,11 @@
 //! RDP in a tab (PROTO-003): the built-in RDP client, the default wherever the RDP engine is installed (Settings >
 //! RDP client).
 //!
-//! The protocol runs in a `myxterm-rdp-engine` helper process per tab (RDP_EMBED_R1 B1); this view supervises it
-//! through `myxterm_rdp::Client`, draws its framebuffer and forwards input.
+//! The protocol runs in a `MyTerm-rdp-engine` helper process per tab (RDP_EMBED_R1 B1); this view supervises it
+//! through `myterm_rdp::Client`, draws its framebuffer and forwards input.
 //!
 //! - **Cards before pixels** (Q3.10): sign-in, certificate trust, changed certificate, connecting and ended states
-//!   are drawn by MyXterm in place of the remote image, never over a live one. Credentials are asked only in the
+//!   are drawn by MyTerm in place of the remote image, never over a live one. Credentials are asked only in the
 //!   pre-connect card: typed into a [`SecureInput`] or released from the vault, moved into the helper's request and
 //!   wiped here. Nothing is written anywhere else.
 //! - **Identity strip** above the desktop, outside the remote's pixels (UI_SPEC §5): environment plate, host,
@@ -15,7 +15,7 @@
 //!   ([`RELEASE_CHORD`]) and the OS's own (⌘Q, ⌘Tab, ⌘H, ⌘M on macOS). Focus loss releases every key. Text keys
 //!   are left to the OS text-input system and what it commits is sent as Unicode (the pane is an
 //!   [`EntityInputHandler`]), so synthetic typing, IME, dead keys, dictation and the character viewer type the
-//!   right characters; key-ups recover a named key's press the platform dropped (`myxterm_rdp::input`).
+//!   right characters; key-ups recover a named key's press the platform dropped (`myterm_rdp::input`).
 //! - **Drawing**: the framebuffer is cut into 256 px tiles; only damaged tiles are re-uploaded, at most once per
 //!   rendered frame, nothing while the tab is hidden (the helper is told to stop sending and the server to suppress
 //!   output). Unpatched GPUI has no sub-rect texture update (B3), so each damaged tile is a new image: allocation and
@@ -34,16 +34,16 @@ use gpui::{
     RenderImage, Role, ScrollDelta, ScrollEvent, Subscription, Task, Toggled, UTF16Selection,
     Window, canvas, div, prelude::*, px, size as gsize,
 };
-use myxterm_rdp::client::{Flush, Outbox};
-use myxterm_rdp::host_security::{HostSecurity, TlsGate};
-use myxterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
-use myxterm_rdp::proto::{
+use myterm_rdp::client::{Flush, Outbox};
+use myterm_rdp::host_security::{HostSecurity, TlsGate};
+use myterm_rdp::input::{Fit, Keyboard, Mods, Wheel, is_text_key};
+use myterm_rdp::proto::{
     ClipboardMode, Command, ConnectRequest, Event, NlaPolicy, RemoteFile, SecretText, Stage,
     clipboard_text_fits,
 };
-use myxterm_rdp::{Client, Rect, Update};
-use myxterm_sessions::{Entry, RDP_PORT};
-use myxterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
+use myterm_rdp::{Client, Rect, Update};
+use myterm_sessions::{Entry, RDP_PORT};
+use myterm_tlstrust::{CertInfo, CertPin, fingerprint_hex};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -303,18 +303,18 @@ pub(crate) fn prod_confirmed(armed: Option<std::time::Instant>, now: std::time::
 
 /// Where RDP certificate pins live: next to the sessions file. Not secrets.
 fn pins_path() -> Option<std::path::PathBuf> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         return None;
     }
-    myxterm_sessions::data_dir().map(|d| d.join("cert_pins.txt"))
+    myterm_sessions::data_dir().map(|d| d.join("cert_pins.txt"))
 }
 
 /// The per-host record of NLA / accepted TLS, next to the pins (RDP_TLS_GFX_R1 A-1). None in demo mode.
 fn host_security_path() -> Option<std::path::PathBuf> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         return None;
     }
-    myxterm_sessions::data_dir().map(|d| d.join("rdp_security.txt"))
+    myterm_sessions::data_dir().map(|d| d.join("rdp_security.txt"))
 }
 
 fn host_security() -> Option<HostSecurity> {
@@ -324,8 +324,8 @@ fn host_security() -> Option<HostSecurity> {
 /// The session's "Require NLA" setting as the engine's policy.
 pub(crate) fn nla_policy(e: &Entry) -> NlaPolicy {
     match e.desktop.nla {
-        myxterm_sessions::RdpNla::Require => NlaPolicy::Require,
-        myxterm_sessions::RdpNla::Prefer => NlaPolicy::Prefer,
+        myterm_sessions::RdpNla::Require => NlaPolicy::Require,
+        myterm_sessions::RdpNla::Prefer => NlaPolicy::Prefer,
     }
 }
 
@@ -338,7 +338,7 @@ pub(crate) fn pin_in(
     host: &str,
     port: u16,
 ) -> Result<Option<[u8; 32]>, String> {
-    pin_in_scope(path, myxterm_rdp::PIN_SCOPE, host, port)
+    pin_in_scope(path, myterm_rdp::PIN_SCOPE, host, port)
 }
 
 /// [`pin_in`] for a protocol's own pin scope (the VNC tab's pins are not RDP's).
@@ -348,11 +348,11 @@ pub(crate) fn pin_in_scope(
     host: &str,
     port: u16,
 ) -> Result<Option<[u8; 32]>, String> {
-    use myxterm_tlstrust::pins::{Lookup, PinStore};
+    use myterm_tlstrust::pins::{Lookup, PinStore};
     let file = path.display();
     let store = PinStore::open(path).map_err(|e| {
         format!(
-            "MyXterm can't read its list of trusted certificates ({file}): {e}. Without it the certificate of \
+            "MyTerm can't read its list of trusted certificates ({file}): {e}. Without it the certificate of \
              {host}:{port} can't be checked, so nothing was sent. Repair the file, or remove it to start over \
              (every server will ask to be trusted again), then press Connect."
         )
@@ -361,7 +361,7 @@ pub(crate) fn pin_in_scope(
         Lookup::Pinned(p) => Ok(Some(p.0)),
         Lookup::Unpinned => Ok(None),
         Lookup::Damaged { line } => Err(format!(
-            "Line {line} of MyXterm's list of trusted certificates ({file}) can't be read, so MyXterm can't tell \
+            "Line {line} of MyTerm's list of trusted certificates ({file}) can't be read, so MyTerm can't tell \
              which certificate you trusted for {host}:{port}. Nothing was sent. Correct or remove that line, then \
              press Connect."
         )),
@@ -455,8 +455,8 @@ pub(crate) fn credential_label(session_name: &str) -> String {
 
 /// Creates the named credential for a remembered RDP password: label "RDP <session>", the typed user name, the
 /// secret in the store's keychain only, scoped to exactly the session's host. Returns (id, label).
-pub(crate) fn save_rdp_credential<S: myxterm_vault::SecretStore>(
-    store: &mut myxterm_vault::CredentialStore<S>,
+pub(crate) fn save_rdp_credential<S: myterm_vault::SecretStore>(
+    store: &mut myterm_vault::CredentialStore<S>,
     session_name: &str,
     host: &str,
     username: &str,
@@ -467,10 +467,10 @@ pub(crate) fn save_rdp_credential<S: myxterm_vault::SecretStore>(
         .filter(|c| !c.is_control())
         .take(80)
         .collect();
-    let mut cred = myxterm_vault::Credential::new(&label, myxterm_vault::Kind::Password);
+    let mut cred = myterm_vault::Credential::new(&label, myterm_vault::Kind::Password);
     cred.username = (!username.is_empty()).then(|| username.to_string());
     cred.hosts = vec![host.to_string()];
-    let secret = myxterm_vault::Secret::from_slice(password.as_bytes());
+    let secret = myterm_vault::Secret::from_slice(password.as_bytes());
     let id = store.add(cred, &secret).map_err(|e| e.to_string())?;
     Ok((id, label))
 }
@@ -573,7 +573,7 @@ fn checkbox(
 
 /// Points saved session `session` at credential `credential`: one update of the sessions file (an id, no secret).
 pub(crate) fn assign_credential(
-    store: &mut myxterm_sessions::Store,
+    store: &mut myterm_sessions::Store,
     session: &str,
     credential: &str,
 ) -> Result<(), String> {
@@ -647,7 +647,7 @@ impl PasswordGate {
                 Some((self.source, *nonce, *nla))
             }
             Update::Event(Event::Failed {
-                kind: myxterm_rdp::FailKind::Authentication,
+                kind: myterm_rdp::FailKind::Authentication,
                 ..
             }) => {
                 self.rejected = true;
@@ -675,16 +675,16 @@ pub(crate) struct PendingRemember {
 /// Stores a held password after a successful NLA sign-in: "Update the saved password" replaces the secret of the same
 /// credential (same id, so every session using it gets it; nothing new is created), "Remember" creates the named
 /// credential. Returns (id, label).
-pub(crate) fn save_held<S: myxterm_vault::SecretStore>(
-    store: &mut myxterm_vault::CredentialStore<S>,
+pub(crate) fn save_held<S: myterm_vault::SecretStore>(
+    store: &mut myterm_vault::CredentialStore<S>,
     session_name: &str,
     host: &str,
     p: &PendingRemember,
 ) -> Result<(String, String), String> {
     match &p.update {
         Some((id, _)) => {
-            let secret = myxterm_vault::Secret::from_slice(p.password.as_bytes());
-            myxterm_vault::remember::replace_password(store, id, &secret)
+            let secret = myterm_vault::Secret::from_slice(p.password.as_bytes());
+            myterm_vault::remember::replace_password(store, id, &secret)
                 .map(|label| (id.clone(), label))
                 .map_err(|e| e.to_string())
         }
@@ -785,7 +785,7 @@ pub struct RdpView {
     /// A "Remember" keychain write (outlives the connection that triggered it).
     save_task: Option<Task<()>>,
     /// The order check for the current connection's helper events (M5).
-    sequence: Option<myxterm_rdp::Sequence>,
+    sequence: Option<myterm_rdp::Sequence>,
     phase: Phase,
     card_error: Option<String>,
     /// The sign-in card came back (an NLA server and nothing typed, or Reconnect): the next frame puts the cursor in
@@ -959,7 +959,7 @@ impl RdpView {
         let prod = entry
             .environment
             .as_deref()
-            .is_some_and(myxterm_sessions::is_prod_env);
+            .is_some_and(myterm_sessions::is_prod_env);
         let credential = crate::ssh_tab::credential_label(entry);
         // Refused earlier in this run (the password was changed on the server): the card asks for the new one.
         let refused = credential
@@ -1035,7 +1035,7 @@ impl RdpView {
             use_credential: credential.is_some() && !refused,
             saved,
             remember: false,
-            update_saved: refused && myxterm_vault::remember::update_ticked(prod),
+            update_saved: refused && myterm_vault::remember::update_ticked(prod),
             credential_users,
             pending_remember: None,
             gate: PasswordGate::new(Source::Typed),
@@ -1137,7 +1137,7 @@ impl RdpView {
     /// clipboard rules follow a session edited, or a label changed, while the tab is open. An armed Connect is
     /// dropped when the rule changes.
     pub fn set_environment(&mut self, environment: Option<String>, cx: &mut Context<Self>) {
-        let prod = myxterm_sessions::is_prod_tag(environment.as_deref());
+        let prod = myterm_sessions::is_prod_tag(environment.as_deref());
         if self.prod == prod && self.entry.environment == environment {
             return;
         }
@@ -1969,7 +1969,7 @@ impl RdpView {
         &mut self,
         generation: u32,
         index: u32,
-        why: myxterm_rdp::proto::ServeRefusal,
+        why: myterm_rdp::proto::ServeRefusal,
         cx: &mut Context<Self>,
     ) {
         let name = self
@@ -2042,11 +2042,11 @@ impl RdpView {
             return;
         }
         self.armed = None;
-        let Some(engine) = myxterm_rdp::engine_path() else {
+        let Some(engine) = myterm_rdp::engine_path() else {
             self.phase = Phase::Ended {
                 text: format!(
-                    "The RDP engine ({}) isn't installed next to MyXterm. Use Open in system client.",
-                    myxterm_rdp::ENGINE_NAME
+                    "The RDP engine ({}) isn't installed next to MyTerm. Use Open in system client.",
+                    myterm_rdp::ENGINE_NAME
                 ),
                 error: true,
                 summary: None,
@@ -2061,7 +2061,7 @@ impl RdpView {
         // A credential refused by a server in this run (maybe in another tab) is never released: type the new one.
         if self.use_credential && self.refused_credential().is_some() {
             self.use_credential = false;
-            self.update_saved = myxterm_vault::remember::update_ticked(self.prod);
+            self.update_saved = myterm_vault::remember::update_ticked(self.prod);
             // The card now says it was refused and shows the password field.
             self.focus_field = true;
             cx.notify();
@@ -2103,7 +2103,7 @@ impl RdpView {
         let (domain, username) = split_domain(&user);
         let (width, height) = self.pane_size();
         self.requested = (width, height);
-        self.sequence = Some(myxterm_rdp::Sequence::new(policy, pin));
+        self.sequence = Some(myterm_rdp::Sequence::new(policy, pin));
         let legacy_graphics = self.legacy_graphics || std::mem::take(&mut self.legacy_once);
         let request = ConnectRequest {
             address_host: self.host.clone(),
@@ -2244,7 +2244,7 @@ impl RdpView {
     }
 
     #[cfg(test)]
-    pub(crate) fn add_tile_for_test(&mut self, fb: &myxterm_rdp::Framebuffer, rect: Rect) {
+    pub(crate) fn add_tile_for_test(&mut self, fb: &myterm_rdp::Framebuffer, rect: Rect) {
         let image = tile_image(fb, rect).expect("tile");
         self.tiles.push(Tile { rect, image });
     }
@@ -2303,8 +2303,8 @@ impl RdpView {
         // The Sequence refused `nla: false` already if the session requires NLA.
         let seen = host_security()
             .map(|h| h.get(&self.host, self.port))
-            .unwrap_or(myxterm_rdp::host_security::Seen::None);
-        match myxterm_rdp::host_security::tls_gate(seen, self.credential.is_some()) {
+            .unwrap_or(myterm_rdp::host_security::Seen::None);
+        match myterm_rdp::host_security::tls_gate(seen, self.credential.is_some()) {
             TlsGate::Proceed => self.supply_tls(source, nonce, cx),
             gate => {
                 self.phase = Phase::TlsConsent {
@@ -2322,13 +2322,13 @@ impl RdpView {
     fn supply_tls(&mut self, source: Source, nonce: u64, cx: &mut Context<Self>) {
         if self.remember && self.can_remember() {
             self.notice = Some((
-                "Not remembered: without NLA MyXterm can't tell whether the password was right."
+                "Not remembered: without NLA MyTerm can't tell whether the password was right."
                     .into(),
                 false,
             ));
         } else if source == Source::Typed && self.updating().is_some() {
             self.notice = Some((
-                "The saved password wasn't updated: without NLA MyXterm can't tell whether the new one was right."
+                "The saved password wasn't updated: without NLA MyTerm can't tell whether the new one was right."
                     .into(),
                 false,
             ));
@@ -2377,12 +2377,12 @@ impl RdpView {
                 let secret = self.password.update(cx, |p, cx| p.take_secret(cx));
                 let password = Zeroizing::new(secret.expose().to_string());
                 drop(secret);
-                if password.len() > myxterm_rdp::proto::MAX_PASSWORD {
+                if password.len() > myterm_rdp::proto::MAX_PASSWORD {
                     return self.vault_failed(
                         format!(
-                            "The password is longer than {} bytes, which MyXterm doesn't send (it would be cut). \
+                            "The password is longer than {} bytes, which MyTerm doesn't send (it would be cut). \
                              Nothing was sent.",
-                            myxterm_rdp::proto::MAX_PASSWORD
+                            myterm_rdp::proto::MAX_PASSWORD
                         ),
                         cx,
                     );
@@ -2413,7 +2413,7 @@ impl RdpView {
                 let read = cx.background_executor().spawn(async move {
                     crate::ssh_tab::release_to(
                         &id,
-                        &myxterm_vault::Destination {
+                        &myterm_vault::Destination {
                             host: &host,
                             encrypted: true,
                             prod,
@@ -2435,7 +2435,7 @@ impl RdpView {
                             return;
                         }
                         match result {
-                            Ok(password) if password.len() > myxterm_rdp::proto::MAX_PASSWORD => v
+                            Ok(password) if password.len() > myterm_rdp::proto::MAX_PASSWORD => v
                                 .vault_failed(
                                     "The saved password is too long to send. Nothing was sent."
                                         .into(),
@@ -2522,7 +2522,7 @@ impl RdpView {
             let (saved, username) = write.await;
             let _ = this.update(cx, |v, cx| {
                 if updating {
-                    v.notice = Some(myxterm_vault::remember::update_notice(
+                    v.notice = Some(myterm_vault::remember::update_notice(
                         &saved,
                         crate::credentials_view::store_name(),
                     ));
@@ -2612,9 +2612,9 @@ impl RdpView {
         let saved = pins_path()
             .ok_or_else(|| "no data folder".to_string())
             .and_then(|p| {
-                myxterm_tlstrust::pins::PinStore::open(&p)
+                myterm_tlstrust::pins::PinStore::open(&p)
                     .and_then(|mut s| {
-                        s.insert_new(myxterm_rdp::PIN_SCOPE, &self.host, self.port, pin)
+                        s.insert_new(myterm_rdp::PIN_SCOPE, &self.host, self.port, pin)
                     })
                     .map_err(|e| e.to_string())
             });
@@ -2622,7 +2622,7 @@ impl RdpView {
         match saved {
             Ok(false) => {
                 self.card_error = Some(format!(
-                    "A certificate is already trusted for {}. MyXterm doesn't replace it from here: connect \
+                    "A certificate is already trusted for {}. MyTerm doesn't replace it from here: connect \
                      again, and if the certificate changed, follow the changed-certificate card.",
                     self.address()
                 ));
@@ -2717,11 +2717,11 @@ impl RdpView {
                     phase,
                     message,
                 }) => {
-                    let card = myxterm_rdp::failure_card(
+                    let card = myterm_rdp::failure_card(
                         kind,
                         phase,
                         &message,
-                        myxterm_rdp::CardContext {
+                        myterm_rdp::CardContext {
                             policy: self.policy,
                             legacy_graphics: self.legacy_graphics,
                         },
@@ -2736,7 +2736,7 @@ impl RdpView {
                     {
                         crate::ssh_tab::mark_rejected(id);
                         self.use_credential = false;
-                        self.update_saved = myxterm_vault::remember::update_ticked(self.prod);
+                        self.update_saved = myterm_vault::remember::update_ticked(self.prod);
                         let note = format!(
                             " The server rejected the saved credential \u{201c}{label}\u{201d}: it won't be \
                              used again until it is updated. Reconnect and type the new password: the card offers \
@@ -2800,7 +2800,7 @@ impl RdpView {
                 Update::Event(Event::RemoteFilesRefused { count }) => {
                     self.notice = Some((
                         format!(
-                            "The remote copied {count} files, more than MyXterm takes at once (4000): nothing was transferred."
+                            "The remote copied {count} files, more than MyTerm takes at once (4000): nothing was transferred."
                         ),
                         true,
                     ));
@@ -3346,7 +3346,7 @@ impl RdpView {
                 let typed = self.user.read(cx).text();
                 let who = cred_user.clone().unwrap_or(typed);
                 body = body.child(Self::note(
-                    myxterm_vault::remember::refused_text(&who),
+                    myterm_vault::remember::refused_text(&who),
                     color::WARN,
                 ));
             }
@@ -3410,7 +3410,7 @@ impl RdpView {
                     |this, _| this.update_saved = !this.update_saved,
                     cx,
                 ));
-                if let Some(n) = myxterm_vault::remember::shared_text(self.credential_users) {
+                if let Some(n) = myterm_vault::remember::shared_text(self.credential_users) {
                     body = body.child(Self::note(
                         format!("It is {n}: all of them sign in with the new password."),
                         color::TEXT_SECONDARY,
@@ -3635,7 +3635,7 @@ impl RdpView {
                 ))
                 .child(Self::note(
                     "Without NLA the password is protected only by that certificate: whoever holds it receives \
-                     the password. MyXterm asks once for this host and port.",
+                     the password. MyTerm asks once for this host and port.",
                     color::WARN,
                 ));
         }
@@ -3708,7 +3708,7 @@ impl RdpView {
             .gap_2()
             .child(Self::note(
                 format!(
-                    "The certificate of {} is not the one you trusted. MyXterm stopped before sending anything.",
+                    "The certificate of {} is not the one you trusted. MyTerm stopped before sending anything.",
                     self.address()
                 ),
                 color::ERROR,
@@ -4091,7 +4091,7 @@ mod tests {
     use super::{
         RemoteCopy, clipboard_chord, is_paste, keep_alive_due, keep_alive_nudge, remote_copy,
     };
-    use myxterm_rdp::input::Mods;
+    use myterm_rdp::input::Mods;
     use std::time::Duration;
 
     fn m(control: bool, alt: bool, shift: bool, platform: bool) -> Mods {
@@ -4182,13 +4182,13 @@ mod tests {
     #[test]
     fn an_unreadable_pin_file_is_never_no_pin() {
         use super::pin_in;
-        let dir = std::env::temp_dir().join(format!("myxterm-rdp-pins-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-rdp-pins-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("cert_pins.txt");
         // First use: no file yet.
         assert_eq!(pin_in(&file, "192.0.2.10", 3389), Ok(None));
-        let fp = myxterm_tlstrust::fingerprint_hex(&[7; 32]);
+        let fp = myterm_tlstrust::fingerprint_hex(&[7; 32]);
         std::fs::write(&file, format!("rdp 192.0.2.10:3389 {fp}\n")).unwrap();
         assert_eq!(pin_in(&file, "192.0.2.10", 3389), Ok(Some([7; 32])));
         assert_eq!(pin_in(&file, "192.0.2.11", 3389), Ok(None));
@@ -4224,15 +4224,15 @@ mod tests {
             .nth(1)
             .expect("connect()");
         let pin = body.find("stored_pin(&self.host, self.port)").unwrap();
-        assert!(pin < body.find("myxterm_rdp::engine_path()").unwrap());
+        assert!(pin < body.find("myterm_rdp::engine_path()").unwrap());
         assert!(pin < body.find("Client::spawn(").unwrap());
     }
 
-    fn rdp(id: &str, host: &str, port: Option<u16>, user: Option<&str>) -> myxterm_sessions::Entry {
-        myxterm_sessions::Entry {
+    fn rdp(id: &str, host: &str, port: Option<u16>, user: Option<&str>) -> myterm_sessions::Entry {
+        myterm_sessions::Entry {
             id: id.into(),
             name: id.into(),
-            kind: myxterm_sessions::Kind::Rdp,
+            kind: myterm_sessions::Kind::Rdp,
             host: host.into(),
             port,
             user: user.map(Into::into),
@@ -4603,9 +4603,9 @@ mod tests {
     #[test]
     fn an_update_replaces_the_refused_credential_in_place() {
         let dir = tmp("update");
-        let secrets = std::sync::Arc::new(myxterm_vault::MemoryStore::new());
+        let secrets = std::sync::Arc::new(myterm_vault::MemoryStore::new());
         let mut vault =
-            myxterm_vault::CredentialStore::load(dir.join("credentials.toml"), secrets.clone())
+            myterm_vault::CredentialStore::load(dir.join("credentials.toml"), secrets.clone())
                 .unwrap();
         let (id, label) = save_rdp_credential(
             &mut vault,
@@ -4624,8 +4624,8 @@ mod tests {
         // Failure outcomes wipe it before any store is touched.
         let mut pending = Some(p);
         let failed = Update::Event(Event::Failed {
-            kind: myxterm_rdp::FailKind::Authentication,
-            phase: myxterm_rdp::FailPhase::CredSsp,
+            kind: myterm_rdp::FailKind::Authentication,
+            phase: myterm_rdp::FailPhase::CredSsp,
             message: "logon failure".into(),
         });
         assert!(settle(&mut pending, &failed, |_| ()).is_none());
@@ -4654,10 +4654,8 @@ mod tests {
     }
 
     fn tmp(name: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!(
-            "myxterm-rdp-remember-{}-{name}",
-            std::process::id()
-        ));
+        let d =
+            std::env::temp_dir().join(format!("MyTerm-rdp-remember-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -4665,7 +4663,7 @@ mod tests {
 
     #[test]
     fn a_remembered_password_is_stored_only_after_a_successful_nla_sign_in() {
-        use myxterm_tlstrust::CertInfo;
+        use myterm_tlstrust::CertInfo;
         let cert = CertInfo {
             subject: String::new(),
             issuer: String::new(),
@@ -4687,8 +4685,8 @@ mod tests {
             vec![
                 Update::Event(Event::Stage(Stage::Authenticating)),
                 Update::Event(Event::Failed {
-                    kind: myxterm_rdp::FailKind::Authentication,
-                    phase: myxterm_rdp::FailPhase::CredSsp,
+                    kind: myterm_rdp::FailKind::Authentication,
+                    phase: myterm_rdp::FailPhase::CredSsp,
                     message: "logon failure".into(),
                 }),
                 // A late success must not store a password that was already wiped.
@@ -4748,15 +4746,15 @@ mod tests {
     #[test]
     fn a_remembered_password_goes_to_the_keychain_and_never_into_the_sessions_file() {
         let dir = tmp("vault");
-        let secrets = std::sync::Arc::new(myxterm_vault::MemoryStore::new());
+        let secrets = std::sync::Arc::new(myterm_vault::MemoryStore::new());
         let mut vault =
-            myxterm_vault::CredentialStore::load(dir.join("credentials.toml"), secrets.clone())
+            myterm_vault::CredentialStore::load(dir.join("credentials.toml"), secrets.clone())
                 .unwrap();
-        let mut sessions = myxterm_sessions::Store::load(dir.join("sessions.toml")).unwrap();
+        let mut sessions = myterm_sessions::Store::load(dir.join("sessions.toml")).unwrap();
         let mut e = Entry {
             name: "win-lab".into(),
             host: "win01.lab.example".into(),
-            kind: myxterm_sessions::Kind::Rdp,
+            kind: myterm_sessions::Kind::Rdp,
             ..Entry::default()
         };
         e.desktop.embed = Some(true);
@@ -4788,7 +4786,7 @@ mod tests {
         assert_eq!(rel.username.as_deref(), Some("LAB\\alice"));
         assert!(vault.release_for_host(&id, "other.example").is_err());
         // The next connect finds it through the session.
-        let reloaded = myxterm_sessions::Store::load(dir.join("sessions.toml")).unwrap();
+        let reloaded = myterm_sessions::Store::load(dir.join("sessions.toml")).unwrap();
         assert_eq!(
             reloaded.get(&session).and_then(|e| e.credential.clone()),
             Some(id)
@@ -4799,7 +4797,7 @@ mod tests {
 
     #[test]
     fn no_password_or_keychain_read_before_the_certificate_decision() {
-        use myxterm_tlstrust::CertInfo;
+        use myterm_tlstrust::CertInfo;
         let cert = || CertInfo {
             subject: String::new(),
             issuer: String::new(),
@@ -4819,8 +4817,8 @@ mod tests {
                 presented: Box::new(cert()),
             }),
             Update::Event(Event::Failed {
-                kind: myxterm_rdp::FailKind::NlaNotOffered,
-                phase: myxterm_rdp::FailPhase::X224,
+                kind: myterm_rdp::FailKind::NlaNotOffered,
+                phase: myterm_rdp::FailPhase::X224,
                 message: String::new(),
             }),
             Update::Exited(None),
@@ -4860,8 +4858,8 @@ mod tests {
         );
         assert_eq!(
             gate.on(&Update::Event(Event::Failed {
-                kind: myxterm_rdp::FailKind::Authentication,
-                phase: myxterm_rdp::FailPhase::CredSsp,
+                kind: myterm_rdp::FailKind::Authentication,
+                phase: myterm_rdp::FailPhase::CredSsp,
                 message: "logon failure".into(),
             })),
             None
@@ -4880,8 +4878,8 @@ mod tests {
         // A rejection before anything was sent also blocks a later request.
         let mut gate = PasswordGate::new(Source::Typed);
         gate.on(&Update::Event(Event::Failed {
-            kind: myxterm_rdp::FailKind::Authentication,
-            phase: myxterm_rdp::FailPhase::CredSsp,
+            kind: myterm_rdp::FailKind::Authentication,
+            phase: myterm_rdp::FailPhase::CredSsp,
             message: String::new(),
         }));
         assert_eq!(
@@ -4926,7 +4924,7 @@ mod tests {
         let mut e = Entry {
             name: "behind-bastion".into(),
             host: "10.0.0.5".into(),
-            kind: myxterm_sessions::Kind::Rdp,
+            kind: myterm_sessions::Kind::Rdp,
             ..Entry::default()
         };
         assert!(tab_supported(&e).is_ok());
@@ -4995,10 +4993,10 @@ mod card_ui_tests {
             cx.bind_keys(crate::key_bindings());
             cx.bind_keys(crate::text_input::key_bindings());
         });
-        let entry = myxterm_sessions::Entry {
+        let entry = myterm_sessions::Entry {
             id: "s-lab".into(),
             name: "lab".into(),
-            kind: myxterm_sessions::Kind::Rdp,
+            kind: myterm_sessions::Kind::Rdp,
             host: "192.0.2.10".into(),
             user: user.map(Into::into),
             ..Default::default()
@@ -5200,7 +5198,7 @@ mod pane_tests {
     #[test]
     fn only_the_damaged_tiles_are_stale() {
         let t = tiles_for(600, 300);
-        let mut d = myxterm_rdp::Damage::default();
+        let mut d = myterm_rdp::Damage::default();
         assert!(stale(&t, &d).is_empty());
         d.add(Rect {
             x: 250,
@@ -5226,7 +5224,7 @@ mod pane_tests {
 
     #[test]
     fn a_tile_image_is_opaque_and_keeps_the_helpers_byte_order() {
-        let mut fb = myxterm_rdp::Framebuffer::default();
+        let mut fb = myterm_rdp::Framebuffer::default();
         fb.resize(4, 2).unwrap();
         let px: Vec<u8> = [[1u8, 2, 3, 0], [4, 5, 6, 7]].concat();
         fb.write_rect(
@@ -5336,10 +5334,10 @@ mod pane_ui_tests {
             cx.bind_keys(crate::key_bindings());
             cx.bind_keys(crate::text_input::key_bindings());
         });
-        let entry = myxterm_sessions::Entry {
+        let entry = myterm_sessions::Entry {
             id: "s-lab".into(),
             name: "lab".into(),
-            kind: myxterm_sessions::Kind::Rdp,
+            kind: myterm_sessions::Kind::Rdp,
             host: "192.0.2.10".into(),
             ..Default::default()
         };
@@ -5512,7 +5510,7 @@ mod pane_ui_tests {
     fn hiding_the_tab_drops_the_tiles_and_releases(cx: &mut TestAppContext) {
         let (rdp, _, cx) = connected(cx);
         click_desktop(&rdp, cx);
-        let mut fb = myxterm_rdp::Framebuffer::default();
+        let mut fb = myterm_rdp::Framebuffer::default();
         fb.resize(256, 256).unwrap();
         cx.update(|_, cx| {
             rdp.update(cx, |v, _| {

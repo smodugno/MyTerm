@@ -19,7 +19,7 @@ pub struct BenchResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Meta {
-    /// What was measured, e.g. "Alacritty 0.15.1" or "MyXterm 0.1.0 (abc1234)". Supplied by the operator.
+    /// What was measured, e.g. "Alacritty 0.15.1" or "MyTerm 0.1.0 (abc1234)". Supplied by the operator.
     pub subject: String,
     pub os: String,
     pub os_version: String,

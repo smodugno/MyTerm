@@ -1,13 +1,13 @@
 ---
-title: MyXterm 0.1.1: eine Bildlaufleiste für das Terminal
-slug: myxterm-0-1-1-terminal-scrollbar
+title: MyTerm 0.1.1: eine Bildlaufleiste für das Terminal
+slug: MyTerm-0-1-1-terminal-scrollbar
 publish: 2026-12-07
 kind: announcement
-summary: MyXterm 0.1.1 gibt dem Terminal eine Bildlaufleiste und seitenweises Scrollen mit Shift+PgUp / Shift+PgDn, nach einer Meldung zu langen Ausgaben.
+summary: MyTerm 0.1.1 gibt dem Terminal eine Bildlaufleiste und seitenweises Scrollen mit Shift+PgUp / Shift+PgDn, nach einer Meldung zu langen Ausgaben.
 source: 356fec8ec573
 ---
 
-[MyXterm v0.1.1](https://github.com/adramelech/MyXterm/releases/tag/v0.1.1) ist auf GitHub veröffentlicht. Es ist ein kleines Update zu [0.1.0](/news/myxterm-0-1-0): Das Terminal hat jetzt eine Bildlaufleiste, ein neuer Tab unter Windows beginnt nicht mehr mit einem leeren Verlauf, und der Schieber der Bildlaufleiste folgt einem gehaltenen Ziehen. Danke an den Nutzer, der die fehlende Bildlaufleiste [im Issue #175 gemeldet hat](https://github.com/adramelech/MyXterm/issues/175): Wenn die Ausgabe über einen Bildschirm hinauslief, zeigte nichts, wo man sich befand, und es gab nichts zum Ziehen.
+[MyTerm v0.1.1](https://github.com/smodugno/MyTerm/releases/tag/v0.1.1) ist auf GitHub veröffentlicht. Es ist ein kleines Update zu [0.1.0](/news/MyTerm-0-1-0): Das Terminal hat jetzt eine Bildlaufleiste, ein neuer Tab unter Windows beginnt nicht mehr mit einem leeren Verlauf, und der Schieber der Bildlaufleiste folgt einem gehaltenen Ziehen. Danke an den Nutzer, der die fehlende Bildlaufleiste [im Issue #175 gemeldet hat](https://github.com/smodugno/MyTerm/issues/175): Wenn die Ausgabe über einen Bildschirm hinauslief, zeigte nichts, wo man sich befand, und es gab nichts zum Ziehen.
 
 ## Neu
 
@@ -18,7 +18,7 @@ source: 356fec8ec573
 
 ## Behoben
 
-- Ausgaben, die länger als ein Bildschirm waren, hatten keine Bildlaufleiste und keine Möglichkeit, per Tastatur zurückzuscrollen ([#175](https://github.com/adramelech/MyXterm/issues/175)).
+- Ausgaben, die länger als ein Bildschirm waren, hatten keine Bildlaufleiste und keine Möglichkeit, per Tastatur zurückzuscrollen ([#175](https://github.com/smodugno/MyTerm/issues/175)).
 - Ein neuer lokaler Tab unter Windows zeigte eine Bildlaufleiste in voller Höhe, bevor etwas lief, weil das Terminal eine leere Zeile im Verlauf behielt, als die Konsole ihren leeren Bildschirm beim Start löschte. Ein Verlauf aus lauter leeren Zeilen, die kein Programm geschrieben hat, wird jetzt verworfen, sodass ein frischer Tab auf jedem Betriebssystem keinen Verlauf hat (BUG-093).
 - Das Ziehen des Schiebers der Bildlaufleiste bewirkte nichts, wenn Mausbewegungen ohne gedrückte Taste gemeldet wurden (Eingaben aus Remote-Desktop-Sitzungen und Automatisierungswerkzeugen), weil schon die erste solche Bewegung das Ziehen beendete. Der Schieber folgt jetzt dem Zeiger, bis die Taste losgelassen wird (BUG-094).
 
@@ -33,6 +33,6 @@ Sonst hat sich für Nutzer nichts geändert: Die übrigen Commits seit 0.1.0 sin
 
 ## Aktualisieren
 
-Laden Sie 0.1.1 von der [Download-Seite](/download) herunter. Es ist kostenlos und Open Source, ohne Konto und ohne Telemetrie. Prüfen Sie jeden Download gegen `SHA256SUMS` ([so geht es](/articles/is-myxterm-safe-to-install)).
+Laden Sie 0.1.1 von der [Download-Seite](/download) herunter. Es ist kostenlos und Open Source, ohne Konto und ohne Telemetrie. Prüfen Sie jeden Download gegen `SHA256SUMS` ([so geht es](/articles/is-MyTerm-safe-to-install)).
 
-Fehlt Ihnen im Terminal noch etwas? Starten Sie eine Diskussion in [GitHub Discussions](https://github.com/adramelech/MyXterm/discussions) oder [eröffnen Sie ein Issue](https://github.com/adramelech/MyXterm/issues). Wir antworten meist innerhalb weniger Stunden, spätestens nach ein paar Tagen, und eine Korrektur wie diese kann am selben Tag erscheinen. Was als Nächstes kommt, steht in der [Roadmap](/roadmap): Ein eingebauter VNC-Tab ist für das nächste Release geplant.
+Fehlt Ihnen im Terminal noch etwas? Starten Sie eine Diskussion in [GitHub Discussions](https://github.com/smodugno/MyTerm/discussions) oder [eröffnen Sie ein Issue](https://github.com/smodugno/MyTerm/issues). Wir antworten meist innerhalb weniger Stunden, spätestens nach ein paar Tagen, und eine Korrektur wie diese kann am selben Tag erscheinen. Was als Nächstes kommt, steht in der [Roadmap](/roadmap): Ein eingebauter VNC-Tab ist für das nächste Release geplant.

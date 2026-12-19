@@ -22,7 +22,7 @@ doesn't work in the RDP tab; do text and files.
 
 ## 3. Where things run
 
-- **Helper (`myxterm-rdp-engine`)**: adds the `CLIPRDR` static channel with a backend that only bridges to the pipe.
+- **Helper (`MyTerm-rdp-engine`)**: adds the `CLIPRDR` static channel with a backend that only bridges to the pipe.
   It never touches the OS clipboard or the file system for clipboard data (keeps the helper sandboxable).
 - **App (`rdp_view.rs`)**: owns the OS clipboard, the user prompts, and all file reads/writes.
 - **Pipe protocol (`crates/rdp/src/proto.rs`)**: new commands/events below, each bounded by `MAX_MESSAGE` (4 MiB).

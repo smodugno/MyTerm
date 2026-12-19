@@ -35,7 +35,7 @@ pub const EXIT: char = '\u{FDD4}';
 pub const EXIT_OTHER: char = '\u{FDD5}';
 const NIBBLE: u32 = 0xFDE0;
 
-/// Whether `c` is one of MyXterm's mark sentinels.
+/// Whether `c` is one of MyTerm's mark sentinels.
 #[inline]
 pub fn is_sentinel(c: char) -> bool {
     ('\u{FDD0}'..='\u{FDEF}').contains(&c)

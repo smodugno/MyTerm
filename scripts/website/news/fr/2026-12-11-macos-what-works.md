@@ -1,21 +1,21 @@
 ---
-title: "MobaXterm pour Mac ? MyXterm 0.1.0"
+title: "MobaXterm pour Mac ? MyTerm 0.1.0"
 slug: macos-what-works
 publish: 2026-12-11
 kind: announcement
-summary: MobaXterm n’existe que sous Windows. MyXterm 0.1.0, client SSH gratuit avec SFTP pour Mac : .dmg notarisé ou Homebrew, ~/.ssh/config, trousseau, RDP.
+summary: MobaXterm n’existe que sous Windows. MyTerm 0.1.0, client SSH gratuit avec SFTP pour Mac : .dmg notarisé ou Homebrew, ~/.ssh/config, trousseau, RDP.
 image: assets/shots1120/hosts-dark.png
 image_alt: La page Hosts sur un Mac avec des sessions enregistrées marquées PROD, STG et LAB, thème sombre.
 image_caption: macOS, 6 décembre 2026. Hôtes de démonstration sur des adresses de documentation.
 source: 5b4114111f66
 ---
 
-MobaXterm est un programme Windows : il ne fonctionne pas sur Mac. MyXterm en est une alternative gratuite et open source, un client SSH avec navigateur SFTP, développé sur un Mac. La 0.1.0 fonctionne sur les Mac Apple silicon et, avec un paquet distinct, sur les Mac Intel. Voici ce qui marche, comment l’installer et ce qui n’est pas encore testé. Le détail, de Gatekeeper aux noms des périphériques série, se trouve dans le nouveau guide [MyXterm sous macOS](/articles/myxterm-on-macos).
+MobaXterm est un programme Windows : il ne fonctionne pas sur Mac. MyTerm en est une alternative gratuite et open source, un client SSH avec navigateur SFTP, développé sur un Mac. La 0.1.0 fonctionne sur les Mac Apple silicon et, avec un paquet distinct, sur les Mac Intel. Voici ce qui marche, comment l’installer et ce qui n’est pas encore testé. Le détail, de Gatekeeper aux noms des périphériques série, se trouve dans le nouveau guide [MyTerm sous macOS](/articles/MyTerm-on-macos).
 
 ## Installation
 
-- **Homebrew :** `brew install --cask adramelech/tap/myxterm`, et `brew upgrade --cask myxterm` pour mettre à jour.
-- **Image disque :** le `.dmg` de la [page de téléchargement](/download-macos) ; faites glisser MyXterm sur Applications. Un `.zip` contenant la même application est aussi disponible.
+- **Homebrew :** `brew install --cask smodugno/tap/MyTerm`, et `brew upgrade --cask MyTerm` pour mettre à jour.
+- **Image disque :** le `.dmg` de la [page de téléchargement](/download-macos) ; faites glisser MyTerm sur Applications. Un `.zip` contenant la même application est aussi disponible.
 
 L’application est signée avec un Developer ID et notarisée par Apple : macOS ne demande donc qu’une fois s’il faut ouvrir une application téléchargée depuis Internet. Vous pouvez quand même vérifier le fichier avec `shasum -a 256` par rapport à `SHA256SUMS`.
 
@@ -34,7 +34,7 @@ Ces captures viennent de macOS le 6 décembre, connecté aux machines de laborat
 ![Fiche de nouvelle clé d’hôte avec l’empreinte SHA256](/assets/shots1120/hostkey-dark.png)
 ![Commander : le dossier Applications de ce Mac et /var/log du serveur côte à côte](/assets/remote/ssh-commander.png)
 ![Une session SSH marquée PROD sur le bandeau d’identité, l’onglet et la barre d’état](/assets/shots1120/prod-strip-dark.png)
-![Un bureau Windows 11 via le Bureau à distance dans un onglet MyXterm](/assets/remote/rdp-windows.png)
+![Un bureau Windows 11 via le Bureau à distance dans un onglet MyTerm](/assets/remote/rdp-windows.png)
 
 ## Limites connues
 
@@ -45,4 +45,4 @@ Ces captures viennent de macOS le 6 décembre, connecté aux machines de laborat
 
 ## Dites-le-nous
 
-Quelque chose d’étrange sur votre Mac ? Ouvrez une [GitHub Discussion](https://github.com/adramelech/MyXterm/discussions) ou un [ticket](https://github.com/adramelech/MyXterm/issues). La plupart des correctifs sortent en quelques heures à quelques jours.
+Quelque chose d’étrange sur votre Mac ? Ouvrez une [GitHub Discussion](https://github.com/smodugno/MyTerm/discussions) ou un [ticket](https://github.com/smodugno/MyTerm/issues). La plupart des correctifs sortent en quelques heures à quelques jours.

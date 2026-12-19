@@ -8,7 +8,7 @@
 //!   case and surrounding spaces; colours come from a fixed palette that has accessible values in every theme; at
 //!   most [`MAX_LABELS`] labels. A file that fails any rule is refused whole, never half-loaded.
 //! - **Import / export**: the same TOML; exporting and importing gives back the same labels.
-//! - Writes are atomic (`myxterm_paths::store`), and a newer file's unknown fields are refused, not dropped.
+//! - Writes are atomic (`myterm_paths::store`), and a newer file's unknown fields are refused, not dropped.
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -274,20 +274,20 @@ impl EnvLabels {
             labels: self.labels.clone(),
         };
         let body = toml::to_string_pretty(&file).unwrap_or_default();
-        format!("# MyXterm environment labels\n{body}")
+        format!("# MyTerm environment labels\n{body}")
     }
 
     /// Reads labels from TOML (the file, or an import), validated whole.
     pub fn from_toml(text: &str) -> Result<EnvLabels, LabelError> {
         let file: File = toml::from_str(text).map_err(|e| {
             LabelError::File(format!(
-                "not a MyXterm labels file: {}",
+                "not a MyTerm labels file: {}",
                 e.message().lines().next().unwrap_or("unreadable")
             ))
         })?;
         if file.version != VERSION {
             return Err(LabelError::File(format!(
-                "labels file version {} (this MyXterm reads version {VERSION})",
+                "labels file version {} (this MyTerm reads version {VERSION})",
                 file.version
             )));
         }
@@ -320,7 +320,7 @@ impl EnvLabels {
 
     /// Writes the labels to `path` atomically (the previous file kept as `.bak`).
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        myxterm_paths::store::write_atomic(path, self.to_toml().as_bytes(), true)
+        myterm_paths::store::write_atomic(path, self.to_toml().as_bytes(), true)
     }
 }
 
@@ -492,7 +492,7 @@ mod tests {
         let text = l.to_toml();
         assert_eq!(EnvLabels::from_toml(&text).unwrap(), l);
         // Through a file, atomically.
-        let dir = std::env::temp_dir().join(format!("myxterm-env-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-env-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("environments.toml");
         assert_eq!(
@@ -513,14 +513,14 @@ mod tests {
     fn bad_files_are_refused_whole_with_a_reason() {
         let cases = [
             ("version = 2\n", "version 2"),
-            ("nonsense", "not a MyXterm labels file"),
+            ("nonsense", "not a MyTerm labels file"),
             (
                 "version = 1\n[[label]]\nname = \"QA\"\ncolour = \"red\"\n",
-                "not a MyXterm labels file",
+                "not a MyTerm labels file",
             ),
             (
                 "version = 1\n[[label]]\nname = \"QA\"\ncolour = \"blue\"\nextra = 1\n",
-                "not a MyXterm labels file",
+                "not a MyTerm labels file",
             ),
             (
                 "version = 1\n[[label]]\nname = \"prod\"\ncolour = \"blue\"\n",

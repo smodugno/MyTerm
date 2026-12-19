@@ -1,5 +1,5 @@
 # MobaXterm defect research fragment (task T1.2) -- generated; merge into docs/bugs.toml.
-# Schemas follow docs/bugs.toml header exactly. MOBA-* status = "open" means MyXterm is not yet protected.
+# Schemas follow docs/bugs.toml header exactly. MOBA-* status = "open" means MyTerm is not yet protected.
 # Full evidence, reproduction and prevention notes: docs/research/MOBAXTERM_BUG_DATABASE.md
 
 # ---- New regression requirements (REG-026 upward) ----
@@ -48,7 +48,7 @@ status = "not_implemented"
 [[regression]]
 id = "REG-033"
 title = "URI handler and launch-argument injection"
-expected = "Crafted myxterm:// links, .session files or CLI arguments cannot run commands or inject options; unknown targets are refused and nothing is shell-interpolated."
+expected = "Crafted MyTerm:// links, .session files or CLI arguments cannot run commands or inject options; unknown targets are refused and nothing is shell-interpolated."
 status = "not_implemented"
 
 [[regression]]

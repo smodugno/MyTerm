@@ -4,9 +4,9 @@
 # unsigned programs, then the install/upgrade/repair tests) and `sign-windows` (the same package again around the
 # Authenticode-signed programs; that job holds the signing secrets and runs nothing it built).
 #
-#   windows-msi.sh <MSI version> <dir with myxterm.exe> <repo dir> <out.msi>
+#   windows-msi.sh <MSI version> <dir with MyTerm.exe> <repo dir> <out.msi>
 #
-# <repo dir> provides LICENSE, NOTICE, THIRD_PARTY_LICENSES.md and packaging/windows/ (myxterm.wxs, the icon).
+# <repo dir> provides LICENSE, NOTICE, THIRD_PARTY_LICENSES.md and packaging/windows/ (MyTerm.wxs, the icon).
 # light runs the ICE validation suites itself; ICE61 (same-version upgrades, on purpose) is the only one suppressed,
 # and every other ICE warning fails the build (-wx). Runs in Git Bash.
 set -euo pipefail
@@ -15,15 +15,15 @@ ver=${1:?usage: windows-msi.sh <MSI version> <bin dir> <repo dir> <out.msi>}
 bin=${2:?} repo=${3:?} out=${4:?}
 wixbin="$(cygpath -u "${WIX:-C:\\Program Files (x86)\\WiX Toolset v3.14\\}")/bin"
 ls -l "$wixbin/candle.exe" "$wixbin/light.exe" > /dev/null
-test -f "$bin/myxterm.exe" || { echo "::error::no myxterm.exe in $bin"; exit 1; }
+test -f "$bin/MyTerm.exe" || { echo "::error::no MyTerm.exe in $bin"; exit 1; }
 rdp=no
-if [ -f "$bin/myxterm-rdp-engine.exe" ]; then rdp=yes; fi
+if [ -f "$bin/MyTerm-rdp-engine.exe" ]; then rdp=yes; fi
 vnc=no
-if [ -f "$bin/myxterm-vnc-engine.exe" ]; then vnc=yes; fi
+if [ -f "$bin/MyTerm-vnc-engine.exe" ]; then vnc=yes; fi
 echo "MSI $ver from $bin (RDP helper: $rdp, VNC helper: $vnc)"
 obj=$(mktemp -d "$(cygpath -u "${RUNNER_TEMP:-/tmp}")/wix.XXXXXX")
 "$wixbin/candle.exe" -nologo -wx -arch x64 -dVersion="$ver" -dRdpEngine="$rdp" -dVncEngine="$vnc" -dBinDir="$(cygpath -w "$bin")" \
-  -dRepoDir="$(cygpath -w "$repo")" -out "$(cygpath -w "$obj/myxterm.wixobj")" "$(cygpath -w "$repo/packaging/windows/myxterm.wxs")"
-"$wixbin/light.exe" -nologo -wx -sice:ICE61 -spdb -out "$(cygpath -w "$out")" "$(cygpath -w "$obj/myxterm.wixobj")"
+  -dRepoDir="$(cygpath -w "$repo")" -out "$(cygpath -w "$obj/MyTerm.wixobj")" "$(cygpath -w "$repo/packaging/windows/MyTerm.wxs")"
+"$wixbin/light.exe" -nologo -wx -sice:ICE61 -spdb -out "$(cygpath -w "$out")" "$(cygpath -w "$obj/MyTerm.wixobj")"
 rm -rf "$obj"
 ls -l "$out"

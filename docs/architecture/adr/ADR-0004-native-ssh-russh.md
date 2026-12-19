@@ -15,7 +15,7 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
 - **Forwards** (TUN-001) want typed handles and lifecycle, not `-L` arguments on a child.
 
 ## Decision
-1. New crate `crates/ssh` (`myxterm-ssh`) on **russh 0.65.4** (+ russh-sftp 4.0.0, already in the workspace), default
+1. New crate `crates/ssh` (`MyTerm-ssh`) on **russh 0.65.4** (+ russh-sftp 4.0.0, already in the workspace), default
    features: `aws-lc-rs` crypto, RSA, zlib (compiled in, but compression is not advertised). Apache-2.0; `cargo deny`
    licenses/advisories/bans/sources are clean for it on all six release targets (a dependency check, not a build: the
    Windows and ARM64 builds of `aws-lc-sys` are verified only by CI). No crypto of our own: hashed known_hosts use RustCrypto `hmac`/`sha1` (the versions russh
@@ -43,8 +43,8 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
    the interim engine pump avoided that by draining into a byte-capped queue and closing a channel that fell 16 MiB
    (X11: 4 MiB) behind, which also cut honest fast servers (BUG-010). Now:
    - **russh is carried as a vendored, verifiable copy** (`third_party/russh`, selected with `[patch.crates-io]`): the
-     crates.io 0.65.4 tarball, unmodified, plus one patch file (`third_party/russh/myxterm.patch`, described in
-     `MYXTERM_PATCH.md`), upstream `LICENSE.txt`, a notice line in every modified file, attribution in `NOTICE`,
+     crates.io 0.65.4 tarball, unmodified, plus one patch file (`third_party/russh/MyTerm.patch`, described in
+     `MyTerm_PATCH.md`), upstream `LICENSE.txt`, a notice line in every modified file, attribution in `NOTICE`,
      a row in THIRD_PARTY_LICENSES and the About line. `scripts/vendor/russh.sh check` (CI job `vendored-russh`)
      rebuilds the copy from the checksummed tarball plus the patch and fails on any drift; the same job runs russh's
      own test suite against the copy (the flag is off by default: "flag off behaves as upstream"). A public fork and
@@ -144,7 +144,7 @@ v0.1–v0.3 run the system `/usr/bin/ssh` as a ControlMaster (`apps/desktop/src/
 - **Opt-in per session** (`Entry.ssh.engine`): System stays the default on macOS/Linux, Builtin is the default on Windows
   (no ControlMaster there). Sessions whose options the engine can't honour (agent forwarding, remote command; X11 until SSH-018) are
   refused with the reason, never silently degraded; compression is reported as unused.
-- **Threads:** one process-wide tokio runtime with 2 workers (`myxterm_sshterm::runtime`) carries every built-in
+- **Threads:** one process-wide tokio runtime with 2 workers (`MyTerm_sshterm::runtime`) carries every built-in
   connection; each tab's connect runs on its terminal session's reader thread (`Session::spawn_stream`), which then
   reads the shell with `block_on`; its writer thread writes and resizes the same way. No thread per tab beyond the two
   the stream session already has; idle workers park (0 % CPU).

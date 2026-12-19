@@ -1,5 +1,5 @@
-# Builds MyXterm's Microsoft Store package (.msix, UNSIGNED: the Store signs it), ADR-0012.
-# Input: the folder of the release zip (myxterm.exe, myxterm-rdp-engine.exe, myxterm-vnc-engine.exe, LICENSE, NOTICE, THIRD_PARTY_LICENSES.md).
+# Builds MyTerm's Microsoft Store package (.msix, UNSIGNED: the Store signs it), ADR-0012.
+# Input: the folder of the release zip (MyTerm.exe, MyTerm-rdp-engine.exe, MyTerm-vnc-engine.exe, LICENSE, NOTICE, THIRD_PARTY_LICENSES.md).
 # Steps: stage the files, write the logo images (scripts/release/msix_assets.py), fill in packaging/msix/AppxManifest.xml.in,
 # index the images with makepri (resources.pri) and pack with makeappx, which also validates the manifest against the
 # schema. Windows SDK tools only (preinstalled on GitHub's windows-latest); nothing is downloaded.
@@ -57,9 +57,9 @@ if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }
 $stage = Join-Path $Work 'stage'
 New-Item -ItemType Directory -Force $stage | Out-Null
 $files = [ordered]@{
-  'myxterm.exe'             = 'myxterm.exe'
-  'myxterm-rdp-engine.exe'  = 'myxterm-rdp-engine.exe'
-  'myxterm-vnc-engine.exe'  = 'myxterm-vnc-engine.exe'
+  'MyTerm.exe'             = 'MyTerm.exe'
+  'MyTerm-rdp-engine.exe'  = 'MyTerm-rdp-engine.exe'
+  'MyTerm-vnc-engine.exe'  = 'MyTerm-vnc-engine.exe'
   'LICENSE'                 = 'LICENSE.txt'
   'NOTICE'                  = 'NOTICE.txt'
   'THIRD_PARTY_LICENSES.md' = 'THIRD_PARTY_LICENSES.md'
@@ -93,7 +93,7 @@ if ($split) { [void]$split.ParentNode.RemoveChild($split) }
 $pc.Save($priconfig)
 Run $makepri @('new', '/pr', $stage, '/cf', $priconfig, '/mn', $manifest, '/of', (Join-Path $stage 'resources.pri'), '/o')
 
-if (Get-ChildItem -Recurse $stage -Filter 'MyXterm.portable') { Fail 'the package must never carry the portable marker' }
+if (Get-ChildItem -Recurse $stage -Filter 'MyTerm.portable') { Fail 'the package must never carry the portable marker' }
 
 # ---- Pack (validates the manifest against the schema) ----
 New-Item -ItemType Directory -Force (Split-Path -Parent ([System.IO.Path]::GetFullPath($Out))) | Out-Null
@@ -106,10 +106,10 @@ try {
   $entries = @($zip.Entries | ForEach-Object { $_.FullName.Replace('\', '/') })
 } finally { $zip.Dispose() }
 $entries | Sort-Object | ForEach-Object { Write-Output "  $_" }
-foreach ($must in @('AppxManifest.xml', 'AppxBlockMap.xml', 'resources.pri', 'myxterm.exe', 'myxterm-rdp-engine.exe', 'myxterm-vnc-engine.exe', 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_LICENSES.md', 'Assets/Square44x44Logo.scale-100.png')) {
+foreach ($must in @('AppxManifest.xml', 'AppxBlockMap.xml', 'resources.pri', 'MyTerm.exe', 'MyTerm-rdp-engine.exe', 'MyTerm-vnc-engine.exe', 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_LICENSES.md', 'Assets/Square44x44Logo.scale-100.png')) {
   if ($entries -notcontains $must) { Fail "$must is not in the package" }
 }
 if ($entries -contains 'AppxSignature.p7x') { Fail 'the Store upload must be unsigned' }
-if ($entries | Where-Object { $_ -match 'MyXterm\.portable' }) { Fail 'the package carries the portable marker' }
+if ($entries | Where-Object { $_ -match 'MyTerm\.portable' }) { Fail 'the package carries the portable marker' }
 $size = (Get-Item $Out).Length
 Write-Output "built $Out ($([math]::Round($size / 1MB, 1)) MB, unsigned, for Store upload)"

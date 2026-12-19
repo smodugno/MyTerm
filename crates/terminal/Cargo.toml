@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-terminal"
+name = "myterm-terminal"
 version = "0.1.0"
 publish = false
-description = "MyXterm terminal sessions: PTY process + VT engine behind a stable interface (interim engine: alacritty_terminal, ADR-0002)"
+description = "MyTerm terminal sessions: PTY process + VT engine behind a stable interface (interim engine: alacritty_terminal, ADR-0002)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -19,10 +19,10 @@ regex = "1"
 
 [target.'cfg(unix)'.dependencies]
 # The PTY tap that lets the OSC 7 watcher see output before the parser: its own crate, the only unsafe forwarding.
-myxterm-pty-tap = { path = "../pty-tap" }
+myterm-pty-tap = { path = "../pty-tap" }
 # The open-file limit (BUG-045): safe getrlimit/setrlimit and errno values. Already in the graph (alacritty's PTY).
 rustix = { version = "1.1", default-features = false, features = ["process", "std"] }
 
 [target.'cfg(windows)'.dependencies]
 # Win32 ConPTY path with observer chain (TERM-005/TERM-011/TERM-014 on Windows).
-myxterm-win-conpty = { path = "../win-conpty" }
+myterm-win-conpty = { path = "../win-conpty" }

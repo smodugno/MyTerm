@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Why our Windows build failed on a clean Windows | MyXterm</title>
+  <title>Why our Windows build failed on a clean Windows | MyTerm</title>
   <meta name="description" content="Our Windows download exited with 0xC0000135 on a clean Windows Server. How RUSTFLAGS overrode +crt-static, why CI missed it, and the check we added.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -14,42 +14,42 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/articles/windows-build-did-not-start">
+  <link rel="canonical" href="https://MyTerm.org/articles/windows-build-did-not-start">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/windows-build-did-not-start">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/windows-build-did-not-start">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/windows-build-did-not-start">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/windows-build-did-not-start">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/windows-build-did-not-start">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/windows-build-did-not-start">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/windows-build-did-not-start">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/windows-build-did-not-start">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/windows-build-did-not-start">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/windows-build-did-not-start">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
-  <meta property="og:title" content="Why our Windows build failed on a clean Windows | MyXterm">
+  <meta property="og:site_name" content="MyTerm">
+  <meta property="og:title" content="Why our Windows build failed on a clean Windows | MyTerm">
   <meta property="og:description" content="Our Windows download exited with 0xC0000135 on a clean Windows Server. How RUSTFLAGS overrode +crt-static, why CI missed it, and the check we added.">
-  <meta property="og:url" content="https://myxterm.org/articles/windows-build-did-not-start">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:url" content="https://MyTerm.org/articles/windows-build-did-not-start">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm on a Mac: an SSH session split into two panes beside the Files panel (SFTP).">
+  <meta property="og:image:alt" content="MyTerm on a Mac: an SSH session split into two panes beside the Files panel (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Why our Windows build failed on a clean Windows | MyXterm">
+  <meta name="twitter:title" content="Why our Windows build failed on a clean Windows | MyTerm">
   <meta name="twitter:description" content="Our Windows download exited with 0xC0000135 on a clean Windows Server. How RUSTFLAGS overrode +crt-static, why CI missed it, and the check we added.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="MyXterm articles" href="/articles.xml">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="MyTerm articles" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://myxterm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "Windows build on a clean Windows", "item": "https://myxterm.org/articles/windows-build-did-not-start"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why our Windows build didn't start on a clean Windows", "description": "Our Windows download exited with 0xC0000135 on a clean Windows Server. How RUSTFLAGS overrode +crt-static, why CI missed it, and the check we added.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/articles/windows-build-did-not-start", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://MyTerm.org/"}, {"@type": "ListItem", "position": 2, "name": "Articles", "item": "https://MyTerm.org/articles/"}, {"@type": "ListItem", "position": 3, "name": "Windows build on a clean Windows", "item": "https://MyTerm.org/articles/windows-build-did-not-start"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Why our Windows build didn't start on a clean Windows", "description": "Our Windows download exited with 0xC0000135 on a clean Windows Server. How RUSTFLAGS overrode +crt-static, why CI missed it, and the check we added.", "datePublished": "2026-12-01", "dateModified": "2026-12-01", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/"}, "mainEntityOfPage": "https://MyTerm.org/articles/windows-build-did-not-start", "image": "https://MyTerm.org/assets/og-card.png"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/">MyXterm</a>
+      <a class="wordmark" href="/">MyTerm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
           <li><a href="/docs/">Docs</a></li>
@@ -58,13 +58,13 @@
           <li><a href="/faq">FAQ</a></li>
           <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/news">News</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/articles/windows-build-did-not-start" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/windows-build-did-not-start" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/windows-build-did-not-start" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/windows-build-did-not-start" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/windows-build-did-not-start" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/articles/windows-build-did-not-start" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/articles/windows-build-did-not-start" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -80,8 +80,8 @@
       <nav class="on-this-page" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#symptom">The symptom</a></li><li><a href="#cause">The cause</a></li><li><a href="#ci">Why CI was green</a></li><li><a href="#fix">The fix</a></li><li><a href="#after">After the fix</a></li><li><a href="#lessons">What we changed in how we test</a></li><li><a href="#sources">Sources</a></li></ul></nav>
 
       <h2 id="symptom">The symptom</h2>
-      <p>On 30 November 2026 we set up OpenSSH Server on a Windows Server 2022 virtual machine (build 20348) in the lab, so we could run Windows checks from a Mac over SSH. The first thing we ran was the portable zip from the latest release build. <code>myxterm.exe --version</code> printed nothing and exited with code 0xC0000135. So did <code>--self-check</code>.</p>
-      <p>0xC0000135 is <code>STATUS_DLL_NOT_FOUND</code>: Windows couldn't load a DLL the program imports, so the program never reached its first line. The import table of <code>myxterm.exe</code> listed <code>VCRUNTIME140.dll</code>, the Microsoft C runtime that comes with the Visual C++ redistributable. A fresh Windows Server doesn't have it. The zip, the MSI and the Store package all ship the same exe, so all three were affected.</p>
+      <p>On 30 November 2026 we set up OpenSSH Server on a Windows Server 2022 virtual machine (build 20348) in the lab, so we could run Windows checks from a Mac over SSH. The first thing we ran was the portable zip from the latest release build. <code>MyTerm.exe --version</code> printed nothing and exited with code 0xC0000135. So did <code>--self-check</code>.</p>
+      <p>0xC0000135 is <code>STATUS_DLL_NOT_FOUND</code>: Windows couldn't load a DLL the program imports, so the program never reached its first line. The import table of <code>MyTerm.exe</code> listed <code>VCRUNTIME140.dll</code>, the Microsoft C runtime that comes with the Visual C++ redistributable. A fresh Windows Server doesn't have it. The zip, the MSI and the Store package all ship the same exe, so all three were affected.</p>
       <p class="small muted">PowerShell shows that exit code as <code>-1073741515</code>: the same 32 bits read as a signed number.</p>
 
       <h2 id="cause">The cause: one environment variable</h2>
@@ -103,7 +103,7 @@ rustflags = ["-C", "target-feature=+crt-static"]</code></pre>
           <line class="dg-line" x1="540" y1="84" x2="400" y2="122" marker-end="url(#dgw-ah)"/>
           <line class="dg-dash" x1="180" y1="84" x2="320" y2="122"/>
           <rect class="dg-box" x="200" y="124" width="320" height="56" rx="8"/>
-          <text class="dg-mono" x="216" y="148" data-i18n="skip">myxterm.exe</text>
+          <text class="dg-mono" x="216" y="148" data-i18n="skip">MyTerm.exe</text>
           <text class="dg-small" x="216" y="170">imports VCRUNTIME140.dll</text>
           <line class="dg-line" x1="300" y1="180" x2="190" y2="220" marker-end="url(#dgw-ah)"/>
           <line class="dg-line" x1="420" y1="180" x2="530" y2="220" marker-end="url(#dgw-ah)"/>
@@ -116,22 +116,22 @@ rustflags = ["-C", "target-feature=+crt-static"]</code></pre>
         </svg>
         <figcaption>The config file's flag lost to the environment variable, and only a machine without the runtime could tell.</figcaption>
       </figure>
-      <p>We knew about this trap. Two days earlier, on 28 November, the first run on the same lab server had failed with <q>VCRUNTIME140.dll was not found</q>. That fix (commit <a href="https://github.com/adramelech/MyXterm/commit/ae3070e">ae3070e</a>) put the flag in the config file, in the main CI workflow and in the release workflow's <code>RUSTFLAGS</code>, and made the main CI fail if the exe still imports the DLL. The same day, a rewrite of the release workflow that added the .deb, .rpm, AppImage, .dmg and .msi packages (commit <a href="https://github.com/adramelech/MyXterm/commit/503740a">503740a</a>) replaced that <code>RUSTFLAGS</code> line with plain <code>-D warnings</code>. The release workflow had no import check, so nothing failed.</p>
+      <p>We knew about this trap. Two days earlier, on 28 November, the first run on the same lab server had failed with <q>VCRUNTIME140.dll was not found</q>. That fix (commit <a href="https://github.com/smodugno/MyTerm/commit/ae3070e">ae3070e</a>) put the flag in the config file, in the main CI workflow and in the release workflow's <code>RUSTFLAGS</code>, and made the main CI fail if the exe still imports the DLL. The same day, a rewrite of the release workflow that added the .deb, .rpm, AppImage, .dmg and .msi packages (commit <a href="https://github.com/smodugno/MyTerm/commit/503740a">503740a</a>) replaced that <code>RUSTFLAGS</code> line with plain <code>-D warnings</code>. The release workflow had no import check, so nothing failed.</p>
 
       <h2 id="ci">Why CI was green</h2>
-      <p>The release workflow did start the exe: after the build it ran <code>myxterm.exe --version</code> on the Windows runner. That passed, because the hosted Windows runners have the Visual C++ redistributable installed. A launch test on a machine that has every runtime proves very little about a machine that has none.</p>
+      <p>The release workflow did start the exe: after the build it ran <code>MyTerm.exe --version</code> on the Windows runner. That passed, because the hosted Windows runners have the Visual C++ redistributable installed. A launch test on a machine that has every runtime proves very little about a machine that has none.</p>
 
       <h2 id="fix">The fix</h2>
       <p>Pull request #48, merged on 30 November 2026 <a class="src" href="#s-pr48">[1]</a>, changed two things in <code>release-build.yml</code>:</p>
       <ul>
         <li>Windows release builds add the flag to <code>RUSTFLAGS</code> themselves, next to <code>-D warnings</code>.</li>
-        <li>The packaging step fails if <code>myxterm.exe</code> or the RDP helper still mentions <code>VCRUNTIME140.dll</code>. It doesn't need to run the exe, so the runner's installed runtime can't hide the problem.</li>
+        <li>The packaging step fails if <code>MyTerm.exe</code> or the RDP helper still mentions <code>VCRUNTIME140.dll</code>. It doesn't need to run the exe, so the runner's installed runtime can't hide the problem.</li>
       </ul>
       <pre data-i18n="skip"><code>if [[ "$RUNNER_OS" == Windows ]]; then
   export RUSTFLAGS="$RUSTFLAGS -C target-feature=+crt-static"
 fi
 ...
-for exe in target/release/myxterm.exe target/release/myxterm-rdp-engine.exe; do
+for exe in target/release/MyTerm.exe target/release/MyTerm-rdp-engine.exe; do
   if [ -f "$exe" ] &amp;&amp; grep -a -i -q 'vcruntime140\.dll' "$exe"; then
     echo "::error::$exe imports VCRUNTIME140.dll: it would not start on a clean Windows"; exit 1
   fi
@@ -143,7 +143,7 @@ done</code></pre>
       <ul>
         <li><code>--version</code> exits 0.</li>
         <li><code>--self-check</code> passed 7 of 7 checks in the signed-in desktop session, including starting the RDP helper and storing, reading back and deleting a test entry in Credential Manager.</li>
-        <li>Over an SSH key login, the Credential Manager check fails with <code>ERROR_NO_SUCH_LOGON_SESSION</code>. Windows gives a network logon with a key no credential vault, so MyXterm refuses to store secrets there and doesn't fall back to a file. That is the intended behaviour, and now we know what it looks like.</li>
+        <li>Over an SSH key login, the Credential Manager check fails with <code>ERROR_NO_SUCH_LOGON_SESSION</code>. Windows gives a network logon with a key no credential vault, so MyTerm refuses to store secrets there and doesn't fall back to a file. That is the intended behaviour, and now we know what it looks like.</li>
       </ul>
 
       <h2 id="lessons">What we changed in how we test</h2>
@@ -156,10 +156,10 @@ done</code></pre>
       <p>The bug was in every Windows download from the release workflow until the fix. If you tried one and it didn't start, the current preview builds have the fix; the <a href="/download-windows">Windows download page</a> has them.</p>
 
       <h2 id="sources">Sources</h2>
-      <p data-i18n="fact" class="small muted">Read on 1 December 2026. Pull requests, commits and the lab log are in the MyXterm repository.</p>
+      <p data-i18n="fact" class="small muted">Read on 1 December 2026. Pull requests, commits and the lab log are in the MyTerm repository.</p>
       <ol data-i18n="fact" class="small">
-        <li id="s-pr48">Pull request #48, <q>Windows release builds need no Visual C++ runtime again</q>: <a href="https://github.com/adramelech/MyXterm/pull/48">github.com/adramelech/MyXterm/pull/48</a>, commit <a href="https://github.com/adramelech/MyXterm/commit/c3cc388">c3cc388</a></li>
-        <li id="s-lab">Lab log of 30 November 2026, section 1: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/testing/LAB_2026-11-30.md">docs/testing/LAB_2026-11-30.md</a></li>
+        <li id="s-pr48">Pull request #48, <q>Windows release builds need no Visual C++ runtime again</q>: <a href="https://github.com/smodugno/MyTerm/pull/48">github.com/smodugno/MyTerm/pull/48</a>, commit <a href="https://github.com/smodugno/MyTerm/commit/c3cc388">c3cc388</a></li>
+        <li id="s-lab">Lab log of 30 November 2026, section 1: <a href="https://github.com/smodugno/MyTerm/blob/main/docs/testing/LAB_2026-11-30.md">docs/testing/LAB_2026-11-30.md</a></li>
         <li id="s-rust-crt">The Rust Reference, static and dynamic C runtimes: <a href="https://doc.rust-lang.org/reference/linkage.html#static-and-dynamic-c-runtimes">doc.rust-lang.org/reference/linkage.html</a></li>
         <li id="s-cargo-config">The Cargo Book, configuration, <code>build.rustflags</code>: <a href="https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags">doc.rust-lang.org/cargo/reference/config.html</a></li>
       </ol>
@@ -194,11 +194,11 @@ done</code></pre>
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Repository</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Issues</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Releases</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Security policy</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -208,8 +208,8 @@ done</code></pre>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
+      <p>&copy; 2026 Pavel Stegnii and MyTerm contributors &middot; Licensed under <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
       <p>Microsoft, Windows, Windows Server, Visual C++ and PowerShell are trademarks of Microsoft Corporation. Rust and Cargo are trademarks of the Rust Foundation.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
       <p class="updated footer-updated">Last updated <time datetime="2026-12-01">2026-12-01</time></p>

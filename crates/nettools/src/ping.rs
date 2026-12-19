@@ -4,7 +4,7 @@
 //! arguments (never a shell) and, on macOS and Linux, under the C locale, so its output is English. Windows `ping` is
 //! localized by the display language and writes in the console code page; the Windows parser therefore keys on
 //! the parts that never change (`TTL=`, `=`/`<` before a number, the blank line before the statistics) rather than
-//! on words, and the summary is computed from the replies MyXterm saw, not from translated text.
+//! on words, and the summary is computed from the replies MyTerm saw, not from translated text.
 
 use crate::Os;
 use crate::validate::Target;
@@ -109,7 +109,7 @@ pub fn command(os: Os, target: &Target, opts: PingOptions) -> Invocation {
 /// One echo reply.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reply {
-    /// Sequence number as MyXterm counts it (1-based on every OS).
+    /// Sequence number as MyTerm counts it (1-based on every OS).
     pub seq: u32,
     pub rtt_ms: f64,
     /// Windows prints `time<1ms`: the true time is below `rtt_ms`.
@@ -147,7 +147,7 @@ pub enum Line {
     Other,
 }
 
-/// Statistics MyXterm computes from what it saw.
+/// Statistics MyTerm computes from what it saw.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PingSummary {
     pub sent: u32,
@@ -358,7 +358,7 @@ impl Parser {
 #[derive(Debug, Clone)]
 pub struct Tally {
     count: u32,
-    /// Next sequence (MyXterm numbering, 1-based) not yet reported.
+    /// Next sequence (MyTerm numbering, 1-based) not yet reported.
     next: u32,
     seen: Vec<bool>,
     rtts: Vec<f64>,
@@ -640,7 +640,7 @@ Approximate round trip times in milli-seconds:\r
             }
         );
         assert_eq!(ev.len(), 4);
-        // MyXterm counts the unreachable reply as lost (Windows itself counts it as received).
+        // MyTerm counts the unreachable reply as lost (Windows itself counts it as received).
         assert_eq!((s.sent, s.received), (4, 2));
     }
 

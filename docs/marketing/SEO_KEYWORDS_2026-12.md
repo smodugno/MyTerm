@@ -69,25 +69,25 @@ titles (only English directory pages ranked).
 
 ## Title and description (English)
 
-- Title, 56 characters: `Free SSH connection manager: 12 tools compared | MyXterm`
+- Title, 56 characters: `Free SSH connection manager: 12 tools compared | MyTerm`
 - Description, 148 characters: `What to look for in a free SSH connection manager, and an honest table of 12 tools:
   price, platforms, open source, SFTP, RDP/VNC, sync and accounts.`
 
 Each language writes its own title (at most 60 characters) and description (at most 155) around its primary phrase.
 
-# Second page: `/articles/is-myxterm-safe-to-install` (3 December 2026)
+# Second page: `/articles/is-MyTerm-safe-to-install` (3 December 2026)
 
-Search intent: reassurance before installing. The reader has found MyXterm, downloaded it or is about to, and
+Search intent: reassurance before installing. The reader has found MyTerm, downloaded it or is about to, and
 either asks "is it safe" or has just seen a system warning and searches its exact words. The words of the system
 dialogs are the strongest phrases here, because people paste them into the search box.
 
 | Role | Phrase | Where it goes |
 |---|---|---|
-| Primary | is MyXterm safe (to install) | title, H1, first FAQ question |
+| Primary | is MyTerm safe (to install) | title, H1, first FAQ question |
 | Secondary | signed and notarized Mac app; how to check notarization (spctl, codesign) | sections 1-3, FAQ |
 | Secondary | "Windows protected your PC" (the SmartScreen dialog title); SmartScreen warning unsigned app | Windows section, FAQ |
 | Secondary | "unidentified developer", "app is damaged" (macOS dialogs) | macOS section, link to `/articles/macos-app-is-damaged` |
-| Secondary | MyXterm Microsoft Store; MyXterm Homebrew / brew install | Windows and Homebrew sections, FAQ (both "with RC1", never as available today) |
+| Secondary | MyTerm Microsoft Store; MyTerm Homebrew / brew install | Windows and Homebrew sections, FAQ (both "with RC1", never as available today) |
 | Modifier | SHA256SUMS, checksum | checksum section |
 
 Per language, use the exact localized text of the two system dialogs as Windows and macOS show it in that

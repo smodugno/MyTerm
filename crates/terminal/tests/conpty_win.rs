@@ -8,8 +8,8 @@
 
 #![cfg(windows)]
 
-use myxterm_terminal::{CwdSlot, Osc7Watcher, cold_tier::ColdTier};
-use myxterm_win_conpty::{ConptySession, Observer, Verdict};
+use myterm_terminal::{CwdSlot, Osc7Watcher, cold_tier::ColdTier};
+use myterm_win_conpty::{ConptySession, Observer, Verdict};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -122,7 +122,7 @@ fn conpty_osc7_is_detected_on_real_shell() {
 fn conpty_logging_captures_all_bytes() {
     let (chain, _slot) = Chain::new();
     let mut session = ConptySession::new(
-        "cmd.exe /c echo MYXTERM-CONPTY-LOG-TEST",
+        "cmd.exe /c echo MyTerm-CONPTY-LOG-TEST",
         None,
         chain.clone(),
     )
@@ -134,7 +134,7 @@ fn conpty_logging_captures_all_bytes() {
         std::mem::take(&mut *inner.sink.lock().unwrap())
     };
     assert!(
-        sink.windows(23).any(|w| w == b"MYXTERM-CONPTY-LOG-TEST"),
+        sink.windows(23).any(|w| w == b"MyTerm-CONPTY-LOG-TEST"),
         "logged bytes should contain the marker: {:?}",
         String::from_utf8_lossy(&sink)
     );

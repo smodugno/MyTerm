@@ -4,7 +4,7 @@
 //!   parser the app uses. Signing is a separate, owner-approved step (docs/release/UPDATE_KEYS.md).
 //! - `cargo xtask flatpak-symbols`: the "Flatpak build has no checker symbol" scan.
 
-use myxterm_update::metadata;
+use myterm_update::metadata;
 use std::path::Path;
 use std::process::Command;
 
@@ -16,35 +16,26 @@ pub const VALID_DAYS: i64 = 120;
 /// `macos-<its own arch>-app`) never gets the other architecture's package.
 pub fn target_id(name: &str, version: &str, tag: &str) -> Option<&'static str> {
     let table: [(String, &'static str); 10] = [
-        (format!("myxterm-macos-arm64-{tag}.zip"), "macos-arm64-app"),
-        (format!("myxterm-macos-arm64-{tag}.dmg"), "macos-arm64-dmg"),
+        (format!("MyTerm-macos-arm64-{tag}.zip"), "macos-arm64-app"),
+        (format!("MyTerm-macos-arm64-{tag}.dmg"), "macos-arm64-dmg"),
+        (format!("MyTerm-macos-x86_64-{tag}.zip"), "macos-x86_64-app"),
+        (format!("MyTerm-macos-x86_64-{tag}.dmg"), "macos-x86_64-dmg"),
         (
-            format!("myxterm-macos-x86_64-{tag}.zip"),
-            "macos-x86_64-app",
-        ),
-        (
-            format!("myxterm-macos-x86_64-{tag}.dmg"),
-            "macos-x86_64-dmg",
-        ),
-        (
-            format!("myxterm-windows-x86_64-{tag}.zip"),
+            format!("MyTerm-windows-x86_64-{tag}.zip"),
             "windows-x86_64-zip",
         ),
         (
-            format!("myxterm-windows-x86_64-{tag}.msi"),
+            format!("MyTerm-windows-x86_64-{tag}.msi"),
             "windows-x86_64-msi",
         ),
         (
-            format!("myxterm-linux-x86_64-{tag}.tar.gz"),
+            format!("MyTerm-linux-x86_64-{tag}.tar.gz"),
             "linux-x86_64-tar",
         ),
-        (format!("myxterm_{version}_amd64.deb"), "linux-x86_64-deb"),
+        (format!("myterm_{version}_amd64.deb"), "linux-x86_64-deb"),
+        (format!("MyTerm-{version}-1.x86_64.rpm"), "linux-x86_64-rpm"),
         (
-            format!("myxterm-{version}-1.x86_64.rpm"),
-            "linux-x86_64-rpm",
-        ),
-        (
-            format!("MyXterm-{version}-x86_64.AppImage"),
+            format!("MyTerm-{version}-x86_64.AppImage"),
             "linux-x86_64-appimage",
         ),
     ];
@@ -102,7 +93,7 @@ pub fn build(rel: &Release, artifacts: &[Artifact]) -> Result<String, String> {
         targets.insert(
             id.to_string(),
             serde_json::json!({
-                "url": format!("https://github.com/adramelech/MyXterm/releases/download/{}/{}", rel.tag, a.name),
+                "url": format!("https://github.com/smodugno/MyTerm/releases/download/{}/{}", rel.tag, a.name),
                 "sha256": a.sha256,
                 "size": a.size,
             }),
@@ -120,10 +111,10 @@ pub fn build(rel: &Release, artifacts: &[Artifact]) -> Result<String, String> {
         "date": metadata::rfc3339(rel.date),
         "expires": metadata::rfc3339(rel.date + VALID_DAYS * 86_400),
         "notes": notes,
-        "notes_url": format!("https://github.com/adramelech/MyXterm/releases/tag/{}", rel.tag),
+        "notes_url": format!("https://github.com/smodugno/MyTerm/releases/tag/{}", rel.tag),
         "security": { "severity": rel.severity, "advisories": rel.advisories },
         "targets": targets,
-        "provenance": "https://github.com/adramelech/MyXterm/attestations",
+        "provenance": "https://github.com/smodugno/MyTerm/attestations",
     });
     let mut doc = doc;
     if let Some(m) = rel.min_safe_version {
@@ -136,7 +127,7 @@ pub fn build(rel: &Release, artifacts: &[Artifact]) -> Result<String, String> {
     Ok(text)
 }
 
-/// The release notes signed into `latest.json` (BUG-063: they were the tag message, "MyXterm 0.1.0-rc.5", alone):
+/// The release notes signed into `latest.json` (BUG-063: they were the tag message, "MyTerm 0.1.0-rc.5", alone):
 /// the version's own CHANGELOG section; else a real annotated-tag message (more than one line); else the CHANGELOG's
 /// Unreleased section; else whatever the notes file says; else a pointer to the release page.
 pub fn choose_notes(version: &str, changelog: Option<&str>, notes_file: Option<&str>) -> String {
@@ -150,7 +141,7 @@ pub fn choose_notes(version: &str, changelog: Option<&str>, notes_file: Option<&
     own.or(substantial.map(str::to_string))
         .or(unreleased)
         .or(file.map(str::to_string))
-        .unwrap_or_else(|| format!("MyXterm {version}. The release page lists the changes."))
+        .unwrap_or_else(|| format!("MyTerm {version}. The release page lists the changes."))
 }
 
 /// `cargo xtask update-metadata --dist <dir> --version <v> --tag <t> --channel <c> [--notes-file <f>] [--date <unix>]
@@ -178,7 +169,7 @@ pub fn run(args: &[&str]) -> Result<String, String> {
     let notes = choose_notes(version, changelog.as_deref(), notes_file.as_deref());
     let date = match get("--date") {
         Some(d) => d.parse::<i64>().map_err(|_| "--date is Unix seconds")?,
-        None => myxterm_update::now_secs(),
+        None => myterm_update::now_secs(),
     };
     let mut artifacts = Vec::new();
     let mut entries: Vec<_> = std::fs::read_dir(dist)
@@ -192,7 +183,7 @@ pub fn run(args: &[&str]) -> Result<String, String> {
         let path = e.path();
         let size = e.metadata().map_err(|e| e.to_string())?.len();
         let sha =
-            myxterm_update::download::sha256_file(&path).map_err(|e| format!("{name}: {e}"))?;
+            myterm_update::download::sha256_file(&path).map_err(|e| format!("{name}: {e}"))?;
         artifacts.push(Artifact {
             name,
             size,
@@ -229,11 +220,11 @@ pub fn flatpak_symbols(root: &Path) -> Result<String, String> {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
     let probe = target.join("debug/examples/probe");
-    let markers = ["myxterm_update3net", "myxterm_update5check"];
+    let markers = ["myterm_update3net", "myterm_update5check"];
     let mut found = Vec::new();
     for features in [&[][..], &["--no-default-features"][..]] {
         let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-            .args(["build", "-p", "myxterm-update", "--example", "probe"])
+            .args(["build", "-p", "MyTerm-update", "--example", "probe"])
             .args(features)
             .current_dir(root)
             .status()
@@ -274,7 +265,7 @@ mod tests {
     #[test]
     fn notes_prefer_the_changelog_over_a_one_line_tag_message() {
         let log = "## [Unreleased]\n### Fixed\n- **New fix**: x.\n\n## [1.2.0] - 2026-12-01\n### Added\n- **Old feature**: y.\n";
-        let tag = "MyXterm 1.3.0-rc.1\n";
+        let tag = "MyTerm 1.3.0-rc.1\n";
         let n = choose_notes("1.3.0-rc.1", Some(log), Some(tag));
         assert!(
             n.contains("New fix") && n.starts_with(crate::release_notes::UNRELEASED_INTRO),
@@ -284,7 +275,7 @@ mod tests {
             choose_notes("1.2.0", Some(log), Some(tag)),
             "Added:\n- Old feature"
         );
-        let written = "MyXterm 1.3.0-rc.1\n\nFaster SFTP.\n";
+        let written = "MyTerm 1.3.0-rc.1\n\nFaster SFTP.\n";
         assert_eq!(
             choose_notes("1.3.0-rc.1", Some(log), Some(written)),
             written.trim(),
@@ -292,11 +283,11 @@ mod tests {
         );
         assert_eq!(
             choose_notes("1.3.0-rc.1", None, Some(tag)),
-            "MyXterm 1.3.0-rc.1"
+            "MyTerm 1.3.0-rc.1"
         );
         assert_eq!(
             choose_notes("1.3.0-rc.1", None, None),
-            "MyXterm 1.3.0-rc.1. The release page lists the changes."
+            "MyTerm 1.3.0-rc.1. The release page lists the changes."
         );
     }
 
@@ -325,17 +316,17 @@ mod tests {
     fn every_release_artifact_maps_to_a_target_and_the_app_accepts_the_file() {
         let (v, t) = ("0.5.0", "v0.5.0");
         let files = [
-            "MyXterm-0.5.0-x86_64.AppImage",
+            "MyTerm-0.5.0-x86_64.AppImage",
             "SHA256SUMS",
-            "myxterm-0.5.0-1.x86_64.rpm",
-            "myxterm-linux-x86_64-v0.5.0.tar.gz",
-            "myxterm-macos-arm64-v0.5.0.dmg",
-            "myxterm-macos-arm64-v0.5.0.zip",
-            "myxterm-macos-x86_64-v0.5.0.dmg",
-            "myxterm-macos-x86_64-v0.5.0.zip",
-            "myxterm-windows-x86_64-v0.5.0.msi",
-            "myxterm-windows-x86_64-v0.5.0.zip",
-            "myxterm_0.5.0_amd64.deb",
+            "MyTerm-0.5.0-1.x86_64.rpm",
+            "MyTerm-linux-x86_64-v0.5.0.tar.gz",
+            "MyTerm-macos-arm64-v0.5.0.dmg",
+            "MyTerm-macos-arm64-v0.5.0.zip",
+            "MyTerm-macos-x86_64-v0.5.0.dmg",
+            "MyTerm-macos-x86_64-v0.5.0.zip",
+            "MyTerm-windows-x86_64-v0.5.0.msi",
+            "MyTerm-windows-x86_64-v0.5.0.zip",
+            "myterm_0.5.0_amd64.deb",
         ];
         let arts: Vec<Artifact> = files.iter().map(|f| art(f)).collect();
         let rel = Release {
@@ -354,24 +345,24 @@ mod tests {
         assert_eq!(r.expires - r.date, VALID_DAYS * 86_400);
         assert_eq!(
             r.targets["macos-arm64-app"].url.to_string(),
-            "https://github.com/adramelech/MyXterm/releases/download/v0.5.0/myxterm-macos-arm64-v0.5.0.zip"
+            "https://github.com/smodugno/MyTerm/releases/download/v0.5.0/MyTerm-macos-arm64-v0.5.0.zip"
         );
         // ADR-0013: what an installed copy of each architecture looks up (the app's own target_id) is its own
         // architecture's package, never the other one.
-        use myxterm_update::target::{Arch, InstallKind, Os, select, target_id as app_target};
+        use myterm_update::target::{Arch, InstallKind, Os, select, target_id as app_target};
         let app = InstallKind::MacApp {
-            bundle: "/Applications/MyXterm.app".into(),
+            bundle: "/Applications/MyTerm.app".into(),
         };
         for (arch, file) in [
-            (Arch::Arm64, "myxterm-macos-arm64-v0.5.0.zip"),
-            (Arch::X86_64, "myxterm-macos-x86_64-v0.5.0.zip"),
+            (Arch::Arm64, "MyTerm-macos-arm64-v0.5.0.zip"),
+            (Arch::X86_64, "MyTerm-macos-x86_64-v0.5.0.zip"),
         ] {
             let t = select(&r, app_target(Os::Macos, arch, &app).as_deref()).expect("found");
             assert_eq!(t.url.file_name(), Some(file), "{arch:?}");
         }
         assert_eq!(
             r.targets["macos-x86_64-dmg"].url.file_name(),
-            Some("myxterm-macos-x86_64-v0.5.0.dmg")
+            Some("MyTerm-macos-x86_64-v0.5.0.dmg")
         );
         for id in [
             "windows-x86_64-msi",
@@ -404,7 +395,7 @@ mod tests {
             ..rel_clone(&rel)
         };
         let r = metadata::parse(
-            build(&sec, &[art("myxterm_0.5.0_amd64.deb")])
+            build(&sec, &[art("myterm_0.5.0_amd64.deb")])
                 .expect("sec")
                 .as_bytes(),
         )
@@ -418,18 +409,18 @@ mod tests {
             severity: "urgent",
             ..rel_clone(&rel)
         };
-        assert!(build(&typo, &[art("myxterm_0.5.0_amd64.deb")]).is_err());
+        assert!(build(&typo, &[art("myterm_0.5.0_amd64.deb")]).is_err());
         assert!(build(&rel, &[art("SHA256SUMS")]).is_err(), "no artifacts");
         let beta = Release {
             channel: "beta",
             ..rel
         };
-        assert!(build(&beta, &[art("myxterm_0.5.0_amd64.deb")]).is_err());
+        assert!(build(&beta, &[art("myterm_0.5.0_amd64.deb")]).is_err());
         let bidi = Release {
             notes: "a\u{202e}b",
             channel: "preview",
             ..beta
         };
-        assert!(build(&bidi, &[art("myxterm_0.5.0_amd64.deb")]).is_err());
+        assert!(build(&bidi, &[art("myterm_0.5.0_amd64.deb")]).is_err());
     }
 }

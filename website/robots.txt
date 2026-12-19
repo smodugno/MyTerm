@@ -1,4 +1,4 @@
-# myxterm.org: everything here is public and may be crawled, indexed and quoted.
+# MyTerm.org: everything here is public and may be crawled, indexed and quoted.
 # Search and AI crawlers are named explicitly so that a later default-deny rule elsewhere can't silently
 # exclude them. Summaries for language models: /llms.txt and /llms-full.txt.
 
@@ -44,4 +44,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://myxterm.org/sitemap.xml
+Sitemap: https://MyTerm.org/sitemap.xml

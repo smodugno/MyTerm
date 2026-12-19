@@ -15,7 +15,7 @@ time of one `sftp -b` / `scp` process for the same files on the same server (no 
 - **Targets:**
   - `local`: the system OpenSSH `sftp-server` on pipes behind the engine's `Channels` seam (no SSH, no network);
     baseline `sftp -D /usr/libexec/sftp-server`.
-  - `local, 50 ms RTT`: the same through `tests/support/delay_pipe.py` (25 ms each way). Both MyXterm and the
+  - `local, 50 ms RTT`: the same through `tests/support/delay_pipe.py` (25 ms each way). Both MyTerm and the
     `sftp -D` baseline go through the relay. **The relay has no SSH channel window**: OpenSSH `sftp` keeps 64
     requests of up to 255 KiB in flight there, which a real SSH session (2 MiB channel window) would not allow, so
     the `sftp` numbers at 50 ms are an upper bound for the baseline, not a real link.
@@ -93,7 +93,7 @@ repeated (see the owner rule above); 1 GiB over SSH is measured in Linux CI inst
 
 ### Loopback (0 RTT): 256 MiB and 500 × 4 KiB
 
-| target | what | MyXterm | OpenSSH |
+| target | what | MyTerm | OpenSSH |
 |---|---|---|---|
 | local | upload 256 MiB, SHA-256 / size | 245.4 / 444.0 MiB/s | `sftp -D` put 1,395 MiB/s |
 | local | download 256 MiB, SHA-256 / size | 271.5 / 397.0 MiB/s | `sftp -D` get 1,872 MiB/s |
@@ -108,7 +108,7 @@ Peak RSS growth ≤ 1.1 MiB for 256 MiB. Kill, cancel, queue cap and stall check
 
 ### netem 50 ms RTT, real sshd: 128 MiB and 30 × 4 KiB
 
-| what | MyXterm | OpenSSH `sftp` | ratio | budget |
+| what | MyTerm | OpenSSH `sftp` | ratio | budget |
 |---|---|---|---|---|
 | upload 128 MiB, size verify | 29.6 MiB/s | put 33.1 MiB/s (`scp` 33.2) | 0.89× | pass ≥ 1.0×, fail < 0.85×: **between** |
 | upload 128 MiB, SHA-256 verify | 25.7 MiB/s | | 0.78× | below (verify time included) |

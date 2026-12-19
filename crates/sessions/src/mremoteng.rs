@@ -243,7 +243,7 @@ struct NodeAttrs {
     vals: Inherited,
 }
 
-/// mRemoteNG's protocol name as a MyXterm session type, or (label, reason) to skip it.
+/// mRemoteNG's protocol name as a MyTerm session type, or (label, reason) to skip it.
 fn kind(protocol: &str) -> Result<Kind, (String, String)> {
     let p = protocol.trim();
     match p.to_ascii_uppercase().as_str() {

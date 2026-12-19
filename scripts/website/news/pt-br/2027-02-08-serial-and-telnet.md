@@ -6,7 +6,7 @@ summary: Sessões seriais com descoberta de portas, predefinições por fabrican
 source: b771d9d57693
 ---
 
-Nem tudo fala SSH. Consoles fora de banda, switches recém-tirados da caixa e equipamentos de laboratório ainda precisam de cabo serial ou Telnet. Os dois tipos de sessão chegaram ao MyXterm em 27 de novembro de 2026 ([0f97796](https://github.com/adramelech/MyXterm/commit/0f97796)).
+Nem tudo fala SSH. Consoles fora de banda, switches recém-tirados da caixa e equipamentos de laboratório ainda precisam de cabo serial ou Telnet. Os dois tipos de sessão chegaram ao MyTerm em 27 de novembro de 2026 ([0f97796](https://github.com/smodugno/MyTerm/commit/0f97796)).
 
 ## Serial
 
@@ -26,10 +26,10 @@ Erros terminam em um estado DISCONNECTED claro em vez de travar: a porta está o
 
 Sessões Telnet recebem host e porta (23 por padrão) e negociam as opções habituais: suppress go-ahead, echo, tipo de terminal, tamanho da janela e binário. O motor foi escrito de forma que a negociação não pode entrar em loop. A faixa de identidade diz TELNET · unencrypted em todo painel Telnet, e a dica da árvore diz "Telnet · not encrypted" por extenso.
 
-Os dois tipos rodam no mesmo motor de terminal que todo o resto ([Session::spawn_stream](https://github.com/adramelech/MyXterm/commit/0f97796)): uma thread de leitura com um buffer fixo, uma fila de escrita limitada e a conexão feita fora da thread da interface. Eles ganham a barra de reconexão no próprio painel quando a linha cai ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5)), e o log de sessão também funciona neles.
+Os dois tipos rodam no mesmo motor de terminal que todo o resto ([Session::spawn_stream](https://github.com/smodugno/MyTerm/commit/0f97796)): uma thread de leitura com um buffer fixo, uma fila de escrita limitada e a conexão feita fora da thread da interface. Eles ganham a barra de reconexão no próprio painel quando a linha cai ([bcb06b5](https://github.com/smodugno/MyTerm/commit/bcb06b5)), e o log de sessão também funciona neles.
 
 ## Testado contra o quê?
 
 O código serial foi testado em um par de pseudoterminais: entrada e saída, fechamento, desconexão e BREAK. Ele **não** foi verificado em hardware USB real ainda, assim como a releitura das configurações da linha, o recebimento de BREAK e a execução no Windows e no Linux. O Windows também acorda o leitor a cada 500 ms em vez de esperar sem timer.
 
-O cliente Telnet foi testado contra seis serviços Telnet públicos em 28 de novembro, e um bug de negociação foi encontrado e corrigido. Isso ganha uma publicação própria em seguida. Em 28 de novembro de 2026, ele ainda não tinha sido testado em dispositivos Cisco ou Juniper reais nem em servidores de console. Status: SER-001 e PROTO-001 no [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+O cliente Telnet foi testado contra seis serviços Telnet públicos em 28 de novembro, e um bug de negociação foi encontrado e corrigido. Isso ganha uma publicação própria em seguida. Em 28 de novembro de 2026, ele ainda não tinha sido testado em dispositivos Cisco ou Juniper reais nem em servidores de console. Status: SER-001 e PROTO-001 no [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

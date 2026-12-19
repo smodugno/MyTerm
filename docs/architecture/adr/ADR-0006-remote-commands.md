@@ -10,7 +10,7 @@ single quotes are broken by fish (`\'` inside single quotes) and csh (`!`, newli
 another user then becomes code (B2).
 
 ## Decision
-Every command MyXterm runs on a remote host is a **compile-time constant** that contains no `'`, `\`, `!` or newline
+Every command MyTerm runs on a remote host is a **compile-time constant** that contains no `'`, `\`, `!` or newline
 inside its quotes, so every common shell passes it through unchanged. Untrusted data (paths, names) never appears in
 the command string. It travels:
 1. on **stdin** when the command doesn't need the terminal (checksums: `HASH_SCRIPT`), or

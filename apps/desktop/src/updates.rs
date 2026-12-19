@@ -1,4 +1,4 @@
-//! The desktop side of the update system (UPD-001, UPD-002): `myxterm-update` decides, this module wires it to this
+//! The desktop side of the update system (UPD-001, UPD-002): `MyTerm-update` decides, this module wires it to this
 //! process (paths, the install probe, the policy file, staging with the OS's own archive tools, the quit-time swap,
 //! the Windows helper) and keeps the state the Updates page shows. The GPUI parts are in `update_view.rs`.
 //!
@@ -10,24 +10,24 @@
 #![cfg_attr(not(feature = "update-checker"), allow(dead_code, unused_imports))]
 
 use crate::about;
-use myxterm_update::boot::{self, Layout, Notice, Start};
-use myxterm_update::decision::{self, Offer, Snooze};
-use myxterm_update::policy::{self, Loaded};
-use myxterm_update::schedule::{self, Consent, Environment, Frequency, Trigger};
-use myxterm_update::source::Policy;
-use myxterm_update::state::{self, State};
-use myxterm_update::target::{self, InstallKind, Method, Os, Probe};
-use myxterm_update::verify::KeyRecord;
-use myxterm_update::{Secs, now_secs, version};
+use myterm_update::boot::{self, Layout, Notice, Start};
+use myterm_update::decision::{self, Offer, Snooze};
+use myterm_update::policy::{self, Loaded};
+use myterm_update::schedule::{self, Consent, Environment, Frequency, Trigger};
+use myterm_update::source::Policy;
+use myterm_update::state::{self, State};
+use myterm_update::target::{self, InstallKind, Method, Os, Probe};
+use myterm_update::verify::KeyRecord;
+use myterm_update::{Secs, now_secs, version};
 use std::path::{Path, PathBuf};
 
 /// `<data dir>/updates`. Portable mode (another branch) moves the data dir next to the exe; this follows it through
-/// `myxterm_sessions::data_dir()` (hook: once portable mode lands, the resolver there decides).
+/// `myterm_sessions::data_dir()` (hook: once portable mode lands, the resolver there decides).
 pub fn dir() -> Option<PathBuf> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         return None; // demo mode never persists anything and never checks
     }
-    myxterm_sessions::data_dir().map(|d| d.join("updates"))
+    myterm_sessions::data_dir().map(|d| d.join("updates"))
 }
 
 pub fn layout() -> Option<Layout> {
@@ -44,7 +44,7 @@ fn own_appimage(exe: &Path) -> Option<PathBuf> {
     target::trusted_appimage(Some(&image), appdir.as_deref(), &exe, is_file)
 }
 
-/// Whether the installed `myxterm` .deb lists this executable (Linux; [`target::dpkg_lists`]). Reads one bounded file.
+/// Whether the installed `MyTerm` .deb lists this executable (Linux; [`target::dpkg_lists`]). Reads one bounded file.
 fn dpkg_owns(exe: &Path) -> bool {
     use std::io::Read;
     if !cfg!(target_os = "linux") {
@@ -81,7 +81,7 @@ fn probe_paths() -> Probe {
             .is_some_and(|d| d.join(target::PORTABLE_MARKER).is_file()),
         appimage: own_appimage(&exe),
         flatpak: Path::new("/.flatpak-info").exists(),
-        store_build: myxterm_paths::is_store_build(),
+        store_build: myterm_paths::is_store_build(),
         scoop: scoop_app(&exe),
         dpkg_owns: dpkg_owns(&exe),
         program_files: crate::platform::program_files(),
@@ -112,14 +112,14 @@ pub fn probe() -> Probe {
         exe,
         appimage,
         flatpak: Path::new("/.flatpak-info").exists(),
-        store_build: myxterm_paths::is_store_build(),
+        store_build: myterm_paths::is_store_build(),
         program_files: crate::platform::program_files(),
     }
 }
 
 /// Whether this user can create files in `dir` (tried, then removed).
 fn dir_writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".myxterm-write-test-{}", std::process::id()));
+    let probe = dir.join(format!(".MyTerm-write-test-{}", std::process::id()));
     match std::fs::File::create(&probe) {
         Ok(_) => {
             let _ = std::fs::remove_file(&probe);
@@ -149,14 +149,14 @@ pub fn clean_exit() {
 
 pub fn early_start() -> Early {
     // The Store package is updated by the Store (ADR-0012): it keeps no swap journal and no probation record, and
-    // it must not act on one left in the shared data folder by an MSI or zip copy of MyXterm.
-    if myxterm_paths::is_store_build() {
+    // it must not act on one left in the shared data folder by an MSI or zip copy of MyTerm.
+    if myterm_paths::is_store_build() {
         return Early::Continue(None);
     }
     let Some(l) = layout() else {
         return Early::Continue(None);
     };
-    let _ = myxterm_update::swap::private_dir(&l.dir);
+    let _ = myterm_update::swap::private_dir(&l.dir);
     let now = now_secs();
     let mut notice = None;
     let (start, running) = boot::on_start(&l, about::version());
@@ -165,7 +165,7 @@ pub fn early_start() -> Early {
     }
     match start {
         Start::Rollback(rec) => {
-            let data = myxterm_sessions::data_dir().unwrap_or_default();
+            let data = myterm_sessions::data_dir().unwrap_or_default();
             if cfg!(windows) {
                 // This executable is the one to replace: the helper does it after this process has exited.
                 if spawn_helper(
@@ -288,7 +288,7 @@ pub enum Prepared {
     /// A verified MSI and its signed hash/size (re-checked right before `msiexec` runs).
     Msi {
         file: PathBuf,
-        target: myxterm_update::metadata::Target,
+        target: myterm_update::metadata::Target,
     },
 }
 
@@ -473,7 +473,7 @@ pub struct Updater {
     /// Why this build can't check (no checker, no keys, demo, no data dir, damaged policy); `None` = it can.
     pub unavailable: Option<String>,
     /// The compiled-in signing keys (`None`: not configured).
-    anchors: Option<myxterm_update::keys::Anchors>,
+    anchors: Option<myterm_update::keys::Anchors>,
     pub phase: Phase,
     /// The "update checks are on" disclosure is showing (this launch).
     pub strip: bool,
@@ -483,9 +483,9 @@ pub struct Updater {
     pub notes_expanded: bool,
     pub notice: Option<Notice>,
     #[cfg(feature = "update-checker")]
-    pub found: Option<Box<myxterm_update::check::Found>>,
+    pub found: Option<Box<myterm_update::check::Found>>,
     #[cfg(feature = "update-checker")]
-    ctx: Option<myxterm_update::check::Context>,
+    ctx: Option<myterm_update::check::Context>,
     pub prepared: Option<Prepared>,
     /// Restart right after installing at quit ("Restart now").
     pub restart_after: bool,
@@ -521,7 +521,7 @@ impl Updater {
         );
         let mut u = Updater {
             unavailable: None,
-            anchors: myxterm_update::keys::compiled().ok(),
+            anchors: myterm_update::keys::compiled().ok(),
             strip: false,
             preset: false,
             notes_expanded: false,
@@ -568,11 +568,11 @@ impl Updater {
             // BUG-061: the update found before is the version running now (or older): drop it and its "is
             // available" line, before anything shows them.
             if let Ok(installed) = version::parse(about::version()) {
-                myxterm_update::check::forget_installed_offer(&mut u.state, &installed);
+                myterm_update::check::forget_installed_offer(&mut u.state, &installed);
             }
             u.ctx = u.context();
             if let Some(ctx) = &u.ctx {
-                u.found = myxterm_update::check::restore(&u.state, ctx, now_secs()).map(Box::new);
+                u.found = myterm_update::check::restore(&u.state, ctx, now_secs()).map(Box::new);
             }
         }
         u.save();
@@ -595,7 +595,7 @@ impl Updater {
         if self.kind == InstallKind::MicrosoftStore {
             return Some(target::STORE_UPDATES.into());
         }
-        if !myxterm_update::has_checker() || self.kind == InstallKind::Flatpak {
+        if !myterm_update::has_checker() || self.kind == InstallKind::Flatpak {
             return Some("Updates are delivered by Flatpak.".into());
         }
         if self.anchors.is_none() {
@@ -627,11 +627,11 @@ impl Updater {
     }
 
     #[cfg(feature = "update-checker")]
-    fn context(&self) -> Option<myxterm_update::check::Context> {
+    fn context(&self) -> Option<myterm_update::check::Context> {
         if self.unavailable.is_some() {
             return None;
         }
-        Some(myxterm_update::check::Context {
+        Some(myterm_update::check::Context {
             installed: version::parse(about::version()).ok()?,
             os: Os::current(),
             arch: target::Arch::current(),
@@ -794,8 +794,8 @@ impl Updater {
         &mut self,
         trigger: Trigger,
     ) -> Option<(
-        myxterm_update::schedule::Permit,
-        myxterm_update::check::Context,
+        myterm_update::schedule::Permit,
+        myterm_update::check::Context,
         State,
     )> {
         if self.ctx.is_some() {
@@ -810,7 +810,7 @@ impl Updater {
         }
         let env = self.env();
         let now = now_secs();
-        match myxterm_update::check::begin(&mut self.state, env, trigger, now) {
+        match myterm_update::check::begin(&mut self.state, env, trigger, now) {
             Ok(p) => {
                 self.save();
                 self.phase = Phase::Checking { since: now };
@@ -838,17 +838,17 @@ impl Updater {
     pub fn start_check(
         &mut self,
         trigger: Trigger,
-    ) -> Option<futures::channel::oneshot::Receiver<myxterm_update::check::Outcome>> {
+    ) -> Option<futures::channel::oneshot::Receiver<myterm_update::check::Outcome>> {
         let (permit, ctx, state) = self.begin(trigger)?;
         let (tx, rx) = futures::channel::oneshot::channel();
         let spawned = std::thread::Builder::new()
-            .name("myxterm-update-check".into())
+            .name("MyTerm-update-check".into())
             .spawn(move || {
                 let now = now_secs();
-                let out = match myxterm_update::net::Client::system() {
-                    Ok(c) => myxterm_update::check::check(&c, &permit, &ctx, &state, now),
-                    Err(error) => myxterm_update::check::Outcome::Failed(
-                        myxterm_update::check::Failure::Network {
+                let out = match myterm_update::net::Client::system() {
+                    Ok(c) => myterm_update::check::check(&c, &permit, &ctx, &state, now),
+                    Err(error) => myterm_update::check::Outcome::Failed(
+                        myterm_update::check::Failure::Network {
                             source: "this computer".into(),
                             error,
                         },
@@ -866,8 +866,8 @@ impl Updater {
     /// Tests: throwaway signing keys, so a check can run at all (the positive control of the zero-network test).
     #[cfg(all(test, feature = "update-checker"))]
     fn use_test_anchors(&mut self) {
-        let key = |b: &str| myxterm_update::keys::Key::from_base64(b).expect("test key");
-        self.anchors = Some(myxterm_update::keys::Anchors {
+        let key = |b: &str| myterm_update::keys::Key::from_base64(b).expect("test key");
+        self.anchors = Some(myterm_update::keys::Anchors {
             root: key("RWQBAQEBAQEBAQICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC"),
             release: key("RWQDAwMDAwMDAwQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"),
             release_seq: 0,
@@ -879,10 +879,10 @@ impl Updater {
 
     /// UI thread: the check's result.
     #[cfg(feature = "update-checker")]
-    pub fn finish(&mut self, outcome: myxterm_update::check::Outcome) {
-        use myxterm_update::check::Outcome;
+    pub fn finish(&mut self, outcome: myterm_update::check::Outcome) {
+        use myterm_update::check::Outcome;
         let now = now_secs();
-        myxterm_update::check::finish(&mut self.state, &outcome, now);
+        myterm_update::check::finish(&mut self.state, &outcome, now);
         self.phase = match &outcome {
             Outcome::Failed(f) if self.manual => Phase::Failed(f.to_string()),
             _ => Phase::Idle,
@@ -958,7 +958,7 @@ impl Updater {
     pub fn apply_at_quit(&mut self) {
         clean_exit();
         let Some(l) = self.layout.clone() else { return };
-        let data = myxterm_sessions::data_dir().unwrap_or_default();
+        let data = myterm_sessions::data_dir().unwrap_or_default();
         let now = now_secs();
         if self.revert_on_quit {
             if cfg!(windows) {
@@ -1054,7 +1054,7 @@ pub fn stage(
     staging: &Path,
 ) -> Result<Vec<(PathBuf, PathBuf)>, String> {
     let out = staging.join("x");
-    let _ = myxterm_update::swap::remove_tree(&out);
+    let _ = myterm_update::swap::remove_tree(&out);
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let run = |cmd: &mut std::process::Command| -> Result<(), String> {
         let s = cmd
@@ -1073,9 +1073,9 @@ pub fn stage(
                 .args(["-x", "-k"])
                 .arg(file)
                 .arg(&out))?;
-            let app = find_named(&out, "MyXterm.app", 2).ok_or("the archive has no MyXterm.app")?;
-            if !app.join("Contents/MacOS/MyXterm").is_file() {
-                return Err("the new MyXterm.app is incomplete".into());
+            let app = find_named(&out, "MyTerm.app", 2).ok_or("the archive has no MyTerm.app")?;
+            if !app.join("Contents/MacOS/MyTerm").is_file() {
+                return Err("the new MyTerm.app is incomplete".into());
             }
             Ok(vec![(bundle.clone(), app)])
         }
@@ -1100,7 +1100,7 @@ pub fn stage(
                 .arg(file)
                 .arg("-C")
                 .arg(&out))?;
-            let exe = find_named(&out, "myxterm.exe", 2).ok_or("the archive has no myxterm.exe")?;
+            let exe = find_named(&out, "MyTerm.exe", 2).ok_or("the archive has no MyTerm.exe")?;
             let folder = exe.parent().ok_or("no folder")?.to_path_buf();
             let mut pairs = Vec::new();
             for e in std::fs::read_dir(&folder).map_err(|e| e.to_string())? {
@@ -1176,9 +1176,9 @@ fn copy_locked(src: &Path, dst: &Path) -> std::io::Result<std::fs::File> {
     let _ = std::fs::remove_file(dst);
     std::fs::copy(src, dst)?;
     let mut held = open_read_locked(dst)?;
-    let want = myxterm_update::download::sha256_file(src)?;
+    let want = myterm_update::download::sha256_file(src)?;
     let size = std::fs::metadata(src)?.len();
-    myxterm_update::download::verify_open(&mut held, size, &want)
+    myterm_update::download::verify_open(&mut held, size, &want)
         .map_err(|e| std::io::Error::other(e.to_string()))?;
     Ok(held)
 }
@@ -1187,8 +1187,8 @@ fn copy_locked(src: &Path, dst: &Path) -> std::io::Result<std::fs::File> {
 #[cfg(windows)]
 fn helper_dir(l: &Layout) -> std::io::Result<PathBuf> {
     let d = l.dir.join("helper");
-    let _ = myxterm_update::swap::remove_tree(&d);
-    myxterm_update::swap::private_dir(&d)?;
+    let _ = myterm_update::swap::remove_tree(&d);
+    myterm_update::swap::private_dir(&d)?;
     Ok(d)
 }
 
@@ -1206,7 +1206,7 @@ fn spawn_helper(l: &Layout, data: &Path, task: HelperTask, relaunch: bool) -> st
         HelperTask::GoBack { .. } => exe.clone(),
     };
     let dir = helper_dir(l)?;
-    let helper = dir.join("myxterm-update-helper.exe");
+    let helper = dir.join("MyTerm-update-helper.exe");
     let held = copy_locked(&source, &helper)?;
     let job = HelperJob {
         layout: l.dir.clone(),
@@ -1217,7 +1217,7 @@ fn spawn_helper(l: &Layout, data: &Path, task: HelperTask, relaunch: bool) -> st
     };
     let job_path = dir.join("job.json");
     let text = serde_json::to_vec_pretty(&job).map_err(std::io::Error::other)?;
-    myxterm_update::swap::write_atomic(&job_path, &text)?;
+    myterm_update::swap::write_atomic(&job_path, &text)?;
     let spawned = std::process::Command::new(&helper)
         .arg("--apply-update")
         .arg(&job_path)
@@ -1240,16 +1240,16 @@ fn spawn_helper(_l: &Layout, _d: &Path, _t: HelperTask, _r: bool) -> std::io::Re
 fn spawn_msi_helper(
     l: &Layout,
     msi: &Path,
-    target: &myxterm_update::metadata::Target,
+    target: &myterm_update::metadata::Target,
 ) -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
     let dir = helper_dir(l)?;
-    let helper = dir.join("myxterm-update-helper.exe");
+    let helper = dir.join("MyTerm-update-helper.exe");
     let held = copy_locked(&exe, &helper)?;
     let spawned = std::process::Command::new(&helper)
         .arg("--install-msi")
         .arg(msi)
-        .arg(myxterm_update::metadata::hex(&target.sha256))
+        .arg(myterm_update::metadata::hex(&target.sha256))
         .arg(target.size.to_string())
         .arg(&exe)
         .stdin(std::process::Stdio::null())
@@ -1281,10 +1281,10 @@ fn job_allowed(job_path: &Path) -> Option<Layout> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
-/// `myxterm --apply-update <job.json>` (Windows): waits until the app has exited, runs the job, relaunches if
+/// `MyTerm --apply-update <job.json>` (Windows): waits until the app has exited, runs the job, relaunches if
 /// asked. Every failure leaves a notice for the next start. Returns the exit code.
 pub fn helper_main(job_path: &Path) -> i32 {
-    if myxterm_paths::is_store_build() {
+    if myterm_paths::is_store_build() {
         return 2; // the Store package never replaces its own files (ADR-0012)
     }
     let Some(l) = job_allowed(job_path) else {
@@ -1302,7 +1302,7 @@ pub fn helper_main(job_path: &Path) -> i32 {
     };
     if !wait_exited(&job.wait_for) {
         return fail(
-            "MyXterm was still running a minute after it quit, so nothing was changed".into(),
+            "MyTerm was still running a minute after it quit, so nothing was changed".into(),
             3,
         );
     }
@@ -1337,11 +1337,11 @@ pub fn helper_main(job_path: &Path) -> i32 {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))] // the helper side runs on Windows only (main.rs)
-/// `myxterm --install-msi <msi> <sha256> <size> <exe>` (Windows): waits until the app has exited, opens the MSI
+/// `MyTerm --install-msi <msi> <sha256> <size> <exe>` (Windows): waits until the app has exited, opens the MSI
 /// with writes and deletes locked out, checks size and SHA-256 through that handle, runs
 /// `%SystemRoot%\System32\msiexec.exe /i` and keeps the handle until it finishes.
 pub fn msi_helper_main(args: &[std::ffi::OsString]) -> i32 {
-    if myxterm_paths::is_store_build() {
+    if myterm_paths::is_store_build() {
         return 2; // the Store package never runs an installer (ADR-0012)
     }
     let (Some(msi), Some(sha), Some(size), Some(exe)) =
@@ -1350,7 +1350,7 @@ pub fn msi_helper_main(args: &[std::ffi::OsString]) -> i32 {
         return 2;
     };
     let (Some(sha), Some(size)) = (
-        sha.to_str().and_then(myxterm_update::metadata::hex32),
+        sha.to_str().and_then(myterm_update::metadata::hex32),
         size.to_str().and_then(|s| s.parse::<u64>().ok()),
     ) else {
         return 2;
@@ -1369,7 +1369,7 @@ pub fn msi_helper_main(args: &[std::ffi::OsString]) -> i32 {
         code
     };
     if !wait_exited(Path::new(exe)) {
-        return fail("MyXterm was still running a minute after it quit".into(), 3);
+        return fail("MyTerm was still running a minute after it quit".into(), 3);
     }
     run_msi(msi, size, &sha).unwrap_or_else(|e| fail(e, 4))
 }
@@ -1377,7 +1377,7 @@ pub fn msi_helper_main(args: &[std::ffi::OsString]) -> i32 {
 #[cfg(windows)]
 fn run_msi(msi: &Path, size: u64, sha: &[u8; 32]) -> Result<i32, String> {
     let mut held = open_read_locked(msi).map_err(|e| e.to_string())?;
-    myxterm_update::download::verify_open(&mut held, size, sha).map_err(|e| e.to_string())?;
+    myterm_update::download::verify_open(&mut held, size, sha).map_err(|e| e.to_string())?;
     let msiexec = crate::platform::system32()
         .map(|s| s.join("msiexec.exe"))
         .ok_or("no System32 folder")?;
@@ -1607,7 +1607,7 @@ mod tests {
         assert_eq!(notes(offer_rows(false, false, 0, true, true)), None);
     }
 
-    fn offer(v: &str, severity: myxterm_update::metadata::Severity) -> Offer {
+    fn offer(v: &str, severity: myterm_update::metadata::Severity) -> Offer {
         Offer {
             version: version::parse(v).expect(v),
             severity,
@@ -1617,7 +1617,7 @@ mod tests {
 
     #[test]
     fn the_update_toast_says_downloading_only_while_a_download_runs() {
-        use myxterm_update::metadata::Severity;
+        use myterm_update::metadata::Severity;
         let o = offer("0.1.2", Severity::None);
         let t = update_toast(&o, &Method::SelfReplace, false, false, false);
         assert_eq!(t.text, format!("{} 0.1.2 is available.", about::NAME));
@@ -1647,7 +1647,7 @@ mod tests {
             },
             Method::Managed(target::STORE_UPDATES),
             Method::Managed("Updates are delivered by Flatpak."),
-            Method::Blocked("Move MyXterm to Applications"),
+            Method::Blocked("Move MyTerm to Applications"),
         ] {
             assert!(
                 !update_toast(&o, &m, true, false, true)
@@ -1676,7 +1676,7 @@ mod tests {
     fn helper_jobs_round_trip_and_foreign_job_files_are_refused() {
         for task in [
             HelperTask::Install {
-                pairs: vec![("D:/MyXterm/myxterm.exe".into(), "D:/s/myxterm.exe".into())],
+                pairs: vec![("D:/MyTerm/MyTerm.exe".into(), "D:/s/MyTerm.exe".into())],
                 from: "1.2.4".into(),
                 to: "1.3.0".into(),
             },
@@ -1685,10 +1685,10 @@ mod tests {
             },
         ] {
             let job = HelperJob {
-                layout: "C:/Users/me/AppData/Roaming/MyXterm/updates".into(),
-                data: "C:/Users/me/AppData/Roaming/MyXterm".into(),
+                layout: "C:/Users/me/AppData/Roaming/MyTerm/updates".into(),
+                data: "C:/Users/me/AppData/Roaming/MyTerm".into(),
                 task,
-                wait_for: "D:/MyXterm/myxterm.exe".into(),
+                wait_for: "D:/MyTerm/MyTerm.exe".into(),
                 relaunch: false,
             };
             let back: HelperJob =
@@ -1696,7 +1696,7 @@ mod tests {
             assert_eq!(back, job);
         }
         // Minor 9: only <updates>/helper/job.json is a job; anything else exits before reading it.
-        let d = std::env::temp_dir().join(format!("myxterm-job-test-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("MyTerm-job-test-{}", std::process::id()));
         std::fs::create_dir_all(&d).expect("d");
         let elsewhere = d.join("job.json");
         std::fs::write(&elsewhere, "{}").expect("w");
@@ -1719,7 +1719,7 @@ mod tests {
     #[test]
     #[ignore = "run by the zero-network harness in CI (strace)"]
     fn startup_connects_only_for_the_launch_check_and_never_when_off() {
-        let home = std::env::var_os("MYXTERM_ZERO_NET_HOME").expect("run by the harness");
+        let home = std::env::var_os("myterm_ZERO_NET_HOME").expect("run by the harness");
         assert_eq!(std::env::var_os("HOME"), Some(home.clone()), "fresh HOME");
         assert!(matches!(early_start(), Early::Continue(None)));
         let mut u = Updater::new(None);
@@ -1764,7 +1764,7 @@ mod tests {
             .expect("checks are on by default");
         let out = futures::executor::block_on(rx).expect("outcome");
         assert!(
-            matches!(out, myxterm_update::check::Outcome::Failed(_)),
+            matches!(out, myterm_update::check::Outcome::Failed(_)),
             "the proxy port is closed: {out:?}"
         );
         assert_eq!(

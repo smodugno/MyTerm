@@ -1,7 +1,7 @@
 # SSH: key-passphrase KDF vs. other tabs (F-PERF-4)
 
 Date: 2026-12-02. Host: MacBook Pro M1 Pro (8 cores), macOS 26.6, debug test build (dependencies at opt-level 3).
-Test: `cargo test -p myxterm-ssh --test review_r1 f_perf_4 -- --nocapture` (in-process russh server, loopback).
+Test: `cargo test -p MyTerm-ssh --test review_r1 f_perf_4 -- --nocapture` (in-process russh server, loopback).
 
 Setup: one connection with an open shell on a 2-worker tokio runtime (the shape of the app's SSH runtime). Four
 more connections sign in at the same time with an ed25519 key encrypted with bcrypt-pbkdf at 400 rounds. Meanwhile the

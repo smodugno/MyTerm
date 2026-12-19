@@ -2,16 +2,16 @@
 //! a signed `latest.json` for a newer version, and an update `state.json` that already holds that verified offer.
 //!
 //! ```text
-//! cargo run -p myxterm-update --example dev_fixture -- <out-dir> [version] [severity]
+//! cargo run -p MyTerm-update --example dev_fixture -- <out-dir> [version] [severity]
 //! ```
 //! Then (local build only, never committed): copy `<out-dir>/root.pub` and `release.pub` over
 //! `crates/update/keys/*.pub`, build the app, and start it with `HOME=<fresh dir>` after copying `state.json` to
-//! `<fresh dir>/Library/Application Support/MyXterm/updates/state.json` (macOS; `~/.config/myxterm/updates` on Linux).
+//! `<fresh dir>/Library/Application Support/MyTerm/updates/state.json` (macOS; `~/.config/MyTerm/updates` on Linux).
 //! The keys are generated here and exist nowhere else.
 
-use myxterm_update::metadata::rfc3339;
-use myxterm_update::schedule::Consent;
-use myxterm_update::state::{LastResult, SavedOffer, State};
+use myterm_update::metadata::rfc3339;
+use myterm_update::schedule::Consent;
+use myterm_update::state::{LastResult, SavedOffer, State};
 use std::path::PathBuf;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -27,7 +27,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let release = minisign::KeyPair::generate_unencrypted_keypair()?;
     std::fs::write(out.join("root.pub"), root.pk.to_box()?.into_string())?;
     std::fs::write(out.join("release.pub"), release.pk.to_box()?.into_string())?;
-    let now = myxterm_update::now_secs();
+    let now = myterm_update::now_secs();
     let h = "ab".repeat(32);
     let meta = format!(
         r#"{{
@@ -37,11 +37,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   "date": "{date}",
   "expires": "{expires}",
   "notes": "Faster SFTP listings on large folders.\nThe session tree keeps its scroll position after a reconnect.\nFixes a crash when a serial port disappears.",
-  "notes_url": "https://github.com/adramelech/MyXterm/releases/tag/v{version}",
+  "notes_url": "https://github.com/smodugno/MyTerm/releases/tag/v{version}",
   "security": {{ "severity": "{severity}", "advisories": [] }},
   "targets": {{
-    "macos-arm64-app": {{ "url": "https://github.com/adramelech/MyXterm/releases/download/v{version}/myxterm-macos-arm64-v{version}.zip", "sha256": "{h}", "size": 31457280 }},
-    "linux-x86_64-deb": {{ "url": "https://github.com/adramelech/MyXterm/releases/download/v{version}/myxterm_{version}_amd64.deb", "sha256": "{h}", "size": 30000000 }}
+    "macos-arm64-app": {{ "url": "https://github.com/smodugno/MyTerm/releases/download/v{version}/MyTerm-macos-arm64-v{version}.zip", "sha256": "{h}", "size": 31457280 }},
+    "linux-x86_64-deb": {{ "url": "https://github.com/smodugno/MyTerm/releases/download/v{version}/myterm_{version}_amd64.deb", "sha256": "{h}", "size": 30000000 }}
   }}
 }}"#,
         date = rfc3339(now - 3600),
@@ -76,7 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         ..State::default()
     };
-    myxterm_update::state::save(&out.join("state.json"), &state)?;
+    myterm_update::state::save(&out.join("state.json"), &state)?;
     println!("wrote fixture to {}", out.display());
     Ok(())
 }

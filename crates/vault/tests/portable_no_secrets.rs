@@ -2,8 +2,8 @@
 //! credential store into a portable layout (`data/config/credentials.toml`, as the app does), then every byte under
 //! `data/` is scanned for the secret in the encodings a careless writer could use.
 
-use myxterm_paths::{Layout, MARKER, Os, Probe};
-use myxterm_vault::{Credential, CredentialStore, Kind, MemoryStore, Secret, SecretStore};
+use myterm_paths::{Layout, MARKER, Os, Probe};
+use myterm_vault::{Credential, CredentialStore, Kind, MemoryStore, Secret, SecretStore};
 use std::path::{Path, PathBuf};
 
 const FIXTURE_SECRET: &str = "fixture-S3cr3t-portable-7f1c9a";
@@ -26,12 +26,12 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
 #[test]
 fn a_saved_password_never_reaches_the_portable_data_folder() {
     let t = tempfile::tempdir().expect("tempdir");
-    let stick = t.path().join("USB Stick ü").join("MyXterm");
+    let stick = t.path().join("USB Stick ü").join("MyTerm");
     std::fs::create_dir_all(&stick).expect("mkdir");
     std::fs::write(stick.join(MARKER), b"").expect("marker");
     let layout = Layout::resolve(&Probe {
         os: Os::current(),
-        exe: Some(stick.join("myxterm")),
+        exe: Some(stick.join("MyTerm")),
         var: &|_| None,
         package: None,
     });

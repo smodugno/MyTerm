@@ -15,7 +15,7 @@ to wrap every call, and raw-byte names of M6 cannot be expressed at all), listin
 (lossy names, whole listing in memory), and its TLS integration differs per feature flag.
 
 ## Decision
-`crates/ftp` (`myxterm-ftp`) is an own client on `tokio` + `tokio-rustls`, about 1.5 kLoC without tests:
+`crates/ftp` (`MyTerm-ftp`) is an own client on `tokio` + `tokio-rustls`, about 1.5 kLoC without tests:
 - **One command builder** (`command::Line::build`) is the only way to make a control line; the control socket is a
   private field of `control::Control`, whose `send` is its only writer (a source test checks this).
 - **TLS**: rustls 0.23 on the **aws-lc-rs** provider already in the lockfile through russh (`ring` stays out),

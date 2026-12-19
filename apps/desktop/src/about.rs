@@ -4,24 +4,24 @@
 use crate::theme::{c, color, size};
 use gpui::{ClipboardItem, Context, FontWeight, Role, Window, div, img, prelude::*, px};
 
-pub const NAME: &str = "MyXterm";
+pub const NAME: &str = "MyTerm";
 pub const DEVELOPER: &str = "Pavel Stegnii";
-pub const EMAIL: &str = "p.s.adramelech@gmail.com";
-pub const WEBSITE: &str = "https://myxterm.org";
-pub const REPOSITORY: &str = "https://github.com/adramelech/MyXterm";
+pub const EMAIL: &str = "p.s.smodugno@gmail.com";
+pub const WEBSITE: &str = "https://MyTerm.org";
+pub const REPOSITORY: &str = "https://github.com/smodugno/MyTerm";
 pub const LICENSE: &str = "Apache-2.0";
 pub const STATEMENT: &str = "Free and open source forever. No accounts. No telemetry.";
 /// Desktop id: the Linux desktop file name, the Wayland app_id / X11 WM_CLASS and the macOS bundle id.
-pub const APP_ID: &str = "org.myxterm.MyXterm";
+pub const APP_ID: &str = "org.MyTerm.MyTerm";
 
-/// The release workflow sets `MYXTERM_VERSION` from the tag (`v0.4.0` gives `0.4.0`, a branch build
+/// The release workflow sets `myterm_VERSION` from the tag (`v0.4.0` gives `0.4.0`, a branch build
 /// `0.0.0-dev+<commit>`) so the binary reports the same version as its package; other builds use the crate version.
 pub fn version() -> &'static str {
-    option_env!("MYXTERM_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
+    option_env!("myterm_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"))
 }
 
 pub fn commit() -> &'static str {
-    option_env!("MYXTERM_COMMIT").unwrap_or("dev")
+    option_env!("myterm_COMMIT").unwrap_or("dev")
 }
 
 /// What portable mode means for saved passwords (APP-101): shown in Settings › Security and on the Credentials page.
@@ -29,7 +29,7 @@ pub const PORTABLE_PASSWORDS: &str = "Saved passwords stay on this computer: the
 
 /// "Installed" / "Microsoft Store" / "Portable" for About and version info.
 pub fn install_kind() -> &'static str {
-    let l = myxterm_paths::layout();
+    let l = myterm_paths::layout();
     match (l.is_portable(), l.read_only().is_some()) {
         (false, _) if l.is_store_build() => "Microsoft Store",
         (false, _) => "Installed",
@@ -40,8 +40,8 @@ pub fn install_kind() -> &'static str {
 
 /// The About page's Updates row: the Store build is updated by the Store (ADR-0012).
 pub fn updates_line() -> &'static str {
-    if myxterm_paths::is_store_build() {
-        myxterm_update::target::STORE_UPDATES
+    if myterm_paths::is_store_build() {
+        myterm_update::target::STORE_UPDATES
     } else {
         "Arrive with the first public release: opt-in, signed, no tracking"
     }
@@ -49,17 +49,17 @@ pub fn updates_line() -> &'static str {
 
 /// Where settings, sessions and logs are kept, for About and Settings › Security.
 pub fn data_location() -> String {
-    let l = myxterm_paths::layout();
+    let l = myterm_paths::layout();
     l.portable_root().or(l.config_dir()).map_or_else(
         || "unavailable (no home folder)".into(),
         |p| p.display().to_string(),
     )
 }
 
-/// The colour of [`myxterm_paths::Layout::portable_note`] (macOS, BUG-071): a warning when a marker file was found
+/// The colour of [`myterm_paths::Layout::portable_note`] (macOS, BUG-071): a warning when a marker file was found
 /// and ignored (the user asked for portable mode), plain secondary text when it is only information.
 pub fn portable_note_color() -> u32 {
-    if myxterm_paths::layout().marker_ignored() {
+    if myterm_paths::layout().marker_ignored() {
         color::WARN
     } else {
         color::TEXT_SECONDARY
@@ -68,7 +68,7 @@ pub fn portable_note_color() -> u32 {
 
 /// The status bar PORTABLE plate's tooltip.
 pub fn portable_tooltip() -> String {
-    let l = myxterm_paths::layout();
+    let l = myterm_paths::layout();
     let mut t = format!(
         "Portable mode: settings, sessions, logs and known hosts are kept in {}. Nothing is written to this computer's profile. {PORTABLE_PASSWORDS}",
         data_location()
@@ -269,10 +269,10 @@ impl Render for AboutView {
                                             .items_center()
                                             .gap_2()
                                             .child(install_kind())
-                                            .when(myxterm_paths::is_portable(), |d| {
+                                            .when(myterm_paths::is_portable(), |d| {
                                                 d.child(crate::workspace::plate(
                                                     "PORTABLE".into(),
-                                                    if myxterm_paths::layout().read_only().is_some() {
+                                                    if myterm_paths::layout().read_only().is_some() {
                                                         color::WARN
                                                     } else {
                                                         color::LOCAL
@@ -288,7 +288,7 @@ impl Render for AboutView {
                                             .text_color(c(color::TEXT_SECONDARY))
                                             .child(data_location()),
                                     )
-                                    .when_some(myxterm_paths::layout().read_only(), |d, why| {
+                                    .when_some(myterm_paths::layout().read_only(), |d, why| {
                                         d.child(
                                             div()
                                                 .text_size(px(size::UI_SECONDARY))
@@ -296,7 +296,7 @@ impl Render for AboutView {
                                                 .child(why.to_string()),
                                         )
                                     })
-                                    .when_some(myxterm_paths::layout().portable_note(), |d, note| {
+                                    .when_some(myterm_paths::layout().portable_note(), |d, note| {
                                         d.child(
                                             div()
                                                 .text_size(px(size::UI_SECONDARY))
@@ -314,7 +314,7 @@ impl Render for AboutView {
                                 false,
                             ))
                             .child(row("Developed by", div().font_weight(FontWeight::MEDIUM).child(DEVELOPER), false))
-                            .child(row("Contact", link("about-mail", EMAIL, "mailto:p.s.adramelech@gmail.com"), false))
+                            .child(row("Contact", link("about-mail", EMAIL, "mailto:p.s.smodugno@gmail.com"), false))
                             .child(row("Website", link("about-web", WEBSITE, WEBSITE), false))
                             .child(row("Source code", link("about-repo", REPOSITORY, REPOSITORY), false))
                             .child(row("License", div().child(LICENSE), true)),
@@ -340,7 +340,7 @@ impl Render for AboutView {
                             )
                             .child(
                                 Workspace::button_kind("about-issues", "status-error", "Report an issue", ButtonKind::Ghost)
-                                    .on_click(|_, _, cx| cx.open_url("https://github.com/adramelech/MyXterm/issues")),
+                                    .on_click(|_, _, cx| cx.open_url("https://github.com/smodugno/MyTerm/issues")),
                             ),
                     )
                     // What "Copy version info" copied, shown once it has (R2 #17): a plain mono paragraph, no third

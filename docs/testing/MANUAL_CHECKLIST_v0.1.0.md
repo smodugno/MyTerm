@@ -1,4 +1,4 @@
-# Manual test checklist — MyXterm v0.1.0 (rc.1 → Beta)
+# Manual test checklist — MyTerm v0.1.0 (rc.1 → Beta)
 
 Only steps that need a person, a screen, hardware or an account. Everything a machine can check is in CI and is
 not repeated here. Written 2026-12-02 against `main` at `5da033d`.
@@ -47,16 +47,16 @@ not repeated here. Written 2026-12-02 against `main` at `5da033d`.
 
 - [ ] Download the `.dmg` from the release page with Safari. Check the SHA-256 against `SHA256SUMS`.
       **Expected:** equal.
-- [ ] Open the `.dmg`, drag MyXterm to Applications, start it.
+- [ ] Open the `.dmg`, drag MyTerm to Applications, start it.
       **Expected (unsigned build):** Gatekeeper refuses once; System Settings → Privacy & Security → Open Anyway works.
       **Expected (signed build):** opens with no warning at all.
-- [ ] Signed build only: in Terminal run `spctl -a -vv /Applications/MyXterm.app`.
+- [ ] Signed build only: in Terminal run `spctl -a -vv /Applications/MyTerm.app`.
       **Expected:** `accepted`, `source=Notarized Developer ID`.
 - [ ] First window. **Expected:** it appears in under one second, the first-run screen asks about update checks, and
       nothing asks for an account.
-- [ ] Dock icon and the icon in Finder. **Expected:** the MyXterm icon, not a generic app icon. (Known gap on
+- [ ] Dock icon and the icon in Finder. **Expected:** the MyTerm icon, not a generic app icon. (Known gap on
       2026-12-02: the bundle has no icon.)
-- [ ] About tab. **Expected:** the version equals the tag, your name and myxterm.org are shown, and the licences
+- [ ] About tab. **Expected:** the version equals the tag, your name and MyTerm.org are shown, and the licences
       list names the third-party libraries.
 
 ### 1.2 Upgrade from the previous build (10 min) — Beta gate 9
@@ -94,7 +94,7 @@ not repeated here. Written 2026-12-02 against `main` at `5da033d`.
       **Expected:** the screen is current at once.
 - [ ] Leave the app idle with one tab for 2 minutes and look at Activity Monitor.
       **Expected:** CPU 0.0–0.1 %, "Idle Wake Ups" close to 0.
-- [ ] Optional numbers: start with `MYXTERM_FRAME_TRACE=1` from Terminal and note p50/p99 for idle, typing, `cat`
+- [ ] Optional numbers: start with `MyTerm_FRAME_TRACE=1` from Terminal and note p50/p99 for idle, typing, `cat`
       of a large file and scrolling. Write them down here: `______________________`.
 
 ### 1.4 SSH, both engines (25 min)
@@ -142,7 +142,7 @@ Do each step once with the session's engine set to **System OpenSSH** and once w
 - [ ] Local forward `127.0.0.1:8080 → server:80`; open it in a browser. **Expected:** the page loads; the tunnel
       listens on loopback only (`lsof -iTCP:8080 -sTCP:LISTEN` shows 127.0.0.1).
 - [ ] Start a second tunnel on the same port. **Expected:** a clear "port in use" message.
-- [ ] Quit MyXterm with a tunnel running. **Expected:** the port is free afterwards and no `ssh` process is left
+- [ ] Quit MyTerm with a tunnel running. **Expected:** the port is free afterwards and no `ssh` process is left
       (`pgrep -fl ssh`).
 - [ ] X11: with XQuartz running, enable X11 on a session and run `xeyes`, both engines, untrusted then trusted.
       **Expected:** the window opens on the Mac; the pane note says which mode is on.
@@ -164,11 +164,11 @@ Do each step once with the session's engine set to **System OpenSSH** and once w
 - [ ] Save a workspace with 4 tabs and a split; quit; start; restore. **Expected:** the same layout; remote tabs
       are "cold" and connect only when you press Enter (PROD: Tab then Enter).
 - [ ] Open all sessions of a folder with 12 entries. **Expected:** it asks first; it connects a few at a time.
-- [ ] Save a password; look in Keychain Access. **Expected:** an entry named `org.myxterm.MyXterm/…`; nothing in
-      `~/Library/Application Support/MyXterm` contains the password (`grep -r` for it).
+- [ ] Save a password; look in Keychain Access. **Expected:** an entry named `org.MyTerm.MyTerm/…`; nothing in
+      `~/Library/Application Support/MyTerm` contains the password (`grep -r` for it).
 - [ ] Create the encrypted vault file, lock it, unlock it with a wrong and then the right master password.
       **Expected:** the wrong one is refused after about a second; the app never offers to store the master password.
-- [ ] Open a second MyXterm window (second process), add a session in each, quit both, start again.
+- [ ] Open a second MyTerm window (second process), add a session in each, quit both, start again.
       **Expected:** both sessions exist.
 - [ ] Turn on session logging, run a few commands, quit the app. **Expected:** the log file ends with the last
       output and a footer line.
@@ -197,13 +197,13 @@ Do each step once with the session's engine set to **System OpenSSH** and once w
 ### 2.1 Install (20 min) — Beta gates 2 and 5
 
 - [ ] Microsoft Store build (when published): install from the Store. **Expected:** no SmartScreen warning;
-      `myxterm` works in a new PowerShell window (the app alias).
+      `MyTerm` works in a new PowerShell window (the app alias).
 - [ ] `.msi` from the release page with Edge. **Expected (unsigned):** SmartScreen "More info → Run anyway", then
       one administrator prompt. **Expected (signed):** the prompt shows your publisher name.
-- [ ] Start menu → MyXterm. **Expected:** the window opens with the MyXterm icon; no console window flashes.
-- [ ] Settings → Apps → Installed apps. **Expected:** one MyXterm entry with publisher, version and icon.
-- [ ] Portable `.zip`: unpack to a USB stick or a folder, start `myxterm.exe`. **Expected:** the PORTABLE plate; all
-      data in `data\` beside the program; nothing new in `%APPDATA%\MyXterm`.
+- [ ] Start menu → MyTerm. **Expected:** the window opens with the MyTerm icon; no console window flashes.
+- [ ] Settings → Apps → Installed apps. **Expected:** one MyTerm entry with publisher, version and icon.
+- [ ] Portable `.zip`: unpack to a USB stick or a folder, start `MyTerm.exe`. **Expected:** the PORTABLE plate; all
+      data in `data\` beside the program; nothing new in `%APPDATA%\MyTerm`.
 - [ ] Start it on a standard (non-administrator) account. **Expected:** works; no prompt.
 - [ ] Windows Defender: right-click the exe → Scan. **Expected:** no detection. If there is one, write the name:
       `______________________`.
@@ -213,7 +213,7 @@ Do each step once with the session's engine set to **System OpenSSH** and once w
 - [ ] Install the new `.msi` over the previous build. **Expected:** one entry in Installed apps; the sessions,
       tunnel, theme and the saved password (Credential Manager) are kept and the session signs in.
 - [ ] Try to install the older `.msi` over the newer. **Expected:** refused with the "newer version" message.
-- [ ] Uninstall. **Expected:** the program folder and the Start menu entry are gone; `%APPDATA%\MyXterm` and the
+- [ ] Uninstall. **Expected:** the program folder and the Start menu entry are gone; `%APPDATA%\MyTerm` and the
       Credential Manager entries remain.
 - [ ] Store build: update through the Store, then uninstall. **Expected:** same data rules.
 
@@ -230,7 +230,7 @@ Do each step once with the session's engine set to **System OpenSSH** and once w
 - [ ] Display scaling 100 %, 150 %, 200 % (Settings → Display), and a move between two monitors with different
       scaling. **Expected:** sharp text; mouse clicks hit the right cell.
 - [ ] Close the window with a running shell. **Expected:** it asks; afterwards Task Manager shows no leftover
-      `conhost.exe`, `OpenConsole.exe`, `ssh.exe` or `myxterm-rdp-engine.exe`.
+      `conhost.exe`, `OpenConsole.exe`, `ssh.exe` or `MyTerm-rdp-engine.exe`.
 - [ ] Session logging on a local PowerShell tab. **Expected:** it works, or the app says clearly that logging is
       not available for local shells on Windows (known limit on 2026-12-02; write down which).
 - [ ] Idle for 2 minutes with one tab: Task Manager. **Expected:** CPU 0 %.
@@ -247,8 +247,8 @@ Do each step once with the session's engine set to **System OpenSSH** and once w
 - [ ] Download a file named `aux.txt` or `con` and one with `:` in its name from the Linux server.
       **Expected:** a safe local name is offered; nothing is written outside the chosen folder.
 - [ ] Repeat the tunnel steps of 1.6. **Expected:** `netstat -ano | findstr :8080` shows 127.0.0.1 only; Windows
-      Firewall does not ask to allow MyXterm (a loopback listener needs no rule).
-- [ ] Save a password; open Credential Manager → Windows Credentials. **Expected:** `org.myxterm.MyXterm/…`.
+      Firewall does not ask to allow MyTerm (a loopback listener needs no rule).
+- [ ] Save a password; open Credential Manager → Windows Credentials. **Expected:** `org.MyTerm.MyTerm/…`.
 
 ### 2.5 X11, RDP, VNC, serial (25 min) — Beta gate 10
 
@@ -266,7 +266,7 @@ Do each step once with the session's engine set to **System OpenSSH** and once w
       configured, an older build installed):** the new version is offered with its notes; the install waits until
       no session is live; after the restart the version is the new one and the data is kept.
 - [ ] Turn update checks off, restart, watch Resource Monitor → Network for one minute with no session open.
-      **Expected:** no connection from `myxterm.exe`.
+      **Expected:** no connection from `MyTerm.exe`.
 
 ### 2.7 Screen reader and contrast (10 min)
 
@@ -295,20 +295,20 @@ Main pass on **Ubuntu 24.04 or 26.04 (GNOME, Wayland)** with the `.deb`. Short l
 
 ### 3.1 Install (15 min) — Beta gate 3
 
-- [ ] `sudo apt install ./myxterm_<version>_amd64.deb`. **Expected:** installs with no extra steps and no missing
+- [ ] `sudo apt install ./MyTerm_<version>_amd64.deb`. **Expected:** installs with no extra steps and no missing
       dependencies. (Never done by hand yet on 2026-12-02.)
-- [ ] The Activities overview shows MyXterm once, with its icon. Start it from there.
+- [ ] The Activities overview shows MyTerm once, with its icon. Start it from there.
       **Expected:** one entry (not two), the right icon in the dock while it runs.
-- [ ] `myxterm --version` and `myxterm --paths` in a terminal. **Expected:** the tag; installed mode;
-      `~/.config/myxterm`.
+- [ ] `MyTerm --version` and `MyTerm --paths` in a terminal. **Expected:** the tag; installed mode;
+      `~/.config/MyTerm`.
 - [ ] AppImage: `chmod +x`, double-click. **Expected:** starts. If the system has no FUSE, the message says what to do.
-- [ ] `.tar.gz`: unpack, start `./myxterm`. **Expected:** starts with the PORTABLE plate.
+- [ ] `.tar.gz`: unpack, start `./MyTerm`. **Expected:** starts with the PORTABLE plate.
 
 ### 3.2 Upgrade and removal (10 min) — Beta gate 9
 
 - [ ] Install the new `.deb` over the previous build. **Expected:** sessions, tunnel, theme kept; the saved
       password is still in GNOME Keyring ("Passwords and Keys" → Login) and the session signs in.
-- [ ] `sudo apt remove myxterm`. **Expected:** `/usr/bin/myxterm` gone; `~/.config/myxterm` kept.
+- [ ] `sudo apt remove MyTerm`. **Expected:** `/usr/bin/MyTerm` gone; `~/.config/MyTerm` kept.
 
 ### 3.3 Window and terminal (25 min)
 
@@ -320,11 +320,11 @@ Main pass on **Ubuntu 24.04 or 26.04 (GNOME, Wayland)** with the `.deb`. Short l
 - [ ] Fractional scaling 125 % and 150 %, and 200 %. **Expected:** sharp text; clicks hit the right cell.
 - [ ] Repeat the terminal steps of 1.3 with bash (typing, `vim`, large `cat` + Ctrl+C, selection, paste guard,
       themes, splits, find).
-- [ ] Copy in MyXterm and paste in another app, and back; also middle-click paste (primary selection).
+- [ ] Copy in MyTerm and paste in another app, and back; also middle-click paste (primary selection).
       **Expected:** both clipboards work.
 - [ ] An input method through IBus or Fcitx. **Expected:** composition shows at the cursor.
-- [ ] Idle for 2 minutes: `top -p $(pgrep -x myxterm)`. **Expected:** 0.0 % CPU.
-- [ ] Memory right after start with one tab: `ps -o rss= -p $(pgrep -x myxterm)`. Write it down: `______ MB`.
+- [ ] Idle for 2 minutes: `top -p $(pgrep -x MyTerm)`. **Expected:** 0.0 % CPU.
+- [ ] Memory right after start with one tab: `ps -o rss= -p $(pgrep -x MyTerm)`. Write it down: `______ MB`.
       (Budget: 100 MB, fail above 150 MB. The lab saw 162–190 MB on 2026-11-29.)
 - [ ] A machine without GPU acceleration (a VM, or `LIBGL_ALWAYS_SOFTWARE=1`). **Expected:** starts; typing usable.
 
@@ -332,7 +332,7 @@ Main pass on **Ubuntu 24.04 or 26.04 (GNOME, Wayland)** with the `.deb`. Short l
 
 - [ ] Repeat 1.4 with both engines. - [ ] Repeat 1.5. - [ ] Repeat the tunnel steps of 1.6
       (`ss -ltnp | grep 8080` shows 127.0.0.1).
-- [ ] Save a password. **Expected:** it is in the Login keyring; nothing in `~/.config/myxterm` contains it.
+- [ ] Save a password. **Expected:** it is in the Login keyring; nothing in `~/.config/MyTerm` contains it.
 - [ ] On a machine with **no** keyring service (a bare window manager, or stop `gnome-keyring-daemon`), save a
       password. **Expected:** a clear refusal that offers the encrypted vault file; never a plain file.
 - [ ] KDE: the same with KWallet. **Expected:** stored in KWallet.
@@ -347,9 +347,9 @@ Main pass on **Ubuntu 24.04 or 26.04 (GNOME, Wayland)** with the `.deb`. Short l
 
 ### 3.6 Short list: Rocky/Alma 9 `.rpm`, and the AppImage on a third distribution (30 min)
 
-- [ ] `sudo dnf install ./myxterm-<version>.x86_64.rpm`. **Expected:** no missing dependency.
+- [ ] `sudo dnf install ./MyTerm-<version>.x86_64.rpm`. **Expected:** no missing dependency.
 - [ ] Start from the menu; local shell; one SSH session with a key; one upload and download with hashes; `xeyes`.
-- [ ] `sudo dnf remove myxterm`. **Expected:** config kept.
+- [ ] `sudo dnf remove MyTerm`. **Expected:** config kept.
 - [ ] AppImage on Fedora or Debian 12: start, local shell, one SSH session.
 
 ### 3.7 Accessibility (10 min)
@@ -395,7 +395,7 @@ Main pass on **Ubuntu 24.04 or 26.04 (GNOME, Wayland)** with the `.deb`. Short l
 - [ ] A FIDO2 key (`sk-ssh-ed25519`), system OpenSSH engine. **Expected:** "touch your key" is visible in the pane;
       sign-in works. (Built-in engine: expected to say "not supported yet".)
 - [ ] 1Password or Secretive as the SSH agent. **Expected:** the approval dialog of that app appears once per
-      connection and MyXterm waits for it without a timeout error.
+      connection and MyTerm waits for it without a timeout error.
 
 ---
 
@@ -424,12 +424,12 @@ into chat.
       packaging again, as happened on 2026-12-02).
 - [ ] **Logo** (5 min): pick A, B or C in `docs/design/logo/preview.html` (the review recommends B). Until then the
       macOS app, the Linux menu entry and the Store tile have no real icon.
-- [ ] **Name and trademark** (decision): ask for a trademark opinion on "MyXterm" before the Store listing goes
+- [ ] **Name and trademark** (decision): ask for a trademark opinion on "MyTerm" before the Store listing goes
       public, or accept the risk in writing. Decision: `________`.
 - [ ] **Website analytics** (decision): Google Analytics runs with no consent banner. Either add a banner for
       visitors from the EU, switch to a cookieless counter, or accept the legal risk in writing. Decision: `________`.
 - [ ] **Lab password**: change the lab password that was pasted into a chat on 2026-11-29.
-- [ ] **Domain**: check that auto-renew is on for myxterm.org (expires 2027-11-27).
+- [ ] **Domain**: check that auto-renew is on for MyTerm.org (expires 2027-11-27).
 - [ ] **Upstream patch**: allow the maintainer session to open the pull request with the flow-control patch at the
       russh project under your GitHub name (yes / no): `____`.
 - [ ] **Scope of 1.0** (decision, 10 min): read section 6 of `docs/reviews/release/READINESS_v0.1.0.md` and mark
@@ -443,4 +443,4 @@ into chat.
 ## 6. What to send back
 
 For every failed step: OS and version, build tag, the step number, what you saw, and a screenshot or the log file
-from the app's log folder (`myxterm --paths` prints it). Remove host names and addresses first.
+from the app's log folder (`MyTerm --paths` prints it). Remove host names and addresses first.

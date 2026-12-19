@@ -1,21 +1,21 @@
 ---
-title: "Mac 上的 MobaXterm？MyXterm 0.1.0 在 macOS 上"
+title: "Mac 上的 MobaXterm？MyTerm 0.1.0 在 macOS 上"
 slug: macos-what-works
 publish: 2026-12-11
 kind: announcement
-summary: MobaXterm 只支持 Windows。MyXterm 0.1.0 是适用于 Mac 的免费 SSH 客户端，带有 SFTP：提供经过公证的 .dmg 或 Homebrew 安装，支持 ~/.ssh/config、钥匙串，以及标签页中的 RDP。
+summary: MobaXterm 只支持 Windows。MyTerm 0.1.0 是适用于 Mac 的免费 SSH 客户端，带有 SFTP：提供经过公证的 .dmg 或 Homebrew 安装，支持 ~/.ssh/config、钥匙串，以及标签页中的 RDP。
 image: assets/shots1120/hosts-dark.png
 image_alt: Mac 上的“主机”页面，已保存的会话带有 PROD、STG 和 LAB 标签，深色主题。
 image_caption: macOS，2026 年 12 月 6 日。演示主机使用文档专用地址。
 source: 5b4114111f66
 ---
 
-MobaXterm 是一款 Windows 程序，所以并没有适用于 Mac 的 MobaXterm。MyXterm 是一个免费开源的替代品：一款带有 SFTP 浏览器的 SSH 客户端，在 Mac 上开发。0.1.0 可以在 Apple 芯片的 Mac 上运行，使用单独的安装包时也可以在 Intel Mac 上运行。下面介绍哪些功能可用、如何安装，以及哪些内容尚未测试。从 Gatekeeper 到串口设备名称的全部细节，都在新的指南 [macOS 上的 MyXterm](/articles/myxterm-on-macos) 中。
+MobaXterm 是一款 Windows 程序，所以并没有适用于 Mac 的 MobaXterm。MyTerm 是一个免费开源的替代品：一款带有 SFTP 浏览器的 SSH 客户端，在 Mac 上开发。0.1.0 可以在 Apple 芯片的 Mac 上运行，使用单独的安装包时也可以在 Intel Mac 上运行。下面介绍哪些功能可用、如何安装，以及哪些内容尚未测试。从 Gatekeeper 到串口设备名称的全部细节，都在新的指南 [macOS 上的 MyTerm](/articles/MyTerm-on-macos) 中。
 
 ## 安装
 
-- **Homebrew：** `brew install --cask adramelech/tap/myxterm`，更新时使用 `brew upgrade --cask myxterm`。
-- **磁盘映像：** [下载页面](/download-macos)上的 `.dmg`；把 MyXterm 拖到“应用程序”中。那里还有一个包含同一应用的 `.zip`。
+- **Homebrew：** `brew install --cask smodugno/tap/MyTerm`，更新时使用 `brew upgrade --cask MyTerm`。
+- **磁盘映像：** [下载页面](/download-macos)上的 `.dmg`；把 MyTerm 拖到“应用程序”中。那里还有一个包含同一应用的 `.zip`。
 
 应用使用 Developer ID 签名并经过 Apple 公证，所以 macOS 只会询问一次是否打开这个从互联网下载的应用。你仍然可以用 `shasum -a 256` 对照 `SHA256SUMS` 校验文件。
 
@@ -34,7 +34,7 @@ MobaXterm 是一款 Windows 程序，所以并没有适用于 Mac 的 MobaXterm�
 ![新的主机密钥卡片，显示 SHA256 指纹](/assets/shots1120/hostkey-dark.png)
 ![Commander：这台 Mac 的“应用程序”文件夹和服务器的 /var/log 并排显示](/assets/remote/ssh-commander.png)
 ![一个标有 PROD 的 SSH 会话，身份栏、标签页和状态栏上都有标记](/assets/shots1120/prod-strip-dark.png)
-![MyXterm 标签页中通过远程桌面显示的 Windows 11 桌面](/assets/remote/rdp-windows.png)
+![MyTerm 标签页中通过远程桌面显示的 Windows 11 桌面](/assets/remote/rdp-windows.png)
 
 ## 已知限制
 
@@ -45,4 +45,4 @@ MobaXterm 是一款 Windows 程序，所以并没有适用于 Mac 的 MobaXterm�
 
 ## 告诉我们
 
-你的 Mac 上有什么异常吗？请发起 [GitHub Discussion](https://github.com/adramelech/MyXterm/discussions)，或者提交 [issue](https://github.com/adramelech/MyXterm/issues)。大多数修复会在几小时到几天内发布。
+你的 Mac 上有什么异常吗？请发起 [GitHub Discussion](https://github.com/smodugno/MyTerm/discussions)，或者提交 [issue](https://github.com/smodugno/MyTerm/issues)。大多数修复会在几小时到几天内发布。

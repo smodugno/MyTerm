@@ -169,7 +169,7 @@ pub enum Offer {
     /// Show the checkbox (unticked). `needs_unencrypted_consent`: also show "may be sent unencrypted", which must be
     /// ticked by the user for anything to be stored.
     Offered { needs_unencrypted_consent: bool },
-    /// No checkbox; the reason is MyXterm's own text for the card or the session editor.
+    /// No checkbox; the reason is MyTerm's own text for the card or the session editor.
     NotOffered(&'static str),
 }
 
@@ -188,7 +188,7 @@ pub fn offer(channel: Channel, saved_session: bool, prod: bool) -> Offer {
         ),
         Channel::NoSafePath => Offer::NotOffered(
             "The system viewer can't be given a password safely (only through its URL or command line), so \
-             MyXterm doesn't remember one. The viewer asks for it.",
+             MyTerm doesn't remember one. The viewer asks for it.",
         ),
         Channel::Unverified => Offer::NotOffered(
             "The server's certificate wasn't verified, so the password isn't remembered.",
@@ -312,7 +312,7 @@ mod tests {
 
     fn tmp(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "myxterm-vault-remember-{}-{name}",
+            "MyTerm-vault-remember-{}-{name}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

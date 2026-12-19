@@ -3072,7 +3072,7 @@ dependencies = [
 name = "host-index"
 version = "0.1.0"
 dependencies = [
- "myxterm-sessions",
+ "myterm-sessions",
 ]
 
 [[package]]
@@ -4012,18 +4012,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-alloc-cap"
+name = "myterm-alloc-cap"
 version = "0.1.0"
 
 [[package]]
-name = "myxterm-comport"
+name = "myterm-comport"
 version = "0.1.0"
 dependencies = [
  "windows-sys 0.52.0",
 ]
 
 [[package]]
-name = "myxterm-desktop"
+name = "myterm-desktop"
 version = "0.1.4"
 dependencies = [
  "embed-resource",
@@ -4033,29 +4033,29 @@ dependencies = [
  "gpui_platform",
  "image",
  "jiff",
- "myxterm-files",
- "myxterm-highlight",
- "myxterm-kbd-probe",
- "myxterm-nettools",
- "myxterm-package-identity",
- "myxterm-paths",
- "myxterm-rdp",
- "myxterm-remote-display",
- "myxterm-runon",
- "myxterm-serial",
- "myxterm-sessionlog",
- "myxterm-sessions",
- "myxterm-ssh",
- "myxterm-sshterm",
- "myxterm-telnet",
- "myxterm-terminal",
- "myxterm-title-bar",
- "myxterm-tlstrust",
- "myxterm-tunnels",
- "myxterm-update",
- "myxterm-vault",
- "myxterm-vnc",
- "myxterm-zmodem",
+ "myterm-files",
+ "myterm-highlight",
+ "myterm-kbd-probe",
+ "myterm-nettools",
+ "myterm-package-identity",
+ "myterm-paths",
+ "myterm-rdp",
+ "myterm-remote-display",
+ "myterm-runon",
+ "myterm-serial",
+ "myterm-sessionlog",
+ "myterm-sessions",
+ "myterm-ssh",
+ "myterm-sshterm",
+ "myterm-telnet",
+ "myterm-terminal",
+ "myterm-title-bar",
+ "myterm-tlstrust",
+ "myterm-tunnels",
+ "myterm-update",
+ "myterm-vault",
+ "myterm-vnc",
+ "myterm-zmodem",
  "proptest",
  "raw-window-handle",
  "serde",
@@ -4068,23 +4068,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-files"
+name = "myterm-files"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
- "myxterm-ftp",
- "myxterm-paths",
- "myxterm-vault",
+ "myterm-ftp",
+ "myterm-paths",
+ "myterm-vault",
  "russh-sftp",
  "sha2 0.10.9",
  "tokio",
 ]
 
 [[package]]
-name = "myxterm-ftp"
+name = "myterm-ftp"
 version = "0.1.0"
 dependencies = [
- "myxterm-tlstrust",
+ "myterm-tlstrust",
  "rcgen",
  "rustls",
  "socket2",
@@ -4095,48 +4095,48 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-helper"
+name = "myterm-helper"
 version = "0.1.0"
 dependencies = [
- "myxterm-remote-display",
+ "myterm-remote-display",
  "nix 0.31.4",
  "zeroize",
 ]
 
 [[package]]
-name = "myxterm-highlight"
+name = "myterm-highlight"
 version = "0.1.0"
 dependencies = [
- "myxterm-terminal",
+ "myterm-terminal",
  "regex",
 ]
 
 [[package]]
-name = "myxterm-kbd-probe"
+name = "myterm-kbd-probe"
 version = "0.1.0"
 
 [[package]]
-name = "myxterm-nettools"
+name = "myterm-nettools"
 version = "0.1.0"
 dependencies = [
  "tokio",
 ]
 
 [[package]]
-name = "myxterm-package-identity"
+name = "myterm-package-identity"
 version = "0.1.0"
 
 [[package]]
-name = "myxterm-paths"
+name = "myterm-paths"
 version = "0.1.0"
 dependencies = [
- "myxterm-package-identity",
+ "myterm-package-identity",
  "sha2 0.10.9",
  "tempfile",
 ]
 
 [[package]]
-name = "myxterm-pty-tap"
+name = "myterm-pty-tap"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
@@ -4144,16 +4144,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-rdp"
+name = "myterm-rdp"
 version = "0.1.0"
 dependencies = [
- "myxterm-remote-display",
- "myxterm-tlstrust",
+ "myterm-remote-display",
+ "myterm-tlstrust",
  "zeroize",
 ]
 
 [[package]]
-name = "myxterm-remote-display"
+name = "myterm-remote-display"
 version = "0.1.0"
 dependencies = [
  "win32job",
@@ -4161,7 +4161,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-rfb"
+name = "myterm-rfb"
 version = "0.1.0"
 dependencies = [
  "des",
@@ -4171,12 +4171,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-runon"
+name = "myterm-runon"
 version = "0.1.0"
 dependencies = [
  "bytes",
  "jiff",
- "myxterm-ssh",
+ "myterm-ssh",
  "russh",
  "serde",
  "serde_json",
@@ -4185,16 +4185,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-serial"
+name = "myterm-serial"
 version = "0.1.0"
 dependencies = [
- "myxterm-comport",
+ "myterm-comport",
  "nix 0.26.4",
  "serialport",
 ]
 
 [[package]]
-name = "myxterm-sessionlog"
+name = "myterm-sessionlog"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
@@ -4206,11 +4206,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-sessions"
+name = "myterm-sessions"
 version = "0.1.0"
 dependencies = [
  "csv",
- "myxterm-paths",
+ "myterm-paths",
  "quick-xml",
  "serde",
  "serde_json",
@@ -4219,7 +4219,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-ssh"
+name = "myterm-ssh"
 version = "0.1.0"
 dependencies = [
  "bytes",
@@ -4229,8 +4229,8 @@ dependencies = [
  "hmac 0.13.0",
  "libc",
  "md5",
- "myxterm-paths",
- "myxterm-ssh",
+ "myterm-paths",
+ "myterm-ssh",
  "russh",
  "russh-sftp",
  "rustix",
@@ -4242,14 +4242,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-sshterm"
+name = "myterm-sshterm"
 version = "0.1.0"
 dependencies = [
  "bytes",
- "myxterm-files",
- "myxterm-ssh",
- "myxterm-terminal",
- "myxterm-vault",
+ "myterm-files",
+ "myterm-ssh",
+ "myterm-terminal",
+ "myterm-vault",
  "russh",
  "tempfile",
  "tokio",
@@ -4257,28 +4257,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-telnet"
+name = "myterm-telnet"
 version = "0.1.0"
 
 [[package]]
-name = "myxterm-terminal"
+name = "myterm-terminal"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "flate2",
  "memchr",
- "myxterm-pty-tap",
- "myxterm-win-conpty",
+ "myterm-pty-tap",
+ "myterm-win-conpty",
  "regex",
  "rustix",
 ]
 
 [[package]]
-name = "myxterm-title-bar"
+name = "myterm-title-bar"
 version = "0.1.0"
 
 [[package]]
-name = "myxterm-tlstrust"
+name = "myterm-tlstrust"
 version = "0.1.0"
 dependencies = [
  "rcgen",
@@ -4289,12 +4289,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-tunnels"
+name = "myterm-tunnels"
 version = "0.1.0"
 dependencies = [
- "myxterm-paths",
- "myxterm-remote-display",
- "myxterm-sessions",
+ "myterm-paths",
+ "myterm-remote-display",
+ "myterm-sessions",
  "nix 0.31.4",
  "serde",
  "toml 0.9.12+spec-1.1.0",
@@ -4302,7 +4302,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-update"
+name = "myterm-update"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
@@ -4323,12 +4323,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-vault"
+name = "myterm-vault"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.3.4",
  "keyring-core",
- "myxterm-paths",
+ "myterm-paths",
  "nix 0.31.4",
  "secret-service",
  "security-framework",
@@ -4341,7 +4341,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-vault-format"
+name = "myterm-vault-format"
 version = "0.1.0"
 dependencies = [
  "argon2",
@@ -4349,7 +4349,7 @@ dependencies = [
  "chacha20poly1305",
  "crc32fast",
  "getrandom 0.3.4",
- "myxterm-vault-format",
+ "myterm-vault-format",
  "poly1305",
  "proptest",
  "unicode-normalization",
@@ -4357,31 +4357,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-vault-format-floor-check"
+name = "myterm-vault-format-floor-check"
 version = "0.1.0"
 dependencies = [
- "myxterm-vault-format",
+ "myterm-vault-format",
 ]
 
 [[package]]
-name = "myxterm-vnc"
+name = "myterm-vnc"
 version = "0.1.0"
 dependencies = [
- "myxterm-remote-display",
- "myxterm-tlstrust",
+ "myterm-remote-display",
+ "myterm-tlstrust",
  "zeroize",
 ]
 
 [[package]]
-name = "myxterm-vnc-engine"
+name = "myterm-vnc-engine"
 version = "0.1.0"
 dependencies = [
- "myxterm-alloc-cap",
- "myxterm-helper",
- "myxterm-remote-display",
- "myxterm-rfb",
- "myxterm-tlstrust",
- "myxterm-vnc",
+ "myterm-alloc-cap",
+ "myterm-helper",
+ "myterm-remote-display",
+ "myterm-rfb",
+ "myterm-tlstrust",
+ "myterm-vnc",
  "rcgen",
  "rustls",
  "socket2",
@@ -4391,17 +4391,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "myxterm-win-conpty"
+name = "myterm-win-conpty"
 version = "0.1.0"
 
 [[package]]
-name = "myxterm-zmodem"
+name = "myterm-zmodem"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
  "getrandom 0.3.4",
  "memchr",
- "myxterm-terminal",
+ "myterm-terminal",
  "sha2 0.10.9",
  "zmodem2",
 ]
@@ -7635,7 +7635,7 @@ dependencies = [
 name = "tree-index"
 version = "0.1.0"
 dependencies = [
- "myxterm-sessions",
+ "myterm-sessions",
 ]
 
 [[package]]
@@ -7841,7 +7841,7 @@ dependencies = [
 name = "vault-kdf"
 version = "0.1.0"
 dependencies = [
- "myxterm-vault-format",
+ "myterm-vault-format",
 ]
 
 [[package]]
@@ -8932,7 +8932,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 name = "xtask"
 version = "0.0.0"
 dependencies = [
- "myxterm-update",
+ "myterm-update",
  "serde",
  "serde_json",
  "toml 0.9.12+spec-1.1.0",

@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-tlstrust"
+name = "myterm-tlstrust"
 version = "0.1.0"
 publish = false
-description = "MyXterm TLS server trust shared by FTPS and RDP: platform verifier, per host:port certificate pins (changed = hard stop), certificate card details"
+description = "MyTerm TLS server trust shared by FTPS and RDP: platform verifier, per host:port certificate pins (changed = hard stop), certificate card details"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

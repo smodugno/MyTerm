@@ -10,7 +10,7 @@
 //!
 //! Pure data: no GPUI, so the 10k-session benchmark (`benchmarks/host-index`) compiles this file as is.
 
-use myxterm_sessions::{Entry, search_text_matches};
+use myterm_sessions::{Entry, search_text_matches};
 
 /// (store revision, imported generation): equal keys mean the same hosts.
 pub type HostsKey = (u64, u64);
@@ -314,7 +314,7 @@ mod tests {
                 );
                 let user = [None, Some("ops"), Some("Admin")][r.next() % 3];
                 let port = [None, Some(22), Some(2222)][r.next() % 3];
-                let mut e = myxterm_sessions::entry(&name, &host, user, port);
+                let mut e = myterm_sessions::entry(&name, &host, user, port);
                 e.id = format!("{prefix}-{i}");
                 e.folder = match r.next() % 4 {
                     0 => Vec::new(),

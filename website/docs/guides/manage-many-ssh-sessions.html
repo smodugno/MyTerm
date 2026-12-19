@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>How to manage hundreds of SSH and RDP sessions | MyXterm</title>
+  <title>How to manage hundreds of SSH and RDP sessions | MyTerm</title>
   <meta name="description" content="Names, folders, environment tags, ssh_config Include, jump hosts, host keys and secrets: an SSH and RDP inventory layout that still works at 1,000 hosts.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -14,42 +14,42 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
+  <link rel="canonical" href="https://MyTerm.org/docs/guides/manage-many-ssh-sessions">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/docs/guides/manage-many-ssh-sessions">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/docs/guides/manage-many-ssh-sessions">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/docs/guides/manage-many-ssh-sessions">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
-  <meta property="og:title" content="How to manage hundreds of SSH and RDP sessions | MyXterm">
+  <meta property="og:site_name" content="MyTerm">
+  <meta property="og:title" content="How to manage hundreds of SSH and RDP sessions | MyTerm">
   <meta property="og:description" content="Names, folders, environment tags, ssh_config Include, jump hosts, host keys and secrets: an SSH and RDP inventory layout that still works at 1,000 hosts.">
-  <meta property="og:url" content="https://myxterm.org/docs/guides/manage-many-ssh-sessions">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:url" content="https://MyTerm.org/docs/guides/manage-many-ssh-sessions">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm on a Mac: an SSH session split into two panes beside the Files panel (SFTP).">
+  <meta property="og:image:alt" content="MyTerm on a Mac: an SSH session split into two panes beside the Files panel (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="How to manage hundreds of SSH and RDP sessions | MyXterm">
+  <meta name="twitter:title" content="How to manage hundreds of SSH and RDP sessions | MyTerm">
   <meta name="twitter:description" content="Names, folders, environment tags, ssh_config Include, jump hosts, host keys and secrets: an SSH and RDP inventory layout that still works at 1,000 hosts.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://myxterm.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://myxterm.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Guides", "item": "https://myxterm.org/docs/guides/"}, {"@type": "ListItem", "position": 4, "name": "Manage hundreds of SSH and RDP sessions", "item": "https://myxterm.org/docs/guides/manage-many-ssh-sessions"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "How to manage hundreds of SSH and RDP sessions without losing track", "description": "Names, folders, environment tags, ssh_config Include, jump hosts, host keys and secrets: an SSH and RDP inventory layout that still works at 1,000 hosts.", "datePublished": "2026-12-01", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/"}, "mainEntityOfPage": "https://myxterm.org/docs/guides/manage-many-ssh-sessions", "image": "https://myxterm.org/assets/crops/editor-detail.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://MyTerm.org/"}, {"@type": "ListItem", "position": 2, "name": "Docs", "item": "https://MyTerm.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Guides", "item": "https://MyTerm.org/docs/guides/"}, {"@type": "ListItem", "position": 4, "name": "Manage hundreds of SSH and RDP sessions", "item": "https://MyTerm.org/docs/guides/manage-many-ssh-sessions"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "Article", "headline": "How to manage hundreds of SSH and RDP sessions without losing track", "description": "Names, folders, environment tags, ssh_config Include, jump hosts, host keys and secrets: an SSH and RDP inventory layout that still works at 1,000 hosts.", "datePublished": "2026-12-01", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/"}, "mainEntityOfPage": "https://MyTerm.org/docs/guides/manage-many-ssh-sessions", "image": "https://MyTerm.org/assets/crops/editor-detail.png"}</script>
   <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I organise hundreds of SSH connections?", "acceptedAnswer": {"@type": "Answer", "text": "Pick one inventory as the source of truth, name hosts by site, role, environment and number, use folders for location and a tag for the environment, and store jump hosts and credentials as settings of each session or folder."}}, {"@type": "Question", "name": "Should I use ~/.ssh/config or a GUI connection manager?", "acceptedAnswer": {"@type": "Answer", "text": "Use ~/.ssh/config if your hosts are all SSH and your team reviews changes as text. Use a connection manager when the list includes RDP, VNC, serial or Telnet, or when people need search, environment marking and imports. Many teams keep the config file as the master and import it."}}, {"@type": "Question", "name": "How do I connect through a jump host?", "acceptedAnswer": {"@type": "Answer", "text": "Use ProxyJump: ssh -J user@bastion user@target on the command line, or a ProxyJump line in ~/.ssh/config. Your laptop then checks both host keys and your private key never has to be copied to the bastion."}}, {"@type": "Question", "name": "What should I do when SSH says the remote host identification has changed?", "acceptedAnswer": {"@type": "Answer", "text": "Stop and check the new fingerprint another way, for example on the console or with the person who rebuilt the host. Only then remove the old entry with ssh-keygen -R and connect again."}}, {"@type": "Question", "name": "Where should SSH passwords be stored?", "acceptedAnswer": {"@type": "Answer", "text": "Not in the session list. Use keys with an agent where you can, and keep passwords in the operating system keychain or a password manager, referenced by name from the sessions that need them."}}]}</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/">MyXterm</a>
+      <a class="wordmark" href="/">MyTerm</a>
       <nav class="site-nav" aria-label="Main">
         <ul>
           <li><a href="/docs/" aria-current="true">Docs</a></li>
@@ -58,13 +58,13 @@
           <li><a href="/faq">FAQ</a></li>
           <li><a href="/roadmap">Roadmap</a></li>
           <li><a href="/news">News</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Language: English EN"><span class="lang-name" lang="en">English</span><span class="lang-code" aria-hidden="true">EN</span></summary><nav aria-label="Language"><a class="lang-link" href="/de/docs/guides/manage-many-ssh-sessions" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/docs/guides/manage-many-ssh-sessions" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/docs/guides/manage-many-ssh-sessions" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/docs/guides/manage-many-ssh-sessions" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/docs/guides/manage-many-ssh-sessions" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/uk/docs/guides/manage-many-ssh-sessions" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/docs/guides/manage-many-ssh-sessions" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/download">Download</a>
-      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Menu</summary><nav aria-label="Mobile main"><a href="/docs/">Docs</a><a href="/articles/">Articles</a><a href="/alternatives">Compare</a><a href="/faq">FAQ</a><a href="/roadmap">Roadmap</a><a href="/news">News</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Theme: system" title="Theme: system" data-label-light="Theme: light" data-label-dark="Theme: dark"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -127,7 +127,7 @@
       <h2 id="folders">Folders for where, tags for what</h2>
       <p>Folders are a single hierarchy, so give them a single job. For most teams that's <em>location</em>: customer, then site, then maybe network zone. Environment cuts across all of that. A site has production and lab gear side by side, so make environment a tag (PROD, STG, LAB) rather than a folder level.</p>
       <p>Three levels of folders is plenty. If you need a fourth, the names aren't carrying enough information. Use favourites and the recent list for the twenty hosts you touch every day, and stop rearranging the tree to keep them on top.</p>
-      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="View full window: MyXterm Hosts page: saved sessions as cards, each with its user, address and a PROD or STG tag."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="MyXterm Hosts page: saved sessions as cards, each with its user, address and a PROD or STG tag."></a><figcaption>Folders by site, environment as a tag, in MyXterm's Hosts page. Synthetic demo data. <span class="view-hint">View full window</span></figcaption></figure>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/hosts-dark.png" aria-label="View full window: MyTerm Hosts page: saved sessions as cards, each with its user, address and a PROD or STG tag."><img src="/assets/crops/hosts-detail.png" width="720" height="300" loading="lazy" decoding="async" alt="MyTerm Hosts page: saved sessions as cards, each with its user, address and a PROD or STG tag."></a><figcaption>Folders by site, environment as a tag, in MyTerm's Hosts page. Synthetic demo data. <span class="view-hint">View full window</span></figcaption></figure>
 
       <h2 id="include">Split a long ssh_config with Include</h2>
       <p>OpenSSH has read other files with <code>Include</code> since version 7.3, released on 1 August 2016 <a class="src" href="#s-ssh73">[1]</a>. Relative paths are taken from <code>~/.ssh</code>, and globs work <a class="src" href="#s-sshconfig">[2]</a>. One file per site or team keeps diffs small:</p>
@@ -196,7 +196,7 @@ Host ams1-*
         <li>Make pastes into production ask first, at least for multi-line pastes.</li>
         <li>Close production tabs when you're done. An idle PROD tab is just a trap with a timer.</li>
       </ul>
-      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/editor-dark.png" aria-label="View full window: session editor with the PROD environment selected and a live ssh command preview."><img src="/assets/crops/editor-detail.png" width="680" height="700" loading="lazy" decoding="async" alt="MyXterm session editor for web-eu-01: SSH tab, host 192.0.2.11, user deploy, sign-in with SSH keys or agent, environment set to PROD, and the ssh command preview at the bottom."></a><figcaption>Environment is a field of the session, and the editor shows the equivalent ssh command. Synthetic demo data. <span class="view-hint">View full window</span></figcaption></figure>
+      <figure class="detail-figure post-figure"><a class="zoom detail-frame" href="/assets/shots1120/editor-dark.png" aria-label="View full window: session editor with the PROD environment selected and a live ssh command preview."><img src="/assets/crops/editor-detail.png" width="680" height="700" loading="lazy" decoding="async" alt="MyTerm session editor for web-eu-01: SSH tab, host 192.0.2.11, user deploy, sign-in with SSH keys or agent, environment set to PROD, and the ssh command preview at the bottom."></a><figcaption>Environment is a field of the session, and the editor shows the equivalent ssh command. Synthetic demo data. <span class="view-hint">View full window</span></figcaption></figure>
 
       <h2 id="layout">A layout that holds up at a thousand hosts</h2>
       <div class="table-wrap" role="region" aria-label="Inventory layout recommendations" tabindex="0">
@@ -223,8 +223,8 @@ Host ams1-*
           <thead><tr><th scope="col">Tool</th><th scope="col">Organising the list</th><th scope="col">Getting hosts in and out</th><th scope="col">Passwords and credentials</th></tr></thead>
           <tbody>
             <tr><th scope="row"><a href="/putty-alternative">PuTTY</a></th><td data-label="Organising">Saved sessions in the Windows Registry, or <code>~/.putty</code> on Unix <a class="src" href="#s-putty-faq">[4]</a>; easier handling of many saved sessions is on its wishlist <a class="src" href="#s-putty-wish">[5]</a></td><td data-label="In and out">On Windows, sessions live under one Registry key <a class="src" href="#s-putty-ch4">[6]</a>, which <code>reg export</code> saves to a file</td><td data-label="Passwords">Doesn't remember passwords, on purpose <a class="src" href="#s-putty-faq">[4]</a></td></tr>
-            <tr><th scope="row"><a href="/mobaxterm-alternative">MobaXterm</a></th><td data-label="Organising">Sessions in folders; the free Home edition keeps at most 12 <a class="src" href="#s-moba">[7]</a></td><td data-label="In and out">A <code>.mxtsessions</code> export or <code>MobaXterm.ini</code> holds them (what MyXterm's importer reads)</td><td data-label="Passwords">Saved passwords, protected by a master password <a class="src" href="#s-moba">[7]</a></td></tr>
-            <tr><th scope="row"><a href="/securecrt-alternative">SecureCRT</a></th><td data-label="Organising">Sessions in folders, one file each in its <code>Config</code> folder</td><td data-label="In and out">An XML export of the settings (what MyXterm's importer reads)</td><td data-label="Passwords">-</td></tr>
+            <tr><th scope="row"><a href="/mobaxterm-alternative">MobaXterm</a></th><td data-label="Organising">Sessions in folders; the free Home edition keeps at most 12 <a class="src" href="#s-moba">[7]</a></td><td data-label="In and out">A <code>.mxtsessions</code> export or <code>MobaXterm.ini</code> holds them (what MyTerm's importer reads)</td><td data-label="Passwords">Saved passwords, protected by a master password <a class="src" href="#s-moba">[7]</a></td></tr>
+            <tr><th scope="row"><a href="/securecrt-alternative">SecureCRT</a></th><td data-label="Organising">Sessions in folders, one file each in its <code>Config</code> folder</td><td data-label="In and out">An XML export of the settings (what MyTerm's importer reads)</td><td data-label="Passwords">-</td></tr>
             <tr><th scope="row"><a href="/xshell-alternative">Xshell</a></th><td data-label="Organising">Folder and tree view in the Sessions dialog <a class="src" href="#s-xshell">[8]</a></td><td data-label="In and out">Session import and export <a class="src" href="#s-xshell">[8]</a></td><td data-label="Passwords">Key wizard with key import and export, and the Xagent agent <a class="src" href="#s-xshell">[8]</a></td></tr>
             <tr><th scope="row"><a href="/termius-alternative">Termius</a></th><td data-label="Organising">-</td><td data-label="In and out">Sync across mobile and desktop on the Pro plan <a class="src" href="#s-termius">[9]</a></td><td data-label="Passwords">A local vault on the free plan; a personal cloud vault on Pro and team vaults on Team and Business, described as end-to-end encrypted <a class="src" href="#s-termius">[9]</a></td></tr>
             <tr><th scope="row"><a href="/royal-ts-alternative">Royal TS / TSX</a></th><td data-label="Organising">Documents with folders, interchangeable between its Windows, macOS and mobile apps <a class="src" href="#s-royal">[10]</a></td><td data-label="In and out">Share connection lists without personal credentials through a network share, cloud storage or Royal Server <a class="src" href="#s-royal">[10]</a></td><td data-label="Passwords">Built-in credentials, inherited from folders; LastPass and KeePass integration <a class="src" href="#s-royal">[10]</a></td></tr>
@@ -240,8 +240,8 @@ Host ams1-*
       </div>
       <p data-i18n="fact">Two patterns are worth noticing. Team tools (Royal TS, Remote Desktop Manager, Termius on its paid plans) solve the "one source of truth" problem by putting the inventory on a server or a shared file; single-user tools leave it to you. And the tools split cleanly on secrets: some store none (PuTTY), some keep their own encrypted store, and some hand the job to a password manager. Whichever you use, check whether a moved inventory comes with its passwords. Usually it shouldn't. <a href="/alternatives">See the full comparison</a> for platforms, prices and licences.</p>
 
-      <h2 id="myxterm">How MyXterm handles this</h2>
-      <p data-i18n="fact">MyXterm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong> What exists for the ideas above:</p>
+      <h2 id="MyTerm">How MyTerm handles this</h2>
+      <p data-i18n="fact">MyTerm is a free, open-source (Apache-2.0) connection manager and terminal for macOS, Linux and Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data> is the current stable release. macOS builds are signed and notarized; Windows and Linux builds are not code-signed yet.</strong> What exists for the ideas above:</p>
       <ul data-i18n="fact">
         <li>A session tree with folders, favourites and environment tags; bulk edit and folder defaults are not done yet <span class="st st-partial">partial</span> <span class="id">SESS-002</span>.</li>
         <li>Import of <code>~/.ssh/config</code> (Host, Match, HostName, User, Port, ProxyJump, ProxyCommand, IdentityFile, Include), resolved per host the way <code>ssh</code> does; a host whose route can't be read with certainty is left out and named, never imported without its jump host <span class="st st-partial">partial</span> <span class="id">SSH-011</span>, and of MobaXterm, PuTTY and SecureCRT sessions <span class="st st-partial">partial</span> <span class="id">SESS-005</span> <span class="id">SESS-006</span> <span class="id">SESS-008</span>.</li>
@@ -275,7 +275,7 @@ Host ams1-*
         <p>Not in the session list. Use keys with an agent where you can, and keep passwords in the operating system keychain or a password manager, referenced by name from the sessions that need them.</p>
       </section>
       <h2 id="sources">Sources</h2>
-      <p data-i18n="fact" class="small muted">Sources 1 to 3 read on 1 December 2026; the others on the date given with each. MyXterm statuses are from <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.</p>
+      <p data-i18n="fact" class="small muted">Sources 1 to 3 read on 1 December 2026; the others on the date given with each. MyTerm statuses are from <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a> on the same day; <q>partial</q> means it works in the app but does not meet its full acceptance criteria yet.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-ssh73">OpenSSH 7.3 release notes (Include, ProxyJump): <a href="https://www.openssh.org/txt/release-7.3">openssh.org/txt/release-7.3</a></li>
         <li id="s-sshconfig">OpenSSH <code>ssh_config(5)</code>: <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
@@ -325,11 +325,11 @@ Host ams1-*
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Repository</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Issues</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Discussions</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Releases</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Security policy</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Repository</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Issues</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Discussions</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Releases</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Security policy</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -339,9 +339,9 @@ Host ams1-*
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>&copy; 2026 Pavel Stegnii and MyXterm contributors &middot; Licensed under <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
-      <p>PuTTY, Termius, Tabby, SecureCRT, Xshell, Royal TS, Remote Desktop Manager, mRemoteNG, Remmina, WindTerm, electerm and Windows Terminal are trademarks of their owners; MyXterm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
+      <p>&copy; 2026 Pavel Stegnii and MyTerm contributors &middot; Licensed under <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> &middot; Developed by Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm is an independent project and is not affiliated with Mobatek or MobaXterm. MobaXterm is a trademark of Mobatek. This site uses Google Analytics, which sets cookies, to count visits (<a href="/privacy#analytics">privacy and opt-out</a>); the download and releases pages also ask the public GitHub API for the release list.</p>
+      <p>PuTTY, Termius, Tabby, SecureCRT, Xshell, Royal TS, Remote Desktop Manager, mRemoteNG, Remmina, WindTerm, electerm and Windows Terminal are trademarks of their owners; MyTerm is not affiliated with, endorsed by or sponsored by any of them. They are named only to describe compatibility and differences.</p>
       <p>Apple and macOS are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation. Linux is a registered trademark of Linus Torvalds. Apple and Linux icons from <a href="https://simpleicons.org/">Simple Icons</a> (CC0); the Windows icon is a generic window drawn for this site.</p>
       <p class="updated footer-updated">Last updated <time datetime="2026-12-11">2026-12-11</time></p>
     </div>

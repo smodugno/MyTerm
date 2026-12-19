@@ -1,4 +1,4 @@
-//! MyXterm secrets.
+//! MyTerm secrets.
 //!
 //! - [`SecretStore`]: where secret bytes live. The only persistent backends are the OS stores: `KeychainStore`
 //!   (macOS Keychain), `CredentialManagerStore` (Windows Credential Manager) and `SecretServiceStore` (Linux Secret
@@ -50,18 +50,18 @@ pub use wincred::CredentialManagerStore;
 
 /// What the UI says when no OS secret store answers (Linux without a Secret Service provider). Never a plaintext
 /// fallback.
-pub const UNAVAILABLE_HINT: &str = "no keyring service; install gnome-keyring or KeePassXC Secret Service, or use the encrypted vault when available. MyXterm never writes passwords to a plain file";
+pub const UNAVAILABLE_HINT: &str = "no keyring service; install gnome-keyring or KeePassXC Secret Service, or use the encrypted vault when available. MyTerm never writes passwords to a plain file";
 
 /// Service name (macOS keychain service, Windows target prefix, Linux `application` attribute) of release builds.
-pub const SERVICE: &str = "org.myxterm.MyXterm";
-/// Service name of debug builds and of any build run with `MYXTERM_DEV_KEYCHAIN=1`, so development never touches
+pub const SERVICE: &str = "org.MyTerm.MyTerm";
+/// Service name of debug builds and of any build run with `myterm_DEV_KEYCHAIN=1`, so development never touches
 /// real items.
-pub const DEV_SERVICE: &str = "org.myxterm.MyXterm.dev";
+pub const DEV_SERVICE: &str = "org.MyTerm.MyTerm.dev";
 
-/// [`DEV_SERVICE`] with `debug_assertions` or `MYXTERM_DEV_KEYCHAIN=1`, else [`SERVICE`].
+/// [`DEV_SERVICE`] with `debug_assertions` or `myterm_DEV_KEYCHAIN=1`, else [`SERVICE`].
 pub fn service_name() -> &'static str {
     let dev = cfg!(debug_assertions)
-        || std::env::var_os("MYXTERM_DEV_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"));
+        || std::env::var_os("myterm_DEV_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"));
     if dev { DEV_SERVICE } else { SERVICE }
 }
 
@@ -164,7 +164,7 @@ pub enum Error {
         host: String,
     },
     /// No OS secret store is reachable (e.g. no Secret Service on this Linux session). The UI explains how to get
-    /// one; MyXterm never falls back to a file.
+    /// one; MyTerm never falls back to a file.
     Unavailable(String),
     /// The OS keychain refused or failed (locked, access denied, ...), or its record is malformed.
     Backend(String),
@@ -175,13 +175,13 @@ pub enum Error {
     /// The executable for an external password manager may not run: not confirmed yet, changed since it was
     /// confirmed, gone, or unsafe (owner/permissions). Nothing was run.
     Untrusted(Box<external::Untrusted>),
-    /// The external password manager is locked or not signed in. `Display` is MyXterm's own hint; the CLI's text,
-    /// if any, is only in `cli_text` (MyXterm never takes the provider's master password).
+    /// The external password manager is locked or not signed in. `Display` is MyTerm's own hint; the CLI's text,
+    /// if any, is only in `cli_text` (MyTerm never takes the provider's master password).
     Locked {
         provider: external::ProviderKind,
         cli_text: external::CliText,
     },
-    /// The external password manager's CLI failed. `Display` is MyXterm's own message; the CLI's stderr is kept
+    /// The external password manager's CLI failed. `Display` is MyTerm's own message; the CLI's stderr is kept
     /// apart in `cli_text` (sanitized, withheld if it contained a secret).
     Provider {
         provider: external::ProviderKind,
@@ -234,7 +234,7 @@ impl std::fmt::Display for Error {
             Error::Unavailable(m) => write!(f, "{m}; {UNAVAILABLE_HINT}"),
             Error::Backend(m) => write!(f, "keychain error: {m}"),
             Error::Unsupported => f.write_str(
-                "no OS keychain backend on this platform yet (VAULT-001); MyXterm never writes secrets to a file",
+                "no OS keychain backend on this platform yet (VAULT-001); MyTerm never writes secrets to a file",
             ),
             Error::NotInstalled(m) => f.write_str(m),
             Error::Untrusted(u) => write!(f, "{u}"),
@@ -497,15 +497,15 @@ mod tests {
 
     fn real_store_opted_in() -> bool {
         let on =
-            std::env::var_os("MYXTERM_TEST_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"));
+            std::env::var_os("myterm_TEST_KEYCHAIN").as_deref() == Some(std::ffi::OsStr::new("1"));
         if !on {
-            eprintln!("skipped: set MYXTERM_TEST_KEYCHAIN=1 to run against the OS secret store");
+            eprintln!("skipped: set myterm_TEST_KEYCHAIN=1 to run against the OS secret store");
         }
         on
     }
 
     /// Real OS store round trip (Keychain / Credential Manager / Secret Service). Opt-in:
-    /// `MYXTERM_TEST_KEYCHAIN=1 cargo nextest run -p myxterm-vault real_`. Uses the `.dev` service and always cleans up.
+    /// `myterm_TEST_KEYCHAIN=1 cargo nextest run -p MyTerm-vault real_`. Uses the `.dev` service and always cleans up.
     #[test]
     fn real_platform_store_create_read_rotate_delete() {
         if !real_store_opted_in() {
@@ -516,7 +516,7 @@ mod tests {
             DEV_SERVICE,
             "tests never touch release items"
         );
-        let id = format!("myxterm-selftest-{}", std::process::id());
+        let id = format!("MyTerm-selftest-{}", std::process::id());
         let store = platform_store();
 
         struct Cleanup<'a>(&'a dyn SecretStore, &'a str);
@@ -557,7 +557,7 @@ mod tests {
         if !real_store_opted_in() {
             return;
         }
-        let dir = std::env::temp_dir().join(format!("myxterm-vault-real-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("MyTerm-vault-real-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut s =
             CredentialStore::load(dir.join("credentials.toml"), platform_store()).expect("load");

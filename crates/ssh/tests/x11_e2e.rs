@@ -1,15 +1,15 @@
 //! SSH-018 end to end with real components: the built-in engine against a real OpenSSH sshd (X11Forwarding yes,
 //! xauth on the server) and a real Xvfb with access control, both set up by `scripts/ci/x11-e2e-setup.sh`.
 //!
-//! Opt-in: ignored by default and skipped unless `MYXTERM_X11_E2E=1` (CI sets it, together with
-//! `MYXTERM_X11_E2E_PORT`, `_USER`, `_KEY`, `DISPLAY` and `XAUTHORITY`). Run:
-//! `cargo nextest run -p myxterm-ssh --run-ignored only -E 'test(/x11_e2e/)'`.
+//! Opt-in: ignored by default and skipped unless `myterm_X11_E2E=1` (CI sets it, together with
+//! `myterm_X11_E2E_PORT`, `_USER`, `_KEY`, `DISPLAY` and `XAUTHORITY`). Run:
+//! `cargo nextest run -p MyTerm-ssh --run-ignored only -E 'test(/x11_e2e/)'`.
 #![cfg(unix)]
 
 mod support;
 
-use myxterm_ssh::x11::detect::{self, X11Status};
-use myxterm_ssh::{
+use myterm_ssh::x11::detect::{self, X11Status};
+use myterm_ssh::{
     AgentSource, AuthMethods, ChannelEvent, ConnectConfig, HopConfig, Pty, X11Forwarding, X11Mode,
     X11Outcome, connect,
 };
@@ -21,10 +21,10 @@ fn env(k: &str) -> String {
 }
 
 fn enabled() -> bool {
-    if std::env::var("MYXTERM_X11_E2E").as_deref() == Ok("1") {
+    if std::env::var("myterm_X11_E2E").as_deref() == Ok("1") {
         return true;
     }
-    eprintln!("SKIP: set MYXTERM_X11_E2E=1 with the fixture from scripts/ci/x11-e2e-setup.sh");
+    eprintln!("SKIP: set myterm_X11_E2E=1 with the fixture from scripts/ci/x11-e2e-setup.sh");
     false
 }
 
@@ -53,9 +53,9 @@ const REMOTE: &str = "echo \"R=$(xdpyinfo -queryExtensions 2>/dev/null | grep -c
 
 async fn run(mode: X11Mode) -> (X11Outcome, String) {
     let dir = tempfile::tempdir().unwrap();
-    let port: u16 = env("MYXTERM_X11_E2E_PORT").parse().unwrap();
-    let mut hop = HopConfig::new("127.0.0.1", port, env("MYXTERM_X11_E2E_USER"))
-        .with_identity_file(env("MYXTERM_X11_E2E_KEY"));
+    let port: u16 = env("myterm_X11_E2E_PORT").parse().unwrap();
+    let mut hop = HopConfig::new("127.0.0.1", port, env("myterm_X11_E2E_USER"))
+        .with_identity_file(env("myterm_X11_E2E_KEY"));
     hop.methods = AuthMethods {
         agent: false,
         key_files: true,

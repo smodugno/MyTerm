@@ -1,5 +1,5 @@
 //! Built-in demo inventory (DES-004 §5 item 10): invented host names on RFC 5737 documentation networks, so
-//! screenshots, reviews and visual regression never need real host names. Enabled with `MYXTERM_DEMO=1`; it is
+//! screenshots, reviews and visual regression never need real host names. Enabled with `myterm_DEMO=1`; it is
 //! loaded into a throw-away store in the temp directory and never touches the user's saved sessions.
 
 use crate::{Entry, Kind, Origin, SerialOptions};

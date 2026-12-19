@@ -9,7 +9,7 @@ Tunnels colours #219, Windows serial #217, #196, RDS licensing, Store package po
   `## [0.1.2] - 2026-12-12`: the tag build takes the release notes and `latest.json` from it. The pages pull request
   (`docs/release-0.1.2-pages`, #236, "Release 0.1.2 pages (merge at tag time)") sets the 0.1.2 section of the release
   notes page, the feature and docs pages, `RELEASE = "v0.1.2"` in `scripts/website/release.py`, the roadmap, the README
-  badge and the news post `2026-12-12-myxterm-0-1-2-mouse-and-jump-hosts` (7 languages, dated 2026-12-12). Merge it only
+  badge and the news post `2026-12-12-MyTerm-0-1-2-mouse-and-jump-hosts` (7 languages, dated 2026-12-12). Merge it only
   after the GitHub release is published: the post says v0.1.2 is published on GitHub, and every other page goes live at
   merge.
 - Hand-test results (Dot, manual QA B27 to B33 on Windows 11, Linux and macOS): RDP to a Windows Server with RDS
@@ -23,13 +23,13 @@ Tunnels colours #219, Windows serial #217, #196, RDS licensing, Store package po
   log after closing with the X button (Windows 11, Linux, macOS). The renderer name (Windows 11).
 - Serial (#217, BUG-106): the Windows overlapped I/O fix is in this release (`CHANGELOG.md` 0.1.2, news post, release
   notes page). Automated tests only; not yet tried with a real COM port.
-- Tag: `git tag -a v0.1.2 origin/main -m "MyXterm 0.1.2"`, push it, watch `release-build.yml`. Packages are named
+- Tag: `git tag -a v0.1.2 origin/main -m "MyTerm 0.1.2"`, push it, watch `release-build.yml`. Packages are named
   `...-v0.1.2.*`.
-- Sign: `zsh ~/myxterm-keys/sign-updates.sh v0.1.2`, then publish with `--draft=false --prerelease=false --latest`.
+- Sign: `zsh ~/MyTerm-keys/sign-updates.sh v0.1.2`, then publish with `--draft=false --prerelease=false --latest`.
 - Microsoft Store: the package now declares flexible virtualization and needs Windows 11 (APP-102, ADR-0012); submit it
   with `store-submit.yml` as before and check the certification result.
 - After publishing: Homebrew and Scoop follow the release by themselves (`gh workflow run update-casks.yml -R
-  adramelech/homebrew-tap` to start it now); `/download` shows v0.1.2 from the GitHub API.
+  smodugno/homebrew-tap` to start it now); `/download` shows v0.1.2 from the GitHub API.
 - Not tested by hand (automated tests only): serial on Windows with a real COM port (BUG-106); Shift+wheel (BUG-116);
   the RDP modifier keys (BUG-121); the control-socket folder fix (BUG-095); the small-screen fit at 1366x768 and 125 %
   (BUG-105); Shift+drag selection over mc, htop, vim and tmux (BUG-101); window geometry on Windows and on several

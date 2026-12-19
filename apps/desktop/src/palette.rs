@@ -605,7 +605,7 @@ pub fn commands() -> Vec<Cmd> {
             "",
             CheckForUpdates
         ),
-        c!("a-about", "Help", "info", "About MyXterm", "", OpenAbout),
+        c!("a-about", "Help", "info", "About MyTerm", "", OpenAbout),
     ]
 }
 
@@ -668,7 +668,7 @@ pub struct TabRow {
 pub struct Sources<'a> {
     pub tabs: &'a [TabRow],
     /// Saved sessions, then ~/.ssh/config imports.
-    pub hosts: &'a [&'a myxterm_sessions::Entry],
+    pub hosts: &'a [&'a myterm_sessions::Entry],
     /// Recently opened session ids, newest first.
     pub recent: &'a [String],
     pub cmds: &'a [Cmd],
@@ -716,8 +716,8 @@ const SELF_COMMANDS: [&str; 2] = ["a-palette", "a-connect"];
 /// Text the palette offers to connect to: `user@host`, `ssh …` or `ssh://…`.
 /// `rdp://[user@]host[:port]` or `vnc://host[:port]` typed in the Connect box: an unsaved RDP/VNC session
 /// (lab finding 2026-11-29: the box took only SSH). IPv6 hosts in brackets. `None` for anything else.
-pub fn desktop_entry(query: &str) -> Option<myxterm_sessions::Entry> {
-    use myxterm_sessions::Kind;
+pub fn desktop_entry(query: &str) -> Option<myterm_sessions::Entry> {
+    use myterm_sessions::Kind;
     let q = query.trim();
     let (kind, rest) = match q.strip_prefix("rdp://") {
         Some(r) => (Kind::Rdp, r),
@@ -753,7 +753,7 @@ pub fn desktop_entry(query: &str) -> Option<myxterm_sessions::Entry> {
     if !host_ok || user.is_some_and(|u| !crate::remote_desktop::valid_desktop_user(u)) {
         return None;
     }
-    let mut e = myxterm_sessions::entry(host, host, user, port);
+    let mut e = myterm_sessions::entry(host, host, user, port);
     e.kind = kind;
     Some(e)
 }
@@ -964,9 +964,9 @@ pub fn shortcut_keys(s: &'static str) -> Vec<&'static str> {
 mod tests {
     use super::*;
 
-    fn host(id: &str, name: &str, env: Option<&str>, fav: bool) -> myxterm_sessions::Entry {
+    fn host(id: &str, name: &str, env: Option<&str>, fav: bool) -> myterm_sessions::Entry {
         let mut e =
-            myxterm_sessions::entry(name, &format!("{name}.example.test"), Some("ops"), None);
+            myterm_sessions::entry(name, &format!("{name}.example.test"), Some("ops"), None);
         e.id = id.into();
         e.environment = env.map(str::to_string);
         e.favorite = fav;
@@ -1001,7 +1001,7 @@ mod tests {
     #[test]
     fn workspaces_rank_after_hosts_and_are_never_preselected() {
         let hosts = [host("h1", "core-sw", None, false)];
-        let hosts: Vec<&myxterm_sessions::Entry> = hosts.iter().collect();
+        let hosts: Vec<&myterm_sessions::Entry> = hosts.iter().collect();
         let ws = [
             WorkspaceRow {
                 id: "w1".into(),
@@ -1048,7 +1048,7 @@ mod tests {
 
     #[test]
     fn rdp_and_vnc_addresses_parse_strictly() {
-        use myxterm_sessions::Kind;
+        use myterm_sessions::Kind;
         let e = desktop_entry("rdp://LAB\\admin@win.example.test:3390").unwrap();
         assert_eq!(
             (e.kind, e.host.as_str(), e.user.as_deref(), e.port),

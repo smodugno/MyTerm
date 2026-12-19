@@ -12,9 +12,9 @@ UI element specs (first-run notice, indicator, Updates tab, restart sheet, rollb
 5. Claim we can test literally: **a fresh install connects to nothing before the launch check (first frame + 10–60 s), and to nothing at all when checks are off, offline, turned off by policy, or left to a package manager.** (Owner decision 2026-12-12: the check is on by default; it was off until the user agreed.)
 
 ## Consent and timing (DES-002 §3a/3b)
-- **On by default** (owner decision 2026-12-12): a copy that updates through MyXterm itself checks at launch and daily while the user hasn't chosen (`Consent::Undecided` schedules like On where `Environment::default_on`). An explicit Off is never flipped. Download and install are not automatic ("When an update is found: Tell me" stays the default).
+- **On by default** (owner decision 2026-12-12): a copy that updates through MyTerm itself checks at launch and daily while the user hasn't chosen (`Consent::Undecided` schedules like On where `Environment::default_on`). An explicit Off is never flipped. Download and install are not automatic ("When an update is found: Tell me" stays the default).
   - Why no migration of stored `undecided` to `on`: the stored value keeps meaning "never chosen". The default is computed at each launch from the install kind and policy, so a preset install sharing a profile (portable build, then the .deb) stays off, a later change of the default needs no second migration, and an explicit Off is untouched by construction.
-- **Disclosure, not a question**: the first launches where checks are on by default show a toast bottom-right in the normal toast stack, so it never covers a pane's identity strip and never resizes a terminal; it never takes focus (its close button is a Tab stop, as on every toast, and counts as OK): "MyXterm checks GitHub for new versions at launch and once a day. [Turn off] [OK] [Details]". It has no timer, is never pushed out by other toasts and stays until answered. Details opens the Updates page, whose status says what a check sends ("Fetches a small signed file from github.com. No identifiers, no version, no system details. GitHub sees your IP address, as with any download."). At most two launches; OK, Turn off, Details or a frequency chosen on the Updates page ends it (`disclosure_shown` in the state). Turn off sets Off and drops the pending check.
+- **Disclosure, not a question**: the first launches where checks are on by default show a toast bottom-right in the normal toast stack, so it never covers a pane's identity strip and never resizes a terminal; it never takes focus (its close button is a Tab stop, as on every toast, and counts as OK): "MyTerm checks GitHub for new versions at launch and once a day. [Turn off] [OK] [Details]". It has no timer, is never pushed out by other toasts and stays until answered. Details opens the Updates page, whose status says what a check sends ("Fetches a small signed file from github.com. No identifiers, no version, no system details. GitHub sees your IP address, as with any download."). At most two launches; OK, Turn off, Details or a frequency chosen on the Updates page ends it (`disclosure_shown` in the state). Turn off sets Off and drops the pending check.
 - **Still off, no network**: offline, policy off (or locked), no checker or signing keys in the build, and preset installs (deb, rpm, Flatpak, Microsoft Store, Scoop, or a policy that sets `checks`): there an undecided state still means no automatic check, and no notice is shown. The Updates page and Settings show an on-by-default state as "On by default" / "(default)" with Turn off.
 - A manual "Check now" checks once and never changes consent.
 - When any check finds a version the user has not been told about (and has not skipped or snoozed), a non-modal toast says so, with **Details** only (opens the Updates tab on click; installing stays on the card, next to the signature line). It takes no focus and is never pushed out by other toasts. Its 15 s count only while the window is active and the pointer is not on it; the user counts as told after that, or on Details or its close button. Otherwise a later check shows it again, at most 3 times per version (`toast` record in the state, keyed by version and severity, so a release re-signed as a security release is announced once more). A security release's toast stays until closed. No toast while the Updates tab is the active tab.
@@ -24,7 +24,7 @@ UI element specs (first-run notice, indicator, Updates tab, restart sheet, rollb
 - **Build-age notice** (no network): when the compiled-in build date is older than 180 days (to be tuned to the release cadence) and checks are off or undecided, a quiet local notice suggests checking manually.
 
 ## Source
-Order: policy mirror(s) → `https://github.com/adramelech/MyXterm/releases/latest/download/latest.json` → `https://myxterm.org/latest.json` (after the domain exists).
+Order: policy mirror(s) → `https://github.com/smodugno/MyTerm/releases/latest/download/latest.json` → `https://MyTerm.org/latest.json` (after the domain exists).
 **A configured mirror never silently falls back to the public internet.** HTTPS only; redirects only to an allow-list of hosts (github.com and its release-asset host, named in docs for firewall admins), max 3 hops.
 Metadata ≤ 64 KB, 10 s timeout, strict parsing, unknown fields ignored. Normal TLS validation, no certificate pinning (it would break corporate TLS inspection; the signature is the root of trust).
 Request: no cookies, no query string, no `Accept-Language`/`Referer`, generic User-Agent; the comparison is local.
@@ -42,7 +42,7 @@ The signature proves who published the hashes, not that the binary is benign: we
 - **No auto-download, no auto-install by default.** Every download starts from a user action ("install automatically" is an opt-in setting).
 - Self-updating installs: macOS .app (DMG/ZIP), Windows per-user EXE/portable, AppImage if user-writable, and probably Homebrew cask and WinGet (**verify** that cask "updates itself" stanzas and WinGet's installed-version tracking tolerate self-update; keep the installed-version record correct).
   Notify-only (exact command shown): DEB/RPM (compile-time marker), **Scoop** (see "Package managers" below), non-writable locations. Per-machine MSI: "Update now" runs the verified new MSI after quit (Decision 2). **Flatpak: checker compiled out**; Updates page says "Updates are delivered by Flatpak". **Microsoft Store (MSIX, ADR-0012)**: the same binary detects its package identity at run time and never checks, downloads or swaps (start-up bookkeeping and the Windows helpers stand down too); Updates page and About say "Updates come from Microsoft Store".
-- macOS: detect App Translocation / read-only path → "Move MyXterm to Applications to enable updates". Test unsigned self-replacement against Gatekeeper and endpoint protection on a clean machine.
+- macOS: detect App Translocation / read-only path → "Move MyTerm to Applications to enable updates". Test unsigned self-replacement against Gatekeeper and endpoint protection on a clean machine.
 - Windows: a small unelevated swap helper runs from the install dir after the main process exits. **Never elevation, services, scheduled tasks, launch agents or auto-start entries.** The updater exists only while the app runs.
 - Flow: download (resumable, rate shown, one-click limit) → verify SHA-256 + signature chain → stage → swap at quit. The indicator reads "1.3.0 ready, installs when you quit" until then.
 - **Restart sheet**: the default button is "Install when I quit"; plain Enter can never restart; live sessions are listed (PROD flagged), and running tunnels, transfers and file operations make "Restart now" ask too (BUG-064); unsaved editor buffers block the restart; sessions come back as cold tabs.
@@ -58,8 +58,8 @@ already there, or remove the wrong files).
 
 | Manager | Package | How the app knows | What the app does |
 |---|---|---|---|
-| Scoop (Windows) | `myxterm-rc` in the bucket <https://github.com/adramelech/scoop-bucket> (the portable .zip; Excavator updates the manifest from GitHub Releases) | The executable is in `<root>\apps\<app>\<version or current>\`, and `<root>` is `%SCOOP%`, `%USERPROFILE%\scoop`, `%SCOOP_GLOBAL%` or `%ProgramData%\scoop`, or the version folder holds Scoop's `install.json` or `manifest.json` (`target::scoop_app`; checked after the Store identity and before the portable marker, which this copy also has) | Checks as usual (same consent; the first-run strip is not shown, as for DEB/RPM). An available update is notify-only: "Installed with Scoop. To update, run: scoop update \<app\>" with the command to copy; no download button, no "Download in the browser", no staging, no swap. The quit-time install also refuses for this kind. `<app>` is the folder name, so a later `myxterm` (stable) manifest needs no change. |
-| Homebrew cask (macOS) | `adramelech/tap/myxterm@rc`, `myxterm` | Not detected | Self-updates like any `.app` (the open item under "Apply": verify that the cask tolerates it). |
+| Scoop (Windows) | `MyTerm-rc` in the bucket <https://github.com/smodugno/scoop-bucket> (the portable .zip; Excavator updates the manifest from GitHub Releases) | The executable is in `<root>\apps\<app>\<version or current>\`, and `<root>` is `%SCOOP%`, `%USERPROFILE%\scoop`, `%SCOOP_GLOBAL%` or `%ProgramData%\scoop`, or the version folder holds Scoop's `install.json` or `manifest.json` (`target::scoop_app`; checked after the Store identity and before the portable marker, which this copy also has) | Checks as usual (same consent; the first-run strip is not shown, as for DEB/RPM). An available update is notify-only: "Installed with Scoop. To update, run: scoop update \<app\>" with the command to copy; no download button, no "Download in the browser", no staging, no swap. The quit-time install also refuses for this kind. `<app>` is the folder name, so a later `MyTerm` (stable) manifest needs no change. |
+| Homebrew cask (macOS) | `smodugno/tap/MyTerm@rc`, `MyTerm` | Not detected | Self-updates like any `.app` (the open item under "Apply": verify that the cask tolerates it). |
 | DEB / RPM | release assets | dpkg's file list / location | Notify-only with the exact command. |
 | Flatpak, Microsoft Store | | compile-time / package identity | No checker / no checks at all. |
 
@@ -94,10 +94,10 @@ mirror configured + unreachable → no public fallback · redirect outside allow
    `min_safe_version` for: it mutes such a release for at most 7 days instead; any snooze of it is capped at 7 days, too.
    Nothing is ever modal; focus is never taken.
 2. **Install methods**: per-machine MSI gets "Update now": download and verify the new MSI, then after the app quits run
-   `msiexec /i <verified msi>` (Windows shows its own UAC prompt; MyXterm itself never elevates, installs services or
+   `msiexec /i <verified msi>` (Windows shows its own UAC prompt; MyTerm itself never elevates, installs services or
    scheduled tasks). DEB/RPM stay notify-only with the exact command; Flatpak compiled out; AppImage self-replaces if
-   writable; the macOS `.app` self-replaces (translocated / read-only / disk image → "Move MyXterm to Applications"); the
-   Windows portable zip (`MyXterm.portable` next to the exe) and an unpacked per-user zip self-replace the folder's files
+   writable; the macOS `.app` self-replaces (translocated / read-only / disk image → "Move MyTerm to Applications"); the
+   Windows portable zip (`MyTerm.portable` next to the exe) and an unpacked per-user zip self-replace the folder's files
    through an unelevated swap helper after exit.
 3. **Previews**: pre-release builds do check, against the pre-release channel only if the user turns on "Include preview
    builds" (default off: stable only). While only previews exist, the switch says so.
@@ -123,16 +123,16 @@ mirror configured + unreachable → no public fallback · redirect outside allow
   "Automatically detect settings" (WPAD) is not evaluated; a 407 is reported, never prompted for. Downloads have a time budget
   (2 min + 1 s per 32 KiB) on top of the 30 s idle limit.
 - **Download source** is decided from the policy in force when the download starts (never from where the offer was found):
-  with a mirror configured, the mirror's folder or nothing; otherwise only `https://github.com/adramelech/MyXterm/releases/download/…`.
+  with a mirror configured, the mirror's folder or nothing; otherwise only `https://github.com/smodugno/MyTerm/releases/download/…`.
 - **Policy** fails closed: unreadable, oversized, not TOML, an unknown `[updates]` key or an invalid value → updates off, with the
   reason. macOS/Linux: the file and its folder must be root-owned and not group/world-writable, else ignored with a notice.
-  Windows: `HKLM\SOFTWARE\Policies\MyXterm\Updates` only; a `%ProgramData%` file is ignored with a notice.
+  Windows: `HKLM\SOFTWARE\Policies\MyTerm\Updates` only; a `%ProgramData%` file is ignored with a notice.
 - **Check results (2026-12-04, BUG-059/060/061/065)**: when every public source answers 404, nothing is published on
   that channel: "No stable release yet. Release candidates come with Include preview builds." (pre-release copy, previews
   off) or "You have the newest stable release (x)", an answer with no backoff, never "not found". In mirror mode a 404
   stays an error naming the mirror. Otherwise a failed check reports the first failure that is not a 404 (for example a
   rate-limited release list on `api.github.com`), not the 404 of a fallback tried after it. Up to date reads
-  "MyXterm x is up to date. Verified." At start, a saved offer of the version now running (or older) is dropped with its
+  "MyTerm x is up to date. Verified." At start, a saved offer of the version now running (or older) is dropped with its
   "is available" line. A build whose version is `0.0.0[-…]` (the per-commit `0.0.0-dev+<commit>` previews of `main`)
   is never offered a release: it usually holds changes newer than every release, and SemVer can't tell; the page
   names the newest release instead.
@@ -142,7 +142,7 @@ mirror configured + unreachable → no public fallback · redirect outside allow
   removed). For notes that describe exactly one release, cut a `## [x] - date` section before tagging.
 - **Replay**: the newest signing date seen is remembered; an older signed file from any source is refused ("older information"),
   never offered.
-- **Package kind**: the compile-time marker `MYXTERM_PACKAGE` wins when a build sets it (distro and Flatpak builds); the
+- **Package kind**: the compile-time marker `MyTerm_PACKAGE` wins when a build sets it (distro and Flatpak builds); the
   official release workflow builds one binary per OS and packs it several ways, so official builds are told apart by
   location: `$APPIMAGE`, dpkg's database, `/usr/…`, `%ProgramFiles%` (MSI), the portable marker, a `.app` bundle. A Windows
   package identity (or a path under `\WindowsApps\`) comes first of all: that copy is the Store's (ADR-0012).
@@ -150,16 +150,16 @@ mirror configured + unreachable → no public fallback · redirect outside allow
   (`.app`): atomic exchange (`renamex_np(RENAME_SWAP)` / `renameat2(RENAME_EXCHANGE)` through rustix, safe API), so the install
   path always holds one whole version. An uncommitted swap is always rolled back at the next start (never rolled forward).
   Unix swaps at quit in-process. Windows runs every swap (install, rollback, revert) in a helper after the app has exited
-  (`myxterm --apply-update <updates>/helper/job.json`, Windows only, from a copy of the new exe for an install or of the current
+  (`MyTerm --apply-update <updates>/helper/job.json`, Windows only, from a copy of the new exe for an install or of the current
   one for going back; the copy is opened write-locked and checked against its source before it is started). Going back copies
   the kept version (never moves it) and removes nothing before the swap commits, so a failed attempt can be retried.
 - **MSI**: a checked helper copy (`--install-msi`) waits for the app to exit, opens the MSI write- and delete-locked, checks
   size and SHA-256 (passed on the command line from the verified metadata) through that handle, and runs
   `%SystemRoot%\System32\msiexec.exe /i` while holding it. A read-only folder outside Program Files is not an MSI install.
-  *Clarified 2026-12-04 (BUG-062):* an MSI update is a Windows Installer major upgrade, not a MyXterm swap, so **an MSI
+  *Clarified 2026-12-04 (BUG-062):* an MSI update is a Windows Installer major upgrade, not a MyTerm swap, so **an MSI
   install has no user revert, no kept previous version, no session-store snapshot and no automatic rollback**; Windows
   Installer undoes a failed install itself. The Updates page says so in place of "Revert to x": go back by installing
-  the older `.msi` from the releases page (Windows refuses a lower MSI version until MyXterm is uninstalled; sessions
+  the older `.msi` from the releases page (Windows refuses a lower MSI version until MyTerm is uninstalled; sessions
   and settings are kept). Revert and rollback exist for the self-replacing kinds (macOS `.app`, Windows zip/portable,
   AppImage).
 - **Snapshot** = copies of `sessions.toml` and `settings.toml`, taken by the old version at quit before the swap; restored on

@@ -14,7 +14,7 @@
 
 use super::*;
 use crate::cold::{self, Exclusion, PaneFacts, Slot};
-use myxterm_sessions::workspaces::{
+use myterm_sessions::workspaces::{
     self as wsf, PaneKind, SavedPane, SavedTab, SavedWorkspace, SplitLayout, Workspaces,
 };
 
@@ -175,14 +175,14 @@ impl Workspace {
     // ---------------------------------------------------------------- files
 
     pub(super) fn workspaces_path() -> Option<std::path::PathBuf> {
-        myxterm_sessions::data_dir().map(|d| d.join("workspaces.toml"))
+        myterm_sessions::data_dir().map(|d| d.join("workspaces.toml"))
     }
 
     fn last_path(&self) -> Option<std::path::PathBuf> {
         if self.demo {
             return None;
         }
-        myxterm_sessions::data_dir().map(|d| d.join("last-session.toml"))
+        myterm_sessions::data_dir().map(|d| d.join("last-session.toml"))
     }
 
     /// Takes over a set just restored from a backup (APP-104, Settings → Security): it replaces the one in memory, so
@@ -197,7 +197,7 @@ impl Workspace {
     pub(super) fn saved_workspaces(&mut self) -> Result<&mut Workspaces, String> {
         if self.wsp.saved.is_none() {
             let loaded = if self.demo {
-                let mut w = Workspaces::empty(std::env::temp_dir().join("myxterm-demo-ws.toml"));
+                let mut w = Workspaces::empty(std::env::temp_dir().join("MyTerm-demo-ws.toml"));
                 w.lock("Demo mode: workspaces aren't saved");
                 Ok(w)
             } else {
@@ -210,7 +210,7 @@ impl Workspace {
             };
             match loaded {
                 Ok(mut w) => {
-                    if let Err(why) = myxterm_sessions::data_writable() {
+                    if let Err(why) = myterm_sessions::data_writable() {
                         w.lock(why);
                     }
                     self.wsp.saved = Some(w);
@@ -381,7 +381,7 @@ impl Workspace {
             .as_deref()
             .and_then(|id| self.entry_by_id(id))
             .is_some_and(Entry::is_prod);
-        now || myxterm_sessions::is_prod_tag(p.environment.as_deref())
+        now || myterm_sessions::is_prod_tag(p.environment.as_deref())
     }
 
     /// A saved (or imported) session by id, for what a cold tab will connect to. Unlike `entry_by_id` this skips the
@@ -783,7 +783,7 @@ impl Workspace {
             }
             Kind::Serial => {
                 let identity = Identity::Serial {
-                    port: myxterm_serial::preferred_path(e.serial.port.trim()),
+                    port: myterm_serial::preferred_path(e.serial.port.trim()),
                     settings: e.serial.summary(),
                     break_len: crate::backends::break_duration(&e.serial),
                 };
@@ -793,10 +793,10 @@ impl Workspace {
                     .map_err(|err| err.to_string())
             }
             Kind::Telnet => {
-                let port = e.port.unwrap_or(myxterm_sessions::TELNET_PORT);
+                let port = e.port.unwrap_or(myterm_sessions::TELNET_PORT);
                 let term = e
                     .term_type()
-                    .unwrap_or(myxterm_sessions::DEFAULT_TERM)
+                    .unwrap_or(myterm_sessions::DEFAULT_TERM)
                     .to_string();
                 let spec = crate::backends::telnet_spec(&e.host, port, &term, (100, 30));
                 let identity = Identity::Telnet {
@@ -1966,7 +1966,7 @@ impl Workspace {
                 None => p.environment.clone(),
             };
             let was_prod = entry.is_some_and(|e| !e.is_prod())
-                && myxterm_sessions::is_prod_tag(p.environment.as_deref());
+                && myterm_sessions::is_prod_tag(p.environment.as_deref());
             let error = t.errors.get(j).cloned().flatten();
             let removable = p.kind == PaneKind::Session && entry.is_none() && self.store.is_some();
             let mut row = div()
@@ -2635,14 +2635,14 @@ mod open_all_ui_tests {
     use gpui::{TestAppContext, VisualTestContext};
     use std::time::{Duration, Instant};
 
-    const PROFILE: &str = "MYXTERM_TEST_PROFILE";
+    const PROFILE: &str = "myterm_TEST_PROFILE";
 
     /// Runs test `name` of this binary in a child process whose home and config folders are a fresh temporary
     /// directory, so the workspace reads nothing of the user's own profile and writes nothing into it.
     fn in_profile(name: &str) {
         let leaf = name.rsplit("::").next().unwrap_or(name);
         let dir =
-            std::env::temp_dir().join(format!("myxterm-open-all-{}-{leaf}", std::process::id()));
+            std::env::temp_dir().join(format!("MyTerm-open-all-{}-{leaf}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp profile");
         let out = std::process::Command::new(std::env::current_exe().expect("test binary"))
@@ -2679,7 +2679,7 @@ mod open_all_ui_tests {
         let dir = std::path::PathBuf::from(
             std::env::var_os(PROFILE).expect("run by in_profile, never on its own"),
         );
-        let data = myxterm_sessions::data_dir().expect("data dir");
+        let data = myterm_sessions::data_dir().expect("data dir");
         assert!(
             data.starts_with(&dir),
             "not the throw-away profile: {data:?}"
@@ -2697,7 +2697,7 @@ mod open_all_ui_tests {
                 environment: (name == "lab-prod").then(|| "PROD".into()),
                 ..Entry::default()
             };
-            e.ssh.engine = myxterm_sessions::Engine::Builtin;
+            e.ssh.engine = myterm_sessions::Engine::Builtin;
             store.add(e).expect("add");
         }
     }

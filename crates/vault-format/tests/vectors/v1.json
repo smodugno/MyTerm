@@ -1,5 +1,5 @@
 {
-  "description": "MyXterm vault format v1 full-file vector. Every value the writer drew from its RNG is listed, so a second implementation can rebuild the file byte for byte.",
+  "description": "MyTerm vault format v1 full-file vector. Every value the writer drew from its RNG is listed, so a second implementation can rebuild the file byte for byte.",
   "password": "correct horse battery staple, cafe\u0301",
   "kdf": { "algorithm": "argon2id", "version": 19, "m_kib": 65536, "t": 3, "p": 1 },
   "vault_id": "4b6ba2c2726fb687e7f8ab7ed2fcd7f0",

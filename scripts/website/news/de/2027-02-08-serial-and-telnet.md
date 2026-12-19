@@ -6,7 +6,7 @@ summary: Serielle Sessions mit Port-Erkennung, Herstellervorgaben und Send BREAK
 source: b771d9d57693
 ---
 
-Nicht alles spricht SSH. Out-of-Band-Konsolen, frisch ausgepackte Switches und Laborgeräte brauchen weiterhin ein serielles Kabel oder Telnet. Beide Session-Typen kamen am 27. November 2026 in MyXterm ([0f97796](https://github.com/adramelech/MyXterm/commit/0f97796)).
+Nicht alles spricht SSH. Out-of-Band-Konsolen, frisch ausgepackte Switches und Laborgeräte brauchen weiterhin ein serielles Kabel oder Telnet. Beide Session-Typen kamen am 27. November 2026 in MyTerm ([0f97796](https://github.com/smodugno/MyTerm/commit/0f97796)).
 
 ## Seriell
 
@@ -26,10 +26,10 @@ Fehler enden in einem klaren Zustand DISCONNECTED statt in einem Hänger: Der Po
 
 Telnet-Sessions nehmen Host und Port (standardmäßig 23) und handeln die üblichen Optionen aus: Suppress Go-Ahead, Echo, Terminaltyp, Fenstergröße und Binary. Die Engine ist so geschrieben, dass die Aushandlung nicht in eine Schleife geraten kann. Der Identitätsstreifen zeigt in jedem Telnet-Bereich TELNET · unencrypted, und der Tooltip im Baum sagt „Telnet · not encrypted“ in Worten.
 
-Beide Typen laufen auf derselben Terminal-Engine wie alles andere ([Session::spawn_stream](https://github.com/adramelech/MyXterm/commit/0f97796)): ein Lese-Thread mit einem festen Puffer, eine begrenzte Schreibwarteschlange und Verbindungsaufbau außerhalb des UI-Threads. Bricht die Leitung ab, bekommen sie die Reconnect-Leiste im Bereich ([bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5)), und das Session-Logging funktioniert auch bei ihnen.
+Beide Typen laufen auf derselben Terminal-Engine wie alles andere ([Session::spawn_stream](https://github.com/smodugno/MyTerm/commit/0f97796)): ein Lese-Thread mit einem festen Puffer, eine begrenzte Schreibwarteschlange und Verbindungsaufbau außerhalb des UI-Threads. Bricht die Leitung ab, bekommen sie die Reconnect-Leiste im Bereich ([bcb06b5](https://github.com/smodugno/MyTerm/commit/bcb06b5)), und das Session-Logging funktioniert auch bei ihnen.
 
 ## Gegen was getestet?
 
 Der serielle Code wurde an einem Pseudoterminal-Paar getestet: Ein- und Ausgabe, Schließen, Abziehen und BREAK. Auf echter USB-Hardware wurde er **noch nicht** verifiziert, ebenso wenig das Zurücklesen der Leitungseinstellungen, der Empfang von BREAK oder der Betrieb unter Windows und Linux. Unter Windows weckt der Leser außerdem alle 500 ms auf, statt ohne Timer zu warten.
 
-Der Telnet-Client wurde am 28. November gegen sechs öffentliche Telnet-Dienste getestet, und ein Fehler in der Aushandlung wurde gefunden und behoben. Darum geht es im nächsten Beitrag. Stand 28. November 2026 war er noch nicht gegen echte Geräte von Cisco oder Juniper oder gegen Konsolenserver ausprobiert. Stand: SER-001 und PROTO-001 in [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+Der Telnet-Client wurde am 28. November gegen sechs öffentliche Telnet-Dienste getestet, und ein Fehler in der Aushandlung wurde gefunden und behoben. Darum geht es im nächsten Beitrag. Stand 28. November 2026 war er noch nicht gegen echte Geräte von Cisco oder Juniper oder gegen Konsolenserver ausprobiert. Stand: SER-001 und PROTO-001 in [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

@@ -365,7 +365,7 @@ pub enum Step {
         chosen: Outer,
     },
     /// The VeNCrypt subtype was accepted: the engine checks it has no unread bytes ([`Handshake::start_tls`]), runs
-    /// the TLS handshake with MyXterm's verifier and, on a verified or accepted certificate, calls
+    /// the TLS handshake with MyTerm's verifier and, on a verified or accepted certificate, calls
     /// [`Handshake::tls_done`]. Everything after this goes through TLS.
     StartTls { subtype: Choice },
     /// Ask the app for the secret (once), then call [`Handshake::password`].

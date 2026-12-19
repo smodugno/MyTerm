@@ -3,10 +3,10 @@
 //!
 //! Windows gives every process started from a package an identity, and `GetCurrentPackageFullName` answers
 //! `APPMODEL_ERROR_NO_PACKAGE` for every other process. The answer comes from the OS, not from a file the user (or
-//! anyone who can write next to the executable) could add or remove, so the same `myxterm.exe` behaves as the Store
+//! anyone who can write next to the executable) could add or remove, so the same `MyTerm.exe` behaves as the Store
 //! build inside the package and as the zip/MSI build outside it. What changes inside a package: the portable marker
-//! is ignored (`myxterm-paths`), and the built-in updater stands down because the Store delivers updates
-//! (`myxterm-update`, the desktop app).
+//! is ignored (`MyTerm-paths`), and the built-in updater stands down because the Store delivers updates
+//! (`MyTerm-update`, the desktop app).
 //!
 //! macOS, Linux and an unpackaged Windows process: [`current`] is `None`.
 //!
@@ -17,7 +17,7 @@
 //! the shared data folder.
 //!
 //! This crate exists so that the `unsafe` these OS calls need lives in one small reviewed file and the rest of the
-//! app stays `#![forbid(unsafe_code)]` (the same arrangement as `myxterm-kbd-probe`). It reads state only.
+//! app stays `#![forbid(unsafe_code)]` (the same arrangement as `MyTerm-kbd-probe`). It reads state only.
 
 #![deny(unsafe_code)]
 
@@ -27,7 +27,7 @@ use std::sync::OnceLock;
 /// The package this process runs from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
-    /// `<Name>_<Version>_<Arch>_<ResourceId>_<PublisherId>`, e.g. `Example.MyXterm_0.5.0.0_x64__1a2b3c4d5e6f7`;
+    /// `<Name>_<Version>_<Arch>_<ResourceId>_<PublisherId>`, e.g. `Example.myterm_0.5.0.0_x64__1a2b3c4d5e6f7`;
     /// `None` when it could not be read (the process is packaged all the same).
     pub full_name: Option<String>,
     /// `<Name>_<PublisherId>`: names the per-package folder under `%LOCALAPPDATA%\Packages`.

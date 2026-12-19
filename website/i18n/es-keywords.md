@@ -1,4 +1,4 @@
-# Spanish keyword brief for myxterm.org/es/
+# Spanish keyword brief for MyTerm.org/es/
 
 How Spanish-speaking network engineers, sysadmins and SREs search for this kind of tool, and which phrase each
 translated page is written around. Written on 28 November 2026, before the Spanish titles and headings. The pages use
@@ -51,7 +51,7 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | Page | Primary | Secondary |
 |---|---|---|
 | /es/ | cliente SSH gratuito y gestor de conexiones | gestor de conexiones SSH; terminal con pestañas; alternativa a MobaXterm |
-| /es/download | descargar MyXterm | cliente SSH para Windows, macOS y Linux |
+| /es/download | descargar MyTerm | cliente SSH para Windows, macOS y Linux |
 | /es/download-windows | cliente SSH gratuito para Windows | cliente SFTP para Windows; alternativa a PuTTY |
 | /es/download-macos | cliente SSH gratuito para Mac | cliente SFTP para Mac; «¿Existe MobaXterm para Mac?» (only as a question, FAQ) |
 | /es/download-linux | cliente SSH gratuito para Linux | cliente SFTP para Ubuntu; gestor de conexiones SSH para Linux |
@@ -59,9 +59,9 @@ times as natural sentences. No phrase makes a claim stronger than the English pa
 | /es/ssh-client-mac-linux | cliente SSH para Mac y Linux | gestor SSH para Mac; terminal multisesión con pestañas |
 | /es/termius-securecrt-alternative | alternativa a Termius y SecureCRT | alternativa a Royal TS; clientes SSH comparados |
 | /es/alternatives | alternativas a PuTTY, Termius, SecureCRT | gestores de conexiones comparados |
-| /es/faq | question forms: «¿Es gratis MyXterm?», «¿Existe MobaXterm para Mac o Linux?» | dónde se guardan las contraseñas SSH |
+| /es/faq | question forms: «¿Es gratis MyTerm?», «¿Existe MobaXterm para Mac o Linux?» | dónde se guardan las contraseñas SSH |
 | /es/articles/free-ssh-connection-manager | cliente SSH gratis (as «Cliente SSH gratis: …», paired with gestor de conexiones SSH; «gratuito» in running text) | gestor de conexiones SSH; cliente SSH para Windows, Mac y Linux; alternativas a PuTTY / «¿Existe PuTTY para Mac?»; equivalente a MobaXterm para Mac (FAQ question); de código abierto; sin suscripción y sin cuenta |
-| /es/articles/is-myxterm-safe-to-install | ¿Es seguro instalar MyXterm? (question form in title, H1, description, first sentence and FAQ) | «Windows protegió su PC» (SmartScreen title as Windows shows it in Spanish); «no se puede verificar el desarrollador» / «desarrollador no identificado» and «está dañada» (macOS); «Privacidad y seguridad» → «Abrir igualmente»; firmado y notarizado; comprobar la firma con spctl; MyXterm en la Microsoft Store / Homebrew (only as «con RC1») |
+| /es/articles/is-MyTerm-safe-to-install | ¿Es seguro instalar MyTerm? (question form in title, H1, description, first sentence and FAQ) | «Windows protegió su PC» (SmartScreen title as Windows shows it in Spanish); «no se puede verificar el desarrollador» / «desarrollador no identificado» and «está dañada» (macOS); «Privacidad y seguridad» → «Abrir igualmente»; firmado y notarizado; comprobar la firma con spctl; MyTerm en la Microsoft Store / Homebrew (only as «con RC1») |
 | /es/articles/mobaxterm-for-mac | «¿Existe MobaXterm para Mac?» (question form only; title «¿MobaXterm para Mac?»), guess | alternativa a MobaXterm para Mac (guess); alternativas gratuitas en 2026 (guess); MobaXterm con Wine (guess); servidor X / XQuartz, consola serie (guess) |
 | /es/articles/move-mobaxterm-sessions-to-mac-linux | exportar sesiones de MobaXterm (guess) | pasar las sesiones de MobaXterm a Mac o Linux (guess); dónde guarda MobaXterm sus sesiones / MobaXterm.ini (guess); importar las contraseñas de MobaXterm (FAQ, guess) |
 | /es/articles/termius-without-account-or-subscription | Termius sin cuenta ni suscripción (guess) | alternativa a Termius gratuita y de código abierto (guess); «¿Es gratis Termius sin suscripción?» (FAQ, guess); SSH local-first (English loanword kept, guess) |

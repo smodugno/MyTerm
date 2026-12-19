@@ -6,7 +6,7 @@ Nothing in this file has been tested on a real machine yet. Every platform is **
 
 ## 1. Linux: Wayland and X11
 
-| Gap | Evidence | Impact on MyXterm | Mitigation |
+| Gap | Evidence | Impact on MyTerm | Mitigation |
 |---|---|---|---|
 | No client-positioned child windows on Wayland; `wry::build_as_child` works on X11 only | verified (src:tauri-apps/wry README) | Option C (native terminal + child webview) is not implementable on Wayland; option A must use `build_gtk` | Option C stays struck |
 | WebKitGTK + NVIDIA: blank/white windows, flicker, resize crashes, Wayland "Error 71"; WebGL2 may silently be software-rendered; renderer string masked | verified (web:v2.tauri.app/develop/debug/linux-graphics) | Option A has an unpredictable GPU path on Linux | Penalise option A on Linux in the bake-off; keep a non-WebGL renderer if A wins |
@@ -66,7 +66,7 @@ Nothing in this file has been tested on a real machine yet. Every platform is **
 |---|---|
 | Hosted labels exist for Linux arm64 (`ubuntu-24.04-arm`, `ubuntu-22.04-arm`, `ubuntu-26.04-arm`), Windows arm64 (`windows-11-arm`, `windows-11-vs2026-arm`), macOS arm64 (`macos-15`, `macos-26`, `macos-latest`), macOS Intel (`macos-15-intel`, `macos-26-intel`) | verified (web:docs.github.com/actions/reference/runners/github-hosted-runners) |
 | Standard hosted runners are free and unlimited on **public** repos. On **private** repos they draw from the account's included minutes, then bill per minute | verified (same) |
-| The MyXterm repo is currently **private** (ENGINEERING_RULES §11), so all six-target CI consumes included minutes. macOS minutes are billed at a multiplier | private status from the project docs; multiplier **unverified** |
+| The MyTerm repo is currently **private** (ENGINEERING_RULES §11), so all six-target CI consumes included minutes. macOS minutes are billed at a multiplier | private status from the project docs; multiplier **unverified** |
 | Hosted runners have no real GPU: WARP / llvmpipe / paravirtual Metal, so latency and frame-time gates can't run there | PERF-001 §5.2; unverified here |
 
 **Impact:** a full matrix (6 targets × PR) on a private repo can exceed free minutes. That is an owner gate under "anything costing money". Until the repo is public: Linux x64 on every PR, the full matrix nightly or on a label.

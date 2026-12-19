@@ -1,4 +1,4 @@
-# German glossary for myxterm.org/de/
+# German glossary for MyTerm.org/de/
 
 For translators and reviewers of website/i18n/de.toml. The reader is a network engineer, sysadmin or SRE who knows
 the English terms and uses many of them in German. Write for them, not word for word: a German technical writer's
@@ -6,7 +6,7 @@ sentence, formal „Sie“, facts exactly as in the English source.
 
 ## Never translated
 
-- Product and company names: MyXterm, MobaXterm, Mobatek, PuTTY, SecureCRT, VanDyke, Termius, Royal TS / TSX,
+- Product and company names: MyTerm, MobaXterm, Mobatek, PuTTY, SecureCRT, VanDyke, Termius, Royal TS / TSX,
   Remote Desktop Manager, Devolutions, Tabby, Xshell, NetSarang, OpenSSH, GitHub (GitHub Releases, GitHub Actions,
   GitHub Discussions), Homebrew, MacPorts, Remmina, FreeRDP, TigerVNC, RealVNC, TightVNC, UltraVNC, 1Password,
   Bitwarden, KeePassXC, GNOME Keyring, KWallet, Secret Service, Wine, PlayOnMac, CrossOver, Zed, GPUI, Rust,
@@ -78,8 +78,8 @@ sentence, formal „Sie“, facts exactly as in the English source.
 
 On the comparison pages and everywhere else (the English rules in website/README.md apply in every language):
 
-- „kostenloses MobaXterm“, „kostenlose Version von MobaXterm“ (MyXterm is not a version of MobaXterm),
-  „MobaXterm-Klon“, „MobaXterm 2“, „MobaXterm für Mac/Linux“ as a description of MyXterm. Allowed:
+- „kostenloses MobaXterm“, „kostenlose Version von MobaXterm“ (MyTerm is not a version of MobaXterm),
+  „MobaXterm-Klon“, „MobaXterm 2“, „MobaXterm für Mac/Linux“ as a description of MyTerm. Allowed:
   „MobaXterm-Alternative für Mac“, „Alternative zu MobaXterm für macOS“, and the question „Gibt es MobaXterm für den
   Mac?“ answered with the sourced fact.
 - „beste“, „schnellste“, „Nr. 1“, „professionell“ as a claim, any claim the English page does not make. Note that

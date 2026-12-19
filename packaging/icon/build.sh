@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild every MyXterm icon asset from the SVG masters in packaging/icon/src (design: docs/design/APP_ICON.md).
+# Rebuild every MyTerm icon asset from the SVG masters in packaging/icon/src (design: docs/design/APP_ICON.md).
 #
 #   packaging/icon/build.sh
 #
@@ -8,17 +8,17 @@
 #   packaging/icon/macos/Assets.car       the layered AppIcon.icon compiled for macOS 26+ (actool from Xcode 26; macOS only)
 #   packaging/icon/png/                   mac-1024.png, mac-dark-1024.png, tile-<n>.png
 #   packaging/icon/macos/AppIcon.icon/Assets/   chevron.svg, accent.svg (copied from src) and glow.png
-#   packaging/windows/myxterm.ico         16-256 px
+#   packaging/windows/MyTerm.ico         16-256 px
 #   website/favicon.ico, favicon.svg, apple-touch-icon.png
 #
 # Needs Python 3 with Pillow, and an SVG rasteriser: rsvg-convert on PATH, else the CairoSVG Python package.
 # Nothing is installed system-wide: if the Python at hand lacks them, a private venv is created under
-# $MYXTERM_ICON_VENV (default: $TMPDIR/myxterm-icon-venv) and Pillow + CairoSVG are installed there.
+# $MyTerm_ICON_VENV (default: $TMPDIR/MyTerm-icon-venv) and Pillow + CairoSVG are installed there.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-work="$(mktemp -d "${TMPDIR:-/tmp}/myxterm-icon.XXXXXX")"
+work="$(mktemp -d "${TMPDIR:-/tmp}/MyTerm-icon.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 # CairoSVG loads libcairo at run time; Homebrew's copy is not on the default search path.
@@ -31,7 +31,7 @@ have_deps() {
   "$1" -c 'import PIL' 2>/dev/null && { command -v rsvg-convert >/dev/null || "$1" -c 'import cairosvg' 2>/dev/null; }
 }
 if ! have_deps "$py"; then
-  venv="${MYXTERM_ICON_VENV:-${TMPDIR:-/tmp}/myxterm-icon-venv}"
+  venv="${MyTerm_ICON_VENV:-${TMPDIR:-/tmp}/MyTerm-icon-venv}"
   if [[ ! -x "$venv/bin/python" ]]; then
     echo "build: creating a private venv at $venv"
     "$py" -m venv "$venv"
@@ -47,7 +47,7 @@ fi
 
 mkdir -p "$here/macos" "$here/png"
 cp "$work"/mac-1024.png "$work"/mac-dark-1024.png "$work"/tile-*.png "$here/png/"
-cp "$work/myxterm.ico" "$repo/packaging/windows/myxterm.ico"
+cp "$work/MyTerm.ico" "$repo/packaging/windows/MyTerm.ico"
 cp "$work/favicon.ico" "$work/favicon.svg" "$work/apple-touch-icon.png" "$repo/website/"
 
 # The layered icon carries the same masters: the chevron and accent layers (outlined, no strokes) and the glow.

@@ -1,4 +1,4 @@
-//! Writing MyXterm's own files (F-SEC-1): `sessions.toml`, `tunnels.toml`, `settings.toml`, `workspaces.toml`,
+//! Writing MyTerm's own files (F-SEC-1): `sessions.toml`, `tunnels.toml`, `settings.toml`, `workspaces.toml`,
 //! `last-session.toml` and `credentials.toml` all go through here, so the rules are written once.
 //!
 //! [`write_atomic`] / [`save_checked`]:
@@ -7,7 +7,7 @@
 //!    writers lock two different files). A file system without locks (some USB sticks) is written without one.
 //! 2. Remove temp files a crashed writer left behind (only while holding the lock, so never a live writer's).
 //! 3. [`save_checked`] only: read the file and compare it with the [`Fingerprint`] of what this process loaded or
-//!    last wrote. A difference means another MyXterm (or the user, by hand) changed it: the caller is handed the
+//!    last wrote. A difference means another MyTerm (or the user, by hand) changed it: the caller is handed the
 //!    current bytes to merge or to refuse with a message. Nothing is ever overwritten silently.
 //! 4. Write a new temp file in the same folder: a unique name created exclusively (`O_CREAT|O_EXCL`: a planted file
 //!    or link at that name is never written through), mode 0600 on Unix; `fsync` it.
@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
-/// How long a save waits for another MyXterm that is saving the same file.
+/// How long a save waits for another MyTerm that is saving the same file.
 pub const LOCK_WAIT: Duration = Duration::from_secs(5);
 /// Largest store file read back for the change check (a 10,000-session file is a few MB).
 pub const MAX_READ: u64 = 64 * 1024 * 1024;
@@ -782,7 +782,7 @@ impl WriteLock {
                     return Err(io::Error::new(
                         ErrorKind::WouldBlock,
                         format!(
-                            "another MyXterm is still saving {name}; nothing was changed (try again)"
+                            "another MyTerm is still saving {name}; nothing was changed (try again)"
                         ),
                     ));
                 }

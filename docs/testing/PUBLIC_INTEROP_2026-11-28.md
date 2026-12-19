@@ -11,10 +11,10 @@ All runs were from the macOS dev host over IPv4. Server software is named only w
 Tools (read-only examples next to each crate):
 
 ```bash
-cargo run -p myxterm-telnet   --example telnet_probe   -- <host> [port] [seconds] [--newline]
-cargo run -p myxterm-ssh      --example ssh_probe      -- <host> <port> <user> --key <throwaway key> \
+cargo run -p MyTerm-telnet   --example telnet_probe   -- <host> [port] [seconds] [--newline]
+cargo run -p MyTerm-ssh      --example ssh_probe      -- <host> <port> <user> --key <throwaway key> \
                                                           [--keys <ssh-keyscan file>] [--modes first-use,pinned,pinned-hashed,wrong-pin]
-cargo run -p myxterm-nettools --example nettools_probe -- ports|dns|ping|trace <host> [ports|count]
+cargo run -p MyTerm-nettools --example nettools_probe -- ports|dns|ping|trace <host> [ports|count]
 ```
 
 ## Telnet (`crates/telnet`)
@@ -69,13 +69,13 @@ fingerprints" table on docs.gitlab.com. Rebex and ssh-chat publish none that we 
 | github.com 22, user `git` | **OK.** Server ident `SSH-2.0-9f8779a8`. Negotiated (computed): kex `mlkem768x25519-sha256`, host key `ssh-ed25519`, cipher `chacha20-poly1305@openssh.com` both ways (MAC implicit), no compression; strict KEX on both sides. Host-key prompt fingerprint `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU` = GitHub's published ED25519 (the ECDSA and RSA keys from ssh-keyscan also match the published values). Auth: `none` answered with `publickey` only; the throwaway key was refused; error `authentication failed (tried: key throwaway_ed25519; server accepts: publickey)`, category `auth`, ~0.8 s. pinned and pinned-hashed: no prompt, authentication reached (key Known), same clean refusal. wrong-pin: `HOST KEY CHANGED (expected …QPqmt9…, server presented …+DiY3w…)`, category `host-key`, refused before the Authenticating phase |
 | gitlab.com 22, user `git` | **OK.** Ident `SSH-2.0-GitLab-SSHD`. Negotiated (computed): `mlkem768x25519-sha256`, `ssh-ed25519`, `chacha20-poly1305` (the server lists aes128-gcm first; the client's order decides), strict KEX on both sides. Fingerprint `SHA256:eUXGGm1YGsMAS7vkcx6JOJdOGHPem5gQp4taiCfCLB8` = GitLab's published ED25519 (ECDSA and RSA match too). Auth: `publickey` only, throwaway key refused cleanly. pinned: no prompt. wrong-pin: refused as changed before authentication. (The server also offers `ssh-dss`, `ssh-rsa`, `hmac-sha1` and `diffie-hellman-group14-sha1`; we offer none of them) |
 | test.rebex.net 22, user `demo` | **OK.** Ident `SSH-2.0-RebexSSH_8.0.9742`. The server offers post-quantum hybrids (`mlkem768nistp256-sha256`, `mlkem1024nistp384-sha384`) and ML-DSA host keys that we don't offer; negotiated (computed) `mlkem768x25519-sha256`, `ssh-ed25519`, `chacha20-poly1305`, strict KEX, `ext-info-s`. The pre-auth banner arrived as a `Notice::Banner` (77 bytes, sanitised). For `demo` the server accepts only `password, keyboard-interactive`, so no key was offered and nothing was sent: `authentication failed (tried: nothing usable; server accepts: password, keyboard-interactive)`. Fingerprint `SHA256:d7Te2DHmvBNSWJNBWik2KbDTjmWtYHe2bvXTMM9lVg4` matches ssh-keyscan; **not verified** against a published value (none found). pinned: no prompt |
-| chat.shazow.net 22 (ssh-chat), user `myxterm-probe` | **OK, full sign-in.** ssh-chat accepts any public key, so the throwaway key authenticated (`publickey`, host key AcceptedFirstUse, ~1.4 s). Disconnected right after, with no channel opened (so no chat session). Ident `SSH-2.0-Go ssh-chat`. Engine's own `Negotiated`: `curve25519-sha256@libssh.org`, `ssh-ed25519`, `chacha20-poly1305@openssh.com`, identical to the computed values. **Bug found and fixed** (below). The server offers no strict KEX. Fingerprint `SHA256:yoqMXkCysMTBsvhu2yRoMUl+EmZKlvkN+ZKmL3115xU`, not verified (none published) |
+| chat.shazow.net 22 (ssh-chat), user `MyTerm-probe` | **OK, full sign-in.** ssh-chat accepts any public key, so the throwaway key authenticated (`publickey`, host key AcceptedFirstUse, ~1.4 s). Disconnected right after, with no channel opened (so no chat session). Ident `SSH-2.0-Go ssh-chat`. Engine's own `Negotiated`: `curve25519-sha256@libssh.org`, `ssh-ed25519`, `chacha20-poly1305@openssh.com`, identical to the computed values. **Bug found and fixed** (below). The server offers no strict KEX. Fingerprint `SHA256:yoqMXkCysMTBsvhu2yRoMUl+EmZKlvkN+ZKmL3115xU`, not verified (none published) |
 
 **Bug: the reported MAC was wrong for AEAD ciphers.** On the ssh-chat sign-in the engine reported
 `mac: "hmac-sha2-256-etm@openssh.com"` next to `chacha20-poly1305@openssh.com`. That HMAC is negotiated but never used:
 chacha20-poly1305 and AES-GCM carry their own integrity, and `ssh -v` prints `MAC: <implicit>` for them. The identity
 strip and diagnostics would have shown an algorithm that wasn't protecting anything. `Negotiated::mac` is now
-`myxterm_ssh::IMPLICIT_MAC` (`<implicit>`) for those ciphers and the real MAC name otherwise. Regression tests:
+`MyTerm_ssh::IMPLICIT_MAC` (`<implicit>`) for those ciphers and the real MAC name otherwise. Regression tests:
 `client::tests::aead_ciphers_report_an_implicit_mac` and `in_process::negotiated_names_report_the_mac_actually_in_use`
 (in-process server; with only `aes256-ctr` offered the MAC is named; the in-process test fails on the old code). Re-run
 against ssh-chat: `mac: "<implicit>"`.

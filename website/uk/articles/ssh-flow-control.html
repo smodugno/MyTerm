@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Чому наш SSH-рушій обривав чесні сервери | MyXterm</title>
+  <title>Чому наш SSH-рушій обривав чесні сервери | MyTerm</title>
   <meta name="description" content="Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
@@ -14,45 +14,45 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/uk/articles/ssh-flow-control">
+  <link rel="canonical" href="https://MyTerm.org/uk/articles/ssh-flow-control">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/ssh-flow-control">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/ssh-flow-control">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/ssh-flow-control">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="uk_UA">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Чому наш SSH-рушій обривав чесні сервери | MyXterm">
+  <meta property="og:title" content="Чому наш SSH-рушій обривав чесні сервери | MyTerm">
   <meta property="og:description" content="Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.">
-  <meta property="og:url" content="https://myxterm.org/uk/articles/ssh-flow-control">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:url" content="https://MyTerm.org/uk/articles/ssh-flow-control">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm на Mac: SSH-сесія, розділена на дві панелі, поруч із панеллю Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm на Mac: SSH-сесія, розділена на дві панелі, поруч із панеллю Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Чому наш SSH-рушій обривав чесні сервери | MyXterm">
+  <meta name="twitter:title" content="Чому наш SSH-рушій обривав чесні сервери | MyTerm">
   <meta name="twitter:description" content="Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="Статті MyXterm" href="/articles.xml">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статті MyTerm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://myxterm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://myxterm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Керування потоком у SSH", "item": "https://myxterm.org/uk/articles/ssh-flow-control"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Чому наш SSH-рушій обривав канали серверів, які нічого не порушували", "description": "Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/uk/"}, "mainEntityOfPage": "https://myxterm.org/uk/articles/ssh-flow-control", "image": "https://myxterm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Головна", "item": "https://MyTerm.org/uk/"}, {"@type": "ListItem", "position": 2, "name": "Статті", "item": "https://MyTerm.org/uk/articles/"}, {"@type": "ListItem", "position": 3, "name": "Керування потоком у SSH", "item": "https://MyTerm.org/uk/articles/ssh-flow-control"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Чому наш SSH-рушій обривав канали серверів, які нічого не порушували", "description": "Наш SSH-рушій закривав канали чесних швидких серверів: russh відкривав вікно щойно дані надходили. Патч, його ціна для ланцюга постачання, тести й цифри.", "datePublished": "2026-12-03", "dateModified": "2026-12-03", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/uk/"}, "mainEntityOfPage": "https://MyTerm.org/uk/articles/ssh-flow-control", "image": "https://MyTerm.org/assets/og-card.png"}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics увімкнено в цьому браузері.", "analytics_off": "Ви відмовилися: Google Analytics у цьому браузері вимкнено.", "analytics_gpc": "Ваш браузер надсилає сигнал Global Privacy Control, тому Google Analytics вимкнено.", "analytics_opt_out": "Відмовитися від аналітики", "analytics_opt_in": "Знову ввімкнути аналітику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти до вмісту</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/uk/">MyXterm</a>
+      <a class="wordmark" href="/uk/">MyTerm</a>
       <nav class="site-nav" aria-label="Основна навігація">
         <ul>
           <li><a href="/uk/docs/">Документація</a></li>
@@ -61,13 +61,13 @@
           <li><a href="/uk/faq">FAQ</a></li>
           <li><a href="/uk/roadmap">Дорожня карта</a></li>
           <li><a href="/uk/news">Новини</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Мова: Українська UK"><span class="lang-name" lang="uk">Українська</span><span class="lang-code" aria-hidden="true">UK</span></summary><nav aria-label="Мова"><a class="lang-link" href="/articles/ssh-flow-control" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/ssh-flow-control" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-flow-control" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/ssh-flow-control" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/ssh-flow-control" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/ru/articles/ssh-flow-control" hreflang="ru" lang="ru">Русский</a><a class="lang-link" href="/zh-cn/articles/ssh-flow-control" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/uk/download">Завантажити</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основна навігація (мобільна)"><a href="/uk/docs/">Документація</a><a href="/uk/articles/">Статті</a><a href="/uk/alternatives">Порівняння</a><a href="/uk/faq">FAQ</a><a href="/uk/roadmap">Дорожня карта</a><a href="/uk/news">Новини</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системна" title="Тема: системна" data-label-light="Тема: світла" data-label-dark="Тема: темна"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -78,7 +78,7 @@
       <h1>Чому наш SSH-рушій обривав канали серверів, які нічого не порушували</h1>
       <p class="guide-meta">Автор: Pavel Stegnii · Опубліковано <time datetime="2026-12-03">03.12.2026</time> · <a href="/uk/articles/">Усі статті</a></p>
       <div class="tldr">
-        <p><strong>Коротко.</strong> Вбудований SSH-рушій MyXterm закривав канал, коли сервер надсилав дані швидше, ніж застосунок їх забирав: оболонку&nbsp;— після 16 MiB непрочитаного виводу, вікно X11&nbsp;— після 4 MiB. Сервер при цьому нічого не порушував. Справжня причина була в SSH-бібліотеці, яку ми використовуємо: вона знову відкриває вікно приймання каналу, щойно дані надходять, а не тоді, коли їх забирає читач. Тепер ми підтримуємо невеликий перевірений патч до цієї бібліотеки, і канал на паузі утримує одне вікно на 2 MiB та залишається відкритим. Злито 2&nbsp;грудня 2026&nbsp;р. у pull request #80.</p>
+        <p><strong>Коротко.</strong> Вбудований SSH-рушій MyTerm закривав канал, коли сервер надсилав дані швидше, ніж застосунок їх забирав: оболонку&nbsp;— після 16 MiB непрочитаного виводу, вікно X11&nbsp;— після 4 MiB. Сервер при цьому нічого не порушував. Справжня причина була в SSH-бібліотеці, яку ми використовуємо: вона знову відкриває вікно приймання каналу, щойно дані надходять, а не тоді, коли їх забирає читач. Тепер ми підтримуємо невеликий перевірений патч до цієї бібліотеки, і канал на паузі утримує одне вікно на 2 MiB та залишається відкритим. Злито 2&nbsp;грудня 2026&nbsp;р. у pull request #80.</p>
       </div>
 
       <nav class="on-this-page" aria-label="На цій сторінці"><strong>На цій сторінці</strong><ul><li><a href="#window">Як SSH просить «повільніше»</a></li><li><a href="#trap">Пастка в бібліотеці</a></li><li><a href="#interim">Наша перша відповідь і чому вона була хибною</a></li><li><a href="#fix">Виправлення: кредит після читання</a></li><li><a href="#cost">Чого коштує пропатчена бібліотека</a></li><li><a href="#tests">Як ми це тестували</a></li><li><a href="#numbers">До і після</a></li><li><a href="#open">Що ще не розв’язано</a></li><li><a href="#sources">Джерела</a></li></ul></nav>
@@ -132,7 +132,7 @@
       <h2 id="fix">Виправлення: кредит після читання</h2>
       <p>Правильне рішення потребувало змін усередині russh, тож ми їх підтримуємо <a class="src" href="#s-patch">[3]</a>. Це один файл патча, близько 340 змінених рядків разом із тестами й коментарями, за клієнтським параметром, який типово вимкнено. Коли <code>consumer_window_adjust</code> увімкнено, вхідні дані лише витрачають вікно:</p>
       <pre data-i18n="skip"><code>if self.common.config.consumer_window_adjust {
-    // MyXterm: the window re-opens when the consumer credits it (WindowCredit).
+    // MyTerm: the window re-opens when the consumer credits it (WindowCredit).
     enc.consume_window(channel_num, data.len());
 } else if enc.adjust_window_size(channel_num, &amp;data, target)? {</code></pre>
       <p>Застосунок повертає вікно викликом <code>WindowCredit::consumed(bytes)</code>. Цей виклик синхронний, ніколи не блокується й ніколи не виділяє пам’ять: він додає значення до лічильника каналу й будить цикл сесії, у якому є одна додаткова гілка, що надсилає <code>WINDOW_ADJUST</code> для кожного каналу з кредитом. Кредит ніколи не може підняти вікно вище налаштованого розміру, кредит для закритого каналу нічого не робить, а кожен канал має власний лічильник, тож застарілий дескриптор не може поповнити вікно нового каналу з тим самим id.</p>
@@ -170,14 +170,14 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
       <p>Урок, який ми засвоюємо знову й знову: ліміт&nbsp;— це не керування потоком. Якщо протокол має спосіб сказати «повільніше», виправлення має бути там, де надсилається цей сигнал, навіть якщо це місце всередині чужої бібліотеки.</p>
 
       <h2 id="sources">Джерела</h2>
-      <p data-i18n="fact" class="small muted">Прочитано 3&nbsp;грудня 2026&nbsp;р. Pull request, коміти, записи рішень і результати бенчмарків&nbsp;— у репозиторії MyXterm.</p>
+      <p data-i18n="fact" class="small muted">Прочитано 3&nbsp;грудня 2026&nbsp;р. Pull request, коміти, записи рішень і результати бенчмарків&nbsp;— у репозиторії MyTerm.</p>
       <ol data-i18n="fact" class="small">
-        <li id="s-pr80">Pull request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q>: <a href="https://github.com/adramelech/MyXterm/pull/80">github.com/adramelech/MyXterm/pull/80</a>, коміти <a href="https://github.com/adramelech/MyXterm/commit/671f0f6">671f0f6</a> і <a href="https://github.com/adramelech/MyXterm/commit/e59108c">e59108c</a></li>
-        <li id="s-adr">ADR-0004, власний SSH-рушій на russh, пункт 5 (керування потоком): <a href="https://github.com/adramelech/MyXterm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
-        <li id="s-patch">Що змінює патч russh, а також пов’язане завдання й pull request в апстримі: <a href="https://github.com/adramelech/MyXterm/blob/main/third_party/russh/MYXTERM_PATCH.md">third_party/russh/MYXTERM_PATCH.md</a></li>
-        <li id="s-bugs">BUG-010, BUG-011 і BUG-012: <a href="https://github.com/adramelech/MyXterm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
+        <li id="s-pr80">Pull request #80, <q>consumer-driven SSH flow control via a vendored russh patch</q>: <a href="https://github.com/smodugno/MyTerm/pull/80">github.com/smodugno/MyTerm/pull/80</a>, коміти <a href="https://github.com/smodugno/MyTerm/commit/671f0f6">671f0f6</a> і <a href="https://github.com/smodugno/MyTerm/commit/e59108c">e59108c</a></li>
+        <li id="s-adr">ADR-0004, власний SSH-рушій на russh, пункт 5 (керування потоком): <a href="https://github.com/smodugno/MyTerm/blob/main/docs/architecture/adr/ADR-0004-native-ssh-russh.md">docs/architecture/adr/ADR-0004-native-ssh-russh.md</a></li>
+        <li id="s-patch">Що змінює патч russh, а також пов’язане завдання й pull request в апстримі: <a href="https://github.com/smodugno/MyTerm/blob/main/third_party/russh/MyTerm_PATCH.md">third_party/russh/MyTerm_PATCH.md</a></li>
+        <li id="s-bugs">BUG-010, BUG-011 і BUG-012: <a href="https://github.com/smodugno/MyTerm/blob/main/docs/bugs.toml">docs/bugs.toml</a></li>
         <li id="s-rfc">RFC 4254, розділ 5.2, передавання даних і коригування вікна: <a href="https://www.rfc-editor.org/rfc/rfc4254#section-5.2">rfc-editor.org/rfc/rfc4254</a></li>
-        <li id="s-bench">Бенчмарк, 2&nbsp;грудня 2026&nbsp;р.: <a href="https://github.com/adramelech/MyXterm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
+        <li id="s-bench">Бенчмарк, 2&nbsp;грудня 2026&nbsp;р.: <a href="https://github.com/smodugno/MyTerm/tree/main/benchmarks/results/2026-12-02-ssh-flow-control">benchmarks/results/2026-12-02-ssh-flow-control</a></li>
       </ol>
       <p class="updated">Оновлено <time datetime="2026-12-03">03.12.2026</time></p>
       </article>
@@ -210,11 +210,11 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Репозиторій</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Завдання (issues)</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обговорення</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Релізи</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Політика безпеки</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Репозиторій</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Завдання (issues)</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Обговорення</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Релізи</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Політика безпеки</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -225,8 +225,8 @@ consumer       93         190      3.48 / 3.98 ms   open, 2052 KiB queued</code>
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii та учасники проєкту MyXterm · Ліцензія <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
+      <p>© 2026 Pavel Stegnii та учасники проєкту MyTerm · Ліцензія <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Розробник: Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm&nbsp;— незалежний проєкт, не пов’язаний із Mobatek чи MobaXterm. MobaXterm&nbsp;— торговельна марка Mobatek. Цей сайт використовує Google Analytics, який встановлює файли cookie, щоб рахувати відвідування (<a href="/uk/privacy#analytics">конфіденційність і відмова</a>); сторінки завантаження й релізів також запитують список релізів у публічного API GitHub.</p>
       <p>Rust і Cargo&nbsp;— торговельні марки Rust Foundation. Docker&nbsp;— торговельна марка Docker, Inc.</p>
       <p>Apple і macOS&nbsp;— торговельні марки Apple Inc. Windows&nbsp;— торговельна марка Microsoft Corporation. Linux&nbsp;— зареєстрована торговельна марка Лінуса Торвальдса. Іконки Apple і Linux узято з <a href="https://simpleicons.org/">Simple Icons</a> (CC0); іконка Windows&nbsp;— звичайне вікно, намальоване для цього сайту.</p>
       <p class="updated footer-updated">Оновлено <time datetime="2026-12-03">03.12.2026</time></p>

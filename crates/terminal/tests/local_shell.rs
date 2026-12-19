@@ -4,7 +4,7 @@
 
 #![cfg(windows)]
 
-use myxterm_terminal::{Command, Notice, Session, Size};
+use myterm_terminal::{Command, Notice, Session, Size};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -22,7 +22,7 @@ fn size() -> Size {
 fn wait_for(s: &Session, needle: &str) -> bool {
     let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
-        if s.snapshot(&myxterm_terminal::Palette::default())
+        if s.snapshot(&myterm_terminal::Palette::default())
             .lines
             .iter()
             .any(|l| l.text.contains(needle))
@@ -45,14 +45,14 @@ fn cmd_prints_marker_and_reports_exit_code() {
     let (tx, rx) = notices();
     let cmd = Command {
         program: Some("cmd.exe".into()),
-        args: vec!["/c".into(), "echo MYXTERM-CMD-MARKER && exit 7".into()],
+        args: vec!["/c".into(), "echo MyTerm-CMD-MARKER && exit 7".into()],
         ..Default::default()
     };
     let s = Session::spawn(&cmd, size(), move |n| {
         let _ = tx.send(n);
     })
     .expect("spawn cmd");
-    assert!(wait_for(&s, "MYXTERM-CMD-MARKER"), "marker printed");
+    assert!(wait_for(&s, "MyTerm-CMD-MARKER"), "marker printed");
     let mut reason = None;
     let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline && reason.is_none() {
@@ -77,7 +77,7 @@ fn powershell_prints_marker_and_reports_exit_code() {
         args: vec![
             "-NoProfile".into(),
             "-Command".into(),
-            "Write-Output 'MYXTERM-PS-MARKER'; exit 11".into(),
+            "Write-Output 'MyTerm-PS-MARKER'; exit 11".into(),
         ],
         ..Default::default()
     };
@@ -85,7 +85,7 @@ fn powershell_prints_marker_and_reports_exit_code() {
         let _ = tx.send(n);
     })
     .expect("spawn pwsh");
-    assert!(wait_for(&s, "MYXTERM-PS-MARKER"), "marker printed");
+    assert!(wait_for(&s, "MyTerm-PS-MARKER"), "marker printed");
     let mut reason = None;
     let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline && reason.is_none() {
@@ -105,7 +105,7 @@ fn powershell_prints_marker_and_reports_exit_code() {
 #[test]
 fn cmd_honours_working_directory() {
     let (tx, _rx) = notices();
-    let tmp = std::env::temp_dir().join("myxterm-term001-cwd");
+    let tmp = std::env::temp_dir().join("MyTerm-term001-cwd");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("create cwd fixture");
     let cmd = Command {
@@ -132,8 +132,8 @@ fn cmd_receives_env() {
     let (tx, _rx) = notices();
     let cmd = Command {
         program: Some("cmd.exe".into()),
-        args: vec!["/c".into(), "echo %MYXTERM_TEST_ENV%".into()],
-        env: vec![("MYXTERM_TEST_ENV".into(), "hello-env".into())],
+        args: vec!["/c".into(), "echo %myterm_TEST_ENV%".into()],
+        env: vec![("myterm_TEST_ENV".into(), "hello-env".into())],
         ..Default::default()
     };
     let s = Session::spawn(&cmd, size(), move |n| {
@@ -159,7 +159,7 @@ fn shutting_down_ends_the_session_safely() {
     s.shut_down(); // idempotent
     // Writing afterwards is a no-op; the screen stays readable.
     s.write(b"ignored\r");
-    let snap = s.snapshot(&myxterm_terminal::Palette::default());
+    let snap = s.snapshot(&myterm_terminal::Palette::default());
     assert!(
         !snap.lines.is_empty() || snap.rows > 0,
         "screen still readable"
@@ -174,14 +174,14 @@ fn cold_start_first_byte_is_fast() {
     let (tx, _rx) = notices();
     let cmd = Command {
         program: Some("cmd.exe".into()),
-        args: vec!["/c".into(), "echo MYXTERM-COLD-START".into()],
+        args: vec!["/c".into(), "echo MyTerm-COLD-START".into()],
         ..Default::default()
     };
     let s = Session::spawn(&cmd, size(), move |n| {
         let _ = tx.send(n);
     })
     .expect("spawn");
-    assert!(wait_for(&s, "MYXTERM-COLD-START"), "first byte rendered");
+    assert!(wait_for(&s, "MyTerm-COLD-START"), "first byte rendered");
     let elapsed = start.elapsed();
     eprintln!("cold start -> first rendered byte: {:?}", elapsed);
     assert!(

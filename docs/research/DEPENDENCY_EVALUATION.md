@@ -100,7 +100,7 @@ License column: SPDX as declared by the package (crates.io/npm) unless noted. Re
   - it requires an `AboutSlint` widget or a public attribution badge;
   - it does not permit embedded systems;
   - it does not permit distributing an application that exposes Slint's APIs.
-- These terms are not OSI-approved. They would restrict anyone redistributing or forking MyXterm, and the "exposes the APIs" clause conflicts with a plugin system. The GPL-3.0 option is incompatible with Apache-2.0 distribution.
+- These terms are not OSI-approved. They would restrict anyone redistributing or forking MyTerm, and the "exposes the APIs" clause conflicts with a plugin system. The GPL-3.0 option is incompatible with Apache-2.0 distribution.
 - **Verdict: reject.** `deny.toml` rejects it automatically, because the `LicenseRef-*` terms and GPL-3.0 are not in the allow-list.
 
 ### 2.3 iced, egui, winit, wgpu, AccessKit
@@ -120,7 +120,7 @@ License column: SPDX as declared by the package (crates.io/npm) unless noted. Re
   - letting users relink and run a modified Qt, with enough installation information to do so;
   - giving users the license text and a prominent notice.
 - The page does not name the GPL-only modules. Which ones they are is **unverified**.
-- ⚠ Consequences for MyXterm:
+- ⚠ Consequences for MyTerm:
   - dynamic Qt frameworks in every installer;
   - a Qt source offer;
   - the relinking requirement conflicts with locked-down distribution channels;

@@ -1,9 +1,9 @@
-//! MyXterm session logging (TERM-014): what a terminal pane *received* goes to a file, in a format a person can read
+//! MyTerm session logging (TERM-014): what a terminal pane *received* goes to a file, in a format a person can read
 //! ("plain") or byte for byte ("raw"), with optional per-line timestamps, safe file names from a template, size
 //! rotation that never splits or drops a line, and failures that are never silent.
 //!
 //! ```text
-//!  session I/O thread                          writer thread ("myxterm-log-write")
+//!  session I/O thread                          writer thread ("MyTerm-log-write")
 //!  ──────────────────                          ───────────────────────────────────
 //!  read chunk ─▶ Tap::observe(&chunk)          wait (idle: blocked, 0 % CPU)
 //!                lock, append to the queue ──▶ swap the queue with its spare buffer (O(1) under the lock)
@@ -117,7 +117,7 @@ pub struct Config {
     /// Set while logging is failed ("lock input on failure"); the app drops every byte to the PTY while it is set.
     pub input_lock: Option<Arc<AtomicBool>>,
     pub if_exists: IfExists,
-    /// Plain format only: a `=== MyXterm log … ===` line when a file starts and when logging ends (always on for
+    /// Plain format only: a `=== MyTerm log … ===` line when a file starts and when logging ends (always on for
     /// appended plain logs, so runs stay apart). Raw logs stay byte-identical to what was received.
     pub header: bool,
     /// Continue this file (a path an earlier logger of the same pane opened) instead of expanding the template: a
@@ -437,7 +437,7 @@ pub(crate) fn start_with(
     });
     let w = writer::Writer::new(opener, config, shared.clone(), label);
     let handle = std::thread::Builder::new()
-        .name("myxterm-log-write".into())
+        .name("MyTerm-log-write".into())
         .spawn(move || w.run())?;
     let mut reg = WRITERS.lock().unwrap_or_else(|e| e.into_inner());
     // Finished writers leave the list here (and in `flush_all`), so it stays as long as the live ones.

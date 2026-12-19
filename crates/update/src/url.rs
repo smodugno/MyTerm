@@ -76,7 +76,7 @@ impl HttpsUrl {
         self.target.contains('?')
     }
 
-    /// The last path segment (`myxterm_1.3.0_amd64.deb`), for file names and the notify-only command. Only
+    /// The last path segment (`myterm_1.3.0_amd64.deb`), for file names and the notify-only command. Only
     /// `[A-Za-z0-9._+-]`, not starting with `.` or `-`: the name becomes a path in staging and a word in a shell
     /// command the user copies, so no separator, drive colon, quote or shell character can come through.
     pub fn file_name(&self) -> Option<&str> {
@@ -174,20 +174,20 @@ mod tests {
     #[test]
     fn parses_https_urls_strictly() {
         let u = HttpsUrl::parse(
-            "https://GitHub.com/adramelech/MyXterm/releases/latest/download/latest.json",
+            "https://GitHub.com/smodugno/MyTerm/releases/latest/download/latest.json",
         )
         .expect("url");
         assert_eq!(u.host(), "github.com");
         assert_eq!(u.port(), 443);
         assert_eq!(
             u.target(),
-            "/adramelech/MyXterm/releases/latest/download/latest.json"
+            "/smodugno/MyTerm/releases/latest/download/latest.json"
         );
         assert_eq!(u.file_name(), Some("latest.json"));
         assert!(!u.has_query());
-        let m = HttpsUrl::parse("https://mirror.corp.test:8443/myxterm/latest.json#x").expect("m");
+        let m = HttpsUrl::parse("https://mirror.corp.test:8443/MyTerm/latest.json#x").expect("m");
         assert_eq!((m.host(), m.port()), ("mirror.corp.test", 8443));
-        assert_eq!(m.target(), "/myxterm/latest.json", "fragment dropped");
+        assert_eq!(m.target(), "/MyTerm/latest.json", "fragment dropped");
         assert_eq!(m.host_header(), "mirror.corp.test:8443");
         let v6 = HttpsUrl::parse("https://[::1]:9000/x").expect("v6");
         assert_eq!(v6.to_string(), "https://[::1]:9000/x");
@@ -220,12 +220,12 @@ mod tests {
                 .map(str::to_string)
         };
         assert_eq!(
-            name("https://h.test/d/myxterm_1.3.0_amd64.deb").as_deref(),
-            Some("myxterm_1.3.0_amd64.deb")
+            name("https://h.test/d/myterm_1.3.0_amd64.deb").as_deref(),
+            Some("myterm_1.3.0_amd64.deb")
         );
         assert_eq!(
-            name("https://h.test/d/MyXterm-1.3.0+b1-x86_64.AppImage").as_deref(),
-            Some("MyXterm-1.3.0+b1-x86_64.AppImage")
+            name("https://h.test/d/MyTerm-1.3.0+b1-x86_64.AppImage").as_deref(),
+            Some("MyTerm-1.3.0+b1-x86_64.AppImage")
         );
         for bad in [
             "https://h.test/d/..%5C..%5Cx",

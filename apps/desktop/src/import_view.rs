@@ -4,7 +4,7 @@
 //! never read from the import file; imported log settings can't point outside the app's log folder.
 
 use super::*;
-use myxterm_sessions::mobaxterm::Skipped;
+use myterm_sessions::mobaxterm::Skipped;
 
 /// A parsed import waiting for Import / Cancel. Nothing of it is saved until then.
 #[derive(Clone)]
@@ -16,16 +16,16 @@ pub(super) struct PendingImport {
     pub passwords: usize,
 }
 
-/// A MyXterm backup waiting for its confirmation (SESS-007). Nothing is written until then.
+/// A MyTerm backup waiting for its confirmation (SESS-007). Nothing is written until then.
 #[derive(Clone)]
 pub(super) struct PendingBackup {
     pub path: std::path::PathBuf,
-    pub backup: myxterm_sessions::backup::Backup,
+    pub backup: myterm_sessions::backup::Backup,
 }
 
 /// The confirmation's lines for restoring `b` over `now_sessions` saved sessions and `now_labels` labels.
 pub(super) fn backup_lines(
-    b: &myxterm_sessions::backup::Backup,
+    b: &myterm_sessions::backup::Backup,
     now_sessions: usize,
     now_labels: usize,
 ) -> Vec<String> {
@@ -57,7 +57,7 @@ pub(super) fn backup_lines(
 /// The summary's lines, before anything is saved. `preview`: what the store would do with the entries.
 pub(super) fn summary_lines(
     p: &PendingImport,
-    preview: &myxterm_sessions::ImportPreview,
+    preview: &myterm_sessions::ImportPreview,
 ) -> Vec<String> {
     let n = preview.counts.added;
     let mut lines = Vec::new();
@@ -92,7 +92,7 @@ pub(super) fn summary_lines(
     let (invalid, other): (Vec<&Skipped>, Vec<&Skipped>) = p
         .skipped
         .iter()
-        .partition(|s| s.kind == myxterm_sessions::csv_json::INVALID);
+        .partition(|s| s.kind == myterm_sessions::csv_json::INVALID);
     if !other.is_empty() {
         // "2 Serial, 1 Telnet, 1 malformed", most first, then by name.
         let mut kinds: std::collections::BTreeMap<&str, usize> = Default::default();
@@ -208,7 +208,7 @@ impl Workspace {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            use myxterm_sessions::{csv_json, mobaxterm, mremoteng, putty, securecrt};
+            use myterm_sessions::{csv_json, mobaxterm, mremoteng, putty, securecrt};
             let parsed: Result<PendingImport, String> = match source {
                 ImportSource::MRemoteNg => mremoteng::parse_file(&path)
                     .map(|p| PendingImport {
@@ -305,7 +305,7 @@ impl Workspace {
             let invalid: Vec<&Skipped> = p
                 .skipped
                 .iter()
-                .filter(|s| s.kind == myxterm_sessions::csv_json::INVALID)
+                .filter(|s| s.kind == myterm_sessions::csv_json::INVALID)
                 .collect();
             if !invalid.is_empty() {
                 m.push(' ');
@@ -347,8 +347,8 @@ impl Workspace {
             cx.notify();
             return;
         };
-        let labels = myxterm_sessions::env_labels::installed();
-        let text = match myxterm_sessions::backup::export_text(store, &labels) {
+        let labels = myterm_sessions::env_labels::installed();
+        let text = match myterm_sessions::backup::export_text(store, &labels) {
             Ok(t) => t,
             Err(e) => {
                 self.banner = Some(format!("Couldn't make the backup: {e}"));
@@ -359,13 +359,13 @@ impl Workspace {
         let n = store.entries().len();
         let dir = crate::platform::home_dir().unwrap_or_else(std::env::temp_dir);
         let name = format!(
-            "myxterm-backup-{}.toml",
+            "MyTerm-backup-{}.toml",
             jiff::ZonedDateTime::now().strftime("%Y-%m-%d")
         );
         let rx = cx.prompt_for_new_path(&dir, Some(&name));
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(path))) = rx.await else { return };
-            let result = myxterm_paths::store::write_atomic(&path, text.as_bytes(), false);
+            let result = myterm_paths::store::write_atomic(&path, text.as_bytes(), false);
             let _ = this.update(cx, |ws, cx| {
                 match result {
                     Ok(()) => {
@@ -387,14 +387,14 @@ impl Workspace {
         .detach();
     }
 
-    /// "Restore a MyXterm backup…" (SESS-007): read and checked, then a confirmation; nothing is written before it.
+    /// "Restore a MyTerm backup…" (SESS-007): read and checked, then a confirmation; nothing is written before it.
     pub(super) fn import_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
         let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Restore a MyXterm backup".into()),
+            prompt: Some("Restore a MyTerm backup".into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = rx.await else {
@@ -403,7 +403,7 @@ impl Workspace {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            let read = myxterm_sessions::backup::parse_file(&path);
+            let read = myterm_sessions::backup::parse_file(&path);
             let _ = this.update_in(cx, |ws, window, cx| match read {
                 Ok(backup) => ws.ask_backup_restore(PendingBackup { path, backup }, window, cx),
                 Err(e) => {
@@ -422,7 +422,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let now_sessions = self.store.as_ref().map_or(0, |s| s.entries().len());
-        let now_labels = myxterm_sessions::env_labels::installed().labels().len();
+        let now_labels = myterm_sessions::env_labels::installed().labels().len();
         let n = p.backup.entries.len();
         self.ask(
             sidebar_tree::Confirm {
@@ -443,22 +443,21 @@ impl Workspace {
 
     /// Replace pressed: both files replaced (each kept beside it), then loaded again; every open pane follows.
     pub(super) fn finish_backup_restore(&mut self, p: PendingBackup, cx: &mut Context<Self>) {
-        if let Err(why) = myxterm_sessions::data_writable() {
+        if let Err(why) = myterm_sessions::data_writable() {
             self.banner = Some(format!("Not restored: {why}"));
             cx.notify();
             return;
         }
         let sessions = match self.store.as_ref() {
             Some(s) => Some(s.path().to_path_buf()),
-            None => myxterm_sessions::data_dir().map(|d| d.join("sessions.toml")),
+            None => myterm_sessions::data_dir().map(|d| d.join("sessions.toml")),
         };
-        let (Some(sessions), Some(labels)) = (sessions, myxterm_sessions::env_labels::path())
-        else {
+        let (Some(sessions), Some(labels)) = (sessions, myterm_sessions::env_labels::path()) else {
             self.banner = Some("Not restored: no data folder.".into());
             cx.notify();
             return;
         };
-        match myxterm_sessions::backup::restore(&sessions, &labels, &p.backup) {
+        match myterm_sessions::backup::restore(&sessions, &labels, &p.backup) {
             Ok(_) => {
                 let label_notice = load_env_labels();
                 match Store::load(&sessions) {
@@ -556,8 +555,8 @@ mod tests {
             ],
             passwords: 2,
         };
-        let preview = myxterm_sessions::ImportPreview {
-            counts: myxterm_sessions::Imported {
+        let preview = myterm_sessions::ImportPreview {
+            counts: myterm_sessions::Imported {
                 added: 5,
                 duplicates: 1,
                 log_reset: 1,
@@ -586,8 +585,8 @@ mod tests {
             passwords: 0,
             ..p
         };
-        let one = myxterm_sessions::ImportPreview {
-            counts: myxterm_sessions::Imported {
+        let one = myterm_sessions::ImportPreview {
+            counts: myterm_sessions::Imported {
                 added: 1,
                 ..Default::default()
             },
@@ -608,7 +607,7 @@ mod tests {
     fn invalid_rows_are_listed_with_their_line_before_import() {
         let bad = |line: usize| Skipped {
             name: "x".into(),
-            kind: myxterm_sessions::csv_json::INVALID.into(),
+            kind: myterm_sessions::csv_json::INVALID.into(),
             reason: format!("line {line}: host is empty"),
         };
         let p = PendingImport {
@@ -618,8 +617,8 @@ mod tests {
             unsupported: Vec::new(),
             passwords: 0,
         };
-        let preview = myxterm_sessions::ImportPreview {
-            counts: myxterm_sessions::Imported {
+        let preview = myterm_sessions::ImportPreview {
+            counts: myterm_sessions::Imported {
                 added: 1,
                 ..Default::default()
             },
@@ -646,10 +645,10 @@ mod tests {
     /// current files) and that credentials' passwords aren't in it.
     #[test]
     fn the_backup_confirmation_says_what_is_replaced_and_kept() {
-        let mut e = myxterm_sessions::entry("a", "192.0.2.1", None, None);
+        let mut e = myterm_sessions::entry("a", "192.0.2.1", None, None);
         e.id = "s-1".into();
         e.credential = Some("c-1".into());
-        let b = myxterm_sessions::backup::Backup {
+        let b = myterm_sessions::backup::Backup {
             entries: vec![e],
             folders: vec![vec!["DC".into()], vec!["Lab".into()]],
             labels: Default::default(),

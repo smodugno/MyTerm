@@ -425,7 +425,7 @@ pub fn render(features: &FeatureFile, bugs: &BugFile) -> String {
     let _ = writeln!(out, "|---|---|---|---|---|---|");
     for (label, prefix) in [
         ("MobaXterm research (MOBA-*)", "MOBA-"),
-        ("MyXterm (BUG-*)", "BUG-"),
+        ("MyTerm (BUG-*)", "BUG-"),
     ] {
         let _ = writeln!(
             out,

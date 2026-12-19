@@ -1,4 +1,4 @@
-//! `mxbench`: MyXterm benchmark harness (T2.1). See benchmarks/README.md for methodology.
+//! `mxbench`: MyTerm benchmark harness (T2.1). See benchmarks/README.md for methodology.
 
 #![forbid(unsafe_code)]
 
@@ -16,7 +16,7 @@ use std::io::{self, BufWriter, Write};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-mxbench — MyXterm benchmark harness
+mxbench — MyTerm benchmark harness
 
 USAGE
   mxbench corpus     --kind <K> --size <SIZE> [--seed N] [--out FILE]

@@ -6,7 +6,7 @@ summary: 串口会话支持端口发现、厂商预设和“发送 BREAK”；Te
 source: b771d9d57693
 ---
 
-并不是所有设备都使用 SSH。带外控制台、刚拆封的交换机和实验室设备，仍然需要串口线或 Telnet。这两种会话类型都在 2026年11月27日 加入了 MyXterm（[0f97796](https://github.com/adramelech/MyXterm/commit/0f97796)）。
+并不是所有设备都使用 SSH。带外控制台、刚拆封的交换机和实验室设备，仍然需要串口线或 Telnet。这两种会话类型都在 2026年11月27日 加入了 MyTerm（[0f97796](https://github.com/smodugno/MyTerm/commit/0f97796)）。
 
 ## 串口
 
@@ -26,10 +26,10 @@ source: b771d9d57693
 
 Telnet 会话需要主机和端口（默认 23），并协商常用选项：抑制 go-ahead、回显、终端类型、窗口大小和二进制。引擎的编写方式保证协商不会陷入循环。每个 Telnet 窗格的身份栏都显示 TELNET · 未加密，而会话树的工具提示则用文字写明“Telnet · 未加密”。
 
-这两种类型与其他会话运行在同一个终端引擎上（[Session::spawn_stream](https://github.com/adramelech/MyXterm/commit/0f97796)）：一个带固定缓冲区的读取线程、一个有界的写入队列，并且在 UI 线程之外建立连接。线路断开时，它们会出现窗格内的重连栏（[bcb06b5](https://github.com/adramelech/MyXterm/commit/bcb06b5)），会话日志对它们同样有效。
+这两种类型与其他会话运行在同一个终端引擎上（[Session::spawn_stream](https://github.com/smodugno/MyTerm/commit/0f97796)）：一个带固定缓冲区的读取线程、一个有界的写入队列，并且在 UI 线程之外建立连接。线路断开时，它们会出现窗格内的重连栏（[bcb06b5](https://github.com/smodugno/MyTerm/commit/bcb06b5)），会话日志对它们同样有效。
 
 ## 拿什么测试的？
 
 串口代码是在一对伪终端上测试的：输入和输出、关闭、拔出以及 BREAK。它**尚未**在真实的 USB 硬件上验证过，读回线路设置、接收 BREAK 以及在 Windows 和 Linux 上运行，也都没有验证。此外，Windows 上的读取线程每 500 毫秒会被唤醒一次，而不是无定时器地等待。
 
-Telnet 客户端在 11月28日 针对六个公共 Telnet 服务做了测试，发现并修复了一个协商方面的 bug。这会在下一篇文章中专门介绍。截至 2026年11月28日，它还没有在真实的 Cisco 或 Juniper 设备或控制台服务器上试过。状态：[features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml) 中的 SER-001 和 PROTO-001。
+Telnet 客户端在 11月28日 针对六个公共 Telnet 服务做了测试，发现并修复了一个协商方面的 bug。这会在下一篇文章中专门介绍。截至 2026年11月28日，它还没有在真实的 Cisco 或 Juniper 设备或控制台服务器上试过。状态：[features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml) 中的 SER-001 和 PROTO-001。

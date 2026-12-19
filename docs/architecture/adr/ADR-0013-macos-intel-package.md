@@ -5,7 +5,7 @@ Status: accepted (2026-12-06) · Feature: APP-112 · Related: APP-102 (packages)
 
 ## Context
 
-Up to 0.1.0 the release workflow built macOS packages for Apple silicon only (`myxterm-macos-arm64-<tag>.dmg`/`.zip`),
+Up to 0.1.0 the release workflow built macOS packages for Apple silicon only (`MyTerm-macos-arm64-<tag>.dmg`/`.zip`),
 so Intel Macs had nothing to install. Owner decision (2026-12-06): ship Intel Macs **today**, as a **separate** package,
 and keep the Apple silicon package exactly as it is.
 
@@ -18,14 +18,14 @@ Two hard constraints:
 
 ## Decision
 
-1. **Asset names**: keep `myxterm-macos-arm64-<tag>.{dmg,zip}` unchanged and add
-   `myxterm-macos-x86_64-<tag>.{dmg,zip}`. Same scheme as every other package (`myxterm-<os>-<arch>-<tag>`), which the
+1. **Asset names**: keep `MyTerm-macos-arm64-<tag>.{dmg,zip}` unchanged and add
+   `MyTerm-macos-x86_64-<tag>.{dmg,zip}`. Same scheme as every other package (`MyTerm-<os>-<arch>-<tag>`), which the
    website's download buttons already match (`mac-intel` slot: `x86_64` in the name, no `arm64`).
 2. **Build natively on Intel**: a second macOS leg of the `build` matrix on GitHub's Intel image `macos-15-intel`
    (free for public repositories), label `macos-x86_64`. Same steps as Apple silicon (`cargo xtask bundle-macos`, the
    hardened-runtime rehearsal, the launch check, the `.dmg` mounted and the app started from it), so the Intel app is
-   really started before it ships. A new step fails the leg unless both programs in the app (`MyXterm`,
-   `myxterm-rdp-engine`) hold exactly the runner's architecture (`lipo -archs`), and the runner is the expected one.
+   really started before it ships. A new step fails the leg unless both programs in the app (`MyTerm`,
+   `MyTerm-rdp-engine`) hold exactly the runner's architecture (`lipo -archs`), and the runner is the expected one.
 3. **Signing**: `sign-macos` becomes a matrix (`arm64`, `x86_64`), both legs on the Apple silicon runner: signing and
    notarizing never run the code, so no Intel runner is needed there. Each leg re-checks the architecture of the
    unsigned and of the signed app. If the `macos-signing` environment ever gets required reviewers, each leg asks.
@@ -37,7 +37,7 @@ Two hard constraints:
 5. **Counts**: `SHA256SUMS`, the preview and the draft release have 10 files (was 8). The draft release and the
    preview say "macOS signed and notarized" only when every macOS zip carries `SIGNED.txt`.
 6. **Homebrew**: the casks use `on_arm` / `on_intel` with their own `url` and `sha256` when the release has an Intel
-   `.dmg`, and stay Apple-silicon-only (`depends_on arch: :arm64`) when it has none (adramelech/homebrew-tap,
+   `.dmg`, and stay Apple-silicon-only (`depends_on arch: :arm64`) when it has none (smodugno/homebrew-tap,
    `scripts/update-casks.sh`).
 
 ## Alternatives considered
@@ -45,7 +45,7 @@ Two hard constraints:
 - **One universal (fat) app** (`lipo -create` of both slices): one download for everybody, no choice to get wrong. Not
   taken: the owner asked to keep the Apple silicon package unchanged; a universal app roughly doubles the download for
   every Apple silicon user; and renaming the macOS assets would have broken the download buttons, the Homebrew tap and
-  any script that fetches `myxterm-macos-arm64-*` (0.1.0's updater itself would have kept working, since it follows the
+  any script that fetches `MyTerm-macos-arm64-*` (0.1.0's updater itself would have kept working, since it follows the
   URL in its target, not the file name).
 - **Cross-compiling x86_64 on the Apple silicon runner** (`--target x86_64-apple-darwin`): cheaper runner, but the
   Intel app would only ever start under Rosetta in CI. A native Intel runner tests what Intel users run.

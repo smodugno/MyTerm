@@ -3,7 +3,7 @@
 //! IronRDP does the protocol: `ironrdp_egfx::client::GraphicsPipelineClient` (ZGFX, every GFX PDU, the frame
 //! acknowledgement, the bitmap cache, the Uncompressed / Planar / ClearCodec / RemoteFX / RFX Progressive / Alpha
 //! codecs) and `ironrdp_session::ActiveStage`, which composites its output into the session image after each PDU.
-//! This module adds what MyXterm needs on top:
+//! This module adds what MyTerm needs on top:
 //!
 //! - the capability sets advertised: every version with AVC disabled and the small cache (no H.264 decoder in this
 //!   build; RDP_TLS_GFX_R1 Q6);
@@ -33,7 +33,7 @@ compile_error!(
      `AvcRefused` is created and advertise AVC capability sets only then."
 );
 
-/// What MyXterm advertises, most capable first (the server picks the one it likes best). Every set has AVC
+/// What MyTerm advertises, most capable first (the server picks the one it likes best). Every set has AVC
 /// disabled; V10.1 is left out (it has no flags and implies AVC); no THINCLIENT.
 pub fn capabilities() -> Vec<CapabilitySet> {
     let v104 = CapabilitiesV104Flags::AVC_DISABLED | CapabilitiesV104Flags::SMALL_CACHE;
@@ -63,7 +63,7 @@ pub fn capabilities() -> Vec<CapabilitySet> {
     ]
 }
 
-/// The PDU kinds the handler can be told about but MyXterm doesn't act on (counted, never logged with content).
+/// The PDU kinds the handler can be told about but MyTerm doesn't act on (counted, never logged with content).
 const KINDS: [&str; 8] = [
     "MapSurfaceToWindow",
     "MapSurfaceToScaledWindow",
@@ -201,17 +201,17 @@ pub fn pipeline(diag: &Shared) -> GraphicsPipelineClient {
     )
 }
 
-/// Why the server's confirmed capability set is refused: it isn't one MyXterm advertised (B-2). `None` = fine.
+/// Why the server's confirmed capability set is refused: it isn't one MyTerm advertised (B-2). `None` = fine.
 pub fn confirm_problem(gfx: &GraphicsPipelineClient) -> Option<String> {
     if !gfx.is_active() {
         return None;
     }
     match gfx.negotiated_capabilities() {
         None => Some(
-            "the server confirmed a graphics pipeline version MyXterm doesn't know (it didn't offer it)".into(),
+            "the server confirmed a graphics pipeline version MyTerm doesn't know (it didn't offer it)".into(),
         ),
         Some(c) if !capabilities().contains(c) => Some(format!(
-            "the server confirmed graphics pipeline capabilities MyXterm didn't offer ({c:?})"
+            "the server confirmed graphics pipeline capabilities MyTerm didn't offer ({c:?})"
         )),
         Some(_) => None,
     }

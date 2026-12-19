@@ -51,23 +51,23 @@ pub const STDIO_OPTIONS: &[&str] = &[
     "LogLevel=ERROR",
 ];
 
-/// The `-o UserKnownHostsFile=` value for MyXterm's own known_hosts (portable layout): quoted (a path with spaces is
+/// The `-o UserKnownHostsFile=` value for MyTerm's own known_hosts (portable layout): quoted (a path with spaces is
 /// one file, not a list) and with `%` doubled (ssh expands `%` tokens in it).
 fn known_hosts_value(p: &Path) -> Result<String, ValidationError> {
     let s = p.to_string_lossy();
     if s.contains('"') || s.chars().any(char::is_control) {
         return Err(err(
             crate::Field::Via,
-            "MyXterm's known_hosts path can't be passed to ssh",
+            "MyTerm's known_hosts path can't be passed to ssh",
         ));
     }
     Ok(format!("UserKnownHostsFile=\"{}\"", s.replace('%', "%%")))
 }
 
-/// The `-o UserKnownHostsFile=...` argument for MyXterm's own known_hosts file when this install keeps one (the
-/// portable layout, APP-101), for every ssh that MyXterm runs; `None` elsewhere (ssh's own default applies).
+/// The `-o UserKnownHostsFile=...` argument for MyTerm's own known_hosts file when this install keeps one (the
+/// portable layout, APP-101), for every ssh that MyTerm runs; `None` elsewhere (ssh's own default applies).
 pub fn known_hosts_option() -> Result<Option<String>, ValidationError> {
-    myxterm_paths::known_hosts_override()
+    myterm_paths::known_hosts_override()
         .map(|p| known_hosts_value(&p))
         .transpose()
 }
@@ -422,7 +422,7 @@ pub enum SshFailure {
     /// `stdio forwarding failed`: the SSH server could not open the stream to the target, or may not.
     ForwardClosed,
     Unreachable(Unreachable),
-    /// ssh did not accept MyXterm's options (too old).
+    /// ssh did not accept MyTerm's options (too old).
     RefusedOptions,
     /// Anything else; the card shows the status and the last lines.
     Other,
@@ -759,7 +759,7 @@ mod kill_tests {
     #[test]
     fn dropping_the_guard_leaves_no_grandchild() {
         use std::os::unix::fs::PermissionsExt;
-        let d = std::env::temp_dir().join(format!("myxterm-fake-ssh-grand-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("MyTerm-fake-ssh-grand-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let pidfile = d.join("pid");

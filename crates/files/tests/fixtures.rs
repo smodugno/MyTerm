@@ -1,15 +1,15 @@
 //! Integration tests against the local SSH fixtures (`cargo xtask ssh-fixtures up`).
-//! Opt-in: set MYXTERM_FIXTURES=1. They create a private master connection with the fixture key, never touch
+//! Opt-in: set myterm_FIXTURES=1. They create a private master connection with the fixture key, never touch
 //! ~/.ssh/known_hosts (a temp file is used), and close the master at the end.
 
-use myxterm_files::{Event, Files, Remote};
+use myterm_files::{Event, Files, Remote};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::mpsc;
 use std::time::Duration;
 
 fn enabled() -> bool {
-    std::env::var_os("MYXTERM_FIXTURES").is_some()
+    std::env::var_os("myterm_FIXTURES").is_some()
 }
 
 fn key() -> PathBuf {
@@ -159,7 +159,7 @@ fn browse_download_upload_through_the_master_connection() {
     let up = master
         .dir
         .join(format!("upload-{}.txt", std::process::id()));
-    std::fs::write(&up, b"hello from myxterm").expect("write");
+    std::fs::write(&up, b"hello from MyTerm").expect("write");
     files.upload(up.clone(), "/tmp");
     let Event::TransferDone {
         local_or_remote,

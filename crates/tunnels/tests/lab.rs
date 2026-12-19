@@ -1,11 +1,11 @@
-//! Opt-in lab test against a real SSH server: `MYXTERM_LAB_SSH=user@host[:port] cargo nextest run -p myxterm-tunnels
+//! Opt-in lab test against a real SSH server: `myterm_LAB_SSH=user@host[:port] cargo nextest run -p MyTerm-tunnels
 //! --test lab`. Key or agent authentication must work non-interactively and the host key must already be known.
 //! Never commit a host: the destination comes only from the environment.
 //!
 //! Starts a local forward through the host to its own sshd (127.0.0.1:22 as seen from the host), reads the SSH
 //! banner through the local port, stops the tunnel and checks the port is closed and no ssh process remains.
 
-use myxterm_tunnels::{Event, Kind, RunOptions, SshVia, State, Tunnel, Tunnels, Via};
+use myterm_tunnels::{Event, Kind, RunOptions, SshVia, State, Tunnel, Tunnels, Via};
 use std::io::Read;
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, channel};
@@ -30,8 +30,8 @@ fn wait_for(rx: &Receiver<Event>, want: &State, secs: u64) {
 
 #[test]
 fn local_forward_through_lab_host_reads_its_ssh_banner_and_cleans_up() {
-    let Ok(dest) = std::env::var("MYXTERM_LAB_SSH") else {
-        eprintln!("skipped: set MYXTERM_LAB_SSH=user@host to run");
+    let Ok(dest) = std::env::var("myterm_LAB_SSH") else {
+        eprintln!("skipped: set myterm_LAB_SSH=user@host to run");
         return;
     };
     let port = std::net::TcpListener::bind("127.0.0.1:0")
@@ -45,7 +45,7 @@ fn local_forward_through_lab_host_reads_its_ssh_banner_and_cleans_up() {
     t.target_port = Some(22);
     let via = SshVia {
         destination: dest,
-        jump: std::env::var("MYXTERM_LAB_JUMP").ok(),
+        jump: std::env::var("myterm_LAB_JUMP").ok(),
         identity_file: None,
     };
     let (tx, rx) = channel();

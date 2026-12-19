@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/assets/consent-default.js"></script>
   <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TGWDWL9G"></script>
-  <title>Проброс портов SSH на Mac: туннели в GUI | MyXterm</title>
-  <meta name="description" content="Проброс портов SSH на Mac: -L, -R и -D на простых примерах, ~/.ssh/config, ловушки с адресом привязки и бесплатный GUI для SSH-туннелей в MyXterm.">
+  <title>Проброс портов SSH на Mac: туннели в GUI | MyTerm</title>
+  <meta name="description" content="Проброс портов SSH на Mac: -L, -R и -D на простых примерах, ~/.ssh/config, ловушки с адресом привязки и бесплатный GUI для SSH-туннелей в MyTerm.">
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F1EFEA" media="(prefers-color-scheme: light)">
@@ -14,46 +14,46 @@
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="canonical" href="https://myxterm.org/ru/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="canonical" href="https://MyTerm.org/ru/articles/ssh-tunnel-port-forwarding-mac">
   <!-- i18n:alternates:begin -->
-  <link rel="alternate" hreflang="en" href="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
-  <link rel="alternate" hreflang="de" href="https://myxterm.org/de/articles/ssh-tunnel-port-forwarding-mac">
-  <link rel="alternate" hreflang="es" href="https://myxterm.org/es/articles/ssh-tunnel-port-forwarding-mac">
-  <link rel="alternate" hreflang="fr" href="https://myxterm.org/fr/articles/ssh-tunnel-port-forwarding-mac">
-  <link rel="alternate" hreflang="pt-BR" href="https://myxterm.org/pt-br/articles/ssh-tunnel-port-forwarding-mac">
-  <link rel="alternate" hreflang="ru" href="https://myxterm.org/ru/articles/ssh-tunnel-port-forwarding-mac">
-  <link rel="alternate" hreflang="uk" href="https://myxterm.org/uk/articles/ssh-tunnel-port-forwarding-mac">
-  <link rel="alternate" hreflang="zh-CN" href="https://myxterm.org/zh-cn/articles/ssh-tunnel-port-forwarding-mac">
-  <link rel="alternate" hreflang="x-default" href="https://myxterm.org/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="en" href="https://MyTerm.org/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="de" href="https://MyTerm.org/de/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="es" href="https://MyTerm.org/es/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="fr" href="https://MyTerm.org/fr/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="pt-BR" href="https://MyTerm.org/pt-br/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="ru" href="https://MyTerm.org/ru/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="uk" href="https://MyTerm.org/uk/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="zh-CN" href="https://MyTerm.org/zh-cn/articles/ssh-tunnel-port-forwarding-mac">
+  <link rel="alternate" hreflang="x-default" href="https://MyTerm.org/articles/ssh-tunnel-port-forwarding-mac">
   <!-- i18n:alternates:end -->
   <meta property="og:type" content="article">
-  <meta property="og:site_name" content="MyXterm">
+  <meta property="og:site_name" content="MyTerm">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Проброс портов SSH на Mac: туннели в GUI | MyXterm">
-  <meta property="og:description" content="Проброс портов SSH на Mac: -L, -R и -D на простых примерах, ~/.ssh/config, ловушки с адресом привязки и бесплатный GUI для SSH-туннелей в MyXterm.">
-  <meta property="og:url" content="https://myxterm.org/ru/articles/ssh-tunnel-port-forwarding-mac">
-  <meta property="og:image" content="https://myxterm.org/assets/og-card.png">
+  <meta property="og:title" content="Проброс портов SSH на Mac: туннели в GUI | MyTerm">
+  <meta property="og:description" content="Проброс портов SSH на Mac: -L, -R и -D на простых примерах, ~/.ssh/config, ловушки с адресом привязки и бесплатный GUI для SSH-туннелей в MyTerm.">
+  <meta property="og:url" content="https://MyTerm.org/ru/articles/ssh-tunnel-port-forwarding-mac">
+  <meta property="og:image" content="https://MyTerm.org/assets/og-card.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MyXterm на Mac: SSH-сессия, разделённая на две панели, рядом с панелью Files (SFTP).">
+  <meta property="og:image:alt" content="MyTerm на Mac: SSH-сессия, разделённая на две панели, рядом с панелью Files (SFTP).">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Проброс портов SSH на Mac: туннели в GUI | MyXterm">
-  <meta name="twitter:description" content="Проброс портов SSH на Mac: -L, -R и -D на простых примерах, ~/.ssh/config, ловушки с адресом привязки и бесплатный GUI для SSH-туннелей в MyXterm.">
-  <meta name="twitter:image" content="https://myxterm.org/assets/og-card.png">
-  <link rel="alternate" type="application/atom+xml" title="Статьи MyXterm" href="/articles.xml">
+  <meta name="twitter:title" content="Проброс портов SSH на Mac: туннели в GUI | MyTerm">
+  <meta name="twitter:description" content="Проброс портов SSH на Mac: -L, -R и -D на простых примерах, ~/.ssh/config, ловушки с адресом привязки и бесплатный GUI для SSH-туннелей в MyTerm.">
+  <meta name="twitter:image" content="https://MyTerm.org/assets/og-card.png">
+  <link rel="alternate" type="application/atom+xml" title="Статьи MyTerm" href="/articles.xml">
   <link rel="stylesheet" href="/assets/site.css">
   <script src="/assets/analytics.js" defer></script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://myxterm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://myxterm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH-туннели на Mac", "item": "https://myxterm.org/ru/articles/ssh-tunnel-port-forwarding-mac"}]}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH-туннели и проброс портов на Mac без командной строки", "description": "Проброс портов SSH на Mac: -L, -R и -D на простых примерах, ~/.ssh/config, ловушки с адресом привязки и бесплатный GUI для SSH-туннелей в MyXterm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/adramelech"}, "publisher": {"@type": "Organization", "name": "MyXterm", "url": "https://myxterm.org/ru/"}, "mainEntityOfPage": "https://myxterm.org/ru/articles/ssh-tunnel-port-forwarding-mac", "image": "https://myxterm.org/assets/og-card.png"}</script>
-  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Есть ли GUI для SSH-туннелей на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "В самой macOS нет: встроенный способ — команда ssh или ~/.ssh/config. В MyXterm, бесплатном и с открытым исходным кодом, есть вкладка Tunnels, которая сохраняет локальные, удалённые и SOCKS-пробросы и запускает и останавливает их кнопкой. Это молодой проект, и его туннели входят только по ключам или через агент."}}, {"@type": "Question", "name": "В чём разница между ssh -L, -R и -D?", "acceptedAnswer": {"@type": "Answer", "text": "-L слушает на вашем компьютере и передаёт подключения к цели, до которой может добраться SSH-сервер. -R слушает на SSH-сервере и передаёт подключения обратно к цели, до которой может добраться ваш компьютер. -D слушает на вашем компьютере как SOCKS-прокси, так что каждая программа сама выбирает цель."}}, {"@type": "Question", "name": "Почему другие компьютеры не могут подключиться к моему проброшенному порту?", "acceptedAnswer": {"@type": "Answer", "text": "Проброшенный порт по умолчанию слушает на адресе loopback, поэтому им могут пользоваться только программы на той же машине. Это безопасное значение по умолчанию. Чтобы слушать на сетевом адресе, нужен явный адрес привязки или опция GatewayPorts, и тогда всё, что стоит за туннелем, становится доступно из этой сети."}}, {"@type": "Question", "name": "Как сделать, чтобы SSH-туннель не обрывался?", "acceptedAnswer": {"@type": "Answer", "text": "Задайте ServerAliveInterval, чтобы ssh замечал мёртвое подключение, и ExitOnForwardFailure, чтобы он завершался, а не работал без проброса. Сам ssh не переподключается: запускать его заново должен менеджер туннелей или небольшой скрипт."}}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Главная", "item": "https://MyTerm.org/ru/"}, {"@type": "ListItem", "position": 2, "name": "Статьи", "item": "https://MyTerm.org/ru/articles/"}, {"@type": "ListItem", "position": 3, "name": "SSH-туннели на Mac", "item": "https://MyTerm.org/ru/articles/ssh-tunnel-port-forwarding-mac"}]}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "SSH-туннели и проброс портов на Mac без командной строки", "description": "Проброс портов SSH на Mac: -L, -R и -D на простых примерах, ~/.ssh/config, ловушки с адресом привязки и бесплатный GUI для SSH-туннелей в MyTerm.", "datePublished": "2026-12-04", "dateModified": "2026-12-05", "author": {"@type": "Person", "name": "Pavel Stegnii", "url": "https://github.com/smodugno"}, "publisher": {"@type": "Organization", "name": "MyTerm", "url": "https://MyTerm.org/ru/"}, "mainEntityOfPage": "https://MyTerm.org/ru/articles/ssh-tunnel-port-forwarding-mac", "image": "https://MyTerm.org/assets/og-card.png"}</script>
+  <script type="application/ld+json" data-i18n="fact">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Есть ли GUI для SSH-туннелей на Mac?", "acceptedAnswer": {"@type": "Answer", "text": "В самой macOS нет: встроенный способ — команда ssh или ~/.ssh/config. В MyTerm, бесплатном и с открытым исходным кодом, есть вкладка Tunnels, которая сохраняет локальные, удалённые и SOCKS-пробросы и запускает и останавливает их кнопкой. Это молодой проект, и его туннели входят только по ключам или через агент."}}, {"@type": "Question", "name": "В чём разница между ssh -L, -R и -D?", "acceptedAnswer": {"@type": "Answer", "text": "-L слушает на вашем компьютере и передаёт подключения к цели, до которой может добраться SSH-сервер. -R слушает на SSH-сервере и передаёт подключения обратно к цели, до которой может добраться ваш компьютер. -D слушает на вашем компьютере как SOCKS-прокси, так что каждая программа сама выбирает цель."}}, {"@type": "Question", "name": "Почему другие компьютеры не могут подключиться к моему проброшенному порту?", "acceptedAnswer": {"@type": "Answer", "text": "Проброшенный порт по умолчанию слушает на адресе loopback, поэтому им могут пользоваться только программы на той же машине. Это безопасное значение по умолчанию. Чтобы слушать на сетевом адресе, нужен явный адрес привязки или опция GatewayPorts, и тогда всё, что стоит за туннелем, становится доступно из этой сети."}}, {"@type": "Question", "name": "Как сделать, чтобы SSH-туннель не обрывался?", "acceptedAnswer": {"@type": "Answer", "text": "Задайте ServerAliveInterval, чтобы ssh замечал мёртвое подключение, и ExitOnForwardFailure, чтобы он завершался, а не работал без проброса. Сам ssh не переподключается: запускать его заново должен менеджер туннелей или небольшой скрипт."}}]}</script>
   <script type="application/json" id="ui-strings">{"analytics_on": "Google Analytics включён в этом браузере.", "analytics_off": "Вы отказались: Google Analytics в этом браузере выключен.", "analytics_gpc": "Ваш браузер отправляет сигнал Global Privacy Control, поэтому Google Analytics выключен.", "analytics_opt_out": "Отказаться от аналитики", "analytics_opt_in": "Снова включить аналитику"}</script>
 </head>
 <body>
   <a class="skip" href="#main">Перейти к содержимому</a>
   <header class="site-header">
     <div class="wrap">
-      <a class="wordmark" href="/ru/">MyXterm</a>
+      <a class="wordmark" href="/ru/">MyTerm</a>
       <nav class="site-nav" aria-label="Основное меню">
         <ul>
           <li><a href="/ru/docs/">Документация</a></li>
@@ -62,13 +62,13 @@
           <li><a href="/ru/faq">Вопросы</a></li>
           <li><a href="/ru/roadmap">Дорожная карта</a></li>
           <li><a href="/ru/news">Новости</a></li>
-          <li><a href="https://github.com/adramelech/MyXterm">GitHub</a></li>
+          <li><a href="https://github.com/smodugno/MyTerm">GitHub</a></li>
         </ul>
       </nav>
       <button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button>
       <!-- i18n:lang-header:begin --><details class="lang-menu"><summary aria-label="Язык: Русский RU"><span class="lang-name" lang="ru">Русский</span><span class="lang-code" aria-hidden="true">RU</span></summary><nav aria-label="Язык"><a class="lang-link" href="/articles/ssh-tunnel-port-forwarding-mac" hreflang="en" lang="en">English</a><a class="lang-link" href="/de/articles/ssh-tunnel-port-forwarding-mac" hreflang="de" lang="de">Deutsch</a><a class="lang-link" href="/es/articles/ssh-tunnel-port-forwarding-mac" hreflang="es" lang="es">Español</a><a class="lang-link" href="/fr/articles/ssh-tunnel-port-forwarding-mac" hreflang="fr" lang="fr">Français</a><a class="lang-link" href="/pt-br/articles/ssh-tunnel-port-forwarding-mac" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a class="lang-link" href="/uk/articles/ssh-tunnel-port-forwarding-mac" hreflang="uk" lang="uk">Українська</a><a class="lang-link" href="/zh-cn/articles/ssh-tunnel-port-forwarding-mac" hreflang="zh-CN" lang="zh-CN">简体中文</a></nav></details><!-- i18n:lang-header:end -->
       <a class="header-download" href="/ru/download">Скачать</a>
-      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/adramelech/MyXterm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
+      <details class="mobile-menu"><summary>Меню</summary><nav aria-label="Основное меню (мобильное)"><a href="/ru/docs/">Документация</a><a href="/ru/articles/">Статьи</a><a href="/ru/alternatives">Сравнение</a><a href="/ru/faq">Вопросы</a><a href="/ru/roadmap">Дорожная карта</a><a href="/ru/news">Новости</a><a href="https://github.com/smodugno/MyTerm">GitHub</a><div><button class="theme-toggle" type="button" aria-label="Тема: системная" title="Тема: системная" data-label-light="Тема: светлая" data-label-dark="Тема: тёмная"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="ti-system" d="M3 5h18v11H3zM8 20h8M12 16v4"/><path class="ti-light" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="ti-dark" d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div></nav></details>
     </div>
   </header>
   <main id="main" tabindex="-1">
@@ -82,9 +82,9 @@
         <p><strong>Коротко.</strong> Проброс портов SSH бывает трёх видов: <code>-L</code> переносит удалённый порт на ваш Mac, <code>-R</code> открывает порт вашего Mac на стороне сервера, а <code>-D</code> превращает подключение в SOCKS-прокси. Любой из них можно сохранить в <code>~/.ssh/config</code> или пользоваться приложением, которое хранит список туннелей с кнопками Start и Stop. Все три по умолчанию слушают на адресе loopback, если вы не укажете иное. Так и оставьте.</p>
       </div>
 
-      <p>SSH-туннель на Mac&nbsp;— это одна строка в Терминале, пока вам не понадобится пять туннелей, пока не придётся помнить, какой из них запущен, и искать забытый процесс <code>ssh</code>, который всё ещё держит порт 8080. В статье на простых примерах объяснены три вида проброса, как их сохранить, ошибки, из-за которых открывается больше, чем вы собирались, и как с ними справляется вкладка Tunnels в MyXterm без командной строки.</p>
+      <p>SSH-туннель на Mac&nbsp;— это одна строка в Терминале, пока вам не понадобится пять туннелей, пока не придётся помнить, какой из них запущен, и искать забытый процесс <code>ssh</code>, который всё ещё держит порт 8080. В статье на простых примерах объяснены три вида проброса, как их сохранить, ошибки, из-за которых открывается больше, чем вы собирались, и как с ними справляется вкладка Tunnels в MyTerm без командной строки.</p>
 
-      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#local">Локальный: -L</a></li><li><a href="#remote">Удалённый: -R</a></li><li><a href="#dynamic">SOCKS: -D</a></li><li><a href="#config">Сохранение в ~/.ssh/config</a></li><li><a href="#pitfalls">Ловушки</a></li><li><a href="#myxterm">Туннели в MyXterm</a></li><li><a href="#limits">Ограничения</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
+      <nav class="on-this-page" aria-label="На этой странице"><strong>На этой странице</strong><ul><li><a href="#local">Локальный: -L</a></li><li><a href="#remote">Удалённый: -R</a></li><li><a href="#dynamic">SOCKS: -D</a></li><li><a href="#config">Сохранение в ~/.ssh/config</a></li><li><a href="#pitfalls">Ловушки</a></li><li><a href="#MyTerm">Туннели в MyTerm</a></li><li><a href="#limits">Ограничения</a></li><li><a href="#faq">Вопросы</a></li><li><a href="#sources">Источники</a></li></ul></nav>
 
       <h2 id="local">Локальный проброс (-L): удалённый порт на вашем Mac</h2>
       <p>Вы можете зайти по SSH на бастион, а за ним стоит веб-консоль, до которой напрямую не добраться. Локальный проброс делает так, что эта консоль появляется на вашей собственной машине <a class="src" href="#s-ssh">[1]</a>:</p>
@@ -148,21 +148,21 @@
         <li><strong>Сон.</strong> Когда ноутбук засыпает, подключение рвётся. <code>ServerAliveInterval</code> позволяет <code>ssh</code> это заметить, но сам он не переподключается.</li>
       </ul>
 
-      <h2 id="myxterm">Туннели без командной строки: MyXterm</h2>
-      <p data-i18n="fact">MyXterm&nbsp;— бесплатный менеджер подключений и терминал с открытым исходным кодом (Apache-2.0) для macOS, Linux и Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— текущий стабильный релиз. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока не подписаны.</strong></p>
+      <h2 id="MyTerm">Туннели без командной строки: MyTerm</h2>
+      <p data-i18n="fact">MyTerm&nbsp;— бесплатный менеджер подключений и терминал с открытым исходным кодом (Apache-2.0) для macOS, Linux и Windows. <strong><data class="rel" value="v0.1.3">v0.1.3</data>&nbsp;— текущий стабильный релиз. Сборки для macOS подписаны и нотаризованы; сборки для Windows и Linux пока не подписаны.</strong></p>
       <p data-i18n="fact">Его вкладка Tunnels (кнопка Tunnels на панели команд или палитра команд)&nbsp;— это список сохранённых пробросов <span class="st st-partial">частично</span> <span class="id">TUN-001</span> <a class="src" href="#s-mx-tun">[4]</a>:</p>
       <ul data-i18n="fact">
         <li><strong>Одна форма для всех трёх видов.</strong> Имя, тип (<q>Local → remote</q>, <q>Remote → local</q> или <q>SOCKS proxy</q>), порт для прослушивания и цель.</li>
         <li><strong>SSH-сервер выбирается явно, а не угадывается.</strong> Вы ищете среди сохранённых SSH-сессий, у которых показано окружение, или вводите <code>user@host</code>. Ничего не выбрано заранее, поэтому туннель никогда случайно не пойдёт через боевой хост.</li>
-        <li><strong>Start и Stop, с состоянием.</strong> В каждой строке показано Stopped, Starting, Up или Failed с причиной. Оборвавшийся туннель переподключается с растущей задержкой, не более 60 секунд. Туннели продолжают работать, когда вы закрываете вкладку, и останавливаются, когда MyXterm завершается.</li>
+        <li><strong>Start и Stop, с состоянием.</strong> В каждой строке показано Stopped, Starting, Up или Failed с причиной. Оборвавшийся туннель переподключается с растущей задержкой, не более 60 секунд. Туннели продолжают работать, когда вы закрываете вкладку, и останавливаются, когда MyTerm завершается.</li>
         <li><strong>По умолчанию loopback.</strong> В форме нет адреса привязки: туннель, созданный в приложении, слушает на <code>127.0.0.1</code>. Движок отказывается от любого другого адреса, если запись туннеля явно его не разрешает.</li>
         <li><strong>Конфликты видны заранее.</strong> Два туннеля на одном порту получают предупреждение в списке, а занятый порт обнаруживается до запуска, с сообщением, где он назван, например <q>port 8080 on 127.0.0.1 is already in use</q>.</li>
         <li><strong>Open.</strong> У запущенного локального проброса на распространённый веб-порт есть кнопка Open, которая открывает его в браузере.</li>
-        <li><strong>Запуск вместе с приложением.</strong> Туннель может запускаться при открытии MyXterm; для туннеля через сессию PROD этого никогда не происходит.</li>
+        <li><strong>Запуск вместе с приложением.</strong> Туннель может запускаться при открытии MyTerm; для туннеля через сессию PROD этого никогда не происходит.</li>
       </ul>
-      <p data-i18n="fact">Под формой MyXterm запускает системный клиент OpenSSH с <code>-N</code>, <code>ExitOnForwardFailure</code> и keepalive каждые 30 секунд, передавая каждое значение отдельным аргументом и никогда через командную оболочку. Когда вы останавливаете туннель, MyXterm останавливает этот <code>ssh</code> и всё, что тот запустил, а после сбоя при следующем запуске закрывает то, что осталось.</p>
+      <p data-i18n="fact">Под формой MyTerm запускает системный клиент OpenSSH с <code>-N</code>, <code>ExitOnForwardFailure</code> и keepalive каждые 30 секунд, передавая каждое значение отдельным аргументом и никогда через командную оболочку. Когда вы останавливаете туннель, MyTerm останавливает этот <code>ssh</code> и всё, что тот запустил, а после сбоя при следующем запуске закрывает то, что осталось.</p>
 
-      <h2 id="limits">Чего туннели MyXterm пока не умеют</h2>
+      <h2 id="limits">Чего туннели MyTerm пока не умеют</h2>
       <ul data-i18n="fact">
         <li><strong>Только ключи или агент.</strong> Туннель не может запросить пароль, парольную фразу ключа или одноразовый код, а ключ хоста сервера уже должен быть доверенным. Сначала один раз подключитесь к серверу во вкладке терминала.</li>
         <li><strong>Что проверено.</strong> Автоматические тесты используют заглушку вместо <code>ssh</code> и настоящий <code>ssh</code> против закрытого порта loopback. Вручную локальный проброс проверен на лабораторной ВМ: сервис ответил через туннель, и после Stop не осталось ни одного процесса <code>ssh</code>.</li>
@@ -170,12 +170,12 @@
         <li><strong>Пока нет в форме:</strong> группы туннелей и прослушивание на сетевом адресе. Схема топологии <span class="st st-planned">в планах</span> <span class="id">TUN-002</span>.</li>
         <li><strong>Пробросы PuTTY не импортируются.</strong> Импорт PuTTY сообщает о пробросах портов в сессии, но не создаёт из них туннели; см. <a href="/ru/articles/move-putty-sessions-to-mac-linux">перенос сессий PuTTY</a>.</li>
       </ul>
-      <p class="actions"><a class="btn btn-primary" href="/ru/download-macos">Скачать MyXterm для Mac</a> <a class="btn" href="/ru/docs/features">Функции и статус</a></p>
+      <p class="actions"><a class="btn btn-primary" href="/ru/download-macos">Скачать MyTerm для Mac</a> <a class="btn" href="/ru/docs/features">Функции и статус</a></p>
 
       <h2 id="faq">Вопросы и ответы</h2>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-st-1">
         <h3 id="faq-st-1">Есть ли GUI для SSH-туннелей на Mac?</h3>
-        <p>В самой macOS нет: встроенный способ&nbsp;— команда ssh или ~/.ssh/config. В MyXterm, бесплатном и с открытым исходным кодом, есть вкладка Tunnels, которая сохраняет локальные, удалённые и SOCKS-пробросы и запускает и останавливает их кнопкой. Это молодой проект, и его туннели входят только по ключам или через агент.</p>
+        <p>В самой macOS нет: встроенный способ&nbsp;— команда ssh или ~/.ssh/config. В MyTerm, бесплатном и с открытым исходным кодом, есть вкладка Tunnels, которая сохраняет локальные, удалённые и SOCKS-пробросы и запускает и останавливает их кнопкой. Это молодой проект, и его туннели входят только по ключам или через агент.</p>
       </section>
       <section data-i18n="fact" class="faq" aria-labelledby="faq-st-2">
         <h3 id="faq-st-2">В чём разница между ssh -L, -R и -D?</h3>
@@ -191,12 +191,12 @@
       </section>
 
       <h2 id="sources">Источники</h2>
-      <p data-i18n="fact" class="small muted">Всё прочитано 4&nbsp;декабря 2026&nbsp;г. Адреса в примерах&nbsp;— адреса для документации (RFC 5737) и <code>example.com</code>. Статусы MyXterm взяты из <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a> в тот же день; <q>частично</q> означает, что функция работает в приложении, но ещё не соответствует всем критериям приёмки.</p>
+      <p data-i18n="fact" class="small muted">Всё прочитано 4&nbsp;декабря 2026&nbsp;г. Адреса в примерах&nbsp;— адреса для документации (RFC 5737) и <code>example.com</code>. Статусы MyTerm взяты из <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a> в тот же день; <q>частично</q> означает, что функция работает в приложении, но ещё не соответствует всем критериям приёмки.</p>
       <ol data-i18n="fact" class="small">
         <li id="s-ssh">OpenSSH, страница руководства <code>ssh</code> (<code>-L</code>, <code>-R</code>, <code>-D</code>, <code>-N</code>, <code>-g</code>): <a href="https://man.openbsd.org/ssh">man.openbsd.org/ssh</a></li>
         <li id="s-ssh-config">OpenSSH, страница руководства <code>ssh_config</code> (<code>LocalForward</code>, <code>RemoteForward</code>, <code>DynamicForward</code>, <code>ExitOnForwardFailure</code>): <a href="https://man.openbsd.org/ssh_config">man.openbsd.org/ssh_config</a></li>
         <li id="s-sshd-config">OpenSSH, страница руководства <code>sshd_config</code> (<code>GatewayPorts</code>, <code>AllowTcpForwarding</code>, <code>PermitOpen</code>): <a href="https://man.openbsd.org/sshd_config">man.openbsd.org/sshd_config</a></li>
-        <li id="s-mx-tun">Туннели MyXterm: <a href="https://github.com/adramelech/MyXterm/blob/main/crates/tunnels/src/lib.rs">crates/tunnels/src/lib.rs</a>, <a href="https://github.com/adramelech/MyXterm/blob/main/apps/desktop/src/tunnels_view.rs">apps/desktop/src/tunnels_view.rs</a>, записи о Tunnels в <a href="https://github.com/adramelech/MyXterm/blob/main/CHANGELOG.md">CHANGELOG.md</a> и TUN-001 в <a href="https://github.com/adramelech/MyXterm/blob/main/docs/features.toml">features.toml</a></li>
+        <li id="s-mx-tun">Туннели MyTerm: <a href="https://github.com/smodugno/MyTerm/blob/main/crates/tunnels/src/lib.rs">crates/tunnels/src/lib.rs</a>, <a href="https://github.com/smodugno/MyTerm/blob/main/apps/desktop/src/tunnels_view.rs">apps/desktop/src/tunnels_view.rs</a>, записи о Tunnels в <a href="https://github.com/smodugno/MyTerm/blob/main/CHANGELOG.md">CHANGELOG.md</a> и TUN-001 в <a href="https://github.com/smodugno/MyTerm/blob/main/docs/features.toml">features.toml</a></li>
       </ol>
       <p class="updated">Обновлено <time datetime="2026-12-05">05.12.2026</time></p>
       </article>
@@ -229,11 +229,11 @@
         <nav aria-label="GitHub">
           <h2 class="footer-h">GitHub</h2>
           <ul>
-            <li><a href="https://github.com/adramelech/MyXterm">Репозиторий</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/issues">Задачи (Issues)</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/discussions">Обсуждения</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/releases">Релизы</a></li>
-            <li><a href="https://github.com/adramelech/MyXterm/security">Политика безопасности</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm">Репозиторий</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/issues">Задачи (Issues)</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/discussions">Обсуждения</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/releases">Релизы</a></li>
+            <li><a href="https://github.com/smodugno/MyTerm/security">Политика безопасности</a></li>
           </ul>
         </nav>
         <!-- i18n:lang-footer:begin -->
@@ -244,8 +244,8 @@
         </nav>
       <!-- i18n:lang-footer:end -->
       </div>
-      <p>© 2026 Pavel Stegnii и участники проекта MyXterm · Лицензия <a href="https://github.com/adramelech/MyXterm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.adramelech@gmail.com">p.s.adramelech@gmail.com</a></p>
-      <p data-i18n="fact">MyXterm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
+      <p>© 2026 Pavel Stegnii и участники проекта MyTerm · Лицензия <a href="https://github.com/smodugno/MyTerm/blob/main/LICENSE">Apache-2.0</a> · Разработчик Pavel Stegnii, <a href="mailto:p.s.smodugno@gmail.com">p.s.smodugno@gmail.com</a></p>
+      <p data-i18n="fact">MyTerm&nbsp;— независимый проект, не связанный с Mobatek или MobaXterm. MobaXterm&nbsp;— товарный знак Mobatek. Этот сайт использует Google Analytics, который ставит cookie, для подсчёта посещений (<a href="/ru/privacy#analytics">конфиденциальность и отказ</a>); страницы загрузки и релизов также запрашивают список релизов у открытого API GitHub.</p>
       <p>Rust и Cargo&nbsp;— товарные знаки Rust Foundation. Docker&nbsp;— товарный знак Docker, Inc.</p>
       <p>Apple и macOS&nbsp;— товарные знаки Apple Inc. Windows&nbsp;— товарный знак Microsoft Corporation. Linux&nbsp;— зарегистрированный товарный знак Линуса Торвальдса. Значки Apple и Linux&nbsp;— из <a href="https://simpleicons.org/">Simple Icons</a> (CC0); значок Windows&nbsp;— обычное окно, нарисованное для этого сайта.</p>
       <p class="updated footer-updated">Обновлено <time datetime="2026-12-05">05.12.2026</time></p>

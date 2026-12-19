@@ -1,22 +1,22 @@
 [package]
-name = "myxterm-files"
+name = "myterm-files"
 version = "0.1.0"
 publish = false
-description = "MyXterm Files panel engine: SFTP over the terminal's existing SSH connection, isolated on its own thread"
+description = "MyTerm Files panel engine: SFTP over the terminal's existing SSH connection, isolated on its own thread"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-myxterm-paths = { path = "../paths" }
+myterm-paths = { path = "../paths" }
 russh-sftp = "4"
 sha2 = "0.10"
 # Unpredictable per-transfer temporary names (already in the lockfile).
 getrandom = "0.3"
 tokio = { version = "1", features = ["rt", "process", "io-util", "time", "sync", "fs", "macros"] }
 # FTP/FTPS back end (PROTO-006, ADR-0007): our own protocol crate; the integrity layer here stays the same.
-myxterm-ftp = { path = "../ftp" }
-myxterm-vault = { path = "../vault" }
+myterm-ftp = { path = "../ftp" }
+myterm-vault = { path = "../vault" }
 
 [dev-dependencies]
 # The in-process mock FTP server of tests/ftp.rs (loopback only); paused time for the SCP timeout tests.

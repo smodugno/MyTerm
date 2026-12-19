@@ -1,4 +1,4 @@
-# MyXterm competitor and reference-product UX analysis
+# MyTerm competitor and reference-product UX analysis
 
 Card T3.0 · version 1.0 · 2026-11-27 · status: research input
 Related: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md) (§9 Raise in design review) · [USER_PAIN_POINTS.md](USER_PAIN_POINTS.md) · [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md) · [REFERENCE_SOURCES.md](REFERENCE_SOURCES.md)
@@ -74,12 +74,12 @@ Related: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md) (§9 Raise in design review) �
   - blurry text in splits, [#15314](https://github.com/ghostty-org/ghostty/discussions/15314).
 - **Low demand for a settings GUI:** [#2354](https://github.com/ghostty-org/ghostty/discussions/2354) has about 14 upvotes, and HN commenters praise the text config ([HN 1.4 thread](https://news.ycombinator.com/item?id=50261998)).
 
-**Verdict ✅.** Ghostty's quiet, native, marks-not-blocks philosophy is the closest match to UI_SPEC. Its gaps are a keyboard selection/copy mode (R1 Leader `y` covers this), accessibility, and Linux rendering regressions. Those gaps are exactly where MyXterm should be measurably better.
+**Verdict ✅.** Ghostty's quiet, native, marks-not-blocks philosophy is the closest match to UI_SPEC. Its gaps are a keyboard selection/copy mode (R1 Leader `y` covers this), accessibility, and Linux rendering regressions. Those gaps are exactly where MyTerm should be measurably better.
 
 ## 4. Warp (terminal, now an "agentic development environment"; client AGPL-3.0, about 66k stars)
 **Patterns worth adopting**
 - **Per-command actions:** copy command, copy output, jump to output start, re-input, bookmark ([blocks docs](https://docs.warp.dev/terminal/blocks)). Put these on command marks (hover and Leader) without block chrome, per §16.
-- **"Never install on this host" list for remote helpers.** The SSH extension asks before installing anything and keeps a host denylist ([SSH docs](https://docs.warp.dev/terminal/warpify/ssh)). If MyXterm ever deploys anything remotely (shell-integration snippets, terminfo), it must ask per host, default to no for PROD, and remember "never".
+- **"Never install on this host" list for remote helpers.** The SSH extension asks before installing anything and keeps a host denylist ([SSH docs](https://docs.warp.dev/terminal/warpify/ssh)). If MyTerm ever deploys anything remotely (shell-integration snippets, terminfo), it must ask per host, default to no for PROD, and remember "never".
 - **Privacy controls with an in-app network log** ([privacy](https://docs.warp.dev/support-and-community/privacy-and-security/privacy)). A verifiable "telemetry off" fits the "Where is my data?" page (UI_MANDATE_REVIEW §27).
 - **Vertical tabs** were added after demand ([#2155](https://github.com/warpdotdev/warp/issues/2155)). This supports the Open view (§3.3).
 
@@ -263,7 +263,7 @@ Related: [DESIGN_RESEARCH.md](DESIGN_RESEARCH.md) (§9 Raise in design review) �
 | NVDA itself | Hangs on output floods (Ctrl+C hard to send); reads hidden pager lines; cursor desync in nano over SSH | [nvda#20902](https://github.com/nvaccess/nvda/issues/20902), [#13157](https://github.com/nvaccess/nvda/issues/13157), [#19503](https://github.com/nvaccess/nvda/issues/19503) |
 | GNOME Terminal (VTE) + Orca | **Not verified this session** (GNOME GitLab blocked) | — |
 
-**Patterns for MyXterm** (inputs to §12 and O-1):
+**Patterns for MyTerm** (inputs to §12 and O-1):
 1. Expose the grid through the platform API (UIA / NSAccessibility with a correct visible range / AT-SPI), active only while assistive tech is running.
 2. Announce new output politely, coalesced and throttled, from the real text (no duplicate hidden copy). Never block input or Ctrl+C while speaking.
 3. An accessible buffer view that **keeps the review position** when output arrives.

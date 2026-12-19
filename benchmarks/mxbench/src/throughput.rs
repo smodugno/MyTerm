@@ -4,7 +4,7 @@
 //! PTY, then a Device Status Report (`ESC[6n`) is sent. A terminal answers DSR only after parsing everything
 //! before it, so the reply marks "all output parsed". Time = first byte written → DSR reply received.
 //! This measures parse throughput including PTY transport; rendering may lag behind if the terminal skips
-//! frames under flood, which is reported separately by in-app frame tracing for MyXterm.
+//! frames under flood, which is reported separately by in-app frame tracing for MyTerm.
 
 use crate::corpus::{self, Kind};
 use crate::result::{BenchResult, Meta, Metric};

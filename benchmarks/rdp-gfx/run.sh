@@ -11,12 +11,12 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 OUT="${1:-$ROOT/target/rdp-gfx-bench}"
 IMAGE="${RDP_BENCH_IMAGE:-debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2}"
-NAME=myxterm-rdp-bench
-export MYXTERM_RDP_BENCH_ROUNDS="${MYXTERM_RDP_BENCH_ROUNDS:-3}"
-export MYXTERM_RDP_BENCH_SIZES="${MYXTERM_RDP_BENCH_SIZES:-1920x1080,3840x2160}"
-sizes=$(echo "$MYXTERM_RDP_BENCH_SIZES" | tr ',' '\n' | wc -l)
+NAME=MyTerm-rdp-bench
+export MyTerm_RDP_BENCH_ROUNDS="${MyTerm_RDP_BENCH_ROUNDS:-3}"
+export MyTerm_RDP_BENCH_SIZES="${MyTerm_RDP_BENCH_SIZES:-1920x1080,3840x2160}"
+sizes=$(echo "$MyTerm_RDP_BENCH_SIZES" | tr ',' '\n' | wc -l)
 # One user per benchmark connection, and two more for the resize check (it takes the last two).
-n=$((MYXTERM_RDP_BENCH_ROUNDS * sizes * 2 + 2))
+n=$((MyTerm_RDP_BENCH_ROUNDS * sizes * 2 + 2))
 users=$(seq -f 'bench%g' 1 "$n" | paste -sd, -)
 
 mkdir -p "$OUT"
@@ -51,10 +51,10 @@ docker logs "$NAME" 2>&1 | grep -E '^(xrdp|xorgxrdp|ffmpeg)\s' || true
 # share the server's CPU with a measurement. The resize check runs even if a benchmark gate failed.
 status=0
 for t in gfx_vs_legacy a_resized_desktop_keeps_drawing; do
-  MYXTERM_RDP_BENCH=1 MYXTERM_RDP_BENCH_USERS="$users" MYXTERM_RDP_TEST_PASSWORD="$pw" \
-  MYXTERM_RDP_BENCH_CTL="$CTL" MYXTERM_RDP_BENCH_OUT="$OUT" \
-  MYXTERM_RDP_BENCH_SERVER_LOG="docker exec $NAME cat /var/log/xrdp.log" \
-  MYXTERM_RDP_BENCH_GFX_MARK="egfx created" \
+  MyTerm_RDP_BENCH=1 MyTerm_RDP_BENCH_USERS="$users" MyTerm_RDP_TEST_PASSWORD="$pw" \
+  MyTerm_RDP_BENCH_CTL="$CTL" MyTerm_RDP_BENCH_OUT="$OUT" \
+  MyTerm_RDP_BENCH_SERVER_LOG="docker exec $NAME cat /var/log/xrdp.log" \
+  MyTerm_RDP_BENCH_GFX_MARK="egfx created" \
     cargo test --release --manifest-path "$ROOT/engines/rdp-engine/Cargo.toml" --locked \
     ${CARGO_TARGET_DIR:+--target-dir "$CARGO_TARGET_DIR"} --test gfx_bench -- --ignored --nocapture --exact "$t" \
     || status=1

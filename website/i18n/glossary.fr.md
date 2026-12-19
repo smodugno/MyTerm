@@ -1,4 +1,4 @@
-# French glossary for myxterm.org/fr/
+# French glossary for MyTerm.org/fr/
 
 For translators and reviewers of website/i18n/fr.toml. The reader is a network engineer, sysadmin or SRE who knows
 the English terms and uses many of them in French. Write for them, not word for word: a French technical writer's
@@ -6,7 +6,7 @@ sentence, vouvoiement throughout, facts exactly as in the English source.
 
 ## Never translated
 
-- Product and company names: MyXterm, MobaXterm, Mobatek, PuTTY, SecureCRT, VanDyke, Termius, Royal TS / TSX,
+- Product and company names: MyTerm, MobaXterm, Mobatek, PuTTY, SecureCRT, VanDyke, Termius, Royal TS / TSX,
   Remote Desktop Manager, Devolutions, Tabby, Xshell, NetSarang, OpenSSH, GitHub (GitHub Releases, GitHub Actions,
   GitHub Discussions), Homebrew, MacPorts, Remmina, FreeRDP, TigerVNC, RealVNC, TightVNC, UltraVNC, 1Password,
   Bitwarden, KeePassXC, GNOME Keyring, KWallet, Secret Service, Wine, PlayOnMac, CrossOver, Zed, GPUI, Rust,
@@ -86,8 +86,8 @@ sentence, vouvoiement throughout, facts exactly as in the English source.
 
 On the comparison pages and everywhere else (the English rules in website/README.md apply in every language):
 
-- « MobaXterm gratuit », « version gratuite de MobaXterm » (MyXterm is not a version of MobaXterm), « clone de
-  MobaXterm », « MobaXterm 2 », « MobaXterm pour Mac/Linux » as a description of MyXterm. Allowed:
+- « MobaXterm gratuit », « version gratuite de MobaXterm » (MyTerm is not a version of MobaXterm), « clone de
+  MobaXterm », « MobaXterm 2 », « MobaXterm pour Mac/Linux » as a description of MyTerm. Allowed:
   « alternative à MobaXterm pour Mac », and the question « Existe-t-il un MobaXterm pour Mac ? » answered with the
   sourced fact.
 - « le meilleur », « le plus rapide », « n° 1 », « professionnel » as a claim, any claim the English page does not

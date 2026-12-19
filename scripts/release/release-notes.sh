@@ -58,5 +58,5 @@ else
 	printf '## What'"'"'s new in %s\n\nCHANGELOG.md has no entries for this version.\n\n' "$tag"
 fi
 
-printf '%s\n\n' "Release notes for every version: https://myxterm.org/docs/changelog · Full changelog: https://github.com/adramelech/MyXterm/blob/${tag}/CHANGELOG.md"
-printf '%s\n' "Questions or problems? Start a discussion at https://github.com/adramelech/MyXterm/discussions or open an issue — we usually respond within hours to a few days."
+printf '%s\n\n' "Release notes for every version: https://MyTerm.org/docs/changelog · Full changelog: https://github.com/smodugno/MyTerm/blob/${tag}/CHANGELOG.md"
+printf '%s\n' "Questions or problems? Start a discussion at https://github.com/smodugno/MyTerm/discussions or open an issue — we usually respond within hours to a few days."

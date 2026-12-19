@@ -1,21 +1,21 @@
 ---
-title: "MobaXterm для Mac? MyXterm 0.1.0 в macOS"
+title: "MobaXterm для Mac? MyTerm 0.1.0 в macOS"
 slug: macos-what-works
 publish: 2026-12-11
 kind: announcement
-summary: MobaXterm есть только для Windows. MyXterm 0.1.0 — бесплатный SSH-клиент с SFTP для Mac: нотаризованный .dmg или Homebrew, ~/.ssh/config, связка ключей.
+summary: MobaXterm есть только для Windows. MyTerm 0.1.0 — бесплатный SSH-клиент с SFTP для Mac: нотаризованный .dmg или Homebrew, ~/.ssh/config, связка ключей.
 image: assets/shots1120/hosts-dark.png
 image_alt: Страница Hosts на Mac с сохранёнными сессиями с метками PROD, STG и LAB, тёмная тема.
 image_caption: macOS, 6 декабря 2026 года. Демонстрационные хосты с адресами для документации.
 source: 5b4114111f66
 ---
 
-MobaXterm — программа для Windows, на Mac она не работает. MyXterm — бесплатный аналог с открытым кодом: SSH-клиент с SFTP-браузером, который разрабатывают на Mac. 0.1.0 работает на Mac с чипом Apple silicon, а с отдельным пакетом — и на Mac с Intel. Здесь — что работает, как установить и что ещё не проверено. Подробности, от Gatekeeper до имён serial-устройств, — в новом руководстве [MyXterm в macOS](/articles/myxterm-on-macos).
+MobaXterm — программа для Windows, на Mac она не работает. MyTerm — бесплатный аналог с открытым кодом: SSH-клиент с SFTP-браузером, который разрабатывают на Mac. 0.1.0 работает на Mac с чипом Apple silicon, а с отдельным пакетом — и на Mac с Intel. Здесь — что работает, как установить и что ещё не проверено. Подробности, от Gatekeeper до имён serial-устройств, — в новом руководстве [MyTerm в macOS](/articles/MyTerm-on-macos).
 
 ## Установка
 
-- **Homebrew:** `brew install --cask adramelech/tap/myxterm`, а для обновления — `brew upgrade --cask myxterm`.
-- **Образ диска:** `.dmg` со [страницы загрузки](/download-macos); перетащите MyXterm в «Программы». Там же лежит `.zip` с тем же приложением.
+- **Homebrew:** `brew install --cask smodugno/tap/MyTerm`, а для обновления — `brew upgrade --cask MyTerm`.
+- **Образ диска:** `.dmg` со [страницы загрузки](/download-macos); перетащите MyTerm в «Программы». Там же лежит `.zip` с тем же приложением.
 
 Приложение подписано Developer ID и нотаризовано Apple, поэтому macOS лишь один раз спрашивает, открыть ли приложение, загруженное из интернета. Файл по-прежнему можно проверить командой `shasum -a 256` по `SHA256SUMS`.
 
@@ -34,7 +34,7 @@ MobaXterm — программа для Windows, на Mac она не работ
 ![Карточка нового ключа хоста с отпечатком SHA256](/assets/shots1120/hostkey-dark.png)
 ![Commander: папка «Программы» этого Mac и /var/log сервера рядом](/assets/remote/ssh-commander.png)
 ![Сессия SSH с меткой PROD на полосе идентификации, во вкладке и в строке состояния](/assets/shots1120/prod-strip-dark.png)
-![Рабочий стол Windows 11 через удалённый рабочий стол во вкладке MyXterm](/assets/remote/rdp-windows.png)
+![Рабочий стол Windows 11 через удалённый рабочий стол во вкладке MyTerm](/assets/remote/rdp-windows.png)
 
 ## Известные ограничения
 
@@ -45,4 +45,4 @@ MobaXterm — программа для Windows, на Mac она не работ
 
 ## Расскажите нам
 
-Что-то странное на вашем Mac? Начните [обсуждение на GitHub](https://github.com/adramelech/MyXterm/discussions) или откройте [задачу (issue)](https://github.com/adramelech/MyXterm/issues). Большинство исправлений выходит в течение нескольких часов или дней.
+Что-то странное на вашем Mac? Начните [обсуждение на GitHub](https://github.com/smodugno/MyTerm/discussions) или откройте [задачу (issue)](https://github.com/smodugno/MyTerm/issues). Большинство исправлений выходит в течение нескольких часов или дней.

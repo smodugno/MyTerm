@@ -10,7 +10,7 @@ image_caption: Dos paneles en una pestaña, cada uno con su franja de identidad.
 source: 68c0f76f7f5e
 ---
 
-Los paneles divididos llegaron a MyXterm el 27 de noviembre de 2026 ([05543fd](https://github.com/adramelech/MyXterm/commit/05543fd)), y la forma en que cada panel muestra su identidad se rehízo el 28 de noviembre.
+Los paneles divididos llegaron a MyTerm el 27 de noviembre de 2026 ([05543fd](https://github.com/smodugno/MyTerm/commit/05543fd)), y la forma en que cada panel muestra su identidad se rehízo el 28 de noviembre.
 
 ## Dividir
 
@@ -31,14 +31,14 @@ Cerrar un solo panel activo de una división pide confirmación, igual que cerra
 
 La entrada múltiple (⌘⌥I en macOS, Ctrl+Shift+I en Windows y Linux) escribe a la vez en todos los paneles de la pestaña: teclas, texto del método de entrada y pegados confirmados. Cada panel participante recibe un contorno y una insignia MULTI-INPUT, y una franja permanente indica cuántos paneles participan y tiene un botón Stop.
 
-Los paneles de producción quedan fuera por defecto. Se incluyen con un segundo clic deliberado, y un anillo aparte muestra qué paneles participan, para que no se confunda con el foco del teclado ([cd56c0b](https://github.com/adramelech/MyXterm/commit/cd56c0b)). La entrada múltiple tiene ahora además su propio color en lugar del ámbar de staging, de modo que «escribir en muchos paneles» y «esto es staging» ya no se parecen.
+Los paneles de producción quedan fuera por defecto. Se incluyen con un segundo clic deliberado, y un anillo aparte muestra qué paneles participan, para que no se confunda con el foco del teclado ([cd56c0b](https://github.com/smodugno/MyTerm/commit/cd56c0b)). La entrada múltiple tiene ahora además su propio color en lugar del ámbar de staging, de modo que «escribir en muchos paneles» y «esto es staging» ya no se parecen.
 
 ## Una franja por panel
 
-El 28 de noviembre la franja de identidad de cada panel empezó a mostrar su propia placa y banda de entorno ([c281596](https://github.com/adramelech/MyXterm/commit/c281596)). Una pestaña puede tener un panel de staging y otro de producción uno junto a otro. La pestaña muestra el más crítico, y la barra de estado sigue al panel con foco. El panel con foco se marca con una línea de acento en lugar de un recuadro alrededor de todo el panel ([f8488b5](https://github.com/adramelech/MyXterm/commit/f8488b5)). El panel Files y el Commander toman el entorno de su propio panel, no de la pestaña ([01089ff](https://github.com/adramelech/MyXterm/commit/01089ff)).
+El 28 de noviembre la franja de identidad de cada panel empezó a mostrar su propia placa y banda de entorno ([c281596](https://github.com/smodugno/MyTerm/commit/c281596)). Una pestaña puede tener un panel de staging y otro de producción uno junto a otro. La pestaña muestra el más crítico, y la barra de estado sigue al panel con foco. El panel con foco se marca con una línea de acento en lugar de un recuadro alrededor de todo el panel ([f8488b5](https://github.com/smodugno/MyTerm/commit/f8488b5)). El panel Files y el Commander toman el entorno de su propio panel, no de la pestaña ([01089ff](https://github.com/smodugno/MyTerm/commit/01089ff)).
 
-Al comprobarlo apareció un fallo real: con una ruta de carpeta personal larga, la ruta alternativa del socket de control de OpenSSH en la carpeta temporal de macOS superaba el límite de 104 bytes para rutas de socket, y ssh fallaba con «ControlPath too long». Ahora MyXterm prueba rutas candidatas hasta que una cabe, con un `/tmp` de propiedad verificada como último recurso.
+Al comprobarlo apareció un fallo real: con una ruta de carpeta personal larga, la ruta alternativa del socket de control de OpenSSH en la carpeta temporal de macOS superaba el límite de 104 bytes para rutas de socket, y ssh fallaba con «ControlPath too long». Ahora MyTerm prueba rutas candidatas hasta que una cabe, con un `/tmp` de propiedad verificada como último recurso.
 
 ## Lo que falta
 
-A 28 de noviembre de 2026 las divisiones son planas: no hay árboles de divisiones anidadas, ni movimiento del foco por dirección, ni cambio de tamaño arrastrando, y las disposiciones no se guardan ni se restauran. Figuran en TERM-004 en [features.toml](https://github.com/adramelech/MyXterm/blob/main/docs/features.toml).
+A 28 de noviembre de 2026 las divisiones son planas: no hay árboles de divisiones anidadas, ni movimiento del foco por dirección, ni cambio de tamaño arrastrando, y las disposiciones no se guardan ni se restauran. Figuran en TERM-004 en [features.toml](https://github.com/smodugno/MyTerm/blob/main/docs/features.toml).

@@ -211,7 +211,7 @@ pub fn decide(uri: &str, visible: &str, local: bool, hostname: &str) -> LinkActi
         }
         "file" => file_action(rest, local, hostname),
         s if NEVER.contains(&s) || s.starts_with("ms-") => {
-            LinkAction::Refuse("MyXterm never opens this kind of link")
+            LinkAction::Refuse("MyTerm never opens this kind of link")
         }
         s if CONFIRM.contains(&s) => LinkAction::Confirm(Why::Scheme),
         _ => LinkAction::CopyFirst,
@@ -235,7 +235,7 @@ fn file_action(rest: &str, local: bool, hostname: &str) -> LinkAction {
     if !host_local {
         // `ls --hyperlink` on a server, or file://server/share (SMB auto-mount, NTLM leak on Windows).
         return LinkAction::Refuse(
-            "this file is on another machine; MyXterm never opens it locally",
+            "this file is on another machine; MyTerm never opens it locally",
         );
     }
     if !local {

@@ -2,7 +2,7 @@
 //! 1. policy mirror(s): if any is configured, **only** mirrors are used, never the public internet;
 //! 2. GitHub: `releases/latest/download/latest.json` (stable), or, with "Include preview builds" in effect, the
 //!    `latest.json` of the highest-version release found through the releases API (pre-releases included);
-//! 3. `https://myxterm.org/latest.json`.
+//! 3. `https://MyTerm.org/latest.json`.
 //!
 //! Each source serves `latest.json` and `latest.json.minisig`. Redirects are followed only to the allow-list below.
 
@@ -10,13 +10,13 @@ use crate::url::HttpsUrl;
 use crate::version::{self, Version};
 use serde::Deserialize;
 
-pub const REPO: &str = "adramelech/MyXterm";
+pub const REPO: &str = "smodugno/MyTerm";
 pub const GITHUB_STABLE: &str =
-    "https://github.com/adramelech/MyXterm/releases/latest/download/latest.json";
+    "https://github.com/smodugno/MyTerm/releases/latest/download/latest.json";
 /// The releases list (by date, not by version; drafts are not visible without a token). No query string: the same
 /// request for everyone.
-pub const GITHUB_RELEASES_API: &str = "https://api.github.com/repos/adramelech/MyXterm/releases";
-pub const WEBSITE: &str = "https://myxterm.org/latest.json";
+pub const GITHUB_RELEASES_API: &str = "https://api.github.com/repos/smodugno/MyTerm/releases";
+pub const WEBSITE: &str = "https://MyTerm.org/latest.json";
 /// Hosts GitHub release downloads redirect to (named for firewall admins in docs/release/UPDATE_KEYS.md).
 pub const GITHUB_HOSTS: [&str; 4] = [
     "github.com",
@@ -32,7 +32,7 @@ pub const RELEASES_API_MAX: usize = 2 * 1024 * 1024;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Policy {
-    /// Base URLs (`https://mirror.corp/myxterm/`) serving `latest.json` + `.minisig` and the artifacts.
+    /// Base URLs (`https://mirror.corp/MyTerm/`) serving `latest.json` + `.minisig` and the artifacts.
     pub mirrors: Vec<String>,
     /// `"off"`: no checks at all; `"manual"`: only "Check now"; `"on"`: preset consent (no first-run notice).
     pub checks: Option<String>,
@@ -119,10 +119,10 @@ pub fn plan(policy: &Policy, previews: bool) -> Plan {
     };
     sources.push(Source::Direct {
         metadata: HttpsUrl::parse(WEBSITE).expect("constant URL"),
-        label: "myxterm.org".into(),
+        label: "MyTerm.org".into(),
     });
     let mut allow: Vec<String> = GITHUB_HOSTS.iter().map(|h| h.to_string()).collect();
-    allow.push("myxterm.org".into());
+    allow.push("MyTerm.org".into());
     Plan {
         sources,
         allow,
@@ -199,7 +199,7 @@ mod tests {
         assert!(!p.mirror_only);
         assert_eq!(
             p.sources.iter().map(Source::label).collect::<Vec<_>>(),
-            ["github.com", "myxterm.org"]
+            ["github.com", "MyTerm.org"]
         );
         assert!(
             p.allow
@@ -223,7 +223,7 @@ mod tests {
     fn a_configured_mirror_never_falls_back_to_the_internet() {
         let p = plan(
             &Policy {
-                mirrors: vec!["https://mirror.corp.test/myxterm".into()],
+                mirrors: vec!["https://mirror.corp.test/MyTerm".into()],
                 ..Policy::default()
             },
             true,
@@ -235,11 +235,11 @@ mod tests {
             Source::Direct { metadata, .. } => {
                 assert_eq!(
                     metadata.to_string(),
-                    "https://mirror.corp.test/myxterm/latest.json"
+                    "https://mirror.corp.test/MyTerm/latest.json"
                 );
                 assert_eq!(
                     signature_url(metadata).expect("sig").to_string(),
-                    "https://mirror.corp.test/myxterm/latest.json.minisig"
+                    "https://mirror.corp.test/MyTerm/latest.json.minisig"
                 );
             }
             other => panic!("{other:?}"),
@@ -259,10 +259,10 @@ mod tests {
     #[test]
     fn the_newest_release_with_signed_metadata_is_picked_from_the_api() {
         let json = br#"[
-          {"tag_name": "v0.5.0", "draft": false, "prerelease": true, "assets": [{"name": "myxterm.zip", "browser_download_url": "https://github.com/a/b/releases/download/v0.5.0/myxterm.zip"}]},
+          {"tag_name": "v0.5.0", "draft": false, "prerelease": true, "assets": [{"name": "MyTerm.zip", "browser_download_url": "https://github.com/a/b/releases/download/v0.5.0/MyTerm.zip"}]},
           {"tag_name": "v0.4.0", "draft": false, "prerelease": true, "assets": [
-            {"name": "latest.json", "browser_download_url": "https://github.com/adramelech/MyXterm/releases/download/v0.4.0/latest.json"},
-            {"name": "latest.json.minisig", "browser_download_url": "https://github.com/adramelech/MyXterm/releases/download/v0.4.0/latest.json.minisig"}
+            {"name": "latest.json", "browser_download_url": "https://github.com/smodugno/MyTerm/releases/download/v0.4.0/latest.json"},
+            {"name": "latest.json.minisig", "browser_download_url": "https://github.com/smodugno/MyTerm/releases/download/v0.4.0/latest.json.minisig"}
           ]},
           {"tag_name": "v0.3.0", "draft": false, "assets": [
             {"name": "latest.json", "browser_download_url": "https://github.com/x/releases/download/v0.3.0/latest.json"},
@@ -282,9 +282,9 @@ mod tests {
 
     /// One API entry; `signed` adds both metadata files on github.com.
     fn release(tag: &str, draft: bool, signed: bool) -> String {
-        let base = format!("https://github.com/adramelech/MyXterm/releases/download/{tag}");
+        let base = format!("https://github.com/smodugno/MyTerm/releases/download/{tag}");
         let mut assets = vec![format!(
-            r#"{{"name":"myxterm-linux-x86_64-{tag}.tar.gz","browser_download_url":"{base}/myxterm-linux-x86_64-{tag}.tar.gz"}}"#
+            r#"{{"name":"MyTerm-linux-x86_64-{tag}.tar.gz","browser_download_url":"{base}/MyTerm-linux-x86_64-{tag}.tar.gz"}}"#
         )];
         if signed {
             for n in ["latest.json", "latest.json.minisig"] {
@@ -317,7 +317,7 @@ mod tests {
             release("v0.1.0-rc.2", false, true),
             release("v0.1.0-rc.1", false, true),
         ];
-        let want = "/adramelech/MyXterm/releases/download/v0.1.0-rc.4/latest.json";
+        let want = "/smodugno/MyTerm/releases/download/v0.1.0-rc.4/latest.json";
         assert_eq!(picked(&list).as_deref(), Some(want));
         list.reverse();
         assert_eq!(picked(&list).as_deref(), Some(want), "oldest first");
@@ -330,7 +330,7 @@ mod tests {
         let mut half = release("v0.1.0-rc.9", false, false);
         half = half.replace(
             r#""assets":["#,
-            r#""assets":[{"name":"latest.json","browser_download_url":"https://github.com/adramelech/MyXterm/releases/download/v0.1.0-rc.9/latest.json"},"#,
+            r#""assets":[{"name":"latest.json","browser_download_url":"https://github.com/smodugno/MyTerm/releases/download/v0.1.0-rc.9/latest.json"},"#,
         );
         list.insert(2, half);
         list.push(
@@ -341,12 +341,12 @@ mod tests {
         list.push(release("v0.1.0", false, true));
         assert_eq!(
             picked(&list).as_deref(),
-            Some("/adramelech/MyXterm/releases/download/v0.1.0/latest.json")
+            Some("/smodugno/MyTerm/releases/download/v0.1.0/latest.json")
         );
         list.insert(0, release("v0.1.1", false, true));
         assert_eq!(
             picked(&list).as_deref(),
-            Some("/adramelech/MyXterm/releases/download/v0.1.1/latest.json")
+            Some("/smodugno/MyTerm/releases/download/v0.1.1/latest.json")
         );
         // Only unusable entries: nothing.
         assert_eq!(

@@ -1,5 +1,5 @@
 //! In-pane sign-in for built-in-engine SSH tabs (SSH-013, UI_SPEC §3.6, §5): the pane side of
-//! [`myxterm_sshterm::UiBroker`].
+//! [`myterm_sshterm::UiBroker`].
 //!
 //! One [`AuthPane`] per connection attempt, owned by its [`crate::terminal_view::TerminalView`] and drawn as an
 //! overlay at the top of the terminal (never resizing it). It shows:
@@ -37,8 +37,8 @@ use gpui::{
     App, ClickEvent, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     KeyDownEvent, KeyboardButton, MouseButton, Role, Task, Toggled, Window, div, prelude::*, px,
 };
-use myxterm_ssh::{Answer, HopLabel, PromptKind, Secret, Unverified};
-use myxterm_sshterm::{
+use myterm_ssh::{Answer, HopLabel, PromptKind, Secret, Unverified};
+use myterm_sshterm::{
     Ask, Card, Connected, Failure, HardStop, Note, RememberOffer, Reply, Request, Step,
 };
 use std::collections::VecDeque;
@@ -259,7 +259,7 @@ impl RememberChoices {
     /// How a card for `hop` starts.
     fn start(&self, hop: Option<&HopLabel>) -> bool {
         self.recorded(hop)
-            .unwrap_or(myxterm_vault::remember::DEFAULT_TICKED)
+            .unwrap_or(myterm_vault::remember::DEFAULT_TICKED)
     }
 
     /// How an "Update the saved password" card for `hop` starts: as the user left it, else `ticked` (the broker's
@@ -834,7 +834,7 @@ fn kv(label: &'static str, value: String, col: u32) -> gpui::Div {
         )
 }
 
-/// Server-chosen text in a framed box under a fixed label, so it can't pass for MyXterm's own words.
+/// Server-chosen text in a framed box under a fixed label, so it can't pass for MyTerm's own words.
 fn unverified_box(lines: Vec<String>) -> gpui::Div {
     div()
         .flex()
@@ -1344,7 +1344,7 @@ impl AuthPane {
                 format!(
                     "Update the saved password \u{201c}{label}\u{201d} in the {store} (only after a successful sign-in)"
                 ),
-                Some(match myxterm_vault::remember::shared_text(a.shared) {
+                Some(match myterm_vault::remember::shared_text(a.shared) {
                     Some(n) => format!(
                         "It is {n}: all of them sign in with the new password. If the sign-in fails, nothing is changed."
                     ),
@@ -1531,10 +1531,10 @@ mod tests {
     /// answer can carry "remember"; a passphrase or host key never does.
     #[test]
     fn remember_starts_unticked_and_only_password_answers_carry_it() {
-        const { assert!(!myxterm_vault::remember::DEFAULT_TICKED) };
+        const { assert!(!myterm_vault::remember::DEFAULT_TICKED) };
         let src = include_str!("auth_card.rs");
         let code = src.split("#[cfg(test)]").next().unwrap_or(src);
-        assert!(code.contains(".unwrap_or(myxterm_vault::remember::DEFAULT_TICKED)"));
+        assert!(code.contains(".unwrap_or(myterm_vault::remember::DEFAULT_TICKED)"));
         assert!(code.contains("let remember = self.choices.start(card_hop(&card));"));
         // "Update the saved password" starts as the broker says (ticked except on PROD), or as the user left it.
         assert!(code.contains("self.choices.start_update(card_hop(&card), *ticked)"));
@@ -1549,8 +1549,8 @@ mod tests {
         assert!(code.contains(".role(Role::CheckBox)") && code.contains(".aria_toggled("));
     }
 
-    fn hop(host: &str) -> myxterm_ssh::HopLabel {
-        myxterm_ssh::HopLabel {
+    fn hop(host: &str) -> myterm_ssh::HopLabel {
+        myterm_ssh::HopLabel {
             index: 0,
             count: 1,
             host: host.into(),
@@ -1705,7 +1705,7 @@ mod tests {
 mod ui_tests {
     use super::*;
     use gpui::{KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext};
-    use myxterm_ssh::{HostKey, Prompt};
+    use myterm_ssh::{HostKey, Prompt};
     use tokio::sync::oneshot;
 
     const KEY: &str =

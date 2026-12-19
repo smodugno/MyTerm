@@ -737,12 +737,12 @@ fn append_continues_an_existing_log_with_a_separating_header() {
     );
     assert!(
         lines[2].starts_with(
-            "=== MyXterm log · session \"Core switch\" · ops@sw1.example.test:22 · started "
+            "=== MyTerm log · session \"Core switch\" · ops@sw1.example.test:22 · started "
         ),
         "{text}"
     );
     assert_eq!(lines[3], "new");
-    assert!(lines[4].starts_with("=== MyXterm log · ended "), "{text}");
+    assert!(lines[4].starts_with("=== MyTerm log · ended "), "{text}");
     assert_eq!(lines.len(), 5, "{text}");
 }
 
@@ -780,7 +780,7 @@ fn header_and_footer_lines_frame_a_plain_log_only_when_asked() {
     assert_eq!(lines.len(), 3, "{text}");
     let started = lines[0]
         .strip_prefix(
-            "=== MyXterm log · session \"Core switch\" · ops@sw1.example.test:22 · started ",
+            "=== MyTerm log · session \"Core switch\" · ops@sw1.example.test:22 · started ",
         )
         .and_then(|r| r.strip_suffix(" ==="))
         .expect("header");
@@ -789,7 +789,7 @@ fn header_and_footer_lines_frame_a_plain_log_only_when_asked() {
         "{started}"
     );
     assert!(lines[1].ends_with(" x"), "line stamps still apply: {text}");
-    assert!(lines[2].starts_with("=== MyXterm log · ended ") && lines[2].ends_with("Z ==="));
+    assert!(lines[2].starts_with("=== MyTerm log · ended ") && lines[2].ends_with("Z ==="));
     let raw = log_to_files(
         Config {
             header: true,
@@ -1031,7 +1031,7 @@ fn close_writes_the_partial_line_and_the_footer() {
         "{text}"
     );
     assert!(
-        lines[lines.len() - 1].starts_with("=== MyXterm log · ended "),
+        lines[lines.len() - 1].starts_with("=== MyTerm log · ended "),
         "{text}"
     );
 }

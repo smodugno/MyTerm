@@ -1,4 +1,4 @@
-//! The pipe protocol between the app and one `myxterm-rdp-engine` helper (RDP_EMBED_R1 Q2).
+//! The pipe protocol between the app and one `MyTerm-rdp-engine` helper (RDP_EMBED_R1 Q2).
 //!
 //! Fixed-layout binary, little-endian, length-prefixed, versioned, every length capped:
 //! `u32 len | u8 type | payload[len - 1]`, `len <= MAX_MESSAGE`. Strings are `u16 len | UTF-8`, capped at
@@ -12,15 +12,15 @@
 //! the server's own screen). So nothing reads a password, typed or from the keychain, before the certificate
 //! decision. The encoded message is a zeroizing buffer.
 
-use myxterm_tlstrust::CertInfo;
+use myterm_tlstrust::CertInfo;
 use std::io::{self, Read, Write};
 use zeroize::Zeroizing;
 
 /// Bumped on any layout change; the helper refuses a different version.
 pub const VERSION: u16 = 9;
 // Framing and the desktop limits are shared with every remote-desktop protocol (crates/remote-display).
-pub use myxterm_remote_display::framebuffer::{MAX_HEIGHT, MAX_PIXELS, MAX_WIDTH};
-pub use myxterm_remote_display::pipe::{
+pub use myterm_remote_display::framebuffer::{MAX_HEIGHT, MAX_PIXELS, MAX_WIDTH};
+pub use myterm_remote_display::pipe::{
     DecodeError, MAX_MESSAGE, MAX_STRING, Reader, Writer, read_header, strip_rows,
 };
 /// Clipboard text in either direction, in UTF-8 bytes (RDP_CLIPBOARD.md §4). Larger text is not transferred.
@@ -58,7 +58,7 @@ pub enum FailKind {
     Authentication,
     /// TLS handshake failed for a reason other than the certificate.
     Tls,
-    /// The server sent something MyXterm can't process, or exceeded a limit.
+    /// The server sent something MyTerm can't process, or exceeded a limit.
     Protocol,
     /// The helper itself failed (version mismatch, bad request).
     Engine,
@@ -75,7 +75,7 @@ pub enum FailKind {
     GraphicsPipeline,
     /// The helper reached its memory ceiling (a hostile or broken server, or a desktop too large for it).
     MemoryLimit,
-    /// A server redirection MyXterm doesn't follow: to another computer, of a kind it doesn't support, too many,
+    /// A server redirection MyTerm doesn't follow: to another computer, of a kind it doesn't support, too many,
     /// or after a sign-in without NLA.
     RedirectRefused,
 }
@@ -1161,7 +1161,7 @@ pub fn read_command(
     r: &mut impl Read,
     scratch: &mut Zeroizing<Vec<u8>>,
 ) -> io::Result<Option<Command>> {
-    myxterm_remote_display::pipe::read_frame(r, scratch, Command::decode)
+    myterm_remote_display::pipe::read_frame(r, scratch, Command::decode)
 }
 
 /// Writes one rect: header, then `h` rows of `w * 4` bytes from `rows` (stride `stride` bytes). The caller has
@@ -1175,7 +1175,7 @@ pub fn write_rect(
     rows: &[u8],
     stride: usize,
 ) -> io::Result<()> {
-    myxterm_remote_display::pipe::write_rect(out, tag::RECT, x, y, w, h, rows, stride)
+    myterm_remote_display::pipe::write_rect(out, tag::RECT, x, y, w, h, rows, stride)
 }
 
 #[cfg(test)]

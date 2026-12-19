@@ -1,4 +1,4 @@
-//! Opt-in check against a real host the lead chooses: `MYXTERM_LAB_SSH=user@host` (or `user@host:port`).
+//! Opt-in check against a real host the lead chooses: `myterm_LAB_SSH=user@host` (or `user@host:port`).
 //!
 //! Uses the system ssh-agent (`SSH_AUTH_SOCK`, or the Windows OpenSSH agent / Pageant) plus the default identity files,
 //! a temporary known_hosts accepted on first use **for this test only**, then runs `uname -a` and lists the SFTP home
@@ -6,7 +6,7 @@
 
 mod support;
 
-use myxterm_ssh::{
+use myterm_ssh::{
     AgentSource, AuthMethods, ConnectConfig, HopConfig, PromptKindTag, connect,
     default_identity_files,
 };
@@ -15,13 +15,13 @@ use support::*;
 
 #[tokio::test]
 async fn lab_agent_exec_and_sftp_home() {
-    let Ok(spec) = std::env::var("MYXTERM_LAB_SSH") else {
-        eprintln!("SKIP: set MYXTERM_LAB_SSH=user@host[:port]");
+    let Ok(spec) = std::env::var("myterm_LAB_SSH") else {
+        eprintln!("SKIP: set myterm_LAB_SSH=user@host[:port]");
         return;
     };
     let (user, hostport) = spec
         .split_once('@')
-        .expect("MYXTERM_LAB_SSH=user@host[:port]");
+        .expect("myterm_LAB_SSH=user@host[:port]");
     let (host, port) = match hostport.rsplit_once(':') {
         Some((h, p)) if !h.contains(':') => (h, p.parse().expect("port")),
         _ => (hostport, 22),

@@ -112,7 +112,7 @@ impl Flow {
     }
 }
 
-/// The wire messages of one protocol and their limits (for VNC: `myxterm_vnc::proto::WIRE`).
+/// The wire messages of one protocol and their limits (for VNC: `myterm_vnc::proto::WIRE`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WireSpec {
     /// App → helper: 1..=`max` server bytes.

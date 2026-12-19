@@ -79,11 +79,11 @@ done
 ssh-keyscan -p 2222 -t ed25519 127.0.0.1 2>/dev/null >> ~/.ssh/known_hosts
 
 {
-  echo "MYXTERM_X11_E2E=1"
-  echo "MYXTERM_X11_E2E_PORT=2222"
-  echo "MYXTERM_X11_E2E_USER=$USER"
-  echo "MYXTERM_X11_E2E_KEY=$work/client_key"
-  echo "MYXTERM_X11_E2E_SSHD_LOG=$work/sshd.log"
+  echo "MyTerm_X11_E2E=1"
+  echo "MyTerm_X11_E2E_PORT=2222"
+  echo "MyTerm_X11_E2E_USER=$USER"
+  echo "MyTerm_X11_E2E_KEY=$work/client_key"
+  echo "MyTerm_X11_E2E_SSHD_LOG=$work/sshd.log"
   echo "DISPLAY=:99"
   echo "XAUTHORITY=$auth"
 } >> "$GITHUB_ENV"

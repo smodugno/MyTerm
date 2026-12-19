@@ -1,6 +1,6 @@
 # Code of Conduct
 
-MyXterm follows the spirit of the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+MyTerm follows the spirit of the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
 ## Our pledge
 We want participation in this project to be a harassment-free experience for everyone, regardless of age, body size, visible or
@@ -17,7 +17,7 @@ Harassment, insults, sexualised language or imagery, personal or political attac
 inappropriate in a professional setting.
 
 ## Enforcement
-Report incidents to **p.s.adramelech@gmail.com**. Reports are handled confidentially. Maintainers may remove content and warn,
+Report incidents to **p.s.smodugno@gmail.com**. Reports are handled confidentially. Maintainers may remove content and warn,
 temporarily ban or permanently ban participants, in proportion to the behaviour.
 
 ## Scope

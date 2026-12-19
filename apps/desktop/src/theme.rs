@@ -33,9 +33,9 @@ pub fn theme() -> Theme {
     }
 }
 
-/// The bundled terminal scheme that "Automatic" uses for a theme (MyXterm Night / Day / Night HC).
-pub fn theme_scheme(t: Theme) -> myxterm_terminal::Scheme {
-    use myxterm_terminal::Scheme;
+/// The bundled terminal scheme that "Automatic" uses for a theme (MyTerm Night / Day / Night HC).
+pub fn theme_scheme(t: Theme) -> myterm_terminal::Scheme {
+    use myterm_terminal::Scheme;
     match t {
         Theme::Dark => Scheme::Night,
         Theme::Light => Scheme::Day,
@@ -43,8 +43,8 @@ pub fn theme_scheme(t: Theme) -> myxterm_terminal::Scheme {
     }
 }
 
-/// The terminal colour scheme for the active theme (MyXterm Night / Day / High contrast).
-pub fn terminal_palette() -> myxterm_terminal::Palette {
+/// The terminal colour scheme for the active theme (MyTerm Night / Day / High contrast).
+pub fn terminal_palette() -> myterm_terminal::Palette {
     theme_scheme(theme()).palette()
 }
 
@@ -58,9 +58,9 @@ pub struct TerminalLook {
     /// Bumped by every font or size change, so panes notice without comparing fonts.
     pub generation: u32,
     pub size: f32,
-    pub scheme: Option<myxterm_terminal::Scheme>,
+    pub scheme: Option<myterm_terminal::Scheme>,
     /// Settings → Terminal → Custom colours over the scheme (issue #238).
-    pub colors: Option<myxterm_terminal::ColorOverrides>,
+    pub colors: Option<myterm_terminal::ColorOverrides>,
 }
 
 impl gpui::Global for TerminalLook {}
@@ -79,12 +79,12 @@ impl Default for TerminalLook {
 
 impl TerminalLook {
     /// The scheme in effect under theme `t`.
-    pub fn scheme_for(&self, t: Theme) -> myxterm_terminal::Scheme {
+    pub fn scheme_for(&self, t: Theme) -> myterm_terminal::Scheme {
         self.scheme.unwrap_or_else(|| theme_scheme(t))
     }
 
     /// The palette in effect under theme `t`: the scheme, with the custom colours on top.
-    pub fn palette_for(&self, t: Theme) -> myxterm_terminal::Palette {
+    pub fn palette_for(&self, t: Theme) -> myterm_terminal::Palette {
         let p = self.scheme_for(t).palette();
         match &self.colors {
             Some(o) => p.with_overrides(o),
@@ -450,7 +450,7 @@ mod tests {
         assert!(Theme::Dark.is_dark());
         assert!(Theme::HighContrast.is_dark());
         assert!(!Theme::Light.is_dark());
-        assert!(lum(myxterm_terminal::Palette::high_contrast().background) < 0.05);
+        assert!(lum(myterm_terminal::Palette::high_contrast().background) < 0.05);
     }
 
     fn lum(hex: u32) -> f64 {

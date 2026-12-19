@@ -1,26 +1,26 @@
 # CI-only install test of the Microsoft Store package (ADR-0012). Run with Windows PowerShell 5.1 (the Appx cmdlets),
 # as an administrator, on a throwaway runner.
-# DESTRUCTIVE: it trusts a certificate machine-wide for a while, and at the end DELETES %APPDATA%\MyXterm and
-# %LOCALAPPDATA%\MyXterm. So it refuses to run unless it is on GitHub Actions (GITHUB_ACTIONS=true) or given
-# -ThrowawayMachine, and it refuses anyway if any MyXterm data, the test registry key or the package already exists
-# (review MSIX_STORE R1 M1). Never run it on a computer whose MyXterm data you want to keep.
+# DESTRUCTIVE: it trusts a certificate machine-wide for a while, and at the end DELETES %APPDATA%\MyTerm and
+# %LOCALAPPDATA%\MyTerm. So it refuses to run unless it is on GitHub Actions (GITHUB_ACTIONS=true) or given
+# -ThrowawayMachine, and it refuses anyway if any MyTerm data, the test registry key or the package already exists
+# (review MSIX_STORE R1 M1). Never run it on a computer whose MyTerm data you want to keep.
 #   1. sign a COPY of the unsigned Store .msix with a self-signed certificate made here, whose subject is the
 #      manifest's Publisher (so the package identity is exactly the Store one); trust it in LocalMachine\TrustedPeople.
 #      The certificate never leaves the runner: no file of it is written except a public .cer, and it is removed at
 #      the end. The signed copy is never uploaded.
 #   2. Add-AppxPackage; check the package (version, publisher, full trust, flexible virtualization excluding only the
-#      two MyXterm data folders, files, no portable marker);
+#      two MyTerm data folders, files, no portable marker);
 #   3. through the app execution alias: --version, --paths (installed, package named), --self-check --keep
 #      --registry-probe (helpers from inside WindowsApps, data folders, Credential Manager, a child's registry write
 #      and a child's new file in %APPDATA%);
 #      by the full path too: --paths (identity of a process started by path, as OpenSSH starts a ProxyCommand);
-#   4. where the test files landed: the real %APPDATA%\MyXterm / %LOCALAPPDATA%\MyXterm, not the package's private
+#   4. where the test files landed: the real %APPDATA%\MyTerm / %LOCALAPPDATA%\MyTerm, not the package's private
 #      LocalCache (the two folders are excluded from MSIX virtualization); the child's HKCU key and %APPDATA% file are
 #      in the real registry and folder (a shell in a tab must not write into the package's private copy);
-#   5. the package's myxterm.exe runs from outside the package too (a system-OpenSSH ProxyCommand does that);
+#   5. the package's MyTerm.exe runs from outside the package too (a system-OpenSSH ProxyCommand does that);
 #   6. Remove-AppxPackage: package and alias gone; the user's data, the child's key and file, and Credential Manager
 #      entries stay.
-# Usage: msix-test.ps1 -Msix <unsigned .msix> -ExpectVersion <what myxterm --version prints>
+# Usage: msix-test.ps1 -Msix <unsigned .msix> -ExpectVersion <what MyTerm --version prints>
 param(
   [Parameter(Mandatory = $true)][string]$Msix,
   [Parameter(Mandatory = $true)][string]$ExpectVersion,
@@ -31,20 +31,20 @@ $ErrorActionPreference = 'Stop'
 function Fail([string]$msg) { throw $msg }
 function Step([string]$msg) { Write-Output ''; Write-Output "=== $msg" }
 
-# ---- Refuse anywhere but a throwaway machine with no MyXterm on it ----
+# ---- Refuse anywhere but a throwaway machine with no MyTerm on it ----
 if ($env:GITHUB_ACTIONS -ne 'true' -and -not $ThrowawayMachine) {
-  Fail 'msix-test.ps1 deletes MyXterm data and trusts a test certificate: it runs only on GitHub Actions or with -ThrowawayMachine'
+  Fail 'msix-test.ps1 deletes MyTerm data and trusts a test certificate: it runs only on GitHub Actions or with -ThrowawayMachine'
 }
 if (-not $Work) {
   if (-not $env:RUNNER_TEMP) { Fail 'no -Work folder (RUNNER_TEMP is not set): pass -Work' }
   $Work = Join-Path $env:RUNNER_TEMP 'msix-test'
 }
-$appData = Join-Path $env:APPDATA 'MyXterm'
-$localData = Join-Path $env:LOCALAPPDATA 'MyXterm'
-$regKey = 'HKCU:\Software\MyXtermSelfCheck'
-$childFile = Join-Path $env:APPDATA 'MyXtermSelfCheckChild.txt'
+$appData = Join-Path $env:APPDATA 'MyTerm'
+$localData = Join-Path $env:LOCALAPPDATA 'MyTerm'
+$regKey = 'HKCU:\Software\MyTermSelfCheck'
+$childFile = Join-Path $env:APPDATA 'MyTermSelfCheckChild.txt'
 foreach ($p in @($appData, $localData, $regKey, $childFile)) {
-  if (Test-Path $p) { Fail "$p already exists: this machine has MyXterm data, refusing to run (the test deletes it)" }
+  if (Test-Path $p) { Fail "$p already exists: this machine has MyTerm data, refusing to run (the test deletes it)" }
 }
 
 if (Test-Path $Work) { Remove-Item -Recurse -Force $Work }
@@ -65,15 +65,15 @@ $publisher = $manifest.Package.Identity.Publisher
 $version = $manifest.Package.Identity.Version
 Write-Output "package $name $version, publisher $publisher"
 if (Get-AppxPackage -Name $name) { Fail "$name is already installed: refusing to run" }
-# Store policy 10.6.3 (ADR-0012 §4): no package-wide switch-off, only the two MyXterm folders excluded.
+# Store policy 10.6.3 (ADR-0012 §4): no package-wide switch-off, only the two MyTerm folders excluded.
 $props = $manifest.Package.Properties
 if ($props.FileSystemWriteVirtualization -is [string] -or $props.RegistryWriteVirtualization -is [string]) {
   Fail 'the manifest turns write virtualization off for the whole package (desktop6); Store policy 10.6.3 refuses that'
 }
 $excluded = @($props.FileSystemWriteVirtualization.ExcludedDirectories.ExcludedDirectory)
-$want = @('$(KnownFolder:RoamingAppData)\MyXterm', '$(KnownFolder:LocalAppData)\MyXterm')
+$want = @('$(KnownFolder:RoamingAppData)\MyTerm', '$(KnownFolder:LocalAppData)\MyTerm')
 if ((Compare-Object $excluded $want) -or $props.RegistryWriteVirtualization) {
-  Fail "virtualization exclusions are not exactly the two MyXterm folders: $($excluded -join ', ')"
+  Fail "virtualization exclusions are not exactly the two MyTerm folders: $($excluded -join ', ')"
 }
 Write-Output "virtualization excludes only: $($excluded -join ', ')"
 
@@ -87,20 +87,20 @@ New-Item -ItemType Directory -Force $appData | Out-Null
 $sessions = Join-Path $appData 'sessions.toml'
 Set-Content -Path $sessions -Value "# user data fixture`n[[session]]`nid = `"s-1`"`nname = `"kept`"`nhost = `"192.0.2.1`"`n"
 $before = (Get-FileHash $sessions).Hash
-cmdkey /generic:MyXterm-msix-test /user:fixture /pass:not-a-real-secret | Out-Null
-$credTarget = 'org.myxterm.MyXterm/myxterm-self-check'
+cmdkey /generic:MyTerm-msix-test /user:fixture /pass:not-a-real-secret | Out-Null
+$credTarget = 'org.MyTerm.MyTerm/MyTerm-self-check'
 
 $cert = $null
 $pkg = $null
 try {
   Step 'test certificate (subject = the manifest Publisher), trusted for this runner only'
   $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature `
-    -FriendlyName 'MyXterm CI MSIX test signing (temporary)' -CertStoreLocation 'Cert:\CurrentUser\My' `
+    -FriendlyName 'MyTerm CI MSIX test signing (temporary)' -CertStoreLocation 'Cert:\CurrentUser\My' `
     -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') -NotAfter (Get-Date).AddDays(1)
   $cer = Join-Path $Work 'test-signing.cer'
   Export-Certificate -Cert $cert -FilePath $cer | Out-Null
   Import-Certificate -FilePath $cer -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
-  $signed = Join-Path $Work 'myxterm-test-signed.msix'
+  $signed = Join-Path $Work 'MyTerm-test-signed.msix'
   Copy-Item $Msix $signed
   & $signtool sign /fd SHA256 /sha1 $cert.Thumbprint /s My $signed
   if ($LASTEXITCODE -ne 0) { Fail "signtool failed: $LASTEXITCODE" }
@@ -128,13 +128,13 @@ try {
   foreach ($c in @('runFullTrust', 'unvirtualizedResources')) { if ($caps -notcontains $c) { Fail "capability $c missing" } }
   $dir = $pkg.InstallLocation
   Get-ChildItem $dir | Format-Table Name, Length | Out-String | Write-Output
-  foreach ($f in @('myxterm.exe', 'myxterm-rdp-engine.exe', 'myxterm-vnc-engine.exe', 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_LICENSES.md', 'resources.pri')) {
+  foreach ($f in @('MyTerm.exe', 'MyTerm-rdp-engine.exe', 'MyTerm-vnc-engine.exe', 'LICENSE.txt', 'NOTICE.txt', 'THIRD_PARTY_LICENSES.md', 'resources.pri')) {
     if (-not (Test-Path (Join-Path $dir $f))) { Fail "missing $f in $dir" }
   }
-  if (Test-Path (Join-Path $dir 'MyXterm.portable')) { Fail 'the package carries the portable marker' }
+  if (Test-Path (Join-Path $dir 'MyTerm.portable')) { Fail 'the package carries the portable marker' }
 
   Step 'app execution alias: --version'
-  $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\myxterm.exe'
+  $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\MyTerm.exe'
   if (-not (Test-Path $alias)) { Fail "no app execution alias at $alias" }
   $out = & $alias --version | Out-String
   Write-Output $out
@@ -147,7 +147,7 @@ try {
   if ($paths -notmatch ('(?m)^package: ' + [regex]::Escape($pkg.PackageFullName))) { Fail 'the packaged app does not see its package identity' }
   if ($paths -notmatch ('(?m)^config: ' + [regex]::Escape($appData) + '\r?$')) { Fail "config is not $appData" }
   if ($paths -notmatch ('(?m)^cache: ' + [regex]::Escape($localData) + '\r?$')) { Fail "cache is not $localData" }
-  if ($paths -notmatch ('(?m)^exe: ' + [regex]::Escape($dir) + '\\myxterm\.exe')) { Fail 'the exe path is not the package file' }
+  if ($paths -notmatch ('(?m)^exe: ' + [regex]::Escape($dir) + '\\MyTerm\.exe')) { Fail 'the exe path is not the package file' }
 
   Step 'app execution alias: --self-check --keep --registry-probe (helpers, data, Credential Manager, registry; inside the package)'
   $check = & $alias --self-check --keep --registry-probe | Out-String
@@ -155,12 +155,12 @@ try {
   Write-Output $check
   if ($code -ne 0) { Fail "--self-check failed (exit $code)" }
 
-  Step 'where the files landed (the two MyXterm folders are excluded from MSIX virtualization)'
+  Step 'where the files landed (the two MyTerm folders are excluded from MSIX virtualization)'
   $private = Join-Path $env:LOCALAPPDATA ("Packages\" + $pkg.PackageFamilyName)
   $realConfig = Join-Path $appData 'self-check.txt'
   $realCache = Join-Path $localData 'self-check.txt'
-  $virtConfig = Join-Path $private 'LocalCache\Roaming\MyXterm\self-check.txt'
-  $virtCache = Join-Path $private 'LocalCache\Local\MyXterm\self-check.txt'
+  $virtConfig = Join-Path $private 'LocalCache\Roaming\MyTerm\self-check.txt'
+  $virtCache = Join-Path $private 'LocalCache\Local\MyTerm\self-check.txt'
   foreach ($p in @($realConfig, $realCache, $virtConfig, $virtCache)) { Write-Output ("{0,-6} {1}" -f (Test-Path $p), $p) }
   if (Test-Path $private) { Get-ChildItem -Recurse $private | Select-Object -ExpandProperty FullName | Write-Output }
   if (-not (Test-Path $realConfig)) { Fail "the packaged app's config write is not in $appData" }
@@ -174,14 +174,14 @@ try {
   $regOutside = Test-Path $regKey
   Write-Output "$regKey visible outside the package: $regOutside"
   if (-not $regOutside) { Fail 'a child of the packaged app wrote HKCU, but the real registry does not have it' }
-  $virtChild = Join-Path $private 'LocalCache\Roaming\MyXtermSelfCheckChild.txt'
+  $virtChild = Join-Path $private 'LocalCache\Roaming\MyTermSelfCheckChild.txt'
   Write-Output ("{0,-6} {1}" -f (Test-Path $childFile), $childFile)
   Write-Output ("{0,-6} {1}" -f (Test-Path $virtChild), $virtChild)
   if (-not (Test-Path $childFile)) { Fail 'a child of the packaged app created a file in %APPDATA%, but the real folder does not have it' }
   if (Test-Path $virtChild) { Fail 'a child process''s file was redirected into the package-private LocalCache' }
 
-  Step 'myxterm.exe runs by its full path from outside the package (as a system-OpenSSH ProxyCommand would)'
-  $real = Join-Path $dir 'myxterm.exe'
+  Step 'MyTerm.exe runs by its full path from outside the package (as a system-OpenSSH ProxyCommand would)'
+  $real = Join-Path $dir 'MyTerm.exe'
   $out = & $real --version | Out-String
   Write-Output $out
   if ($LASTEXITCODE -ne 0 -or $out -notmatch [regex]::Escape($ExpectVersion)) { Fail "running $real directly failed: exit $LASTEXITCODE" }
@@ -194,7 +194,7 @@ try {
   } else {
     Write-Output 'started by its full path: no package identity; the WindowsApps path fallback decided'
   }
-  $engine = Join-Path $dir 'myxterm-rdp-engine.exe'
+  $engine = Join-Path $dir 'MyTerm-rdp-engine.exe'
   # CreateProcess, as OpenSSH and the app do (Start-Process asks for more access to the process than it needs).
   $psi = New-Object System.Diagnostics.ProcessStartInfo $engine
   $psi.UseShellExecute = $false
@@ -207,21 +207,21 @@ try {
     $p = [System.Diagnostics.Process]::Start($psi)
     $engineErr = $p.StandardError.ReadToEnd()
     $p.WaitForExit()
-    Write-Output "myxterm-rdp-engine.exe started from outside the package: exit $($p.ExitCode) ($($engineErr.Trim()))"
+    Write-Output "MyTerm-rdp-engine.exe started from outside the package: exit $($p.ExitCode) ($($engineErr.Trim()))"
   } catch {
-    Write-Output "myxterm-rdp-engine.exe started from outside the package: refused ($($_.Exception.InnerException.Message)); not needed, the app starts it from inside"
+    Write-Output "MyTerm-rdp-engine.exe started from outside the package: refused ($($_.Exception.InnerException.Message)); not needed, the app starts it from inside"
   }
 
   Step 'GUI start through the Start menu entry (informational: a headless runner may have no usable GPU)'
-  $appId = "shell:AppsFolder\$($pkg.PackageFamilyName)!MyXterm"
+  $appId = "shell:AppsFolder\$($pkg.PackageFamilyName)!MyTerm"
   Start-Process explorer.exe $appId
   Start-Sleep -Seconds 15
-  $running = @(Get-Process -Name myxterm -ErrorAction SilentlyContinue)
+  $running = @(Get-Process -Name MyTerm -ErrorAction SilentlyContinue)
   if ($running.Count -gt 0) {
     Write-Output "running after 15 s: $($running.Count) process(es), main window '$($running[0].MainWindowTitle)'"
     $running | Stop-Process -Force
   } else {
-    Write-Output '::warning::MyXterm was not running 15 s after a Start-menu launch on the runner (no GPU/desktop?): GUI start not verified here'
+    Write-Output '::warning::MyTerm was not running 15 s after a Start-menu launch on the runner (no GPU/desktop?): GUI start not verified here'
   }
   Start-Sleep -Seconds 2
 
@@ -231,13 +231,13 @@ try {
   if (Get-AppxPackage -Name $name) { Fail 'the package is still installed' }
   if (Test-Path $alias) { Fail "the alias $alias is left behind" }
   if (-not (Test-Path $sessions) -or (Get-FileHash $sessions).Hash -ne $before) { Fail 'uninstall touched the user data' }
-  if (-not (Test-Path $realConfig)) { Fail 'uninstall removed data the app wrote to %APPDATA%\MyXterm' }
+  if (-not (Test-Path $realConfig)) { Fail 'uninstall removed data the app wrote to %APPDATA%\MyTerm' }
   if (-not (Test-Path $regKey)) { Fail 'uninstall removed the HKCU key a child process wrote' }
   if (-not (Test-Path $childFile)) { Fail 'uninstall removed the %APPDATA% file a child process wrote' }
   $cred = cmdkey /list:$credTarget | Out-String
   if ($cred -notmatch [regex]::Escape($credTarget)) { Fail 'uninstall removed the app''s Credential Manager entry' }
-  $cred = cmdkey /list:MyXterm-msix-test | Out-String
-  if ($cred -notmatch 'MyXterm-msix-test') { Fail 'uninstall touched Credential Manager' }
+  $cred = cmdkey /list:MyTerm-msix-test | Out-String
+  if ($cred -notmatch 'MyTerm-msix-test') { Fail 'uninstall touched Credential Manager' }
   Write-Output 'installed, ran through the alias, wrote to the real profile folders and Credential Manager, uninstalled; user data and credentials kept'
 } finally {
   if ($pkg) { Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction SilentlyContinue }
@@ -245,7 +245,7 @@ try {
     Get-ChildItem 'Cert:\LocalMachine\TrustedPeople' | Where-Object { $_.Thumbprint -eq $cert.Thumbprint } | Remove-Item
     Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey -ErrorAction SilentlyContinue
   }
-  cmdkey /delete:MyXterm-msix-test | Out-Null
+  cmdkey /delete:MyTerm-msix-test | Out-Null
   cmdkey /delete:$credTarget | Out-Null
   Remove-Item -Recurse -Force $appData, $localData, $regKey, $childFile -ErrorAction SilentlyContinue
   Remove-Item -Recurse -Force $Work -ErrorAction SilentlyContinue

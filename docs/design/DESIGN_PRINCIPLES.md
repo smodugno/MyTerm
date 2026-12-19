@@ -1,4 +1,4 @@
-# MyXterm design principles
+# MyTerm design principles
 
 Card T3.0 · version 1.0 · 2026-11-27 · status: **proposed** (for design review alongside T3.1)
 

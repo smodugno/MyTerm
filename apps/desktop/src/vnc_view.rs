@@ -1,13 +1,13 @@
-//! A VNC session in a MyXterm tab (PROTO-004, ADR-0014 step 5, design review VNC-UI-R4). The RFB bytes are parsed
-//! by the separate `myxterm-vnc-engine` process; this view only shows what `myxterm_vnc::Session` let through and
-//! asks the user what `myxterm_vnc::policy` says to ask. The pane's drawing, capture and strip pieces are shared with
+//! A VNC session in a MyTerm tab (PROTO-004, ADR-0014 step 5, design review VNC-UI-R4). The RFB bytes are parsed
+//! by the separate `MyTerm-vnc-engine` process; this view only shows what `myterm_vnc::Session` let through and
+//! asks the user what `myterm_vnc::policy` says to ask. The pane's drawing, capture and strip pieces are shared with
 //! the RDP tab (`remote_view`).
 //!
 //! The order of a connection, as the user sees it: (PROD only: a start card that needs two presses) → connecting →
 //! (no TLS on a direct route: the first-unencrypted card, unless this host and port were accepted before) →
 //! (a certificate the system does not trust: the trust card; a changed pinned certificate: a hard stop) →
 //! (a password card) → the desktop. PROD never connects without TLS and opens view-only. A failure is a card in
-//! MyXterm's words, with what the server said under Details.
+//! MyTerm's words, with what the server said under Details.
 
 use crate::remote_view::capture::{is_release_chord, mods, os_reserved, plain_tab};
 use crate::remote_view::chrome::{self, strip_button};
@@ -25,26 +25,26 @@ use gpui::{
     RenderImage, Role, ScrollDelta, ScrollEvent, Subscription, Task, Toggled, UTF16Selection,
     Window, canvas, div, prelude::*, px, size as gsize,
 };
-use myxterm_remote_display::fit::Fit;
-use myxterm_remote_display::framebuffer::Rect;
-use myxterm_remote_display::supervisor::Update;
-use myxterm_sessions::{Entry, Kind, VNC_PORT};
-use myxterm_tlstrust::{CertInfo, CertPin};
-use myxterm_tunnels::SshVia;
-use myxterm_tunnels::stdio::relay::{Limits, Outcome, RelayTunnel};
-use myxterm_tunnels::stdio::{Lost, SshFailure, Unreachable};
-use myxterm_vnc::input::{Keyboard, Mouse, button as mouse_button, is_text_key};
-use myxterm_vnc::policy::{
+use myterm_remote_display::fit::Fit;
+use myterm_remote_display::framebuffer::Rect;
+use myterm_remote_display::supervisor::Update;
+use myterm_sessions::{Entry, Kind, VNC_PORT};
+use myterm_tlstrust::{CertInfo, CertPin};
+use myterm_tunnels::SshVia;
+use myterm_tunnels::stdio::relay::{Limits, Outcome, RelayTunnel};
+use myterm_tunnels::stdio::{Lost, SshFailure, Unreachable};
+use myterm_vnc::input::{Keyboard, Mouse, button as mouse_button, is_text_key};
+use myterm_vnc::policy::{
     self, Button, Card, CardKind, Narrowed, Path, Question, SshReach, TunnelEnd, TunnelLost,
     TunnelNames,
 };
-use myxterm_vnc::proto::{
+use myterm_vnc::proto::{
     Auth, CredentialKind, DEFAULT_MAX_PIXELS, Event, FailKind, MAX_PIXELS, MAX_SIDE, Request,
     Secret, Stage, Transport, security,
 };
-use myxterm_vnc::records::{Records, Word, pin_scope, via_addr, via_host};
-use myxterm_vnc::sequence::{Route, Sequence};
-use myxterm_vnc::session::{Pipe, Session};
+use myterm_vnc::records::{Records, Word, pin_scope, via_addr, via_host};
+use myterm_vnc::sequence::{Route, Sequence};
+use myterm_vnc::session::{Pipe, Session};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -66,20 +66,20 @@ const ASKS_ELSE: &str = "The server now asks for something else.";
 
 /// The per-host record of which identities used TLS, next to the pins. None in demo mode (nothing is written).
 pub(crate) fn records_path() -> Option<PathBuf> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         return None;
     }
-    myxterm_sessions::data_dir().map(|d| d.join("vnc_security.txt"))
+    myterm_sessions::data_dir().map(|d| d.join("vnc_security.txt"))
 }
 
 fn pins_path() -> Option<PathBuf> {
-    if std::env::var_os("MYXTERM_DEMO").is_some() {
+    if std::env::var_os("myterm_DEMO").is_some() {
         return None;
     }
-    myxterm_sessions::data_dir().map(|d| d.join("cert_pins.txt"))
+    myterm_sessions::data_dir().map(|d| d.join("cert_pins.txt"))
 }
 
-/// What MyXterm remembers about a VNC identity's TLS, for the session editor (VNC-UI-R4 B2, M2).
+/// What MyTerm remembers about a VNC identity's TLS, for the session editor (VNC-UI-R4 B2, M2).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TlsKnown {
     /// The record says `tls`.
@@ -100,7 +100,7 @@ impl TlsKnown {
 }
 
 /// What is recorded for the identity `(via, host, port)`; `via` is the tunnel's SSH `host:port`
-/// ([`myxterm_vnc::records::via_addr`]), `None` for a direct route (review VNC-TUNNEL-R1 B2).
+/// ([`myterm_vnc::records::via_addr`]), `None` for a direct route (review VNC-TUNNEL-R1 B2).
 pub(crate) fn tls_known(via: Option<&str>, host: &str, port: u16) -> TlsKnown {
     tls_known_in(
         records_path().as_deref(),
@@ -168,7 +168,7 @@ fn forget_tls_in(
             .map_err(|e| format!("the TLS record couldn't be changed: {e}"))?;
     }
     if let Some(p) = pins {
-        myxterm_tlstrust::pins::PinStore::open(p)
+        myterm_tlstrust::pins::PinStore::open(p)
             .and_then(|mut s| s.remove(&scope, host, port))
             .map_err(|e| format!("the trusted certificate couldn't be removed: {e}"))?;
     }
@@ -457,7 +457,7 @@ pub struct VncView {
     portable_for_test: Option<bool>,
     /// Tests: the relays the fake helpers speak through (the test stands in for the helper on the wire).
     #[cfg(test)]
-    pub(crate) relays_for_test: Rc<std::cell::RefCell<Vec<myxterm_remote_display::relay::Relay>>>,
+    pub(crate) relays_for_test: Rc<std::cell::RefCell<Vec<myterm_remote_display::relay::Relay>>>,
 }
 
 impl EventEmitter<VncEvent> for VncView {}
@@ -528,7 +528,7 @@ impl VncView {
         let prod = entry
             .environment
             .as_deref()
-            .is_some_and(myxterm_sessions::is_prod_env);
+            .is_some_and(myterm_sessions::is_prod_env);
         let user =
             cx.new(|cx| TextInput::new("User name", entry.user.as_deref().unwrap_or_default(), cx));
         let password = cx.new(|cx| SecureInput::new("Password", cx));
@@ -660,7 +660,7 @@ impl VncView {
     /// The tab's environment: the entry's, or the tunnel session's when only that one is PROD (review
     /// VNC-TUNNEL-R1 M8).
     pub fn environment(&self) -> Option<String> {
-        if !myxterm_sessions::is_prod_tag(self.entry.environment.as_deref()) && self.via_prod() {
+        if !myterm_sessions::is_prod_tag(self.entry.environment.as_deref()) && self.via_prod() {
             return self.via_entry.as_ref().and_then(|v| v.environment.clone());
         }
         self.entry.environment.clone()
@@ -675,7 +675,7 @@ impl VncView {
     /// The tunnel session is PROD (the tab then is: review VNC-TUNNEL-R1 M8).
     fn via_prod(&self) -> bool {
         self.via_now()
-            .is_some_and(|v| myxterm_sessions::is_prod_tag(v.environment.as_deref()))
+            .is_some_and(|v| myterm_sessions::is_prod_tag(v.environment.as_deref()))
     }
 
     /// The names a PROD refusal on a tunnel uses: only where the last part is not encrypted (B1).
@@ -727,7 +727,7 @@ impl VncView {
     /// card that would connect without it, ends it with the policy card (VNC-UI-R4 M1); PROD also turns view-only
     /// on.
     pub fn set_environment(&mut self, environment: Option<String>, cx: &mut Context<Self>) {
-        let prod = myxterm_sessions::is_prod_tag(environment.as_deref()) || self.via_prod();
+        let prod = myterm_sessions::is_prod_tag(environment.as_deref()) || self.via_prod();
         if self.prod == prod && self.entry.environment == environment {
             return;
         }
@@ -748,7 +748,7 @@ impl VncView {
                         Card {
                             body: format!(
                                 "This session is now marked PROD, and PROD never connects without encryption. \
-                                 This connection has no TLS, so MyXterm ended it. {}",
+                                 This connection has no TLS, so MyTerm ended it. {}",
                                 policy::PROD_WAY_OUT
                             ),
                             ..policy::prod_unencrypted_card()
@@ -887,9 +887,9 @@ impl VncView {
             })
             .map_err(|e| {
                 format!(
-                    "MyXterm can't read which VNC hosts used TLS before ({}): {e}. Without it MyXterm can't tell \
+                    "MyTerm can't read which VNC hosts used TLS before ({}): {e}. Without it MyTerm can't tell \
                      whether {} may connect without TLS, so nothing was sent. Repair the file, or remove it to \
-                     start over: MyXterm then forgets which hosts used TLS, so every VNC host may connect without \
+                     start over: MyTerm then forgets which hosts used TLS, so every VNC host may connect without \
                      TLS again until it uses TLS once more.",
                     p.display(),
                     self.address()
@@ -902,9 +902,9 @@ impl VncView {
         let missing = engine_missing_card;
         match &self.dial {
             Dial::Engine => {
-                let engine = myxterm_vnc::engine_path().ok_or_else(missing)?;
+                let engine = myterm_vnc::engine_path().ok_or_else(missing)?;
                 let wake = self.wake.clone();
-                myxterm_vnc::Client::spawn(
+                myterm_vnc::Client::spawn(
                     &engine,
                     request.clone(),
                     Box::new(move || {
@@ -930,12 +930,12 @@ impl VncView {
     fn spawn_relayed(
         &self,
         request: &Request,
-    ) -> Result<(Box<dyn Pipe>, myxterm_remote_display::relay::Relay), Card> {
+    ) -> Result<(Box<dyn Pipe>, myterm_remote_display::relay::Relay), Card> {
         match &self.dial {
             Dial::Engine => {
-                let engine = myxterm_vnc::engine_path().ok_or_else(engine_missing_card)?;
+                let engine = myterm_vnc::engine_path().ok_or_else(engine_missing_card)?;
                 let wake = self.wake.clone();
-                myxterm_vnc::Client::spawn_relayed(
+                myterm_vnc::Client::spawn_relayed(
                     &engine,
                     request.clone(),
                     Box::new(move || {
@@ -954,7 +954,7 @@ impl VncView {
             #[cfg(test)]
             Dial::Fake(f) => f(request)
                 .map(|p| {
-                    let relay = myxterm_remote_display::relay::Relay::new(myxterm_vnc::proto::WIRE);
+                    let relay = myterm_remote_display::relay::Relay::new(myterm_vnc::proto::WIRE);
                     self.relays_for_test.borrow_mut().push(relay.clone());
                     (p, relay)
                 })
@@ -968,7 +968,7 @@ impl VncView {
         if let Dial::Fake(_) = self.dial {
             return self.ssh_for_test.as_ref().map(|(p, _)| p.clone());
         }
-        myxterm_tunnels::stdio::stdio_program()
+        myterm_tunnels::stdio::stdio_program()
     }
 
     fn limits(&self) -> Limits {
@@ -997,7 +997,7 @@ impl VncView {
         if let Some(p) = self.portable_for_test {
             return p;
         }
-        myxterm_paths::is_portable()
+        myterm_paths::is_portable()
     }
 
     /// Whether the tunnel session may carry this tab's tunnel (reviews VNC-TUNNEL-R1 M9, VNC-TUNNEL-R2 S4).
@@ -1025,7 +1025,7 @@ impl VncView {
             .as_ref()
             .ok_or_else(|| policy::tunnel_card(TunnelEnd::ViaMissing, &names))?;
         // A missing engine opens no SSH connection.
-        if matches!(self.dial, Dial::Engine) && myxterm_vnc::engine_path().is_none() {
+        if matches!(self.dial, Dial::Engine) && myterm_vnc::engine_path().is_none() {
             return Err(engine_missing_card());
         }
         let program = self
@@ -1038,12 +1038,11 @@ impl VncView {
                 &[Button::EditSession, Button::Close],
             )
         };
-        let known =
-            myxterm_tunnels::stdio::known_hosts_option().map_err(|e| cant(e.to_string()))?;
+        let known = myterm_tunnels::stdio::known_hosts_option().map_err(|e| cant(e.to_string()))?;
         let args =
-            myxterm_tunnels::stdio::stdio_args(carrier, &self.host, self.port, known.as_deref())
+            myterm_tunnels::stdio::stdio_args(carrier, &self.host, self.port, known.as_deref())
                 .map_err(|e| cant(e.to_string()))?;
-        let child = myxterm_tunnels::stdio::spawn_stdio(&program, &args).map_err(|e| {
+        let child = myterm_tunnels::stdio::spawn_stdio(&program, &args).map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 policy::tunnel_card(TunnelEnd::SshMissing, &names)
             } else {
@@ -1216,7 +1215,7 @@ impl VncView {
             title: "Not connected: TLS required".into(),
             body: format!(
                 "Since this card came, {} was marked as using TLS (it connected with TLS, a certificate was trusted \
-                 for it, or Require TLS was turned on), and this attempt had no TLS. MyXterm stopped before \
+                 for it, or Require TLS was turned on), and this attempt had no TLS. MyTerm stopped before \
                  sending a password or any input.",
                 self.address()
             ),
@@ -1678,7 +1677,7 @@ impl VncView {
                     Card {
                         kind: CardKind::Policy,
                         title: "Not connected".into(),
-                        body: "MyXterm's checks refused to go on with this connection. MyXterm stopped before \
+                        body: "MyTerm's checks refused to go on with this connection. MyTerm stopped before \
                                sending a password or any input."
                             .into(),
                         buttons: vec![Button::Reconnect, Button::Close],
@@ -1724,7 +1723,7 @@ impl VncView {
             if let Err(e) = saved {
                 self.notice = Some((
                     format!(
-                        "Connected, but MyXterm couldn't note that {} uses {}: {e}",
+                        "Connected, but MyTerm couldn't note that {} uses {}: {e}",
                         self.address(),
                         if word == Word::Tls { "TLS" } else { "no TLS" }
                     ),
@@ -1742,7 +1741,7 @@ impl VncView {
         cx: &mut Context<Self>,
     ) {
         // A card waiting for the user outlives the server's wait once (VNC-UI-R4 M5); a second stop in a row, or
-        // MyXterm's own 5-minute wait, ends with the normal card.
+        // MyTerm's own 5-minute wait, ends with the normal card.
         if matches!(self.phase, Phase::Unencrypted | Phase::Password(_))
             && policy::server_stopped_waiting(kind, numbers)
             && !self.restarted
@@ -1887,7 +1886,7 @@ impl VncView {
             .ok_or_else(|| "no data folder".to_string())
             .and_then(|p| Ok((p, self.scope()?)))
             .and_then(|(p, scope)| {
-                myxterm_tlstrust::pins::PinStore::open(&p)
+                myterm_tlstrust::pins::PinStore::open(&p)
                     .and_then(|mut s| s.insert_new(&scope, &self.host, self.port, CertPin(sha)))
                     .map_err(|e| e.to_string())
             });
@@ -1909,7 +1908,7 @@ impl VncView {
                 ended_card(
                     "Not connected",
                     format!(
-                        "A certificate is already trusted for {}. MyXterm doesn't replace it from here.",
+                        "A certificate is already trusted for {}. MyTerm doesn't replace it from here.",
                         self.address()
                     ),
                     &[Button::Close],
@@ -2054,7 +2053,7 @@ impl VncView {
 
     /// Sends input commands. A refused command resets the keyboard (VNC-UI-R4 M3): a modifier the view believes
     /// held may never have reached the server.
-    fn send(&mut self, cmds: &[myxterm_vnc::proto::Command]) {
+    fn send(&mut self, cmds: &[myterm_vnc::proto::Command]) {
         if cmds.is_empty() {
             return;
         }
@@ -2130,7 +2129,7 @@ impl VncView {
         self.mouse.release_all();
         if matches!(self.phase, Phase::Connected) {
             self.send(&out);
-            self.send(&[myxterm_vnc::proto::Command::ReleaseAll]);
+            self.send(&[myterm_vnc::proto::Command::ReleaseAll]);
         }
         if self.captured {
             self.captured = false;
@@ -2390,7 +2389,7 @@ impl VncView {
     #[cfg(test)]
     pub(crate) fn add_tile_for_test(
         &mut self,
-        fb: &myxterm_remote_display::Framebuffer,
+        fb: &myterm_remote_display::Framebuffer,
         rect: Rect,
     ) {
         let image = tile_image(fb, rect).expect("tile");
@@ -2431,8 +2430,8 @@ fn engine_missing_card() -> Card {
     ended_card(
         "VNC engine missing",
         format!(
-            "MyXterm's VNC engine ({}) isn't installed next to the app.",
-            myxterm_vnc::ENGINE_NAME
+            "MyTerm's VNC engine ({}) isn't installed next to the app.",
+            myterm_vnc::ENGINE_NAME
         ),
         &[Button::SystemClient, Button::Close],
     )
@@ -2639,7 +2638,7 @@ impl VncView {
         let (title, text) = if self.prod {
             (
                 format!("Connect to PROD {}?", self.address()),
-                "PROD: MyXterm connects only with TLS, and the desktop opens view-only.",
+                "PROD: MyTerm connects only with TLS, and the desktop opens view-only.",
             )
         } else {
             (format!("Connect to {}?", self.address()), "")
@@ -2925,7 +2924,7 @@ impl VncView {
             .child(crate::rdp_view::RdpView::cert_lines(info))
             .child(chrome::note(
                 format!(
-                    "If you trust it, MyXterm connects again and only accepts this certificate: once, or from now on \
+                    "If you trust it, MyTerm connects again and only accepts this certificate: once, or from now on \
                      for this host and port.{} Compare the fingerprint with the one its administrator sees.",
                     if plain_password {
                         " The server receives the password itself."
@@ -2966,7 +2965,7 @@ impl VncView {
             ))
             .child(
                 chrome::note(
-                    format!("Trusted: {}", myxterm_tlstrust::fingerprint_hex(pinned)),
+                    format!("Trusted: {}", myterm_tlstrust::fingerprint_hex(pinned)),
                     color::TEXT_TERTIARY,
                 )
                 .font_family(theme::MONO_FONT),
@@ -3613,8 +3612,8 @@ impl EntityInputHandler for VncView {
 mod tests {
     use super::*;
     use gpui::{Entity, TestAppContext, VisualTestContext};
-    use myxterm_remote_display::supervisor::{Frame, TrySend};
-    use myxterm_vnc::proto::{Command, FailPhase, Offered, allowed, connected_frame, failed_frame};
+    use myterm_remote_display::supervisor::{Frame, TrySend};
+    use myterm_vnc::proto::{Command, FailPhase, Offered, allowed, connected_frame, failed_frame};
     use std::cell::RefCell;
 
     #[test]
@@ -3668,7 +3667,7 @@ mod tests {
         events: RefCell<Vec<Update<Event>>>,
         sent: RefCell<Vec<Command>>,
         stopped: Cell<bool>,
-        fb: RefCell<myxterm_remote_display::Framebuffer>,
+        fb: RefCell<myterm_remote_display::Framebuffer>,
     }
 
     impl Helper {
@@ -3694,7 +3693,7 @@ mod tests {
         fn poll(&self, out: &mut Vec<Update<Event>>) {
             out.append(&mut self.0.events.borrow_mut());
         }
-        fn framebuffer(&self, f: &mut dyn FnMut(&mut myxterm_remote_display::Framebuffer)) {
+        fn framebuffer(&self, f: &mut dyn FnMut(&mut myterm_remote_display::Framebuffer)) {
             f(&mut self.0.fb.borrow_mut())
         }
     }
@@ -3712,8 +3711,8 @@ mod tests {
 
     impl Lab {
         fn new(name: &str) -> Lab {
-            let dir = std::env::temp_dir()
-                .join(format!("myxterm-vnc-view-{}-{name}", std::process::id()));
+            let dir =
+                std::env::temp_dir().join(format!("MyTerm-vnc-view-{}-{name}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).unwrap();
             Lab {
@@ -3776,7 +3775,7 @@ mod tests {
         Entry {
             id: "s-vnc".into(),
             name: "vnc lab".into(),
-            kind: myxterm_sessions::Kind::Vnc,
+            kind: myterm_sessions::Kind::Vnc,
             host: "192.0.2.20".into(),
             environment: prod.then(|| "prod".into()),
             ..Default::default()
@@ -4265,10 +4264,10 @@ mod tests {
     #[gpui::test]
     fn a_changed_certificate_focuses_disconnect_and_escape_leaves(cx: &mut TestAppContext) {
         let lab = Lab::new("changed");
-        myxterm_tlstrust::pins::PinStore::open(&lab.pins())
+        myterm_tlstrust::pins::PinStore::open(&lab.pins())
             .and_then(|mut s| {
                 s.insert_new(
-                    myxterm_vnc::PIN_SCOPE,
+                    myterm_vnc::PIN_SCOPE,
                     "192.0.2.20",
                     VNC_PORT,
                     CertPin([1; 32]),
@@ -4569,7 +4568,7 @@ mod tests {
         Entry {
             id: "s-ssh".into(),
             name: "gateway".into(),
-            kind: myxterm_sessions::Kind::Ssh,
+            kind: myterm_sessions::Kind::Ssh,
             host: "198.51.100.7".into(),
             environment: prod.then(|| "prod".into()),
             ..Default::default()
@@ -4751,7 +4750,7 @@ mod tests {
     #[gpui::test]
     fn a_via_that_cant_carry_the_tunnel_starts_nothing(cx: &mut TestAppContext) {
         let mut not_ssh = via_entry(false);
-        not_ssh.kind = myxterm_sessions::Kind::Rdp;
+        not_ssh.kind = myterm_sessions::Kind::Rdp;
         let mut proxied = via_entry(false);
         proxied.ssh.proxy_command = vec!["nc".into(), "%h".into(), "%p".into()];
         for (name, via, why) in [
@@ -5074,7 +5073,7 @@ mod tests {
         // The helper's goodbye: the key releases, then its end.
         relay
             .wire()
-            .event(myxterm_vnc::proto::WIRE.data_event, b"key-up")
+            .event(myterm_vnc::proto::WIRE.data_event, b"key-up")
             .unwrap();
         relay.wire().helper_gone();
         let deadline = Instant::now() + Duration::from_secs(5);
@@ -5128,7 +5127,7 @@ mod tests {
         assert!(!cx.update(|_, cx| vnc.read(cx).captured));
         assert!(sent(&vnc, cx).iter().any(|c| c.contains("ReleaseAll")));
         click(&vnc, cx);
-        let mut fb = myxterm_remote_display::Framebuffer::default();
+        let mut fb = myterm_remote_display::Framebuffer::default();
         fb.resize(256, 256).expect("size");
         cx.update(|window, cx| {
             vnc.update(cx, |v, cx| {
@@ -5152,14 +5151,14 @@ mod tests {
     /// identities, the direct one is a third, and forgetting one leaves the others.
     #[test]
     fn tls_known_and_forget_are_per_via() {
-        use myxterm_vnc::records::via_addr;
+        use myterm_vnc::records::via_addr;
         let lab = Lab::new("per-via");
         let (recs, pins) = (lab.records(), lab.pins());
         let (a, b) = (via_addr("kvm-a.lab", 22), via_addr("kvm-b.lab", 2222));
         let known =
             |via: Option<&str>| tls_known_in(Some(&recs), Some(&pins), via, "127.0.0.1", 5900);
         for (via, sha) in [(&a, 1u8), (&b, 2)] {
-            myxterm_tlstrust::pins::PinStore::open(&pins)
+            myterm_tlstrust::pins::PinStore::open(&pins)
                 .and_then(|mut s| {
                     s.insert_new(
                         &pin_scope(Some(via)).unwrap(),
@@ -5201,8 +5200,8 @@ mod tests {
     #[gpui::test]
     fn a_tunnel_identity_never_applies_to_the_direct_tab(cx: &mut TestAppContext) {
         let lab = Lab::new("via-not-direct");
-        let via = myxterm_vnc::records::via_addr("jump.lab", 22);
-        myxterm_tlstrust::pins::PinStore::open(&lab.pins())
+        let via = myterm_vnc::records::via_addr("jump.lab", 22);
+        myterm_tlstrust::pins::PinStore::open(&lab.pins())
             .and_then(|mut s| {
                 s.insert_new(
                     &pin_scope(Some(&via)).unwrap(),

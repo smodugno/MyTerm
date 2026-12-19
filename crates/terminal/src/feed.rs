@@ -1,6 +1,6 @@
 //! The session's own path from output bytes to the grid: [`OscFilter`] → vte → `Term`, with OSC 133 marks recorded at
 //! their exact byte position (TERM-008, TERM-010). Used by stream sessions (SSH, telnet, serial) on their reader
-//! thread and by local PTY sessions on Unix inside the PTY tap (`myxterm-pty-tap`), so both get the same filtering.
+//! thread and by local PTY sessions on Unix inside the PTY tap (`MyTerm-pty-tap`), so both get the same filtering.
 //!
 //! Hot path: no allocation per byte or per chunk; plain text costs one `memchr` in the filter on top of vte.
 
@@ -139,12 +139,12 @@ impl Feeder {
         }
     }
 
-    /// Forgets a half-received OSC (before MyXterm writes its own status line into the stream).
+    /// Forgets a half-received OSC (before MyTerm writes its own status line into the stream).
     pub fn reset_filter(&mut self) {
         self.filter.reset();
     }
 
-    /// Parses bytes MyXterm itself wrote (status lines), bypassing the filter.
+    /// Parses bytes MyTerm itself wrote (status lines), bypassing the filter.
     pub fn advance_raw<T: EventListener>(&mut self, term: &mut Term<T>, bytes: &[u8]) {
         self.parser.advance(term, bytes);
         clamp_display_offset(term);
@@ -619,7 +619,7 @@ mod tests {
     }
 
     /// Parser-only throughput, vte alone vs filter + vte (design review OSC8_OSC133_R1 S12). Run with
-    /// `cargo test --profile fast -p myxterm-terminal feed_throughput -- --ignored --nocapture`.
+    /// `cargo test --profile fast -p MyTerm-terminal feed_throughput -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn feed_throughput() {

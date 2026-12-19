@@ -1,8 +1,8 @@
 [package]
-name = "myxterm-update"
+name = "myterm-update"
 version = "0.1.0"
 publish = false
-description = "MyXterm update checker and installer logic: signed metadata (minisign, two keys), schedule, skip/snooze, install kinds, journaled swap, start tracking and rollback"
+description = "MyTerm update checker and installer logic: signed metadata (minisign, two keys), schedule, skip/snooze, install kinds, journaled swap, start tracking and rollback"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -25,7 +25,7 @@ minisign-verify = "0.3"
 base64 = "0.22"
 # RFC 3339 dates in the metadata. Already in the graph (desktop, russh-sftp).
 jiff = { version = "1", default-features = false, features = ["std"] }
-# TLS with the OS trust store, on the aws-lc-rs provider the rest of MyXterm uses (ADR-0007).
+# TLS with the OS trust store, on the aws-lc-rs provider the rest of MyTerm uses (ADR-0007).
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"], optional = true }
 rustls-platform-verifier = { version = "0.7", optional = true }
 

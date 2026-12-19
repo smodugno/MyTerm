@@ -13,8 +13,8 @@ use gpui::{
     App, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, Window, div,
     prelude::*, px,
 };
-use myxterm_sessions::{Entry, Kind as SessionKind};
-use myxterm_tunnels::{
+use myterm_sessions::{Entry, Kind as SessionKind};
+use myterm_tunnels::{
     Event, Kind, RunOptions, SshVia, State, Tunnel, TunnelStore, Tunnels, Via, conflicts,
 };
 use std::collections::HashMap;
@@ -60,10 +60,10 @@ impl Focusable for TunnelsView {
 }
 
 fn open_store() -> Result<TunnelStore, String> {
-    let path = if std::env::var_os("MYXTERM_DEMO").is_some() {
+    let path = if std::env::var_os("myterm_DEMO").is_some() {
         Some(
             std::env::temp_dir()
-                .join(format!("myxterm-demo-{}", std::process::id()))
+                .join(format!("MyTerm-demo-{}", std::process::id()))
                 .join("tunnels.toml"),
         )
     } else {
@@ -92,7 +92,7 @@ impl TunnelsView {
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<Event>();
         let opts = RunOptions::default();
         // Close ssh masters left behind by a crash before anything starts (ADR-0005).
-        let _ = myxterm_tunnels::reap_orphans(&opts);
+        let _ = myterm_tunnels::reap_orphans(&opts);
         let runner = Tunnels::new(opts, move |e| {
             let _ = tx.unbounded_send(e);
         });
@@ -612,7 +612,7 @@ impl TunnelsView {
                                 .child(icon("check", 12.0, color::ON_FILL))
                         }),
                 )
-                .child("Start when MyXterm opens (never for PROD sessions)")
+                .child("Start when MyTerm opens (never for PROD sessions)")
                 .into_any_element(),
         ))
         .when_some(f.error.clone(), |d, e| {
@@ -893,7 +893,7 @@ impl Render for TunnelsView {
                                         div()
                                             .text_size(px(size::UI_SECONDARY))
                                             .text_color(c(color::TEXT_TERTIARY))
-                                            .child("SSH port forwarding. Tunnels keep running when this tab is closed; they stop when MyXterm quits."),
+                                            .child("SSH port forwarding. Tunnels keep running when this tab is closed; they stop when MyTerm quits."),
                                     ),
                             )
                             .when(

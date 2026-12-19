@@ -1,6 +1,6 @@
 # Session logs and saved output
 
-MyXterm can write what a terminal session receives to a file while the session runs (a **session log**). It can
+MyTerm can write what a terminal session receives to a file while the session runs (a **session log**). It can
 also save the scrollback or the screen to a file whenever you want (**Save output**). Both work for SSH, Telnet,
 Serial, Mosh and local shells. Local shells on Windows can't be logged yet.
 
@@ -9,7 +9,7 @@ Serial, Mosh and local shells. Local shells on Windows can't be logged yet.
 | Setting | What it does |
 |---|---|
 | Log sessions | Every new terminal pane starts a log. Off by default. |
-| Log folder | A full path, or `~/…`. Empty: the `logs` folder in MyXterm's data folder. |
+| Log folder | A full path, or `~/…`. Empty: the `logs` folder in MyTerm's data folder. |
 | Log file name | A template, see below. `/` makes sub-folders. Default `{folder}/{session}_{date}_{time}.log`. |
 | Log format | **Plain**: the text as the screen shows it, without colours or control codes: a line longer than the pane, which wraps onto the next row, is one line in the log, and a shell redrawing your command line leaves the command as you typed it. **Raw**: every byte as received (replay it with `cat`). |
 | Timestamp each line | ISO 8601 with milliseconds, local time or UTC. Plain logs only. |
@@ -59,7 +59,7 @@ imported sessions. The rest of their log settings are kept.
 | `{date}` | `2026-11-30` | |
 | `{time}` | `140307` (hours, minutes, seconds) | `&T` |
 | `{year}` `{month}` `{day}` | `2026` `11` `30` | `&Y` `&M` `&D` |
-| `{pid}` | MyXterm's process id | |
+| `{pid}` | MyTerm's process id | |
 
 A PuTTY log file name such as `&H-&Y&M&D-&T.log` isn't read as a template, because a literal `&` stays a `&`. If you
 type one, the editor shows **Convert PuTTY codes**, which rewrites it as `{host}-{year}{month}{day}-{time}.log`.
@@ -74,9 +74,9 @@ With **Append**, a new connection continues at the end of the existing file. A h
 reconnect of the same pane continues the same file. Retry after a failure continues the same file too, with a line
 that says how many bytes are missing.
 
-MyXterm appends only to a regular file that you own, with one link, that other users can't write. It never follows a
+MyTerm appends only to a regular file that you own, with one link, that other users can't write. It never follows a
 link. If another pane is already writing that file, the new pane gets a numbered file instead, so two sessions never
-mix in one file. If other users can read the file, MyXterm says so once and leaves its permissions as they are. New
+mix in one file. If other users can read the file, MyTerm says so once and leaves its permissions as they are. New
 log files are created readable by you only (0600).
 
 ## Saving output on demand
