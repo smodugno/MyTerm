@@ -10,10 +10,12 @@
 //! integration tests that launch a real Windows shell (cmd.exe / powershell.exe) and verify OSC 7 parsing, session
 //! logging and cold-tier capture on the raw bytes coming out of a live ConPTY.
 
+#![allow(clippy::upper_case_acronyms, non_snake_case)]
+
 use std::io::{self, Read, Write};
+use std::os::raw::c_void;
 use std::os::windows::ffi::OsStrExt;
 use std::path::Path;
-use std::os::raw::c_void;
 
 type HANDLE = *mut c_void;
 type HPCON = *mut c_void;
@@ -24,14 +26,12 @@ const S_OK: HRESULT = 0;
 const INFINITE: u32 = 0xFFFFFFFF;
 const STILL_ACTIVE: u32 = 259;
 
-const CREATE_UNICODE_ENVIRONMENT: u32 = 0x00000400;
 const EXTENDED_STARTUPINFO_PRESENT: u32 = 0x00080000;
 const STARTF_USESTDHANDLES: u32 = 0x00000100;
 /// PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE = PROC_THREAD_ATTRIBUTE(9, FALSE) = (9<<2) | 0x20000
 const PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE: usize = 0x0002000C;
 const PIPE_NOWAIT: u32 = 0x00000001;
 const ERROR_NO_DATA: u32 = 232;
-const ERROR_BROKEN_PIPE: u32 = 109;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -102,7 +102,6 @@ unsafe extern "system" {
         ph_pc: *mut HPCON,
     ) -> HRESULT;
     fn ClosePseudoConsole(h_pc: HPCON);
-    fn ResizePseudoConsole(h_pc: HPCON, dw_size: COORD) -> HRESULT;
     fn SetNamedPipeHandleState(
         h_named_pipe: HANDLE,
         lp_mode: *mut u32,
@@ -152,17 +151,14 @@ unsafe extern "system" {
         lp_previous_value: *mut c_void,
         lp_return_size: *mut c_void,
     ) -> BOOL;
-    fn GetLastError() -> u32;
 }
 
 type CreatePseudoConsoleFn =
     unsafe extern "system" fn(COORD, HANDLE, HANDLE, u32, *mut HPCON) -> HRESULT;
-type ResizePseudoConsoleFn = unsafe extern "system" fn(HPCON, COORD) -> HRESULT;
 type ClosePseudoConsoleFn = unsafe extern "system" fn(HPCON);
 
 struct ConptyApi {
     create: CreatePseudoConsoleFn,
-    resize: ResizePseudoConsoleFn,
     close: ClosePseudoConsoleFn,
 }
 
@@ -177,23 +173,19 @@ impl ConptyApi {
             if hmodule.is_null() {
                 return Ok(Self {
                     create: CreatePseudoConsole,
-                    resize: ResizePseudoConsole,
                     close: ClosePseudoConsole,
                 });
             }
-            let create = GetProcAddress(hmodule, "CreatePseudoConsole\0".as_ptr() as *const i8);
-            let resize = GetProcAddress(hmodule, "ResizePseudoConsole\0".as_ptr() as *const i8);
-            let close = GetProcAddress(hmodule, "ClosePseudoConsole\0".as_ptr() as *const i8);
-            if create.is_null() || resize.is_null() || close.is_null() {
+            let create = GetProcAddress(hmodule, c"CreatePseudoConsole".as_ptr());
+            let close = GetProcAddress(hmodule, c"ClosePseudoConsole".as_ptr());
+            if create.is_null() || close.is_null() {
                 return Ok(Self {
                     create: CreatePseudoConsole,
-                    resize: ResizePseudoConsole,
                     close: ClosePseudoConsole,
                 });
             }
             Ok(Self {
                 create: std::mem::transmute::<*mut c_void, CreatePseudoConsoleFn>(create),
-                resize: std::mem::transmute::<*mut c_void, ResizePseudoConsoleFn>(resize),
                 close: std::mem::transmute::<*mut c_void, ClosePseudoConsoleFn>(close),
             })
         }
@@ -382,7 +374,9 @@ unsafe impl Send for SendHandle {}
 
 impl SendHandle {
     fn wait(&self) {
-        unsafe { WaitForSingleObject(self.0, INFINITE); }
+        unsafe {
+            WaitForSingleObject(self.0, INFINITE);
+        }
     }
     fn exit_code(&self) -> Option<i32> {
         unsafe {
@@ -406,16 +400,16 @@ impl ChildExitWatcher {
             handle.exit_code()
         }));
         Ok(Self {
-            process_handle: process_handle,
+            process_handle,
             watcher,
         })
     }
 
     pub fn try_event(&self) -> Option<Option<i32>> {
-        if let Some(w) = &self.watcher {
-            if w.is_finished() {
-                return Some(None);
-            }
+        if let Some(w) = &self.watcher
+            && w.is_finished()
+        {
+            return Some(None);
         }
         None
     }
@@ -429,6 +423,7 @@ impl Drop for ChildExitWatcher {
 
 /// A live ConPTY session: pseudoconsole, pipes, child process, observer chain.
 pub struct ConptySession<O> {
+    #[allow(dead_code)]
     conpty: Conpty,
     reader: TapReader<O, ConOutReader>,
     writer: ConInWriter,
@@ -492,10 +487,10 @@ impl<O: Observer> ConptySession<O> {
                 CloseHandle(conin_read);
                 CloseHandle(conin_write);
             }
-            return Err(io::Error::new(
-                io::ErrorKind::Other,
-                format!("CreatePseudoConsole failed: 0x{:08X}", result),
-            ));
+            return Err(io::Error::other(format!(
+                "CreatePseudoConsole failed: 0x{:08X}",
+                result
+            )));
         }
 
         let mut startup_info_ex: STARTUPINFOEXW = unsafe { std::mem::zeroed() };

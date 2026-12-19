@@ -135,7 +135,7 @@ impl Feeder {
             Err(e) => e.into_inner(),
         };
         if let Some(tier) = tier.as_mut() {
-            tier.push(new_lines.into_iter());
+            tier.push(new_lines);
         }
     }
 

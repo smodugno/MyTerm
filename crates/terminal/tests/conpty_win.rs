@@ -8,7 +8,7 @@
 
 #![cfg(windows)]
 
-use myxterm_terminal::{cold_tier::ColdTier, CwdSlot, Osc7Watcher};
+use myxterm_terminal::{CwdSlot, Osc7Watcher, cold_tier::ColdTier};
 use myxterm_win_conpty::{ConptySession, Observer, Verdict};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -52,7 +52,7 @@ impl Observer for Chain {
                 .filter(|l| !l.is_empty())
                 .collect();
             if !lines.is_empty() {
-                cold.push(lines.into_iter());
+                cold.push(lines);
             }
         }
         // Byte sink (logging): record every byte.
@@ -87,6 +87,7 @@ fn read_all(session: &mut ConptySession<Chain>) -> Vec<u8> {
 }
 
 /// Launch a command that exits quickly, return its raw output.
+#[allow(dead_code)]
 fn run_cmd(session: &mut ConptySession<Chain>, cmdline: &str) -> Vec<u8> {
     if !cmdline.is_empty() {
         session.write_input(cmdline.as_bytes()).unwrap();
@@ -111,7 +112,10 @@ fn conpty_osc7_is_detected_on_real_shell() {
     assert!(latest.is_some(), "OSC 7 report should be detected");
     let wd = latest.unwrap();
     assert_eq!(wd.host, "localhost");
-    assert!(wd.path.contains("Users"), "path should contain Users: {wd:?}");
+    assert!(
+        wd.path.contains("Users"),
+        "path should contain Users: {wd:?}"
+    );
 }
 
 #[test]
@@ -121,12 +125,13 @@ fn conpty_logging_captures_all_bytes() {
         "cmd.exe /c echo MYXTERM-CONPTY-LOG-TEST",
         None,
         chain.clone(),
-    ).expect("conpty spawn");
+    )
+    .expect("conpty spawn");
 
     let _output = read_all(&mut session);
     let sink = {
         let inner = chain.0.lock().unwrap();
-        std::mem::replace(&mut *inner.sink.lock().unwrap(), Vec::new())
+        std::mem::take(&mut *inner.sink.lock().unwrap())
     };
     assert!(
         sink.windows(23).any(|w| w == b"MYXTERM-CONPTY-LOG-TEST"),
@@ -142,7 +147,8 @@ fn conpty_cold_tier_captures_lines() {
         "cmd.exe /c (for /L %i in (1,1,20) do @echo cold-tier-line-%i)",
         None,
         chain.clone(),
-    ).expect("conpty spawn");
+    )
+    .expect("conpty spawn");
 
     let _output = read_all(&mut session);
     std::thread::sleep(Duration::from_millis(200));

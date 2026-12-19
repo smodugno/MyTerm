@@ -244,7 +244,8 @@ impl Session {
     /// Read-only: it doesn't change the view or the find state.
     pub fn search(&self, query: &str, opts: SearchOptions) -> Result<SearchResults, SearchError> {
         let pattern = build_pattern(query, opts)?;
-        let mut regex = RegexSearch::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
+        let mut regex =
+            RegexSearch::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
         let cold_regex =
             regex::Regex::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
 
@@ -294,7 +295,10 @@ impl Session {
             }
         }
 
-        Ok(SearchResults { matches: found, capped })
+        Ok(SearchResults {
+            matches: found,
+            capped,
+        })
     }
 
     /// The text a match covers (soft-wrapped lines joined).
@@ -303,7 +307,10 @@ impl Session {
             let line = self.cold_tier_get(cold_idx).unwrap_or_default();
             let start = m.start.col as usize;
             let end = m.end.col as usize + 1;
-            return line.get(start..end.min(line.len())).unwrap_or(&line).to_string();
+            return line
+                .get(start..end.min(line.len()))
+                .unwrap_or(&line)
+                .to_string();
         }
         let t = self.term.lock();
         let p = |g: GridPoint| Point::new(Line(g.line), Column(usize::from(g.col)));

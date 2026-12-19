@@ -12,8 +12,8 @@
 //! All operations are single-threaded: the caller (Session) holds the terminal lock when it pushes or reads,
 //! so ColdTier needs no internal locking.
 
-use flate2::{read::ZlibDecoder, write::ZlibEncoder};
 use flate2::Compression;
+use flate2::{read::ZlibDecoder, write::ZlibEncoder};
 use std::io::Read;
 use std::io::Write;
 
@@ -79,15 +79,15 @@ pub struct ColdTier {
 }
 
 impl ColdTier {
-/// Creates a cold tier with a compressed-byte cap. `usize::MAX` means unbounded (no eviction).
-pub fn new(max_bytes: usize) -> Self {
-    ColdTier {
-        blocks: std::collections::VecDeque::new(),
-        max_bytes,
-        bytes: 0,
-        lines: 0,
+    /// Creates a cold tier with a compressed-byte cap. `usize::MAX` means unbounded (no eviction).
+    pub fn new(max_bytes: usize) -> Self {
+        ColdTier {
+            blocks: std::collections::VecDeque::new(),
+            max_bytes,
+            bytes: 0,
+            lines: 0,
+        }
     }
-}
 
     /// Pushes `lines` (in order) into the cold tier. Trailing blank lines within each string are trimmed
     /// before storage (acceptance 3: trailing blanks are not stored). Evicts oldest blocks if over the byte cap.
@@ -159,7 +159,10 @@ pub fn new(max_bytes: usize) -> Self {
         let mut remaining = index;
         for block in &self.blocks {
             if remaining < block.line_count {
-                return block.decompress().ok().and_then(|lines| lines.get(remaining).cloned());
+                return block
+                    .decompress()
+                    .ok()
+                    .and_then(|lines| lines.get(remaining).cloned());
             }
             remaining -= block.line_count;
         }
@@ -220,18 +223,16 @@ impl<'a> Iterator for ColdTierIter<'a> {
 
     fn next(&mut self) -> Option<String> {
         loop {
-            if let Some(ref lines) = self.current {
-                if self.current_index < lines.len() {
-                    let line = lines[self.current_index].clone();
-                    self.current_index += 1;
-                    return Some(line);
-                }
+            if let Some(ref lines) = self.current
+                && self.current_index < lines.len()
+            {
+                let line = lines[self.current_index].clone();
+                self.current_index += 1;
+                return Some(line);
             }
             self.current = self.blocks.next().and_then(|b| b.decompress().ok());
             self.current_index = 0;
-            if self.current.is_none() {
-                return None;
-            }
+            self.current.as_ref()?;
         }
     }
 }
@@ -259,8 +260,8 @@ mod tests {
         let mut tier = ColdTier::new(usize::MAX);
         let lines1: Vec<String> = (0..100).map(|i| i.to_string()).collect();
         let lines2: Vec<String> = (100..200).map(|i| i.to_string()).collect();
-        tier.push(lines1.into_iter());
-        tier.push(lines2.into_iter());
+        tier.push(lines1);
+        tier.push(lines2);
         let collected: Vec<String> = tier.iter().collect();
         assert_eq!(collected.len(), 200);
         assert_eq!(collected[0], "0");
@@ -274,13 +275,24 @@ mod tests {
         let mut tier = ColdTier::new(200);
         // Push many lines; compressed total should stay under ~200 bytes.
         for i in 0..1000u32 {
-            tier.push(vec![format!("line {i} this is some filler text to take up space")].into_iter());
+            tier.push(
+                vec![format!(
+                    "line {i} this is some filler text to take up space"
+                )],
+            );
         }
         let stats = tier.stats();
         assert!(stats.bytes <= 200, "bytes {stats:?} exceeded cap");
         // After eviction, get(0) returns the oldest surviving line, not None.
-        assert!(tier.get(0).is_some(), "oldest surviving line should be readable");
-        assert!(tier.get(0).unwrap().starts_with("line 9"), "oldest surviving line: {:?}", tier.get(0));
+        assert!(
+            tier.get(0).is_some(),
+            "oldest surviving line should be readable"
+        );
+        assert!(
+            tier.get(0).unwrap().starts_with("line 9"),
+            "oldest surviving line: {:?}",
+            tier.get(0)
+        );
         // Newest lines should still be there.
         assert!(tier.get(tier.line_count().saturating_sub(1)).is_some());
         // Very old lines should be gone.
@@ -314,7 +326,11 @@ mod tests {
     #[test]
     fn unicode_lines_round_trip() {
         let mut tier = ColdTier::new(usize::MAX);
-        tier.push(vec!["héllo wörld".to_string(), "日本語テスト".to_string(), "emoji: 🎉🚀".to_string()]);
+        tier.push(vec![
+            "héllo wörld".to_string(),
+            "日本語テスト".to_string(),
+            "emoji: 🎉🚀".to_string(),
+        ]);
         assert_eq!(tier.get(0), Some("héllo wörld".to_string()));
         assert_eq!(tier.get(1), Some("日本語テスト".to_string()));
         assert_eq!(tier.get(2), Some("emoji: 🎉🚀".to_string()));
@@ -334,7 +350,7 @@ mod tests {
     fn large_block_spans_multiple_blocks() {
         let mut tier = ColdTier::new(usize::MAX);
         let lines: Vec<String> = (0..3000u32).map(|i| format!("line {i}")).collect();
-        tier.push(lines.into_iter());
+        tier.push(lines);
         assert_eq!(tier.line_count(), 3000);
         assert_eq!(tier.get(0), Some("line 0".to_string()));
         assert_eq!(tier.get(2999), Some("line 2999".to_string()));
@@ -349,7 +365,7 @@ mod tests {
         let lines: Vec<String> = (0..100_000u32)
             .map(|i| format!("scrollback line {i} with some filler content for compression ratio"))
             .collect();
-        tier.push(lines.into_iter());
+        tier.push(lines);
         let stats = tier.stats();
         assert_eq!(stats.lines, 100_000);
         assert!(
@@ -372,7 +388,9 @@ mod tests {
         let mut tier = ColdTier::new(1024 * 1024); // 1 MiB cap
         for i in 0..100_000u32 {
             tier.push(
-                vec![format!("flood line {i} filler filler filler filler filler filler")].into_iter(),
+                vec![format!(
+                    "flood line {i} filler filler filler filler filler filler"
+                )],
             );
         }
         let stats = tier.stats();

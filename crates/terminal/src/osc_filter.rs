@@ -199,8 +199,8 @@ impl OscFilter {
                         // OSC 52 clipboard writes are off by default (TERM-007 acceptance 3):
                         // if the OSC number is "52", don't pass the ESC prefix to sink;
                         // begin_other / the terminator branch will drop the entire sequence.
-                        let is_osc52 = input.get(i + 1) == Some(&b'5')
-                            && input.get(i + 2) == Some(&b'2');
+                        let is_osc52 =
+                            input.get(i + 1) == Some(&b'5') && input.get(i + 2) == Some(&b'2');
                         if is_osc52 {
                             // Send any text before the ESC (ESC `]` itself is dropped with the OSC 52).
                             if pass < i - 1 {
@@ -849,7 +849,10 @@ mod tests {
     fn osc52_off_by_default_split_across_chunks() {
         // OSC 52 split across two feed calls: still dropped.
         let r = run(&[b"\x1b]52;c;aGVs", b"bG8=\x07after"]);
-        assert_eq!(r.out, b"after", "OSC 52 dropped across chunks, trailing text passes");
+        assert_eq!(
+            r.out, b"after",
+            "OSC 52 dropped across chunks, trailing text passes"
+        );
     }
 
     #[test]
@@ -857,7 +860,10 @@ mod tests {
         // Non-52 OSCs still pass through; only OSC 52 is dropped.
         let s = b"\x1b]0;my title\x07\x1b]104\x07\x1b]52;c;aGVsbG8=\x07\x1b]2;new title\x07";
         let r = whole(s);
-        assert_eq!(r.out, b"\x1b]0;my title\x07\x1b]104\x07\x1b]2;new title\x07");
+        assert_eq!(
+            r.out,
+            b"\x1b]0;my title\x07\x1b]104\x07\x1b]2;new title\x07"
+        );
     }
 
     #[test]

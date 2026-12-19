@@ -9,6 +9,7 @@
 // The PTY tap's one unsafe forwarding lives in its own crate (`myxterm-pty-tap`), so this crate forbids unsafe.
 #![forbid(unsafe_code)]
 
+pub mod cold_tier;
 pub mod export;
 pub mod fd_limit;
 mod feed;
@@ -24,11 +25,10 @@ mod palette;
 mod search;
 mod stream;
 mod tee;
-pub mod cold_tier;
 
+pub use cold_tier::ColdTier;
 pub use feed::Feeder;
 pub use filter::{OutputFilter, RawWriter};
-pub use cold_tier::ColdTier;
 pub use links::{LinkAction, LinkTable, Why};
 pub use marks::{ExitStatus, RowMark};
 pub use notice::{ClipboardRequest, MAX_TITLE_CHARS, Notice, NoticeInbox, NoticeSet, Recv};
@@ -470,6 +470,7 @@ pub struct Session {
     /// Compressed cold tier for scrollback (TERM-005). `None` when no byte cap is configured.
     cold_tier: Arc<Mutex<Option<ColdTier>>>,
     /// Max uncompressed lines the cold tier will hold before the oldest are evicted.
+    #[allow(dead_code)]
     cold_tier_max_lines: usize,
 }
 
@@ -957,7 +958,8 @@ impl Session {
     /// cap: oldest blocks are evicted when the tier exceeds it. `None` disables the cold tier entirely.
     /// Calling this after the session has started replaces any existing cold tier; its stored lines are lost.
     pub fn set_scrollback_cap(&mut self, max_bytes: Option<usize>) {
-        *self.cold_tier.lock().unwrap_or_else(|e| e.into_inner()) = max_bytes.map(ColdTier::new);    }
+        *self.cold_tier.lock().unwrap_or_else(|e| e.into_inner()) = max_bytes.map(ColdTier::new);
+    }
 
     /// Pushes `text`'s lines into the cold tier (TERM-005). Trailing blanks are trimmed before storage;
     /// lines are compressed block by block. No-op when no byte cap is configured.
@@ -970,7 +972,7 @@ impl Session {
             return;
         };
         let lines: Vec<String> = text.lines().map(str::to_string).collect();
-        tier.push(lines.into_iter());
+        tier.push(lines);
     }
 
     /// Returns cold tier statistics, or `None` when no cold tier is configured.
@@ -1338,9 +1340,9 @@ impl Session {
                         col += 1;
                     }
                     runs.push((row, start, col - 1, link, text));
+                }
+            }
         }
-    }
-}
 
         runs.into_iter()
             .filter_map(|(row, start, end, link, text)| {
@@ -2897,7 +2899,11 @@ mod cold_tier_search_tests {
 
         // Search finds matches across all cold tier lines.
         let r = s.search("a", PLAIN).expect("search");
-        assert!(r.matches.len() > 1, "matches across cold tier lines: {:?}", r.matches.len());
+        assert!(
+            r.matches.len() > 1,
+            "matches across cold tier lines: {:?}",
+            r.matches.len()
+        );
         assert!(r.matches.iter().all(|m| m.cold_tier_line.is_some()));
     }
 
@@ -3037,7 +3043,10 @@ mod cold_tier_search_tests {
         let out = s.last_command_output();
         assert!(out.is_some());
         let out = out.unwrap();
-        assert!(out.contains("hello"), "output should contain 'hello', got: {out:?}");
+        assert!(
+            out.contains("hello"),
+            "output should contain 'hello', got: {out:?}"
+        );
     }
 
     #[test]
@@ -3061,12 +3070,18 @@ mod cold_tier_search_tests {
         tx.send(batch.into_bytes()).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(300));
         let stats = s.cold_tier_stats().expect("cold tier enabled");
-        assert!(stats.lines > 0, "feed output auto-captured into cold tier: {stats:?}");
+        assert!(
+            stats.lines > 0,
+            "feed output auto-captured into cold tier: {stats:?}"
+        );
         let r = s.search("cold line 10", PLAIN).expect("search");
         assert!(
             r.matches.iter().any(|m| m.cold_tier_line.is_some()),
             "cold line 10 should be in the cold tier, got cold_tier_line: {:?}",
-            r.matches.iter().map(|m| m.cold_tier_line).collect::<Vec<_>>()
+            r.matches
+                .iter()
+                .map(|m| m.cold_tier_line)
+                .collect::<Vec<_>>()
         );
     }
 }

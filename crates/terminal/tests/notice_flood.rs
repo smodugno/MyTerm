@@ -368,11 +368,7 @@ fn title_bell_and_clipboard_floods_are_one_notice_each_and_no_memory() {
     );
     assert!(grown <= HELD_MAX, "{grown} bytes held after the flood");
     let got = m.inbox.take();
-    for n in [
-        Notice::Title,
-        Notice::Bell,
-        Notice::Damage,
-    ] {
+    for n in [Notice::Title, Notice::Bell, Notice::Damage] {
         assert!(got.contains(n), "{n:?} is pending");
     }
     assert_eq!(

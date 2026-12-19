@@ -45,10 +45,7 @@ fn cmd_prints_marker_and_reports_exit_code() {
     let (tx, rx) = notices();
     let cmd = Command {
         program: Some("cmd.exe".into()),
-        args: vec![
-            "/c".into(),
-            "echo MYXTERM-CMD-MARKER && exit 7".into(),
-        ],
+        args: vec!["/c".into(), "echo MYXTERM-CMD-MARKER && exit 7".into()],
         ..Default::default()
     };
     let s = Session::spawn(&cmd, size(), move |n| {
@@ -64,7 +61,11 @@ fn cmd_prints_marker_and_reports_exit_code() {
             let _ = rx.recv_timeout(Duration::from_millis(100));
         }
     }
-    assert_eq!(reason.as_deref(), Some("exit code 7"), "exit code equals child's: {reason:?}");
+    assert_eq!(
+        reason.as_deref(),
+        Some("exit code 7"),
+        "exit code equals child's: {reason:?}"
+    );
 }
 
 /// TERM-001 acc. 1: powershell.exe prints a marker and reports its exit code.
@@ -93,7 +94,11 @@ fn powershell_prints_marker_and_reports_exit_code() {
             let _ = rx.recv_timeout(Duration::from_millis(100));
         }
     }
-    assert_eq!(reason.as_deref(), Some("exit code 11"), "exit code equals child's: {reason:?}");
+    assert_eq!(
+        reason.as_deref(),
+        Some("exit code 11"),
+        "exit code equals child's: {reason:?}"
+    );
 }
 
 /// TERM-001 acc. 1: working_directory is honoured by the shell.
@@ -114,7 +119,7 @@ fn cmd_honours_working_directory() {
     })
     .expect("spawn cmd with cwd");
     // cmd prints the current directory path; it must contain the fixture path.
-    let needle = tmp.to_string_lossy().replace('\\', "\\");
+    let needle = tmp.to_string_lossy();
     assert!(
         wait_for(&s, &needle),
         "cwd honoured: screen shows {needle:?}"
@@ -135,10 +140,7 @@ fn cmd_receives_env() {
         let _ = tx.send(n);
     })
     .expect("spawn cmd with env");
-    assert!(
-        wait_for(&s, "hello-env"),
-        "env variable reached the shell"
-    );
+    assert!(wait_for(&s, "hello-env"), "env variable reached the shell");
 }
 
 /// TERM-001 acc. 3 (orphan / teardown): shutting a session down ends the child (no orphan), the screen stays
@@ -158,7 +160,10 @@ fn shutting_down_ends_the_session_safely() {
     // Writing afterwards is a no-op; the screen stays readable.
     s.write(b"ignored\r");
     let snap = s.snapshot(&myxterm_terminal::Palette::default());
-    assert!(!snap.lines.is_empty() || snap.rows > 0, "screen still readable");
+    assert!(
+        !snap.lines.is_empty() || snap.rows > 0,
+        "screen still readable"
+    );
 }
 
 /// TERM-001 acc. 5 (budget): cold start -> first rendered byte is fast.
@@ -169,10 +174,7 @@ fn cold_start_first_byte_is_fast() {
     let (tx, _rx) = notices();
     let cmd = Command {
         program: Some("cmd.exe".into()),
-        args: vec![
-            "/c".into(),
-            "echo MYXTERM-COLD-START".into(),
-        ],
+        args: vec!["/c".into(), "echo MYXTERM-COLD-START".into()],
         ..Default::default()
     };
     let s = Session::spawn(&cmd, size(), move |n| {
@@ -182,5 +184,8 @@ fn cold_start_first_byte_is_fast() {
     assert!(wait_for(&s, "MYXTERM-COLD-START"), "first byte rendered");
     let elapsed = start.elapsed();
     eprintln!("cold start -> first rendered byte: {:?}", elapsed);
-    assert!(elapsed < Duration::from_secs(5), "cold start too slow: {elapsed:?}");
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "cold start too slow: {elapsed:?}"
+    );
 }
