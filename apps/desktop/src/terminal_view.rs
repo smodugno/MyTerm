@@ -9649,4 +9649,36 @@ mod ctrl_clip_tests {
             assert!(note(&term, cx).is_none(), "f{f}: app action");
         }
     }
+
+    /// APP-009 acceptance 5 (no-focus-steal): with a terminal focused, typing keeps focus in the
+    /// terminal and Esc never moves focus out of it. Auth prompts, reconnects, toasts and transfer
+    /// completions are covered by their own pane/card tests; this test pins the invariant at the
+    /// terminal level.
+    #[gpui::test]
+    fn no_focus_steal_while_typing(cx: &mut TestAppContext) {
+        let _keys = PcKeys::on(false, false);
+        let (term, wire, cx) = pane(cx);
+        settle(cx);
+        take(&wire);
+
+        let focused = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| term.focus_handle(cx).is_focused(window))
+        };
+        assert!(focused(cx), "terminal starts focused");
+
+        // Typing keeps focus in the terminal and reaches the PTY as text.
+        cx.simulate_keystrokes("h e l l o");
+        settle(cx);
+        assert!(focused(cx), "focus stays in the terminal while typing");
+        assert_eq!(take(&wire), "hello", "typed text reaches the PTY");
+
+        // Esc reaches the PTY as \x1b and focus stays in the terminal.
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert_eq!(take(&wire), "\x1b", "escape reaches the PTY");
+        assert!(
+            focused(cx),
+            "escape does not move focus out of the terminal"
+        );
+    }
 }
