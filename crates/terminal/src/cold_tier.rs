@@ -340,4 +340,52 @@ mod tests {
         assert_eq!(tier.get(2999), Some("line 2999".to_string()));
         assert_eq!(tier.get(3000), None);
     }
+
+    /// TERM-005 acceptance 1: budget "Scrollback per 100k lines" <= 25 MB (stretch <= 10 MB cold tier).
+    /// Pushing 100k logical lines into an uncapped tier must stay well under the stretch budget.
+    #[test]
+    fn cold_tier_100k_lines_within_budget() {
+        let mut tier = ColdTier::new(usize::MAX);
+        let lines: Vec<String> = (0..100_000u32)
+            .map(|i| format!("scrollback line {i} with some filler content for compression ratio"))
+            .collect();
+        tier.push(lines.into_iter());
+        let stats = tier.stats();
+        assert_eq!(stats.lines, 100_000);
+        assert!(
+            stats.bytes <= 10 * 1024 * 1024,
+            "cold tier stretch budget: {stats:?} exceeded 10 MB"
+        );
+        assert!(
+            stats.bytes <= 25 * 1024 * 1024,
+            "cold tier budget: {stats:?} exceeded 25 MB"
+        );
+        // Read-back of an early surviving line still works (lossless).
+        assert!(tier.get(0).is_some());
+        assert!(tier.get(99_999).is_some());
+    }
+
+    /// TERM-005 acceptance 2: feeding a flood keeps compressed bytes within the configured byte cap plus
+    /// fixed overhead; oldest blocks are evicted so RSS stays bounded no matter how much output arrives.
+    #[test]
+    fn cold_tier_byte_cap_holds_under_flood() {
+        let mut tier = ColdTier::new(1024 * 1024); // 1 MiB cap
+        for i in 0..100_000u32 {
+            tier.push(
+                vec![format!("flood line {i} filler filler filler filler filler filler")].into_iter(),
+            );
+        }
+        let stats = tier.stats();
+        assert!(
+            stats.bytes <= 1024 * 1024,
+            "byte cap exceeded under flood: {stats:?}"
+        );
+        // Newest lines survive; very old ones are evicted.
+        assert!(tier.get(stats.lines.saturating_sub(1)).is_some());
+        assert_eq!(
+            tier.get(0).map(|l| l.starts_with("flood line 0")),
+            Some(false),
+            "oldest line should have been evicted"
+        );
+    }
 }
