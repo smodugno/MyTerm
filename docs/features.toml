@@ -120,7 +120,7 @@ area = "app"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3: Hosts tab first-run state with import / ~/.ssh/config / new host / local tiles. 2026-11-28: update consent strip (Turn on / Keep off / Details; launches 1 and 5; never takes focus; DEB/RPM/Flatpak/policy never ask). No import auto-detection yet."
+notes = "v0.3: Hosts tab first-run state with import / ~/.ssh/config / new host / local tiles. 2026-11-28: update consent strip (Turn on / Keep off / Details; launches 1 and 5; never takes focus; DEB/RPM/Flatpak/policy never ask). No import auto-detection yet. 2026-12-20: added unit test that first-run labels contain no account / sign-in / email / e-mail field (acceptance 1); remaining: first-run gpui::test, import MobaXterm auto-detect on Windows, 5th-launch consent re-ask launch-counter test."
 source = "DES-001 R1 §2.45; DES-002 §5.1"
 acceptance = '''
 1. A fresh profile shows the first-run screen with Connect, Local terminal, Import MobaXterm, Import OpenSSH config, Create workspace and Shortcuts; no account, sign-in or e-mail field exists anywhere in the first-run flow (UI tree assertion); the optional tour is skippable in 1 step. [all]

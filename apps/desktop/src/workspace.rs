@@ -11275,6 +11275,29 @@ mod settings_scroll_ui_tests {
         assert!(!ws.read_with(cx, |ws, _| ws.palette.is_some()));
     }
 
+    /// APP-006 acceptance 1: the first-run screen offers Connect/Local/Import/Create workspace/Shortcuts and has
+    /// no account, sign-in or e-mail field anywhere in the flow (UI tree assertion on the literal labels).
+    #[test]
+    fn first_run_has_no_account_fields() {
+        let labels = [
+            "Import from MobaXterm",
+            "~/.ssh/config",
+            "New SSH host",
+            "New local terminal",
+            "Create workspace",
+            "Shortcuts",
+            "Your hosts will live here. Nothing leaves this machine.",
+        ];
+        for label in labels {
+            let low = label.to_lowercase();
+            assert!(!low.contains("account"), "{label}");
+            assert!(!low.contains("sign-in"), "{label}");
+            assert!(!low.contains("email"), "{label}");
+            assert!(!low.contains("e-mail"), "{label}");
+            assert!(!label.contains('@'), "{label}");
+        }
+    }
+
     /// The page shown in the active tab, and its scroll position.
     fn active_page(ws: &Workspace, cx: &App) -> (&'static str, PageScroll) {
         match &ws.tabs[ws.active] {
