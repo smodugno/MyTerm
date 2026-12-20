@@ -65,19 +65,28 @@ impl Observer for Chain {
     fn consumed(&mut self) {}
 }
 
-/// Read all available output from the session until EOF or deadline.
+/// Read all available output from the session until it has been quiet for a while (a ConPTY does not signal EOF
+/// when the child exits, so waiting for EOF would make every test wait for the deadline).
 fn read_all(session: &mut ConptySession<Chain>) -> Vec<u8> {
     let mut out = Vec::new();
     let mut buf = [0u8; 65536];
-    let deadline = Instant::now() + Duration::from_secs(15);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let idle = Duration::from_millis(750);
+    let mut last_progress = Instant::now();
     loop {
         if Instant::now() > deadline {
             break;
         }
         match session.read_output(&mut buf) {
             Ok(0) => break, // EOF
-            Ok(n) => out.extend_from_slice(&buf[..n]),
+            Ok(n) => {
+                out.extend_from_slice(&buf[..n]);
+                last_progress = Instant::now();
+            }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                if last_progress.elapsed() >= idle {
+                    break;
+                }
                 std::thread::sleep(Duration::from_millis(20));
             }
             Err(_) => break,

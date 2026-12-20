@@ -462,7 +462,7 @@ area = "terminal"
 tier = "P0"
 status = "partial"
 test_status = "partial"
-notes = "v0.3 (2026-11-27, design review R1 fixes): OSC 7 watcher on the PTY read path via crates/pty-tap (Unix only; the terminal crate is forbid(unsafe) again), strict parser (percent-decoding, UTF-8, no controls or invisible format characters, no .., 4096-byte cap), repeats dropped before parsing, latest-only slot with one pending wake (Notice::Cwd + Session::take_cwd), zero allocations in steady state (counting-allocator test). Not supported: Windows ConPTY, serial/telnet streams, OSC 9;9. Not done: identity-strip re-expansion (acc 2); performance vs the VT parser not measured"
+notes = "v0.3 (2026-11-27, design review R1 fixes): OSC 7 watcher on the PTY read path via crates/pty-tap (Unix only; the terminal crate is forbid(unsafe) again), strict parser (percent-decoding, UTF-8, no controls or invisible format characters, no .., 4096-byte cap), repeats dropped before parsing, latest-only slot with one pending wake (Notice::Cwd + Session::take_cwd), zero allocations in steady state (counting-allocator test). Windows ConPTY is supported and verified end to end by integration tests (crates/terminal/tests/conpty_win.rs: real powershell/cmd.exe, OSC 7 detected, logging and cold-tier capture). Not supported: serial/telnet streams, OSC 9;9. Not done: identity-strip re-expansion (acc 2); performance vs the VT parser not measured. 2026-12-20 (TERM-011, Windows): the ConPTY tests now stop on a 750 ms idle instead of a 15 s deadline (a ConPTY does not signal EOF when the child exits)."
 source = "M05 T5.4"
 acceptance = '''
 1. OSC 7 file://host/path updates the pane's tracked cwd; percent-encoded, space-containing and non-ASCII paths decode correctly (REG-016, REG-042). [all]
