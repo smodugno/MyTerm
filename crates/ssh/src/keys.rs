@@ -980,6 +980,20 @@ mod tests {
                 let text = String::from_utf8_lossy(&out.stdout);
                 assert!(text.contains(want.as_str()), "{flag}: {text} vs {want}");
             }
+            // ssh-keygen on Windows refuses a private key whose DACL still lets others read it. The temp directory the
+            // test uses can inherit a broad ACL in sandboxes, so narrow the file to this user before asking
+            // ssh-keygen to load it (on Unix the key is already 0600 inside the 0700 temp dir).
+            #[cfg(windows)]
+            {
+                let user = std::env::var("USERNAME").expect("USERNAME");
+                let status = std::process::Command::new("icacls")
+                    .arg(&g.private_path)
+                    .args(["/inheritance:r", "/grant:r"])
+                    .arg(format!("{user}:F"))
+                    .status()
+                    .expect("run icacls");
+                assert!(status.success(), "icacls failed for {}", g.private_path.display());
+            }
             // ssh-keygen reads our private key (with the passphrase) and derives the same public key.
             let mut cmd = std::process::Command::new("ssh-keygen");
             cmd.arg("-y")
