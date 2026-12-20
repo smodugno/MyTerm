@@ -10260,8 +10260,10 @@ mod hosts_ui_tests {
 
 /// SESS-104 (issue #259): a middle-click on a saved session opens it in a new tab, like a link in a browser, from the
 /// Hosts list, the Hosts cards and the Sessions sidebar; a second middle-click opens another tab even though the
-/// session is open. The real workspace in GPUI's test window, in a throw-away profile; the session is Telnet to a
-/// TEST-NET address, so its stream never opens.
+/// session is open. The real workspace in GPUI's test window, in a throw-away profile. The session is Telnet to
+/// loopback, but the test-only backend parks its connect (see `backends::PARKED_TEST_STREAMS`): a real connect would
+/// post its "Connecting…"/"Couldn't connect" notice from the I/O thread, which wakes the view's task from a thread
+/// GPUI's test scheduler doesn't own and fails the test as non-deterministic.
 #[cfg(test)]
 mod middle_click_ui_tests {
     use super::hosts_ui_tests::{in_profile, open};
@@ -10317,9 +10319,23 @@ mod middle_click_ui_tests {
         cx.run_until_parked();
     }
 
+    /// Opens the tabs with a stream that never dials: a real telnet `connect` posts its "Connecting…"/"Couldn't
+    /// connect" notice from the session's I/O thread, which wakes the view's task from a thread GPUI's test scheduler
+    /// doesn't own, and it rejects that as non-deterministic. The pane is still a live, unexited terminal; the guard
+    /// clears the test-only override even if the test panics.
+    struct ParkedTelnetStreams;
+
+    impl Drop for ParkedTelnetStreams {
+        fn drop(&mut self) {
+            crate::backends::set_parked_test_streams(false);
+        }
+    }
+
     #[gpui::test]
     #[ignore = "runs in a throw-away profile, started by a_middle_click_on_a_saved_session_opens_a_new_tab"]
     fn middle_click_opens(cx: &mut TestAppContext) {
+        let _parked = ParkedTelnetStreams;
+        crate::backends::set_parked_test_streams(true);
         let (ws, cx) = open(cx, 0);
         let id = ws.update(cx, |ws, cx| {
             let e = Entry {

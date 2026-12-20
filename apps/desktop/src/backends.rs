@@ -102,8 +102,39 @@ impl StreamControl for TelnetCtl {
     }
 }
 
+/// Tests open telnet tabs without dialling: a real `connect` posts the "Connecting…" banner, and a failure posts
+/// "Couldn't connect", both from the session's I/O thread. That wakes the view's task from a thread GPUI's test
+/// scheduler doesn't own, and it rejects that as non-deterministic, so a test that opens a live tab would flake.
+/// While set, [`telnet_spec`] parks in `connect` instead: the pane is live (not exited) but no I/O thread ever
+/// posts. See `workspace::middle_click_ui_tests`.
+#[cfg(test)]
+static PARKED_TEST_STREAMS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Test-only: switch the parked telnet streams on or off for the rest of the test. Compiled out of shipping builds.
+#[cfg(test)]
+pub fn set_parked_test_streams(enabled: bool) {
+    PARKED_TEST_STREAMS.store(enabled, std::sync::atomic::Ordering::SeqCst);
+}
+
+#[cfg(test)]
+fn parked_test_spec() -> StreamSpec {
+    StreamSpec {
+        connecting: None,
+        connect: Box::new(|| {
+            loop {
+                std::thread::park();
+            }
+        }),
+    }
+}
+
 /// `term` is the TTYPE answer (TERM-126): a saved session's terminal type, already checked, or the default.
 pub fn telnet_spec(host: &str, port: u16, term: &str, size: (u16, u16)) -> StreamSpec {
+    #[cfg(test)]
+    if PARKED_TEST_STREAMS.load(std::sync::atomic::Ordering::Acquire) {
+        return parked_test_spec();
+    }
     let mut cfg = myterm_telnet::Config::new(host.trim(), port);
     (cfg.cols, cfg.rows) = size;
     if myterm_sessions::valid_term(term) {
