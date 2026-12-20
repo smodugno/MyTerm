@@ -152,6 +152,10 @@ pub struct Settings {
     /// The command bar is a layout row (pinned) or hidden until asked for (unpinned). Pinned on first run.
     #[serde(default = "yes")]
     pub command_bar_pinned: bool,
+    /// Offline / air-gapped mode (APP-011): when on, the app makes no network calls other than explicit
+    /// user-initiated session connections; update checks and "Check for updates" are disabled.
+    #[serde(default)]
+    pub offline_mode: bool,
     /// Words beside the command bar's icons.
     #[serde(default = "yes")]
     pub command_bar_labels: bool,
@@ -455,6 +459,7 @@ impl Default for Settings {
             theme: ThemeChoice::default(),
             ui_accent: 0,
             command_bar_pinned: true,
+            offline_mode: false,
             command_bar_labels: true,
             files_auto_open: true,
             files_seen: Vec::new(),
@@ -852,6 +857,17 @@ mod tests {
         assert_eq!(s.ui_accent, 3);
         let back = toml::to_string(&s).expect("ser");
         assert!(back.contains("ui_accent = 3"), "{back}");
+    }
+
+    /// APP-011: offline_mode round-trips through settings.toml and defaults to off.
+    #[test]
+    fn offline_mode_round_trips_and_defaults() {
+        let s: Settings = toml::from_str("").expect("empty");
+        assert!(!s.offline_mode, "default offline_mode is false");
+        let s: Settings = toml::from_str("offline_mode = true").expect("offline");
+        assert!(s.offline_mode, "offline_mode parsed");
+        let back = toml::to_string(&s).expect("ser");
+        assert!(back.contains("offline_mode = true"), "{back}");
     }
 
     #[test]

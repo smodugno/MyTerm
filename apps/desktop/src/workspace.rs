@@ -41,6 +41,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
 #[path = "command_bar.rs"]
 mod command_bar;
+#[path = "data_view.rs"]
+mod data_view;
 #[path = "env_labels_page.rs"]
 mod env_labels_page;
 #[path = "import_view.rs"]
@@ -236,6 +238,8 @@ enum Tab {
     Cold(workspaces_view::ColdTab),
     /// The Workspaces page (WS-001), rendered by the workspace (it owns the saved workspaces).
     Workspaces,
+    /// The "Where is my data?" page (APP-011), rendered by the workspace.
+    Data,
 }
 
 /// The last component of a working directory for a tab title: `~` for the home directory, `/` for the root.
@@ -258,6 +262,7 @@ impl Tab {
             Tab::Settings => 1,
             Tab::Updates => 2,
             Tab::Workspaces => 3,
+            Tab::Data => 4,
             Tab::Cold(t) => t.uid,
             Tab::Terminal(t) => t.uid,
             Tab::About(v) => v.entity_id().as_u64(),
@@ -285,6 +290,7 @@ impl Tab {
             Tab::Settings => "Settings".into(),
             Tab::Updates => "Updates".into(),
             Tab::Workspaces => "Workspaces".into(),
+            Tab::Data => "Where is my data?".into(),
             Tab::Cold(_) => "Not connected".into(),
             Tab::Commander(v) => v.read(cx).title(),
             Tab::Rdp(v) => v.read(cx).title(),
@@ -301,7 +307,7 @@ impl Tab {
             Tab::NetTools(v) => Some(v.clone().into()),
             Tab::Keys(v) => Some(v.clone().into()),
             Tab::RunOn(v) => Some(v.clone().into()),
-            Tab::Settings | Tab::Updates | Tab::Workspaces | Tab::Cold(_) => None,
+            Tab::Settings | Tab::Updates | Tab::Workspaces | Tab::Data | Tab::Cold(_) => None,
             Tab::Commander(v) => Some(v.clone().into()),
             Tab::Rdp(v) => Some(v.clone().into()),
             Tab::Vnc(v) => Some(v.clone().into()),
@@ -321,6 +327,7 @@ impl Tab {
             Tab::Settings => "gear",
             Tab::Updates => "arrow-down",
             Tab::Workspaces => "grid",
+            Tab::Data => "folder",
             Tab::Cold(t) => t.icon,
             Tab::Commander(_) => "columns",
             Tab::Rdp(_) => kind_icon(Kind::Rdp),
@@ -445,6 +452,8 @@ pub struct Workspace {
     pub(super) settings_scroll: crate::page_scroll::PageScroll,
     pub(super) updates_scroll: crate::page_scroll::PageScroll,
     pub(super) workspaces_scroll: crate::page_scroll::PageScroll,
+    /// The "Where is my data?" page's scroll position (APP-011).
+    pub(super) data_scroll: crate::page_scroll::PageScroll,
     home_list_scroll: gpui::UniformListScrollHandle,
     /// The palette's host texts and the scored hosts of its last query (scored once per keystroke).
     palette_hosts: std::cell::RefCell<crate::host_index::PaletteHosts>,
@@ -551,6 +560,8 @@ pub struct Workspace {
     safety_seen: Option<SafetySeen>,
     /// The sessions-file revision the credential usage counts were last taken from (BUG-089).
     usage_seen: Option<u64>,
+    /// APP-011: offline / air-gapped mode (Settings > Security > Offline mode), saved in settings.toml.
+    offline: bool,
     /// Demo mode (invented inventory): shown as a DEMO plate in the status bar.
     demo: bool,
     focus: FocusHandle,
@@ -958,6 +969,7 @@ impl Workspace {
             settings_scroll: crate::page_scroll::PageScroll::new(),
             updates_scroll: crate::page_scroll::PageScroll::new(),
             workspaces_scroll: crate::page_scroll::PageScroll::new(),
+            data_scroll: crate::page_scroll::PageScroll::new(),
             home_list_scroll: gpui::UniformListScrollHandle::new(),
             palette_hosts: Default::default(),
             theme_choice: settings.theme,
@@ -1009,6 +1021,7 @@ impl Workspace {
             detached: Vec::new(),
             safety_seen: None,
             usage_seen: None,
+            offline: settings.offline_mode,
             demo,
             focus: cx.focus_handle(),
             sidebar_open: !settings.sidebar_hidden,
@@ -1056,8 +1069,9 @@ impl Workspace {
             home_filter: home_filter.clone(),
             selected: None,
             tree: sidebar_tree::TreeState::new(&settings, cx),
-            upd: crate::updates::Updater::new(
+            upd: crate::updates::Updater::new_with_offline(
                 crate::EARLY_NOTICE.lock().ok().and_then(|mut n| n.take()),
+                settings.offline_mode,
             ),
             upd_timer: None,
             upd_job: None,
@@ -2829,6 +2843,7 @@ impl Workspace {
             Tab::Vnc(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Updates => window.focus(&self.focus, cx),
             Tab::Workspaces => window.focus(&self.wsp.page_focus, cx),
+            Tab::Data => window.focus(&self.focus, cx),
             Tab::Cold(t) => window.focus(&t.default_focus(), cx),
             Tab::Home => window.focus(&self.home_focus, cx),
         }
@@ -3555,6 +3570,36 @@ impl Workspace {
         let view = cx.new(|_| AboutView::new());
         self.tabs.push(Tab::About(view));
         self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// APP-011: opens the "Where is my data?" page (one tab; asking again brings it forward).
+    pub(crate) fn open_data(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        let i = match self.tabs.iter().position(|t| matches!(t, Tab::Data)) {
+            Some(i) => i,
+            None => {
+                self.tabs.push(Tab::Data);
+                self.tabs.len() - 1
+            }
+        };
+        self.activate(i, window, cx);
+    }
+
+    /// APP-011: turns offline mode on or off. Persisted in settings.toml; the updater and its timer follow at once,
+    /// and a running check or download is dropped.
+    pub(crate) fn set_offline_mode(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.offline == on {
+            return;
+        }
+        self.offline = on;
+        self.upd.set_offline(on);
+        if on {
+            self.upd_timer = None;
+        } else if self.upd_started {
+            self.updates_arm_timer(cx);
+        }
+        self.save_settings();
+        cx.notify();
     }
 
     fn save_target(&mut self, t: &SshTarget) -> Result<String, String> {
@@ -4611,6 +4656,7 @@ impl Workspace {
                 | Tab::Settings
                 | Tab::Updates
                 | Tab::Workspaces
+                | Tab::Data
                 | Tab::Commander(_)
                 | Tab::Rdp(_)
                 | Tab::Vnc(_),
@@ -4797,6 +4843,7 @@ impl Render for Workspace {
             Some(Tab::Terminal(t)) => Some(self.panes_view(t, cx)),
             Some(Tab::Cold(t)) => Some(self.cold_card(t, window, cx)),
             Some(Tab::Workspaces) => Some(self.workspaces_page(window, cx)),
+            Some(Tab::Data) => Some(self.data_page(cx)),
             Some(t) => t.view().map(|v| v.into_any_element()),
             None => None,
         };
@@ -4967,7 +5014,10 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &OpenUpdates, window, cx| ws.open_updates(window, cx)))
             .on_action(cx.listener(|ws, _: &CheckForUpdates, window, cx| {
                 ws.open_updates(window, cx);
-                ws.updates_run(myterm_update::schedule::Trigger::Manual, cx)
+                // APP-011: offline mode disables "Check for updates"; the page says so.
+                if !ws.offline {
+                    ws.updates_run(myterm_update::schedule::Trigger::Manual, cx);
+                }
             }))
             .on_action(
                 cx.listener(|ws, _: &OpenCommander, window, cx| ws.open_commander(window, cx)),
@@ -7105,6 +7155,7 @@ impl Workspace {
             theme: self.theme_choice,
             ui_accent: self.accent,
             command_bar_pinned: self.bar_pinned,
+            offline_mode: self.offline,
             command_bar_labels: self.bar_labels,
             files_auto_open: self.files_auto,
             files_seen: self.files_seen.clone(),
@@ -7172,6 +7223,10 @@ impl Workspace {
             }
             "a-save-template" if self.snapshot(false, cx).tabs.is_empty() => {
                 Some("No session tabs to save")
+            }
+            // APP-011: offline mode disables update checks everywhere (menu, command bar, palette).
+            "a-check-updates" if self.offline => {
+                Some("Offline mode is on: update checks are disabled")
             }
             "a-xquartz" if !crate::platform::IS_MAC => Some("XQuartz is for macOS"),
             "a-xquartz" if term.is_none() => Some("Needs a terminal tab"),
@@ -11320,6 +11375,7 @@ mod settings_scroll_ui_tests {
             Tab::Settings => ("Settings", ws.settings_scroll.clone()),
             Tab::Updates => ("Updates", ws.updates_scroll.clone()),
             Tab::Workspaces => ("Workspaces", ws.workspaces_scroll.clone()),
+            Tab::Data => ("Where is my data?", ws.data_scroll.clone()),
             Tab::About(v) => ("About", v.read(cx).scroll.clone()),
             Tab::Credentials(v) => ("Credentials", v.read(cx).scroll.clone()),
             Tab::Tunnels(v) => ("Tunnels", v.read(cx).scroll.clone()),
@@ -11356,7 +11412,7 @@ mod settings_scroll_ui_tests {
     #[ignore = "runs in a throw-away profile, started by every_tool_page_scrolls_to_its_end_with_the_wheel_and_the_scrollbar"]
     fn every_page_child(cx: &mut TestAppContext) {
         type Open = fn(&mut Workspace, &mut Window, &mut Context<Workspace>);
-        let pages: [(Open, bool); 9] = [
+        let pages: [(Open, bool); 10] = [
             (|ws, w, cx| ws.open_settings(w, cx), true),
             (|ws, w, cx| ws.open_updates(w, cx), true),
             (|ws, w, cx| ws.open_about(w, cx), true),
@@ -11366,6 +11422,7 @@ mod settings_scroll_ui_tests {
             (|ws, w, cx| ws.open_nettools(w, cx), false),
             (|ws, w, cx| ws.open_run_on(w, cx), false),
             (|ws, w, cx| ws.open_workspaces_page(w, cx), false),
+            (|ws, w, cx| ws.open_data(w, cx), false),
         ];
         let (ws, cx) = open(cx, 0);
         let mut scrolled = Vec::new();
@@ -11457,7 +11514,7 @@ mod settings_scroll_ui_tests {
     #[ignore = "runs in a throw-away profile, started by the_wheel_anywhere_over_a_tool_page_scrolls_it"]
     fn wheel_anywhere_child(cx: &mut TestAppContext) {
         type Open = fn(&mut Workspace, &mut Window, &mut Context<Workspace>);
-        let pages: [Open; 9] = [
+        let pages: [Open; 10] = [
             |ws, w, cx| ws.open_settings(w, cx),
             |ws, w, cx| ws.open_updates(w, cx),
             |ws, w, cx| ws.open_about(w, cx),
@@ -11467,6 +11524,7 @@ mod settings_scroll_ui_tests {
             |ws, w, cx| ws.open_nettools(w, cx),
             |ws, w, cx| ws.open_run_on(w, cx),
             |ws, w, cx| ws.open_workspaces_page(w, cx),
+            |ws, w, cx| ws.open_data(w, cx),
         ];
         const XS: [f32; 6] = [0.02, 0.2, 0.4, 0.5, 0.7, 0.95];
         const YS: [f32; 9] = [0.01, 0.06, 0.12, 0.2, 0.35, 0.5, 0.65, 0.8, 0.97];

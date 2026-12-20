@@ -105,6 +105,8 @@ const SEP: f32 = 17.0; // group separator: 1 px line, 8 px margin each side (R3 
 const ROW_GAP: f32 = 2.0; // flex gap between the bar's items
 const MENU_PAD: f32 = 16.0; // horizontal padding of a menu title
 const CAPTION_BTN: f32 = 40.0; // a drawn window control
+/// Width of the OFFLINE indicator (APP-011): icon, "OFFLINE" and padding, fixed so the bar's fit can count it.
+const OFFLINE_BADGE_W: f32 = 88.0;
 const MIN_DRAG: f32 = 48.0; // empty space always left for dragging the window
 const SEARCH_W: f32 = 220.0; // the search field's minimum width with its text (DES-007 R2 #11)
 const SEARCH_PAD: f32 = 7.0; // the field's horizontal padding
@@ -339,7 +341,14 @@ impl Workspace {
             label_w: &label_w,
             groups: &groups,
             search_text_w: search_w,
-            trailing: 2.0 * ICON_BTN + controls as f32 * CAPTION_BTN, // theme + pin
+            // theme + pin + drawn window controls + the offline indicator (APP-011)
+            trailing: 2.0 * ICON_BTN
+                + controls as f32 * CAPTION_BTN
+                + if self.offline {
+                    OFFLINE_BADGE_W + ROW_GAP
+                } else {
+                    0.0
+                },
             labels_on,
         });
 
@@ -563,6 +572,12 @@ impl Workspace {
             cx,
         ));
 
+        // APP-011: the offline indicator sits in the title row (this bar) whenever offline mode is on; its width is
+        // part of the bar's fit above, so it is never clipped. Unpinned, the tab bar's end shows it instead.
+        if self.offline {
+            row = row.child(self.offline_badge(cx));
+        }
+
         // Command search (opens the one box, ⌘K: R3 P4).
         let palette = find("a-palette").map(|c| c.shortcut).unwrap_or("");
         row = row.child(
@@ -688,12 +703,15 @@ impl Workspace {
     /// The tab bar's right end: ☰ (shows the bar) while unpinned, and the drawn window controls when the bar that
     /// would hold them is unpinned.
     /// The least width [`Self::tab_bar_tail`] takes (its 8 px minimum, the ☰ button while unpinned, drawn window
-    /// controls), so the tab bar knows how many tabs fit (APP_REVIEW_R1 #6).
+    /// controls, the offline indicator while unpinned), so the tab bar knows how many tabs fit (APP_REVIEW_R1 #6).
     pub(super) fn tab_bar_tail_w(&self, window: &Window) -> f32 {
         let mut w = 8.0 + 4.0; // min width + right padding
         if !self.bar_pinned {
             // Without the command bar the tab bar's empty end is the only place to grab the window (BUG-129).
             w += MIN_DRAG - 8.0 + ICON_BTN;
+            if self.offline {
+                w += OFFLINE_BADGE_W + ROW_GAP; // APP-011: the indicator moves here while the bar is unpinned
+            }
             if Self::csd(window) {
                 w += self.caption_count(window) as f32 * CAPTION_BTN;
             }
@@ -740,6 +758,10 @@ impl Workspace {
                     .min_w(px(if unpinned { MIN_DRAG } else { 0.0 })),
                 cx,
             ))
+            // APP-011: with the command bar unpinned, the offline indicator stays visible at the tab bar's end.
+            .when(self.offline && unpinned, |d| {
+                d.child(self.offline_badge(cx))
+            })
             .when(unpinned, |d| {
                 d.child(
                     Self::bar_icon_button("tb-show-bar", "menu", "Menus and commands", cx)
@@ -752,6 +774,35 @@ impl Workspace {
                     d.child(self.caption_controls(window, cx))
                 })
             })
+    }
+
+    /// APP-011: the OFFLINE indicator of the title row (the command bar; the tab bar's end while the command bar is
+    /// unpinned). Clicking opens "Where is my data?". A fixed width so [`fit`] can count it.
+    fn offline_badge(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        focusable(div().id("offline-indicator"))
+            .debug_selector(|| "offline-indicator".into())
+            .w(px(OFFLINE_BADGE_W))
+            .h(px(20.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(4.0))
+            .rounded(px(size::R_SM))
+            .bg(theme::tint(color::WARN))
+            .text_color(c(color::WARN))
+            .text_size(px(size::TAG))
+            .font_family(theme::UI_FONT)
+            .font_weight(FontWeight::SEMIBOLD)
+            .cursor_pointer()
+            .hover(|s| s.bg(c(color::HOVER)))
+            .tooltip(crate::files_panel::tip(
+                "Offline mode is on: update checks and links are disabled. Click for where your data is.",
+                &[],
+            ))
+            .on_click(cx.listener(|ws, _, window, cx| ws.open_data(window, cx)))
+            .child(icon("disconnected", 12.0, color::WARN))
+            .child("OFFLINE")
     }
 
     fn caption_count(&self, window: &Window) -> usize {

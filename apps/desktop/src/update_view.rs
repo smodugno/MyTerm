@@ -33,11 +33,11 @@ pub(crate) struct UpdateSheet {
 /// drawn behind the element) filled it with the accent colour and washed out its label (owner report).
 pub(crate) const SHEET_CANCEL: ButtonKind = ButtonKind::Secondary;
 
-/// The fixed request shown under "What is sent" (verbatim).
-const WHAT_IS_SENT: &str = "GET /smodugno/MyTerm/releases/latest/download/latest.json HTTP/1.1\nHost: github.com\nUser-Agent: MyTerm-Update\nAccept: */*\nAccept-Encoding: identity\nConnection: close\n\n(the same for latest.json.minisig; redirects only to github.com, objects.githubusercontent.com and release-assets.githubusercontent.com, then MyTerm.org. No cookies, no query string, no language, no version, no identifiers. With preview builds on, the release list at api.github.com is read first.)";
+/// The fixed request shown under "What is sent" (verbatim). Also quoted on "Where is my data?" (APP-011).
+pub(crate) const WHAT_IS_SENT: &str = "GET /smodugno/MyTerm/releases/latest/download/latest.json HTTP/1.1\nHost: github.com\nUser-Agent: MyTerm-Update\nAccept: */*\nAccept-Encoding: identity\nConnection: close\n\n(the same for latest.json.minisig; redirects only to github.com, objects.githubusercontent.com and release-assets.githubusercontent.com, then MyTerm.org. No cookies, no query string, no language, no version, no identifiers. With preview builds on, the release list at api.github.com is read first.)";
 
 /// What a check sends and to whom (the Updates page, which the disclosure's Details opens).
-const CHECK_DISCLOSURE: &str = "Fetches a small signed file from github.com. No identifiers, no version, no system details. GitHub sees your IP address, as with any download.";
+pub(crate) const CHECK_DISCLOSURE: &str = "Fetches a small signed file from github.com. No identifiers, no version, no system details. GitHub sees your IP address, as with any download.";
 
 /// The disclosure toast (checks on by default).
 const CHECKS_ON: &str = "MyTerm checks GitHub for new versions at launch and once a day.";
@@ -86,6 +86,10 @@ impl Workspace {
             })
             .detach();
         }
+        // APP-011: offline mode never arms the launch check; no timer, no socket.
+        if self.upd.offline {
+            return;
+        }
         let seed = std::process::id() as u64 ^ myterm_update::now_secs() as u64;
         let delay = myterm_update::schedule::launch_delay(seed);
         self.upd_timer = Some(cx.spawn(async move |ws, cx| {
@@ -111,6 +115,14 @@ impl Workspace {
 
     /// A check, if the schedule allows it (manual "Check now" included).
     pub(super) fn updates_run(&mut self, trigger: Trigger, cx: &mut Context<Self>) {
+        // APP-011: offline mode refuses every trigger before anything starts; "Check now" says why.
+        if self.upd.offline {
+            if trigger == Trigger::Manual {
+                self.upd.phase = Phase::Failed(myterm_update::schedule::OFFLINE_REFUSED.into());
+            }
+            cx.notify();
+            return;
+        }
         #[cfg(feature = "update-checker")]
         {
             let Some(rx) = self.upd.start_check(trigger) else {
@@ -123,6 +135,12 @@ impl Workspace {
             self.upd_job = Some(cx.spawn(async move |ws, cx| {
                 let Ok(outcome) = rx.await else { return };
                 let _ = ws.update(cx, |ws, cx| {
+                    // APP-011: offline mode was turned on while the check ran: drop its result.
+                    if ws.upd.offline {
+                        ws.upd.phase = Phase::Idle;
+                        cx.notify();
+                        return;
+                    }
                     let auto = ws.upd.state.auto_download;
                     ws.upd.finish(outcome);
                     ws.updates_arm_timer(cx);
@@ -158,6 +176,12 @@ impl Workspace {
 
     /// Downloads, verifies and stages the offer (a user action, or the opt-in "download it" setting).
     pub(super) fn updates_download(&mut self, restart: bool, cx: &mut Context<Self>) {
+        // APP-011: offline mode never downloads (the permit is refused too; this is the message).
+        if self.upd.offline {
+            self.upd.phase = Phase::Failed(myterm_update::schedule::OFFLINE_REFUSED.into());
+            cx.notify();
+            return;
+        }
         #[cfg(feature = "update-checker")]
         {
             use futures::StreamExt;
@@ -504,7 +528,36 @@ impl Workspace {
         if let myterm_update::policy::Loaded::Untrusted(why) = &u.policy_load {
             status.push(Self::upd_fact("Policy", why.clone()));
         }
-        if let Some(why) = &u.unavailable {
+        if u.offline {
+            // APP-011: offline mode is its own state: checks are refused and "Check now" is disabled.
+            status.push(
+                div()
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(format!(
+                        "{} Offline mode is on; turn it off in Settings \u{2192} Security.",
+                        myterm_update::schedule::OFFLINE_REFUSED
+                    ))
+                    .into_any_element(),
+            );
+            status.push(Self::upd_fact("Offline", "On"));
+            status.push(
+                div()
+                    .child(
+                        Self::button_kind(
+                            "upd-check-now",
+                            "refresh",
+                            "Check now",
+                            ButtonKind::Secondary,
+                        )
+                        .opacity(0.45)
+                        .tooltip(crate::files_panel::tip(
+                            "Offline mode is on: update checks are disabled",
+                            &[],
+                        )),
+                    )
+                    .into_any_element(),
+            );
+        } else if let Some(why) = &u.unavailable {
             status.push(
                 div()
                     .text_color(c(color::TEXT_SECONDARY))
@@ -638,7 +691,7 @@ impl Workspace {
                     "upd-freq",
                     &labels,
                     freq,
-                    u.unavailable.is_none(),
+                    u.unavailable.is_none() && !u.offline,
                     cx,
                     |ws, i| {
                         ws.upd.set_frequency(Frequency::ALL[i.min(4)]);
@@ -671,7 +724,7 @@ impl Workspace {
                 .child(self.switch(
                     "upd-previews",
                     u.previews(),
-                    u.unavailable.is_none() && u.policy.allow_previews != Some(false),
+                    u.unavailable.is_none() && u.policy.allow_previews != Some(false) && !u.offline,
                     cx,
                     |ws, _, cx| {
                         let on = !ws.upd.previews();
@@ -693,7 +746,7 @@ impl Workspace {
                     "upd-auto",
                     &["Tell me", "Download it, install when I quit"],
                     usize::from(u.state.auto_download),
-                    u.unavailable.is_none(),
+                    u.unavailable.is_none() && !u.offline,
                     cx,
                     |ws, i| {
                         ws.upd.state.auto_download = i == 1;
@@ -945,10 +998,7 @@ impl Workspace {
                 OfferRow::NotesUrl => {
                     let url = r.notes_url.as_ref().map(|u| u.to_string()).unwrap_or_default();
                     let s = url.clone();
-                    focusable(div().id("upd-notes-url"))
-                        .cursor_pointer()
-                        .text_color(c(color::ACCENT))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&s)))
+                    let base = focusable(div().id("upd-notes-url"))
                         .min_w_0()
                         .flex()
                         .flex_col()
@@ -957,8 +1007,22 @@ impl Workspace {
                                 .text_color(c(color::TEXT_SECONDARY))
                                 .child("Full notes on the web:"),
                         )
-                        .child(div().min_w_0().child(url))
-                        .into_any_element()
+                        .child(div().min_w_0().child(url));
+                    // APP-011: offline mode disables links; no cursor, no click, neutral colour.
+                    if u.offline {
+                        base.text_color(c(color::TEXT_TERTIARY))
+                            .opacity(0.45)
+                            .tooltip(crate::files_panel::tip(
+                                "Offline mode is on: links are disabled",
+                                &[],
+                            ))
+                            .into_any_element()
+                    } else {
+                        base.cursor_pointer()
+                            .text_color(c(color::ACCENT))
+                            .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&s)))
+                            .into_any_element()
+                    }
                 }
             })
             .collect()
@@ -1098,16 +1162,23 @@ impl Workspace {
                     && let Ok((url, _)) = f.download_url(&u.policy)
                 {
                     let s = url.to_string();
-                    actions = actions.child(
-                        Self::button_kind(
-                            "upd-open-download",
-                            "",
-                            "Download in the browser",
-                            ButtonKind::Secondary,
-                        )
-                        .tooltip(crate::files_panel::tip(s.clone(), &[]))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&s))),
+                    let button = Self::button_kind(
+                        "upd-open-download",
+                        "",
+                        "Download in the browser",
+                        ButtonKind::Secondary,
                     );
+                    // APP-011: offline mode disables opening download links.
+                    actions = actions.child(if u.offline {
+                        button.opacity(0.45).tooltip(crate::files_panel::tip(
+                            "Offline mode is on: downloads in the browser are disabled",
+                            &[],
+                        ))
+                    } else {
+                        button
+                            .tooltip(crate::files_panel::tip(s.clone(), &[]))
+                            .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&s)))
+                    });
                 }
             }
             Method::Managed(why) | Method::Blocked(why) => {

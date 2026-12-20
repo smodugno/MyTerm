@@ -23,6 +23,9 @@ pub const FLOOR: Secs = HOUR;
 pub const MANUAL_MIN: Secs = 60;
 /// At launch, check only if the last success is older than this.
 pub const LAUNCH_STALE: Secs = 6 * HOUR;
+/// Why nothing runs while offline mode is on (APP-011): the one wording the gate, the Updates page and the
+/// "Check for updates" command use.
+pub const OFFLINE_REFUSED: &str = "Offline: no update checks are made.";
 
 /// The first-run answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -206,7 +209,7 @@ fn refused(
         return Some("Update checks are turned off by your organisation.");
     }
     if env.offline {
-        return Some("Offline: no update checks are made.");
+        return Some(OFFLINE_REFUSED);
     }
     if trigger == Trigger::Manual {
         return None;

@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 42] = [
+pub(crate) const SETTINGS: [SettingDef; 43] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -570,6 +570,23 @@ pub(crate) const SETTINGS: [SettingDef; 42] = [
         needs: Needs::Now,
     },
     // UPD-001: the full page is Tools → Updates; this row is how Settings finds it.
+    // APP-011: offline / air-gapped mode. No app-initiated network calls; connections the user starts still work.
+    SettingDef {
+        id: "offline_mode",
+        section: "Security",
+        label: "Offline mode",
+        help: "No app-initiated network calls: update checks, Check for updates and release-note links are disabled. Connections you start to a session host still work.",
+        synonyms: &[
+            "offline",
+            "air-gapped",
+            "air gapped",
+            "no internet",
+            "network isolation",
+            "disconnect",
+            "disable updates",
+        ],
+        needs: Needs::Now,
+    },
     SettingDef {
         id: "updates",
         section: "Updates",
@@ -927,6 +944,7 @@ impl Workspace {
             "terminal_font_size" => self.term_look.size != d.terminal_font_size,
             "terminal_scheme" => self.term_look.scheme != d.terminal_scheme,
             "terminal_colors" => self.term_look.colors.is_some(),
+            "offline_mode" => self.offline != d.offline_mode,
             _ => false,
         }
     }
@@ -1020,6 +1038,7 @@ impl Workspace {
                 }
                 return;
             }
+            "offline_mode" => self.set_offline_mode(d.offline_mode, cx),
             _ => return,
         }
         self.save_settings();
@@ -1450,6 +1469,18 @@ impl Workspace {
                     },
                 )
                 .into_any_element(),
+            "offline_mode" => self
+                .switch(
+                    "set-offline",
+                    self.offline,
+                    locked.is_none(),
+                    cx,
+                    |ws, _, cx| {
+                        let on = !ws.offline;
+                        ws.set_offline_mode(on, cx);
+                    },
+                )
+                .into_any_element(),
             "lock_arrangement" => self
                 .switch(
                     "set-tree-lock",
@@ -1638,6 +1669,15 @@ impl Workspace {
                             .child(note.to_string()),
                     )
                 })
+                .child(
+                    Self::button_kind(
+                        "set-data-page",
+                        "info",
+                        "Where is my data?",
+                        ButtonKind::Secondary,
+                    )
+                    .on_click(cx.listener(|ws, _, window, cx| ws.open_data(window, cx))),
+                )
                 .into_any_element(),
             "saved_passwords" => div()
                 .w(px(300.0))
@@ -2591,7 +2631,7 @@ fn shown_here(d: &SettingDef) -> bool {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 42] = [
+const SETTING_RESET_IDS: [&str; 43] = [
     "reset-theme",
     "reset-accent",
     "reset-pin",
@@ -2633,6 +2673,7 @@ const SETTING_RESET_IDS: [&str; 42] = [
     "reset-data-location",
     "reset-saved-passwords",
     "reset-backups",
+    "reset-offline",
     "reset-updates",
 ];
 

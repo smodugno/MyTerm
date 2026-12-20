@@ -22,3 +22,7 @@ Prima di dichiarare completato il ticket, esegui e verifica con successo:
 ## 4. Commit e passaggio al successivo
 - Crea un commit atomico pulito con messaggio convenzionale (`feat(scope): implement <TICKET-ID> ...`).
 - Passa subito al ticket P0 successivo finché c'è contesto disponibile; altrimenti riporta un breve riepilogo pronto per il prossimo "Continua".
+## Regole Anti-Loop e Rate Limit (Gemini API)
+- Non eseguire mai lo stesso comando o la stessa lettura di file due volte consecutive.
+- Raggruppa le letture e i controlli di verifica (es. `cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test -p myterm-desktop`) in un'unica chiamata al terminale anziché fare tante chiamate ravvicinate.
+- Se incontri un errore temporaneo, modifica sempre il comando o l'approccio prima di riprovare.

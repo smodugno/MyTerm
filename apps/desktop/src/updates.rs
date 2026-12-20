@@ -496,10 +496,19 @@ pub struct Updater {
     manual: bool,
     /// Download cancel flag.
     pub cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Offline / air-gapped mode (APP-011): no checks, no downloads, no disclosure.
+    pub offline: bool,
 }
 
 impl Updater {
+    /// [`Updater::new_with_offline`] is the production entry point (reads Settings > Security > Offline mode).
+    #[allow(dead_code)]
     pub fn new(notice: Option<Notice>) -> Updater {
+        Self::new_with_offline(notice, false)
+    }
+
+    /// APP-011: like [`Updater::new`], starting in offline mode when `offline` (Settings > Security > Offline mode).
+    pub fn new_with_offline(notice: Option<Notice>, offline: bool) -> Updater {
         let layout = layout();
         let mut state = layout
             .as_ref()
@@ -536,6 +545,7 @@ impl Updater {
             revert_on_quit: false,
             manual: false,
             cancel: Default::default(),
+            offline,
             state,
             layout,
             kind,
@@ -669,10 +679,27 @@ impl Updater {
 
     pub fn env(&self) -> Environment {
         Environment {
-            offline: false,
+            offline: self.offline,
             policy_off: self.policy.checks.as_deref() == Some("off"),
             unavailable: self.unavailable.is_some(),
             default_on: !self.preset,
+        }
+    }
+
+    /// APP-011: turns offline mode on or off. On: the disclosure never shows, a running download is cancelled, a
+    /// check in flight is dropped (its result is ignored on the Updates page), and every trigger is refused.
+    pub fn set_offline(&mut self, on: bool) {
+        self.offline = on;
+        if !on {
+            return;
+        }
+        self.strip = false;
+        self.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        if matches!(
+            self.phase,
+            Phase::Checking { .. } | Phase::Downloading { .. } | Phase::Verifying
+        ) {
+            self.phase = Phase::Idle;
         }
     }
 
@@ -798,6 +825,19 @@ impl Updater {
         myterm_update::check::Context,
         State,
     )> {
+        // APP-011: offline mode refuses every trigger before anything is probed, clipped or stamped; a manual
+        // "Check now" says why in the status card.
+        if self.offline {
+            if trigger == Trigger::Manual
+                && !matches!(
+                    self.phase,
+                    Phase::Checking { .. } | Phase::Downloading { .. }
+                )
+            {
+                self.phase = Phase::Failed(schedule::OFFLINE_REFUSED.into());
+            }
+            return None;
+        }
         if self.ctx.is_some() {
             self.refresh_kind();
         }
@@ -1426,6 +1466,94 @@ fn exited(_exe: &Path) -> bool {
 mod tests {
     use super::*;
 
+    /// APP-011: offline mode refuses every trigger, never discloses, and drops what was in flight when switched on.
+    /// Runs in a throw-away profile (the updater writes its state file).
+    #[test]
+    fn offline_mode_refuses_every_trigger_and_never_discloses() {
+        let dir =
+            std::env::temp_dir().join(format!("MyTerm-update-offline-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp profile");
+        let out = std::process::Command::new(std::env::current_exe().expect("test binary"))
+            .args([
+                "updates::tests::offline_mode_child",
+                "--exact",
+                "--ignored",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("myterm_TEST_PROFILE", &dir)
+            .env("HOME", &dir)
+            .env("USERPROFILE", &dir)
+            .env("XDG_CONFIG_HOME", dir.join("config"))
+            .env("XDG_CACHE_HOME", dir.join("cache"))
+            .env("APPDATA", dir.join("appdata"))
+            .env("LOCALAPPDATA", dir.join("localappdata"))
+            .output()
+            .expect("run the test in a child process");
+        let _ = std::fs::remove_dir_all(&dir);
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            out.status.success() && text.contains("1 passed"),
+            "offline_mode_child ({:?}):\n{text}",
+            out.status
+        );
+    }
+
+    #[test]
+    #[ignore = "runs in a throw-away profile, started by offline_mode_refuses_every_trigger_and_never_discloses"]
+    fn offline_mode_child() {
+        let dir = std::path::PathBuf::from(
+            std::env::var_os("myterm_TEST_PROFILE").expect("run in a throw-away profile"),
+        );
+        assert!(
+            myterm_sessions::data_dir()
+                .expect("data dir")
+                .starts_with(&dir),
+            "not the throw-away profile"
+        );
+        // Offline from the first moment: no disclosure, no schedule, no permit, no check of any kind.
+        let mut u = Updater::new_with_offline(None, true);
+        u.use_test_anchors();
+        assert!(u.offline && u.env().offline);
+        assert!(u.unavailable.is_none(), "{:?}", u.unavailable);
+        assert!(!u.strip, "offline never shows the disclosure");
+        assert_eq!(u.next_due(), None, "no automatic check is ever due");
+        assert!(myterm_update::schedule::download_permit(u.env()).is_none());
+        for trigger in [Trigger::Launch, Trigger::Timer, Trigger::Manual] {
+            assert!(u.start_check(trigger).is_none(), "{trigger:?}");
+        }
+        assert!(
+            matches!(&u.phase, Phase::Failed(m) if m.as_str() == schedule::OFFLINE_REFUSED),
+            "{:?}",
+            u.phase
+        );
+        // Online is the positive control: the disclosure shows and a check is due.
+        let mut on = Updater::new(None);
+        on.use_test_anchors();
+        assert!(!on.offline);
+        assert!(on.strip, "online: the disclosure shows");
+        assert!(on.next_due().is_some());
+        // Turning offline on drops a download in flight, cancels its flag, and refuses every trigger.
+        on.phase = Phase::Downloading { bytes: 1, total: 2 };
+        on.cancel.store(false, std::sync::atomic::Ordering::SeqCst);
+        on.set_offline(true);
+        assert!(matches!(on.phase, Phase::Idle), "{:?}", on.phase);
+        assert!(on.cancel.load(std::sync::atomic::Ordering::SeqCst));
+        assert_eq!(on.next_due(), None);
+        for trigger in [Trigger::Launch, Trigger::Timer, Trigger::Manual] {
+            assert!(on.start_check(trigger).is_none(), "{trigger:?}");
+        }
+        // Turning it off lets the schedule run again.
+        on.set_offline(false);
+        assert!(on.next_due().is_some());
+        assert!(myterm_update::schedule::download_permit(on.env()).is_some());
+    }
+
     /// UPD-002 §3: with live sessions, pressing Enter any number of times, from any focus, never restarts.
     /// BUG-064: a running tunnel or transfer alone sends "Restart now" to the sheet, where Enter never restarts.
     #[test]
@@ -1712,9 +1840,8 @@ mod tests {
     /// `Updater::new`) and the call the GUI's launch and daily timers make (`start_check`). Start-up connects to
     /// nothing; an explicit Off, a policy that turns checks off, and a preset install (deb, rpm, Flatpak, Store, Scoop)
     /// never connect. The harness fails the job if any connect() happens before the LAUNCH-MARKER folder is created
-    /// (standing for the launch timer, 10–60 s after the first frame), or none after it (the default-on launch check
-    /// as the positive control). Offline mode has no switch in the app yet; `Environment::offline` is covered by the
-    /// schedule tests.
+    /// (standing for the launch timer, 10-60 s after the first frame), or none after it (the default-on launch check
+    /// as the positive control). Offline mode (APP-011, `set_offline`) is covered here too: no connect of any kind.
     #[cfg(feature = "update-checker")]
     #[test]
     #[ignore = "run by the zero-network harness in CI (strace)"]
@@ -1755,6 +1882,19 @@ mod tests {
         u.preset = true;
         none(&mut u, "preset install");
         u.preset = false;
+        // APP-011: offline mode refuses everything, manual "Check now" included.
+        u.set_offline(true);
+        none(&mut u, "offline");
+        assert!(
+            u.start_check(Trigger::Manual).is_none(),
+            "offline: manual too"
+        );
+        assert!(
+            matches!(&u.phase, Phase::Failed(m) if m.as_str() == schedule::OFFLINE_REFUSED),
+            "{:?}",
+            u.phase
+        );
+        u.set_offline(false);
         // Give any stray thread time to act before the marker.
         std::thread::sleep(std::time::Duration::from_secs(3));
         std::fs::create_dir(PathBuf::from(&home).join("LAUNCH-MARKER")).expect("marker");
