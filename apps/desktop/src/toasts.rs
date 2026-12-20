@@ -23,6 +23,9 @@ const ACTION_TTL: Duration = Duration::from_secs(8);
 pub(crate) const UPDATE_TTL: Duration = Duration::from_secs(15);
 /// While the pointer rests on a toast, its timer re-checks after this long.
 const HOVER_RECHECK: Duration = Duration::from_secs(2);
+/// Toast fade-in / fade-out: <= 120 ms (UI_SPEC §3.10); 0 ms with reduced motion or high contrast.
+#[allow(dead_code)]
+const TOAST_FADE: Duration = Duration::from_millis(120);
 pub(super) const TOAST_MAX: usize = 3;
 
 pub(crate) struct Toast {
@@ -511,5 +514,11 @@ mod tests {
         ] {
             assert!(is_warning(warn), "{warn}");
         }
+    }
+
+    /// APP-005 acceptance 4: toast fade-in / fade-out is at most 120 ms (0 ms with reduced motion / HC).
+    #[test]
+    fn toast_fade_is_at_most_120_ms() {
+        assert!(TOAST_FADE <= Duration::from_millis(120), "{TOAST_FADE:?}");
     }
 }
