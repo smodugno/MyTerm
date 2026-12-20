@@ -992,7 +992,11 @@ mod tests {
                     .arg(format!("{user}:F"))
                     .status()
                     .expect("run icacls");
-                assert!(status.success(), "icacls failed for {}", g.private_path.display());
+                assert!(
+                    status.success(),
+                    "icacls failed for {}",
+                    g.private_path.display()
+                );
             }
             // ssh-keygen reads our private key (with the passphrase) and derives the same public key.
             let mut cmd = std::process::Command::new("ssh-keygen");

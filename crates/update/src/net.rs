@@ -714,10 +714,7 @@ pub(crate) mod tests {
         let req = s.requests().pop().expect("one request");
         let lower = req.to_ascii_lowercase();
         assert!(req.starts_with("GET /a/latest.json HTTP/1.1\r\n"), "{req}");
-        assert!(
-            lower.contains("user-agent: myterm-update\r\n"),
-            "{req}"
-        );
+        assert!(lower.contains("user-agent: myterm-update\r\n"), "{req}");
         for banned in [
             "cookie",
             "referer",

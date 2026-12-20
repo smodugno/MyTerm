@@ -1302,7 +1302,14 @@ mod tests {
             reqs.iter()
                 .any(|r| r.contains("/releases/latest/download/latest.json"))
         );
-        assert!(limited.resolved().iter().any(|h| h == "MyTerm.org"));
+        assert!(
+            limited
+                .resolved()
+                .iter()
+                .any(|h| h.eq_ignore_ascii_case("MyTerm.org")),
+            "website fallback should have been tried: {:?}",
+            limited.resolved()
+        );
 
         // Any other failure of the release list is reported the same way.
         let down = Server::start(|r| {
