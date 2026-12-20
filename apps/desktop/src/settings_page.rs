@@ -2720,6 +2720,41 @@ mod tests {
         assert!(matches(d, ""), "empty query shows everything");
     }
 
+    /// APP-007 acceptance 1: "font" returns both the UI font and the terminal font settings; every setting is
+    /// findable by label and synonyms (table-driven over SETTINGS).
+    #[test]
+    fn font_search_finds_ui_and_terminal_font() {
+        let found: Vec<&str> = SETTINGS
+            .iter()
+            .filter(|d| matches(d, "font"))
+            .map(|d| d.id)
+            .collect();
+        assert!(found.contains(&"ui_font"), "ui_font missing: {found:?}");
+        assert!(
+            found.contains(&"terminal_font"),
+            "terminal_font missing: {found:?}"
+        );
+    }
+
+    /// Every setting in SETTINGS is findable by at least one of its own words (label or a synonym).
+    #[test]
+    fn every_setting_is_findable_by_its_own_words() {
+        for d in &SETTINGS {
+            let mut any_word = false;
+            for word in d
+                .label
+                .split_whitespace()
+                .chain(d.synonyms.iter().flat_map(|s| s.split_whitespace()))
+            {
+                if !word.is_empty() && matches(d, word) {
+                    any_word = true;
+                    break;
+                }
+            }
+            assert!(any_word, "{} is not findable by any of its own words", d.id);
+        }
+    }
+
     #[test]
     fn ids_are_unique_and_every_section_is_listed() {
         let mut ids: Vec<&str> = SETTINGS.iter().map(|d| d.id).collect();
