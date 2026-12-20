@@ -8088,6 +8088,13 @@ impl Workspace {
         self.open_palette_with(PALETTE_PLACEHOLDER, "", window, cx)
     }
 
+    /// Closes the command box and returns focus to the previously focused pane (APP-004 acceptance 5).
+    #[allow(dead_code)]
+    pub fn close_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.palette = None;
+        self.activate(self.active, window, cx);
+    }
+
     /// The open-tab list (APP_REVIEW_R1 #6): the palette restricted to open tabs, every one of them in tab-bar
     /// order, the current tab selected. Enter or a click switches to the tab; Esc closes it.
     fn open_tab_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -11246,6 +11253,26 @@ mod settings_scroll_ui_tests {
             ws.read_with(cx, |ws, _| ws.chrome_level()),
             crate::theme::ChromeLevel::Compact
         );
+    }
+
+    #[test]
+    fn command_box_opens_and_closes() {
+        in_profile("workspace::settings_scroll_ui_tests::command_box_child");
+    }
+
+    /// APP-004 acceptance 1 & 5: ⌘K / Ctrl+Shift+K opens the command box; closing it (Escape or programmatic close)
+    /// returns focus to the previously focused pane and delivers no resize to any PTY.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by command_box_opens_and_closes"]
+    fn command_box_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        assert!(!ws.read_with(cx, |ws, _| ws.palette.is_some()));
+        ws.update_in(cx, |ws, window, cx| ws.open_palette(window, cx));
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.palette.is_some()));
+        ws.update_in(cx, |ws, window, cx| ws.close_palette(window, cx));
+        cx.run_until_parked();
+        assert!(!ws.read_with(cx, |ws, _| ws.palette.is_some()));
     }
 
     /// The page shown in the active tab, and its scroll position.

@@ -1036,6 +1036,42 @@ mod tests {
         );
     }
 
+    /// APP-004 acceptance 2: an empty query lists open tabs, then recent/favorite hosts, then palette commands.
+    #[test]
+    fn palette_empty_query_groups_are_tabs_then_hosts_then_commands() {
+        let tabs = vec![tab(0, "t1", 0)];
+        let hosts = [host("h1", "core-sw", None, true)];
+        let hosts: Vec<&myterm_sessions::Entry> = hosts.iter().collect();
+        let cmds = commands();
+        let none = |_: &str| false;
+        let (items, _) = items(
+            "",
+            &Sources {
+                tabs: &tabs,
+                hosts: &hosts,
+                recent: &[],
+                cmds: &cmds,
+                hidden: &none,
+                workspaces: &[],
+            },
+        );
+        let kinds: Vec<&str> = items
+            .iter()
+            .map(|i| match i {
+                Item::Tab(_) => "tab",
+                Item::Host(_) => "host",
+                Item::Command(_) => "command",
+                _ => "other",
+            })
+            .collect();
+        assert_eq!(
+            kinds,
+            vec![
+                "tab", "host", "command", "command", "command", "command", "command", "command",
+            ]
+        );
+    }
+
     fn items_for_workspace_only(q: &str, src: &Sources) -> (Vec<Item>, usize) {
         let (v, n) = items(q, src);
         (
