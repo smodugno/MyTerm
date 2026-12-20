@@ -1,0 +1,8 @@
+success	Jun  1 10:00:00 fw1 mgd[1234]: UI_SUCCESS_COMMIT: commit successfully
+success	Jun  1 10:00:01 fw1 bgpd[1234]: BGP state 192.0.2.1/32 Established
+error	Jun  1 10:00:02 fw1 rpd[1234]: error: interface ge-0/0/0: up
+warning	Jun  1 10:00:03 fw1 pppd[1234]: warning: LCP timeout, retrying
+address	Jun  1 10:00:05 fw1 flowd[1234]: 192.0.2.5:1234 > 198.51.100.9:80
+success	Jun  1 10:00:06 fw1 ospfd[1234]: OSPF neighbor 192.0.2.2 state FULL
+success	Jun  1 10:00:07 fw1 cli[1234]: user admin logged in from 192.0.2.5
+none	show version

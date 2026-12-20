@@ -153,7 +153,7 @@ pub struct RuleSet {
     rules: Vec<Rule>,
 }
 
-const ERROR_WORDS: &str = r"(?i)\b(?:errors?|err|fail(?:ed|ure|ures|s)?|fatal|critical|crit|emerg(?:ency)?|alert|denied|refused|rejected|unreachable|timed?[ -]?out|panic(?:ked)?|exception|abort(?:ed)?|invalid|corrupt(?:ed)?|unauthori[sz]ed|forbidden|segfault|oom|out of memory|err-disabled|crashloopbackoff)\b";
+const ERROR_WORDS: &str = r"(?i)\b(?:errors?|err|fail(?:ed|ure|ures|s)?|fatal|critical|crit|emerg(?:ency)?|alert|denied|refused|rejected|unreachable|tim(?:e|ed|ing|es)?[ -]out|panic(?:ked)?|exception|abort(?:ed)?|invalid|corrupt(?:ed)?|unauthori[sz]ed|forbidden|segfault|oom|out of memory|err-disabled|crashloopbackoff)\b";
 /// A link, protocol or neighbour going down, said as a state change (a bare "down" in prose stays plain).
 const STATE_DOWN: &str = r"(?i)\b(?:changed state to|link is|is now|is|went|neighbou?r \S+) down\b";
 /// The same for coming up. In the Standard profile these phrases are the only success colour.
@@ -272,6 +272,112 @@ impl RuleSet {
                 (Role::Address, MAC, R),
                 (Role::Address, IPV4, R),
                 (Role::Address, IPV6, R),
+            ],
+        )
+    }
+
+    /// Juniper Junos: syslog timestamps, daemons (`mgd`, `rpd`, `bgpd`, `ospfd`, `pppd`, `flowd`), Junos interface
+    /// names (`ge-0/0/0`, `xe-0/0/0`, `ae1.100`, `me-0/0/0`), BGP/OSPF states and the CLI vocabulary.
+    pub fn junos() -> RuleSet {
+        RuleSet::built_in(
+            "Junos",
+            &[
+                (Role::Error, ERROR_WORDS, S),
+                (Role::Warning, WARNING_WORDS, S),
+                (
+                    Role::Success,
+                    r"(?i)\b(?:established|up|active|connected|ready|ok|success(?:ful|fully)?|commit(?:ted)?|completed|running|healthy|online|accepted|forwarding|logged in|login(?:ed)?|FULL|EXSTART|EXCHANGE|LOADING)\b",
+                    S,
+                ),
+                (
+                    Role::Interface,
+                    r"(?i)\b(?:ge|xe|me|et|ae|fxp|fe|sp|rev|dn|vme|fo|se|tui|tunnel|pppoe|ipip|gre|vxlan|vtep|lsq|jc|dh|st|nu|nru|dlmp|vpdn|ppp)[0-9]+(?:/[0-9]+)*(?:\.[0-9]+)?\b",
+                    R,
+                ),
+                (Role::Address, MAC, R),
+                (Role::Address, IPV4, R),
+                (Role::Address, IPV6, R),
+                (Role::Url, URL, R),
+                (Role::Muted, ISO_TIME, S),
+                (Role::Muted, SYSLOG_TIME, S),
+            ],
+        )
+    }
+
+    /// FortiOS: management logins, policy denies, SSL-VPN tunnels and the UTM/attack words the firewall logs.
+    pub fn fortios() -> RuleSet {
+        RuleSet::built_in(
+            "FortiOS",
+            &[
+                (Role::Error, ERROR_WORDS, S),
+                (
+                    Role::Error,
+                    r"(?i)\b(?:denied|blocked|attack|malware|virus|spyware|botnet|ddos|intrusion|ips|threat|unauthorized|forbidden|panic|critical|session (?:limit|full)|no route|unreachable)\b",
+                    S,
+                ),
+                (Role::Warning, WARNING_WORDS, S),
+                (
+                    Role::Success,
+                    r"(?i)\b(?:login(?:ed)?|succeeded|success(?:ful|fully)?|established|up|active|connected|ready|ok|allowed|accept(?:ed)?|forwarding|enabled|healthy|online)\b",
+                    S,
+                ),
+                (Role::Address, MAC, R),
+                (Role::Address, IPV4, R),
+                (Role::Address, IPV6, R),
+                (Role::Url, URL, R),
+                (Role::Muted, ISO_TIME, S),
+            ],
+        )
+    }
+
+    /// PAN-OS: policy denies and drops, threat/URL/wildfire events, HA and session state.
+    pub fn pan_os() -> RuleSet {
+        RuleSet::built_in(
+            "PAN-OS",
+            &[
+                (Role::Error, ERROR_WORDS, S),
+                (
+                    Role::Error,
+                    r"(?i)\b(?:deny|denied|drop|dropped|attack|threat|virus|spyware|wildfire|botnet|malware|ddos|unauthorized|forbidden|panic|critical|session (?:limit|full)|no route|unreachable)\b",
+                    S,
+                ),
+                (Role::Warning, WARNING_WORDS, S),
+                (
+                    Role::Success,
+                    r"(?i)\b(?:login(?:ed)?|succeeded|success(?:ful|fully)?|established|up|active|connected|ready|ok|allowed|accept(?:ed)?|forwarding|enabled|healthy|online|commit(?:ted)?)\b",
+                    S,
+                ),
+                (Role::Address, MAC, R),
+                (Role::Address, IPV4, R),
+                (Role::Address, IPV6, R),
+                (Role::Url, URL, R),
+                (Role::Muted, ISO_TIME, S),
+            ],
+        )
+    }
+
+    /// Check Point: rule denies/drops, VPN and TLS failures, cluster/sync and license state.
+    pub fn check_point() -> RuleSet {
+        RuleSet::built_in(
+            "Check Point",
+            &[
+                (Role::Error, ERROR_WORDS, S),
+                (
+                    Role::Error,
+                    r"(?i)\b(?:drop|dropped|denied|deny|failed|failure|panic|critical|attack|malware|blended|smartdefense|vpn (?:failed|error)|tls (?:failed|error)|aes (?:failed|error)|community (?:down|missing)|license (?:expired|missing)|sync (?:failed|error))\b",
+                    S,
+                ),
+                (Role::Warning, WARNING_WORDS, S),
+                (
+                    Role::Success,
+                    r"(?i)\b(?:login(?:ed)?|succeeded|success(?:ful|fully)?|established|up|active|connected|ready|ok|allowed|accept(?:ed)?|forwarding|enabled|healthy|online|sync(?:rized)?|committed|applied)\b",
+                    S,
+                ),
+                (Role::Address, MAC, R),
+                (Role::Address, IPV4, R),
+                (Role::Address, IPV6, R),
+                (Role::Url, URL, R),
+                (Role::Muted, ISO_TIME, S),
             ],
         )
     }

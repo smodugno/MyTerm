@@ -1,0 +1,6 @@
+success	Jan  1 00:00:00 fw1 PAN-OS: admin login succeeded
+error	Jan  1 00:00:01 fw1 PAN-OS: deny policy 12 tcp 192.0.2.5:1234 -> 198.51.100.9:80
+error	Jan  1 00:00:02 fw1 PAN-OS: threat virus blocked from 192.0.2.5
+warning	Jan  1 00:00:03 fw1 PAN-OS: warning: url filtering timeout, retrying
+success	Jan  1 00:00:04 fw1 PAN-OS: session established 192.0.2.5:1234 -> 198.51.100.9:80
+none	show system info

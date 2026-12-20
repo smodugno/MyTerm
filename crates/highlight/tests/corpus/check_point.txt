@@ -1,0 +1,6 @@
+success	Jan  1 00:00:00 Check Point fw1 : admin login succeeded
+error	Jan  1 00:00:01 Check Point fw1 : denied tcp 192.0.2.5:1234 -> 198.51.100.9:80
+error	Jan  1 00:00:02 Check Point fw1 : VPN failed: pre-login
+warning	Jan  1 00:00:03 Check Point fw1 : warning: sync timeout, retrying
+success	Jan  1 00:00:04 Check Point fw1 : cluster state sync established
+none	cpstat firewall

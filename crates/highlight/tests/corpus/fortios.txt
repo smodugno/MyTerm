@@ -1,0 +1,6 @@
+success	2026-01-01 10:00:00 FG101 root : admin login succeeded
+error	2026-01-01 10:00:01 FG101 root : login failed
+error	2026-01-01 10:00:02 FG101 ip/device: denied udp 192.0.2.5:1234 -> 198.51.100.9:53
+success	2026-01-01 10:00:03 FG101 root : ssl-vpn tunnel up
+warning	2026-01-01 10:00:04 FG101 root : warning: policy timeout, retrying
+none	diagnose sys status
