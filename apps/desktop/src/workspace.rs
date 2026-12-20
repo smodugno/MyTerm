@@ -3992,7 +3992,7 @@ impl Workspace {
             .child(
                 // Title row: same plane and height as the tab bar so the traffic lights sit on one strip.
                 div()
-                    .h(px(size::TAB_BAR))
+                    .h(px(self.density().tab_bar()))
                     .flex_none()
                     .pl(px(self.top_inset().max(14.0)))
                     .pr_2()
@@ -4152,7 +4152,7 @@ impl Workspace {
         // Refilled by the drawn pills' prepaint: a tab that moved into the overflow list has no position.
         self.tab_bounds.borrow_mut().clear();
         let mut bar = div()
-            .h(px(size::TAB_BAR))
+            .h(px(self.density().tab_bar()))
             .flex_none()
             .flex()
             .items_center()
@@ -4655,7 +4655,7 @@ impl Workspace {
             None => {}
         }
         div()
-            .h(px(size::STATUS_BAR))
+            .h(px(self.density().status_bar()))
             .flex_none()
             .px_2()
             .flex()
@@ -11192,6 +11192,60 @@ mod settings_scroll_ui_tests {
     #[test]
     fn every_tool_page_scrolls_to_its_end_with_the_wheel_and_the_scrollbar() {
         in_profile("workspace::settings_scroll_ui_tests::every_page_child");
+    }
+
+    #[test]
+    fn density_and_chrome_follow_window_size() {
+        in_profile("workspace::settings_scroll_ui_tests::density_chrome_child");
+    }
+
+    /// APP-003 acceptance 2: density and chrome level follow the window size at start and on resize
+    /// (Compact under 900 px tall; Full at >= 1440x800). Tested at 1440x900, 1280x720 and 1280x880.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by density_and_chrome_follow_window_size"]
+    fn density_chrome_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0); // 1024x700 -> Compact density + Compact chrome
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.density()),
+            crate::theme::Density::Compact
+        );
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.chrome_level()),
+            crate::theme::ChromeLevel::Compact
+        );
+
+        cx.simulate_resize(gpui::size(px(1440.0), px(900.0)));
+        cx.run_until_parked();
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.density()),
+            crate::theme::Density::Comfortable
+        );
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.chrome_level()),
+            crate::theme::ChromeLevel::Full
+        );
+
+        cx.simulate_resize(gpui::size(px(1280.0), px(720.0)));
+        cx.run_until_parked();
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.density()),
+            crate::theme::Density::Compact
+        );
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.chrome_level()),
+            crate::theme::ChromeLevel::Compact
+        );
+
+        cx.simulate_resize(gpui::size(px(1280.0), px(880.0)));
+        cx.run_until_parked();
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.density()),
+            crate::theme::Density::Compact
+        );
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.chrome_level()),
+            crate::theme::ChromeLevel::Compact
+        );
     }
 
     /// The page shown in the active tab, and its scroll position.
