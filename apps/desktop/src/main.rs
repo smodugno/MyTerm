@@ -56,6 +56,8 @@ mod terminal_view;
 mod text_input;
 mod theme;
 mod tunnels_view;
+#[cfg(test)]
+mod ui_motion;
 mod updates;
 mod vault_io;
 mod vnc_view;
