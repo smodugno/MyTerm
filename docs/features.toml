@@ -156,9 +156,10 @@ name = "About screen (tool tab, developer credit, licenses viewer, copy version 
 area = "app"
 tier = "P0"
 status = "partial"
-test_status = "none"
+test_status = "partial"
+mobaxterm = "both"
 source = "DES-002 §9; PROJECT_INFO.md"
-notes = "v0.1: About tab with developer credit, links, copy version info; no licence viewer yet"
+notes = "v0.1: About tab with developer credit, links, copy version info; no licence viewer yet. 2026-12-20: added generated-value test that About shows NAME/version/commit equal to build metadata (acceptance 1); remaining: licence viewer, CI build-fail-on-broken-license fixture, visual-regression snapshots for update states, socket test (zero network connections)."
 acceptance = '''
 1. About opens as a tool tab (on macOS the app-menu "About" item opens the tab, not a sheet) and shows name, version, build commit and date, and update status; values equal docs/PROJECT_INFO.md and build metadata (generated-value test). [all]
 2. Credit "Developed by Pavel Stegnii", e-mail and https://MyTerm.org are visible text with Copy; links open only on explicit click; the credit is still shown with a policy fixture that tries to hide it. [all]

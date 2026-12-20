@@ -376,4 +376,16 @@ mod tests {
         assert!(!v.contains(&super::data_location()), "{v}");
         assert!(super::portable_tooltip().contains(super::PORTABLE_PASSWORDS));
     }
+
+    /// APP-008 acceptance 1: About shows name, version and commit equal to the generated values
+    /// (docs/PROJECT_INFO.md and build metadata).
+    #[test]
+    fn about_shows_generated_name_version_and_commit() {
+        assert_eq!(super::NAME, "MyTerm");
+        assert!(!super::version().is_empty(), "version is empty");
+        assert!(!super::commit().is_empty(), "commit is empty");
+        let info = super::version_info();
+        assert!(info.contains(super::version()), "{info}");
+        assert!(info.contains(super::commit()), "{info}");
+    }
 }
