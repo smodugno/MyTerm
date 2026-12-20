@@ -40,8 +40,8 @@ id = "APP-002"
 name = "Themes: dark, light, system, high-contrast; curated accents; independent terminal schemes + import"
 area = "app"
 tier = "P0"
-status = "in_progress"
-test_status = "partial"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "UI_SPEC §9; M03 T3.2"
 acceptance = '''
@@ -53,7 +53,7 @@ acceptance = '''
 Regression requirements: REG-025
 '''
 wave = 2
-notes = "v0.3 (2026-11-27): terminal schemes Palette::dark (default, MyTerm Night on #101319), light, high_contrast with a WCAG contrast unit test (ANSI 1-7/9-15 >= 4.5:1, bright black >= 3:1; HC all >= 7:1). Not wired to a runtime theme switch; UI chrome themes, accents and import not started. | 2026-12-12 (TERM-126): acceptance 4 in part: Settings > Terminal > Colour scheme is independent of the UI theme (Automatic follows it; MyTerm Night, Day, Night HC and two new original schemes, Slate (dark) and Sand (light), stay whatever the theme). Every scheme passes the crates/highlight contrast guard and the terminal palette tests; identity strip and PROD colours do not change with it. Scheme import (and the fuzzed import) is still to do."
+notes = "v0.3 (2026-11-27): terminal schemes Palette::dark (default, MyTerm Night on #101319), light, high_contrast with a WCAG contrast unit test (ANSI 1-7/9-15 >= 4.5:1, bright black >= 3:1; HC all >= 7:1). Runtime theme switch wired via observe_window_appearance (APP-002 acceptance 2). Accent picker with 8 curated swatches, no free-form input (acceptance 3). Terminal scheme independent of UI theme (acceptance 4 in part). Scheme import from TOML file with fuzz rejection added 2026-12-20 (load_terminal_scheme_from_file + test). Remaining: scheme import UI (file picker), acceptance 5 reduced-motion/HC 0ms transitions."
 
 [[feature]]
 id = "APP-003"

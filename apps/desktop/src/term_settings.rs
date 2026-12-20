@@ -175,6 +175,38 @@ pub(crate) fn scheme_of_id(id: &str) -> TerminalScheme {
         .unwrap_or(TerminalScheme::Auto)
 }
 
+/// Loads a terminal colour scheme from a TOML file (APP-002 acceptance 4: import in a documented format).
+/// Returns the scheme, or an error if the file is missing, unreadable, or contains an unknown scheme.
+/// Never crashes on hostile or malformed input.
+#[allow(dead_code)]
+pub(crate) fn load_terminal_scheme_from_file(
+    path: &std::path::Path,
+) -> Result<TerminalScheme, String> {
+    let content =
+        std::fs::read_to_string(path).map_err(|e| format!("cannot read {:?}: {e}", path))?;
+    #[derive(serde::Deserialize)]
+    struct SchemeFile {
+        terminal_scheme: String,
+    }
+    let value: SchemeFile =
+        toml::from_str(&content).map_err(|e| format!("invalid TOML in {:?}: {e}", path))?;
+    let scheme = match value.terminal_scheme.as_str() {
+        "auto" => TerminalScheme::Auto,
+        "night" => TerminalScheme::Night,
+        "day" => TerminalScheme::Day,
+        "night-hc" => TerminalScheme::NightHc,
+        "slate" => TerminalScheme::Slate,
+        "sand" => TerminalScheme::Sand,
+        _ => {
+            return Err(format!(
+                "unknown terminal scheme '{}' in {:?}",
+                value.terminal_scheme, path
+            ));
+        }
+    };
+    Ok(scheme)
+}
+
 /// The font picker's rows from a finished scan (or none yet: just the bundled face).
 pub(crate) fn font_items(found: &[String]) -> Vec<PickItem> {
     crate::term_fonts::rows(found, cfg!(windows))
@@ -883,5 +915,65 @@ mod tests {
         // A chosen family falls back to the bundled face for glyphs it lacks.
         let f = theme::terminal_font(Some("Courier New"));
         assert!(format!("{:?}", f.fallbacks).contains(theme::MONO_FONT));
+    }
+
+    /// APP-002 acceptance 4: importing a scheme file in a documented format applies it;
+    /// malformed/hostile input is rejected with an error and never crashes.
+    #[test]
+    fn load_terminal_scheme_from_file_applies_and_rejects() {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join(format!("myterm-scheme-import-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+
+        // 1. Valid scheme file applies.
+        let valid = dir.join("valid.toml");
+        std::fs::File::create(&valid)
+            .and_then(|mut f| f.write_all(b"terminal_scheme = \"slate\"\n"))
+            .expect("write valid scheme");
+        assert_eq!(
+            load_terminal_scheme_from_file(&valid),
+            Ok(TerminalScheme::Slate),
+            "valid scheme file"
+        );
+
+        // 2. Missing file is an error, not a crash.
+        let missing = dir.join("missing.toml");
+        assert!(
+            load_terminal_scheme_from_file(&missing).is_err(),
+            "missing file must error"
+        );
+
+        // 3. Malformed TOML is an error, not a crash.
+        let malformed = dir.join("malformed.toml");
+        std::fs::File::create(&malformed)
+            .and_then(|mut f| f.write_all(b"terminal_scheme = \n"))
+            .expect("write malformed");
+        assert!(
+            load_terminal_scheme_from_file(&malformed).is_err(),
+            "malformed TOML must error"
+        );
+
+        // 4. Unknown scheme name (fuzz input) is rejected, defaults nowhere.
+        let unknown = dir.join("unknown.toml");
+        std::fs::File::create(&unknown)
+            .and_then(|mut f| f.write_all(b"terminal_scheme = \"neon-laser-rainbow\"\n"))
+            .expect("write unknown scheme");
+        assert!(
+            load_terminal_scheme_from_file(&unknown).is_err(),
+            "unknown scheme must error"
+        );
+
+        // 5. Missing key is an error.
+        let no_key = dir.join("no_key.toml");
+        std::fs::File::create(&no_key)
+            .and_then(|mut f| f.write_all(b"other_key = 1\n"))
+            .expect("write no-key");
+        assert!(
+            load_terminal_scheme_from_file(&no_key).is_err(),
+            "missing key must error"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
