@@ -23,3 +23,10 @@ packaging/winget/out/
 # Python bytecode
 __pycache__/
 *.pyc
+# AI Agents & local rules
+.kilo/
+.kilocode/
+.kilocodeignore
+.opencode/
+.rules/
+.zed/
