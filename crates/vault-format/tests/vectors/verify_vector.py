@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent check of the MyXterm vault format v1 test vector (docs/security/VAULT_FORMAT.md).
+"""Independent check of the MyTerm vault format v1 test vector (docs/security/VAULT_FORMAT.md).
 
 Second implementation, written from the spec, sharing no code with the Rust crate:
   - Argon2id: argon2-cffi (the reference C implementation)
