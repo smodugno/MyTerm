@@ -535,7 +535,36 @@ impl Density {
     }
 }
 
-/// Caption / shortcut text size: never below 12 px in any density (UI_SPEC §9).
+/// Chrome level (APP-003 acceptance 2): Full draws title bar + command bar + tab bar + identity strip + status bar;
+/// Compact drops the title bar on Windows/Linux; Focus shows only panes and identity strips (acceptance 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(dead_code)]
+pub enum ChromeLevel {
+    #[default]
+    Full,
+    Compact,
+    Focus,
+}
+
+/// APP-003 acceptance 2: density from window height. Compact only when the window is under 900 px tall; Spacious is
+/// never chosen automatically.
+pub fn density_for_height(height: f32) -> Density {
+    if height < 900.0 {
+        Density::Compact
+    } else {
+        Density::Comfortable
+    }
+}
+
+/// APP-003 acceptance 2: chrome level from window size. Full at >= 1440x800, Compact below.
+pub fn chrome_for_size(width: f32, height: f32) -> ChromeLevel {
+    if width >= 1440.0 && height >= 800.0 {
+        ChromeLevel::Full
+    } else {
+        ChromeLevel::Compact
+    }
+}
+
 #[allow(dead_code)]
 const CAPTION_TEXT: f32 = 12.0;
 
@@ -912,5 +941,26 @@ mod tests {
     #[test]
     fn density_caption_never_below_twelve() {
         const { assert!(CAPTION_TEXT >= 12.0, "caption text below 12 px") };
+    }
+
+    #[test]
+    fn density_for_height_picks_compact_under_900() {
+        assert_eq!(density_for_height(899.9), Density::Compact);
+        assert_eq!(density_for_height(720.0), Density::Compact);
+        assert_eq!(density_for_height(900.0), Density::Comfortable);
+        assert_eq!(density_for_height(900.1), Density::Comfortable);
+        assert_eq!(density_for_height(1080.0), Density::Comfortable);
+        // Spacious is never chosen automatically.
+        assert!(matches!(density_for_height(2000.0), Density::Comfortable));
+    }
+
+    #[test]
+    fn chrome_for_size_picks_full_at_1440x800() {
+        assert_eq!(chrome_for_size(1439.0, 800.0), ChromeLevel::Compact);
+        assert_eq!(chrome_for_size(1440.0, 799.0), ChromeLevel::Compact);
+        assert_eq!(chrome_for_size(1440.0, 800.0), ChromeLevel::Full);
+        assert_eq!(chrome_for_size(1920.0, 1080.0), ChromeLevel::Full);
+        assert_eq!(chrome_for_size(1280.0, 720.0), ChromeLevel::Compact);
+        assert_eq!(chrome_for_size(1280.0, 880.0), ChromeLevel::Compact);
     }
 }

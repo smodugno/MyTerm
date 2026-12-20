@@ -451,6 +451,10 @@ pub struct Workspace {
     theme_choice: crate::app_settings::ThemeChoice,
     /// Curated UI accent index (0..=7), Settings → Appearance (APP-002).
     accent: u8,
+    /// APP-003: density chosen from window height (Compact under 900 px, else Comfortable; Spacious never automatic).
+    density: crate::theme::Density,
+    /// APP-003: chrome level chosen from window size (Full >= 1440x800, Compact below). Focus is manual only.
+    chrome_level: crate::theme::ChromeLevel,
     /// Command bar (DES-006): a layout row when pinned; when unpinned it takes no space and shows as an
     /// overlay only on an explicit request (`bar_peek`), so it never resizes a terminal.
     bar_pinned: bool,
@@ -1063,11 +1067,22 @@ impl Workspace {
             geometry: crate::window_geometry::Tracker::new(),
             shut_down: false,
             _subs: Vec::new(),
+            density: crate::theme::Density::default(),
+            chrome_level: crate::theme::ChromeLevel::default(),
         };
+        // APP-003: pick density and chrome from the real window size at start (height < 900 px -> Compact;
+        // >= 1440x800 -> Full chrome), then keep them in sync on every resize.
+        let size = window.bounds().size;
+        ws.density = crate::theme::density_for_height(size.height.as_f32());
+        ws.chrome_level = crate::theme::chrome_for_size(size.width.as_f32(), size.height.as_f32());
         // Issue #212: the window comes back where it was (written once it has been still for a moment, and at quit).
         let sub = cx.observe_window_bounds(window, |ws, window, cx| {
             ws.geometry
                 .changed(window, cx, |ws: &mut Workspace| &mut ws.geometry);
+            let size = window.bounds().size;
+            ws.density = crate::theme::density_for_height(size.height.as_f32());
+            ws.chrome_level =
+                crate::theme::chrome_for_size(size.width.as_f32(), size.height.as_f32());
         });
         ws._subs.push(sub);
         // The update toast's time counts only while the window is active (minimised or in the background: paused).
@@ -2724,6 +2739,35 @@ impl Workspace {
         self.accent = index;
         crate::theme::set_accent(index as usize);
         self.save_settings();
+        window.refresh();
+        cx.notify();
+    }
+
+    /// APP-003: the density chosen from window height (Compact under 900 px, else Comfortable).
+    #[allow(dead_code)]
+    pub fn density(&self) -> crate::theme::Density {
+        self.density
+    }
+
+    /// APP-003: the chrome level chosen from window size (Full >= 1440x800, Compact below).
+    #[allow(dead_code)]
+    pub fn chrome_level(&self) -> crate::theme::ChromeLevel {
+        self.chrome_level
+    }
+
+    /// APP-003 acceptance 5: Focus chrome shows only panes and identity strips. Manual toggle only; never chosen
+    /// automatically.
+    pub fn is_chrome_focus(&self) -> bool {
+        matches!(self.chrome_level, crate::theme::ChromeLevel::Focus)
+    }
+
+    /// APP-003 acceptance 2: toggles Focus chrome on/off (Cmd+Shift+M on macOS, Ctrl+Shift+M on Win/Linux).
+    fn toggle_focus_chrome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.chrome_level = if self.is_chrome_focus() {
+            crate::theme::ChromeLevel::Compact
+        } else {
+            crate::theme::ChromeLevel::Focus
+        };
         window.refresh();
         cx.notify();
     }
@@ -4867,6 +4911,9 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &ThemeHighContrast, window, cx| {
                 ws.set_theme_choice(crate::app_settings::ThemeChoice::HighContrast, window, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &ToggleFocusChrome, window, cx| {
+                ws.toggle_focus_chrome(window, cx)
             }))
             .on_action(cx.listener(|ws, _: &FocusPrevControl, window, cx| {
                 ws.tab_nav = true;
