@@ -133,8 +133,9 @@ fn conpty_logging_captures_all_bytes() {
         let inner = chain.0.lock().unwrap();
         std::mem::take(&mut *inner.sink.lock().unwrap())
     };
+    let marker = b"MyTerm-CONPTY-LOG-TEST\r\n";
     assert!(
-        sink.windows(23).any(|w| w == b"MyTerm-CONPTY-LOG-TEST"),
+        sink.windows(marker.len()).any(|w| w == marker),
         "logged bytes should contain the marker: {:?}",
         String::from_utf8_lossy(&sink)
     );
