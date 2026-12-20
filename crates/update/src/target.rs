@@ -928,7 +928,7 @@ mod tests {
         let t = select(&release, Some("linux-x86_64-deb"));
         assert_eq!(
             notify_command(&InstallKind::Deb, t).as_deref(),
-            Some("sudo apt install ./myxterm_1.3.0_amd64.deb")
+            Some("sudo apt install ./myterm_1.3.0_amd64.deb")
         );
         assert!(!method(&InstallKind::Deb, t).downloads());
         assert!(
