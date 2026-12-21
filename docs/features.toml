@@ -22,10 +22,10 @@ name = "Native windows, native menus, high-DPI, multi-monitor, detachable window
 area = "app"
 tier = "P0"
 status = "partial"
-test_status = "none"
+test_status = "partial"
 mobaxterm = "both"
 source = "UI_SPEC §2; M04 T4.3"
-notes = "v0.1: native macOS window, menus, transparent title bar; single window. 2026-11-27 (DES-006): command bar row on all OSes; macOS menus generated from the shared command table; OS title bar kept on Windows/X11, drawn controls + resize edges only for client-side decorations (GNOME Wayland, not verified at runtime); window close button goes through the live-session guard"
+notes = "v0.1: native macOS window, menus, transparent title bar; single window. 2026-11-27 (DES-006): command bar row on all OSes; macOS menus generated from the shared command table; OS title bar kept on Windows/X11, drawn controls + resize edges only for client-side decorations (GNOME Wayland, not verified at runtime); window close button goes through the live-session guard. 2026-12-21 (APP-001): REG-021 acceptance 2 covered by a headless gpui test (dpi_ui_tests) that clicks a 50x50 element at 1.0x/1.5x/2.0x and asserts logical bounds unchanged and exactly one hit per click; REG-011 focus survival across resize and scale change covered by a workspace test; REG-049 restore after a display goes away and for negative/off-screen coordinates covered by window_geometry unit tests (gone display, far off-screen, title bar above, sliver, shrink-to-fit, issue #221) plus a workspace smoke test. Acceptance 3 (detachable panes) remains open."
 acceptance = '''
 1. Launch smoke test: the release build opens a native top-level window and exits cleanly; on macOS the menus live in the system menu bar, on Windows/Linux in-window; menu presence is asserted through the OS accessibility API, not a screenshot. [all]
 2. High-DPI: at scale 1.0, 1.5 and 2.0 (macOS Retina, Windows 100/150/200 %, Linux Wayland fractional 1.25/1.5 and X11 Xft.dpi) a mouse click at the centre of grid cell (c, r) hit-tests to exactly (c, r) and no UI text renders below 11 logical px (REG-021). [all]
