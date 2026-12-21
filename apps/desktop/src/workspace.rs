@@ -12098,6 +12098,61 @@ pub(crate) mod quit_tests {
 }
 
 #[cfg(test)]
+mod offline_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use crate::workspace::Tab;
+    use gpui::{Modifiers, TestAppContext};
+
+    /// APP-011 acceptance 2: with offline mode on the OFFLINE indicator is visible in the title row and
+    /// opens "Where is my data?"; with it off the indicator is gone. The updater refusing every trigger
+    /// while offline and the disclosure text are unit-tested in updates.rs and data_view.rs.
+    #[test]
+    fn offline_indicator_follows_the_setting() {
+        in_profile("workspace::offline_ui_tests::offline_indicator_follows_the_setting_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by offline_indicator_follows_the_setting"]
+    fn offline_indicator_follows_the_setting_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+
+        assert!(
+            cx.debug_bounds("offline-indicator").is_none(),
+            "no offline indicator while online"
+        );
+
+        ws.update_in(cx, |ws, _window, cx| ws.set_offline_mode(true, cx));
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("offline-indicator").is_some(),
+            "the OFFLINE indicator is visible in the title row while offline"
+        );
+
+        // Clicking the indicator opens "Where is my data?", which renders in offline mode.
+        let b = cx
+            .debug_bounds("offline-indicator")
+            .expect("offline indicator");
+        cx.simulate_click(b.center(), Modifiers::none());
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| matches!(&ws.tabs[ws.active], Tab::Data)),
+            "the indicator opens the data page"
+        );
+        assert!(
+            cx.debug_bounds("data-page").is_some(),
+            "the data page renders while offline"
+        );
+
+        ws.update_in(cx, |ws, _window, cx| ws.set_offline_mode(false, cx));
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("offline-indicator").is_none(),
+            "the indicator disappears when offline mode is turned off"
+        );
+    }
+}
+
+#[cfg(test)]
 mod window_drag_ui_tests {
     use super::hosts_ui_tests::{in_profile, open};
     use gpui::{Modifiers, TestAppContext, px};

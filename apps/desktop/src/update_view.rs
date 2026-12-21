@@ -104,7 +104,10 @@ impl Workspace {
             self.upd_timer = None;
             return;
         };
-        let wait = (due - myterm_update::now_secs()).clamp(60, 7 * 24 * 3600) as u64;
+        // saturating: a due time in the past (suspension, crashed loop) must not underflow the subtraction.
+        let wait = due
+            .saturating_sub(myterm_update::now_secs())
+            .clamp(60, 7 * 24 * 3600) as u64;
         self.upd_timer = Some(cx.spawn(async move |ws, cx| {
             cx.background_executor()
                 .timer(Duration::from_secs(wait))

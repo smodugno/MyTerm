@@ -351,6 +351,7 @@ impl Workspace {
         self.data_scroll.wrap(
             div()
                 .id("data-page")
+                .debug_selector(|| "data-page".into())
                 .size_full()
                 .overflow_y_scroll()
                 .bg(c(color::TERMINAL))

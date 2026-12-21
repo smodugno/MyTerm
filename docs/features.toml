@@ -210,8 +210,8 @@ id = "APP-011"
 name = "Offline / air-gapped mode (zero network calls) and \"Where is my data?\" page"
 area = "app"
 tier = "P0"
-status = "partial"
-test_status = "partial"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "DES-001 R2 §2h; mandate §27"
 acceptance = '''
@@ -221,7 +221,7 @@ acceptance = '''
 Regression requirements: REG-023
 '''
 wave = 2
-notes = "2026-12-20: added offline_mode setting (default false) with toml round-trip test; remaining: offline switch in Settings + title-row indicator, disable update checks/notes_url when offline, \"Where is my data?\" page with path-vs-actual test (REG-023), socket/DNS capture test for zero connections."
+notes = "2026-12-20: added offline_mode setting (default false) with toml round-trip test. 2026-12-21 (APP-011): complete — the setting persists in settings.toml, follows the updater at once and drops work in flight; the title row shows an OFFLINE badge (or the tab bar end while the command bar is unpinned) that opens 'Where is my data?'; the Updates page disables checks, notes and downloads and explains why; the data page shows the offline disclosure; every app-initiated check is refused while offline (menu, command bar, palette, Updates, updater). New tests: gpui offline_indicator_follows_the_setting (indicator appears/disappears, opens the data page, page renders) and the pre-existing REG-023 path-vs-actual and offline disclosure text tests in data_view.rs; the updater's refusal of every trigger is tested in updates.rs. Fix: updates_arm_timer used a plain subtraction and panicked on a debug build when a check was already due (saturated). The socket/DNS capture stays the CI strace harness (ignored)."
 
 [[feature]]
 id = "UPD-001"
