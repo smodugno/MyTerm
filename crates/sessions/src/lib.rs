@@ -758,6 +758,9 @@ pub struct Entry {
     /// changes; MyTerm always emulates xterm. Checked by [`valid_term`]; written only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub term: Option<String>,
+    /// Terminal sessions: whether keyword highlighting of output is on (TERM-015). `None`: follow the app setting.
+    #[serde(default, skip_serializing_if = "HighlightOptions::is_default")]
+    pub highlight: HighlightOptions,
     /// Place inside its folder when the user arranged that folder by hand (issue #228): sessions with a place come
     /// first in that order, the rest follow by name. Absent = by name. Cleared when the session leaves the folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -782,6 +785,24 @@ pub fn valid_term(t: &str) -> bool {
         && b[0].is_ascii_alphanumeric()
         && b.iter()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'+' | b'-'))
+}
+
+/// Terminal sessions: whether keyword highlighting of output is on (TERM-015).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct HighlightOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+}
+
+impl HighlightOptions {
+    pub fn is_default(&self) -> bool {
+        self.enabled.is_none()
+    }
+}
+
+/// Whether `entry` highlights keyword output: its own flag when set, else the app setting `app`.
+pub fn highlight_enabled(entry: Option<&Entry>, app: bool) -> bool {
+    entry.and_then(|e| e.highlight.enabled).unwrap_or(app)
 }
 
 impl Entry {
@@ -2435,6 +2456,26 @@ mod tests {
         assert_eq!(back.term.as_deref(), Some("VT100"));
         e.term = Some("vt100; rm -rf ~".into());
         assert!(e.term_type().is_err());
+    }
+
+    #[test]
+    fn highlight_follows_its_entry_and_else_the_app() {
+        let on = entry("r", "192.0.2.1", None, None);
+        assert!(highlight_enabled(Some(&on), true));
+        assert!(!highlight_enabled(Some(&on), false));
+
+        let mut off = on.clone();
+        off.highlight.enabled = Some(false);
+        assert!(!highlight_enabled(Some(&off), true));
+        assert!(!highlight_enabled(Some(&off), false));
+        assert!(!off.highlight.is_default());
+
+        let mut forced = on.clone();
+        forced.highlight.enabled = Some(true);
+        assert!(highlight_enabled(Some(&forced), false));
+
+        assert!(highlight_enabled(None, true));
+        assert!(!highlight_enabled(None, false));
     }
 
     #[test]

@@ -1949,6 +1949,12 @@ impl Workspace {
         // TERM-104: the saved session's paste pacing (none for a pane without a saved session).
         let pace = paste_pace(session.as_deref().and_then(|id| self.entry_by_id(id)));
         view.update(cx, |v, _| v.set_paste_pacing(pace));
+        // TERM-15: keyword highlighting for this pane: the saved session's own flag, `None` = Settings > Terminal.
+        let override_ = session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .and_then(|e| e.highlight.enabled);
+        view.update(cx, |v, _| v.set_highlight_override(override_));
         // Telnet / serial: "Send saved password" for a credential the user marked "may be sent unencrypted" (index
         // hint; the vault re-checks the keychain record, the host and PROD at every press). Never on PROD.
         let saved = self.saved_password_for(session.as_deref(), prod);
@@ -8814,17 +8820,24 @@ impl Workspace {
     fn rebind_open(&mut self, cx: &mut Context<Self>) {
         // TERM-104: every open pane follows its saved session's paste pacing as it is now.
         let mut paces = Vec::new();
+        // TERM-15: every open pane follows its saved session's highlighting flag as it is now.
+        let mut highlights = Vec::new();
         for tab in &self.tabs {
             if let Tab::Terminal(t) = tab {
                 for p in &t.panes {
                     if let Some(id) = p.session.as_deref() {
-                        paces.push((p.view.clone(), paste_pace(self.entry_by_id(id))));
+                        let entry = self.entry_by_id(id);
+                        paces.push((p.view.clone(), paste_pace(entry)));
+                        highlights.push((p.view.clone(), entry.and_then(|e| e.highlight.enabled)));
                     }
                 }
             }
         }
         for (view, pace) in paces {
             view.update(cx, |v, _| v.set_paste_pacing(pace));
+        }
+        for (view, highlight) in highlights {
+            view.update(cx, |v, _| v.set_highlight_override(highlight));
         }
         let mut panes = Vec::new();
         let mut desktops = Vec::new();

@@ -478,6 +478,9 @@ pub struct TerminalView {
     pending_paste: Option<PendingPaste>,
     /// The bound session's paste pacing (TERM-104): `None` sends a paste at once.
     paste_pacing: Option<myterm_terminal::paced::Pace>,
+    /// Keyword highlighting of output for this pane (TERM-015): `None` follows the app switch, `Some` is the
+    /// saved session's own flag.
+    highlight_override: Option<bool>,
     /// A paced paste being sent; dropping it stops it (nothing more is written).
     paced: Option<PacedRun>,
     /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
@@ -1027,6 +1030,7 @@ impl TerminalView {
             link: Link::default(),
             environment: None,
             paste_pacing: None,
+            highlight_override: None,
             paced: None,
             bar_key_taken: false,
             bar_focus: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
@@ -1164,6 +1168,12 @@ impl TerminalView {
     /// paced paste already running keeps the pacing it started with.
     pub fn set_paste_pacing(&mut self, pace: Option<myterm_terminal::paced::Pace>) {
         self.paste_pacing = pace;
+    }
+
+    /// Keyword highlighting of output for this pane (TERM-015): the saved session's own flag; `None` follows
+    /// Settings → Terminal → Highlight output. Set when the pane opens and whenever saved sessions change.
+    pub fn set_highlight_override(&mut self, on: Option<bool>) {
+        self.highlight_override = on;
     }
 
     /// Sends a confirmed paste (after the paste guard): at once, or paced as the bound session says (TERM-104).
@@ -4460,6 +4470,7 @@ impl Render for TerminalView {
         let sel_dragging = self.selecting;
         let sb_entity = cx.entity();
         let marked = self.marked.clone();
+        let highlight_override = self.highlight_override;
         // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane: the card is
         // this pane's own connection asking, and a keyboard user must be able to answer it. Typing that was meant
         // for the terminal then lands on the card, so the card's guard (auth_card.rs, BUG-066) lets no such key
@@ -4559,6 +4570,7 @@ impl Render for TerminalView {
                                     cell_w,
                                     line_h,
                                     focused,
+                                    highlight_override,
                                     window,
                                     cx,
                                 );
@@ -4821,7 +4833,8 @@ fn paint_scrollbar(
     window.paint_quad(fill(rect, lit(colour)).corner_radii(px(w / 2.0)));
 }
 
-/// Keyword highlighting (TERM-015) is app-wide: the Settings switches flip these and windows repaint.
+/// Keyword highlighting (TERM-015): per pane from its saved session's flag, else the app-wide switch; off in
+/// full-screen apps (acceptance 3).
 static HIGHLIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 /// The Rich profile (ENV_COLOUR_R1 §4.2): also addresses, interfaces, URLs and the generic success words.
 static HIGHLIGHT_RICH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -5134,13 +5147,16 @@ fn paint_grid(
     cell_w: Pixels,
     line_h: Pixels,
     focused: bool,
+    highlight_override: Option<bool>,
     window: &mut Window,
     cx: &mut App,
 ) {
     let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
     let selection_bg = lit(palette.selection);
     // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
-    let highlight = HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed) && !snap.alt_screen;
+    let highlight = highlight_override
+        .unwrap_or_else(|| HIGHLIGHT.load(std::sync::atomic::Ordering::Relaxed))
+        && !snap.alt_screen;
     let rich = HIGHLIGHT_RICH.load(std::sync::atomic::Ordering::Relaxed);
     let roles = role_colours(palette);
     let mut spans = Vec::new();

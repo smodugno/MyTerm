@@ -90,6 +90,15 @@ enum TermPick {
     Other,
 }
 
+/// The Terminal page's "Highlight output" choice (TERM-015): follow the app setting, or the session's own
+/// on/off. `None` in the entry means "follow the app".
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum HighlightPick {
+    Follow,
+    On,
+    Off,
+}
+
 /// The choice for a stored terminal type, and the typed name when it is none of the listed ones.
 fn term_pick_of(term: Option<&str>) -> (TermPick, String) {
     match term {
@@ -198,6 +207,7 @@ enum Group {
     ProxyCred,
     PastePacing,
     TermType,
+    Highlight,
     LogMode,
     LogExists,
     LogFormat,
@@ -228,6 +238,7 @@ impl Group {
             Group::ProxyCred => "g-proxy-cred",
             Group::PastePacing => "g-paste-pacing",
             Group::TermType => "g-term",
+            Group::Highlight => "g-highlight",
             Group::LogMode => "g-log-mode",
             Group::LogExists => "g-log-exists",
             Group::LogFormat => "g-log-format",
@@ -265,7 +276,7 @@ impl Check {
             Check::Agent => "o-agent",
             Check::X11Trusted => "o-x11-trusted",
             Check::Engine => "o-engine",
-            Check::Favorite => "o-fav",
+            Check::Favorite => "o-favorite",
         }
     }
 }
@@ -494,6 +505,7 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
         }
         Page::Terminal => {
             o.push(G::TermType.into());
+            o.push(G::Highlight.into());
             if s.term_other {
                 o.push(F::TermOther.into());
             }
@@ -751,6 +763,8 @@ pub struct SessionEditor {
     echo_timeout: Entity<TextInput>,
     /// Terminal page (TERM-126): the terminal type, and the name typed after "Other…".
     term_pick: TermPick,
+    /// Terminal page (TERM-15): highlight output follows the app setting, or is on/off for this session.
+    highlight_pick: HighlightPick,
     term_text: Entity<TextInput>,
     telnet_port: Entity<TextInput>,
     rdp_port: Entity<TextInput>,
@@ -1220,6 +1234,11 @@ impl SessionEditor {
         let paste_chunk = field("64", &num(e.paste.chunk_bytes), true, 4, cx);
         let echo_timeout = field("2000", &num(e.paste.echo_timeout_ms), true, 5, cx);
         let (term_pick, typed_term) = term_pick_of(e.term.as_deref());
+        let highlight_pick = match e.highlight.enabled {
+            Some(true) => HighlightPick::On,
+            Some(false) => HighlightPick::Off,
+            None => HighlightPick::Follow,
+        };
         let term_text = field(myterm_sessions::DEFAULT_TERM, &typed_term, true, 64, cx);
         let telnet_port = field(
             "23",
@@ -1281,6 +1300,7 @@ impl SessionEditor {
             echo_timeout,
             term_pick,
             term_text,
+            highlight_pick,
             telnet_port,
             rdp_port,
             vnc_port,
@@ -1609,6 +1629,15 @@ impl SessionEditor {
             term_of_pick(self.term_pick, &self.text(&self.term_text, cx))?
         } else if self.kind == Kind::Local {
             e.term.take()
+        } else {
+            None
+        };
+        e.highlight.enabled = if has_terminal_page(self.kind) {
+            match self.highlight_pick {
+                HighlightPick::Follow => None,
+                HighlightPick::On => Some(true),
+                HighlightPick::Off => Some(false),
+            }
         } else {
             None
         };
@@ -2827,6 +2856,18 @@ impl SessionEditor {
                     cx,
                 );
                 let other = self.term_pick == TermPick::Other;
+                let highlight_values = [
+                    (HighlightPick::Follow, "Follow app"),
+                    (HighlightPick::On, "On"),
+                    (HighlightPick::Off, "Off"),
+                ];
+                let highlight_chips = self.chip_row(
+                    Group::Highlight,
+                    &highlight_values,
+                    self.highlight_pick,
+                    |this, v| this.highlight_pick = v,
+                    cx,
+                );
                 let typed = self.text(&self.term_text, cx);
                 let bad = other
                     && !typed.trim().is_empty()
@@ -2852,6 +2893,7 @@ impl SessionEditor {
                             .text_color(c(color::ERROR)),
                         )
                     })
+                    .child(Self::row("Highlight output", highlight_chips, None))
                     .child(Self::hint_line(format!(
                         "{how} Choose vt100 for old network gear that prints stray characters. MyTerm still behaves as xterm. Applies the next time the session opens."
                     )))
@@ -5525,10 +5567,11 @@ mod tests {
             .position(|x| *x == Stop::Group(Group::Pages))
             .unwrap();
         assert_eq!(o[at + 1], Stop::Group(Group::TermType));
+        assert_eq!(o[at + 2], Stop::Group(Group::Highlight));
         assert!(!o.contains(&Stop::Field(Field::TermOther)));
         s.term_other = true;
         let o = tab_order(&s);
-        assert_eq!(o[at + 2], Stop::Field(Field::TermOther));
+        assert_eq!(o[at + 3], Stop::Field(Field::TermOther));
     }
 
     /// The pages and the optional controls slot in where they are drawn.
@@ -5790,6 +5833,7 @@ mod tests {
                 G::ProxyCred,
                 G::PastePacing,
                 G::TermType,
+                G::Highlight,
                 G::LogMode,
                 G::LogExists,
                 G::LogFormat,
