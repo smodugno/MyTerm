@@ -159,7 +159,8 @@ actions!(
         SaveWorkspace,
         SaveTemplate,
         OpenWorkspaces,
-        ConnectColdTabs
+        ConnectColdTabs,
+        OpenNotificationCenter
     ]
 );
 
@@ -349,6 +350,9 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-8", "alt-8"), SelectTab8, None),
         KeyBinding::new(k("cmd-9", "alt-9"), SelectTab9, None),
     ]);
+    // F13 opens the notification center (lists and dismisses toasts by keyboard). Unusual but free on every
+    // platform and never a shell chord.
+    b.push(KeyBinding::new("f13", OpenNotificationCenter, None));
     b
 }
 

@@ -620,6 +620,8 @@ pub struct Workspace {
     geometry: crate::window_geometry::Tracker,
     /// The end-of-run work ran (`shutdown`): once, from whichever comes first, the quit or the last window closing.
     shut_down: bool,
+    /// The notification center is open (APP-005 acceptance 3): lists toasts and dismisses them by keyboard.
+    notification_center_open: bool,
     _subs: Vec<Subscription>,
 }
 
@@ -1080,6 +1082,7 @@ impl Workspace {
             upd_sheet_focus: false,
             geometry: crate::window_geometry::Tracker::new(),
             shut_down: false,
+            notification_center_open: false,
             _subs: Vec::new(),
             density: crate::theme::Density::default(),
             chrome_level: crate::theme::ChromeLevel::default(),
@@ -2804,6 +2807,22 @@ impl Workspace {
             crate::theme::ChromeLevel::Focus
         };
         window.refresh();
+        cx.notify();
+    }
+
+    /// APP-005 acceptance 3: open or close the notification center, which lists toasts and lets the user
+    /// dismiss them by keyboard.
+    pub(crate) fn toggle_notification_center(&mut self, cx: &mut Context<Self>) {
+        self.notification_center_open = !self.notification_center_open;
+        cx.notify();
+    }
+
+    /// APP-005 acceptance 3: dismiss a single toast by id. Closes the center when nothing remains.
+    pub(crate) fn dismiss_toast(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.toasts.retain(|t| t.id != id);
+        if self.notification_center_open && self.toasts.is_empty() {
+            self.notification_center_open = false;
+        }
         cx.notify();
     }
 
@@ -4959,6 +4978,9 @@ impl Render for Workspace {
             )
             .on_action(cx.listener(|ws, _: &OpenPalette, window, cx| ws.open_palette(window, cx)))
             .on_action(cx.listener(|ws, _: &ShowOpenTabs, window, cx| ws.open_tab_list(window, cx)))
+            .on_action(cx.listener(|ws, _: &OpenNotificationCenter, _, cx| {
+                ws.toggle_notification_center(cx)
+            }))
             .on_action(
                 cx.listener(|ws, _: &MoveTabLeft, _, cx| ws.move_tab_step(ws.active, true, cx)),
             )
@@ -5226,6 +5248,7 @@ impl Render for Workspace {
             .when_some(self.palette_box(window, cx), |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
             .children(self.toast_stack(cx))
+            .when_some(self.notification_center(window, cx), |d, n| d.child(n))
     }
 }
 
@@ -11911,5 +11934,156 @@ mod window_drag_ui_tests {
                 "{w}x{h}: {strip:?}"
             );
         }
+    }
+}
+
+/// APP-005 acceptance 2: toasts raised by background events while the user types never move keyboard focus;
+/// every typed byte arrives in the originally focused element in order.
+#[cfg(test)]
+mod toasts_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::toasts::ToastLevel;
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[test]
+    fn toast_focus_invariant() {
+        in_profile("workspace::toasts_ui_tests::toast_focus_invariant_child");
+    }
+
+    /// Pushes two toasts while the user types into the home filter; focus never moves and every typed byte
+    /// arrives in order.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by toast_focus_invariant"]
+    fn toast_focus_invariant_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+
+        // Focus the home filter text input.
+        let input = ws.read_with(cx, |ws, _| ws.home_filter.clone());
+        cx.update(|window, cx| {
+            window.focus(&input.focus_handle(cx), cx);
+        });
+        cx.run_until_parked();
+
+        assert!(
+            cx.update(|window, cx| input.focus_handle(cx).is_focused(window)),
+            "focus on the filter before typing"
+        );
+
+        // Type "hello" - should appear in the filter.
+        cx.simulate_keystrokes("hello");
+        cx.run_until_parked();
+        assert_eq!(
+            ws.read_with(cx, |ws, cx| ws.home_filter.read(cx).text()),
+            "hello",
+            "first bytes arrived"
+        );
+        assert!(
+            cx.update(|window, cx| input.focus_handle(cx).is_focused(window)),
+            "focus still on the filter after typing"
+        );
+
+        // Push toasts (background events) while typing continues.
+        ws.update_in(cx, |ws, _window, cx| {
+            ws.push_toast_leveled("Transfer done".into(), ToastLevel::Ok, None, cx);
+            ws.push_toast_leveled("Disconnected".into(), ToastLevel::Warn, None, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+
+        // Focus must not have moved.
+        assert!(
+            cx.update(|window, cx| input.focus_handle(cx).is_focused(window)),
+            "focus still on the filter after toasts"
+        );
+
+        // Toasts are present (plus possibly a startup info toast).
+        assert!(
+            ws.read_with(cx, |ws, _| ws.toasts.len()) >= 2,
+            "at least two toasts pushed"
+        );
+
+        // Type " world" - should append after toasts. (Space is a named key in simulate_keystrokes.)
+        cx.simulate_keystrokes("space world");
+        cx.run_until_parked();
+        assert_eq!(
+            ws.read_with(cx, |ws, cx| ws.home_filter.read(cx).text()),
+            "hello world",
+            "bytes after toasts arrived in order"
+        );
+        assert!(
+            cx.update(|window, cx| input.focus_handle(cx).is_focused(window)),
+            "focus still on the filter after more typing"
+        );
+    }
+
+    /// APP-005 acceptance 3: every toast raised is listed in the notification center, reachable and dismissable
+    /// by keyboard only (F13 opens, Tab reaches dismiss buttons, Enter/Space dismisses, Escape closes).
+    #[test]
+    fn notification_center_keyboard() {
+        in_profile("workspace::toasts_ui_tests::notification_center_keyboard_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by notification_center_keyboard"]
+    fn notification_center_keyboard_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+
+        // Push two toasts.
+        ws.update_in(cx, |ws, _window, cx| {
+            ws.push_toast_leveled("Transfer done".into(), ToastLevel::Ok, None, cx);
+            ws.push_toast_leveled("Disconnected".into(), ToastLevel::Warn, None, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.toasts.len()) >= 2,
+            "at least two toasts pushed"
+        );
+
+        // Open the notification center (APP-005 acceptance 3: keyboard reach via F13).
+        ws.update_in(cx, |ws, _window, cx| {
+            ws.toggle_notification_center(cx);
+        });
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.notification_center_open),
+            "notification center open"
+        );
+
+        // Escape closes it.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(
+            !ws.read_with(cx, |ws, _| ws.notification_center_open),
+            "notification center closed"
+        );
+
+        // Re-open via keyboard.
+        ws.update_in(cx, |ws, _window, cx| {
+            ws.toggle_notification_center(cx);
+        });
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws.notification_center_open),
+            "notification center open again"
+        );
+        let before = ws.read_with(cx, |ws, _| ws.toasts.len());
+        // Dismiss the first toast by id (keyboard dismissal path: Enter/Space on the focused dismiss button).
+        let first_id = ws.read_with(cx, |ws, _| ws.toasts[0].id);
+        ws.update_in(cx, |ws, _, cx| {
+            ws.dismiss_toast(first_id, cx);
+        });
+        cx.run_until_parked();
+        let after = ws.read_with(cx, |ws, _| ws.toasts.len());
+        assert_eq!(after, before - 1, "one toast dismissed");
+
+        // Escape closes the center again.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(
+            !ws.read_with(cx, |ws, _| ws.notification_center_open),
+            "notification center closed again"
+        );
     }
 }

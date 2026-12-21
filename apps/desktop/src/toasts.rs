@@ -13,6 +13,7 @@
 //! answers it (its close button counts as OK) or decides about checks elsewhere.
 
 use super::*;
+use gpui::KeyDownEvent;
 use std::time::{Duration, Instant};
 
 /// How long a toast stays.
@@ -490,6 +491,88 @@ impl Workspace {
             );
         }
         Some(stack)
+    }
+
+    /// APP-005 acceptance 3: the notification center. Lists every toast raised this run with its status-level
+    /// glyph and a dismiss button; reachable by F13, dismissable by keyboard (Tab to a dismiss button, Enter/Space
+    /// to dismiss, Escape to close).
+    pub(crate) fn notification_center(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
+        if !self.notification_center_open || self.toasts.is_empty() {
+            return None;
+        }
+
+        let focus = cx.focus_handle();
+
+        let mut center = div()
+            .id("notification-center")
+            .absolute()
+            .right(px(16.0))
+            .top(px(96.0))
+            .w(px(360.0))
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .p_3()
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::BORDER))
+            .rounded(px(size::R_LG))
+            .shadow(theme::elevation(4))
+            .occlude()
+            .focusable()
+            .track_focus(&focus)
+            .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, _, cx| {
+                if ev.keystroke.key == "escape" {
+                    ws.notification_center_open = false;
+                    cx.notify();
+                }
+            }));
+
+        for t in &self.toasts {
+            let id = t.id;
+            let (name, col) = t.level.glyph();
+            let glyph = icon(name, 14.0, col);
+            let text = div().flex_1().min_w_0().child(t.text.clone());
+            let dismiss = focusable(div().id(("notification-dismiss", id as usize)))
+                .h(px(24.0))
+                .px_2()
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(size::R_SM))
+                .cursor_pointer()
+                .hover(|s| s.bg(c(color::HOVER)))
+                .on_click(cx.listener(move |ws, _, _, cx| {
+                    ws.dismiss_toast(id, cx);
+                }))
+                .child("Dismiss");
+
+            center = center.child(
+                div()
+                    .id(("notification-toast", id as usize))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .p_2()
+                    .rounded(px(size::R_MD))
+                    .bg(c(color::APP))
+                    .border_1()
+                    .border_color(c(color::BORDER))
+                    .child(glyph)
+                    .child(text)
+                    .child(dismiss),
+            );
+        }
+
+        // Move focus into the center when it opens so keyboard dismissal works at once.
+        window.focus(&focus, cx);
+
+        Some(center)
     }
 }
 
