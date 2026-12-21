@@ -1191,8 +1191,11 @@ impl TerminalView {
     }
 
     /// TERM-016: this pane's terminal emulation settings, resolved when the pane opens from the saved session's
-    /// own override or the app defaults. Drives the Backspace/Delete/keypad encoding in `key_down`.
+    /// own override or the app defaults. Drives the Backspace/Delete/keypad encoding in `key_down`, and the
+    /// answerback string the session sends when the peer sends ENQ (0x05).
     pub fn set_term_settings(&mut self, settings: myterm_sessions::TermSettings) {
+        // Unsupported where the session's output parser isn't ours (local shells on Windows): the rest still applies.
+        let _ = self.session.set_answerback(settings.answerback.clone());
         self.term_settings = settings;
     }
 
@@ -7927,6 +7930,29 @@ mod scrollbar_tests {
             (s.cols, s.rows)
         });
         assert_eq!(after, grid, "the overlay never resizes the terminal");
+    }
+
+    /// TERM-016 acceptance 3: a pane's terminal settings carry the answerback string into the session; an ENQ from
+    /// the remote is answered on the wire.
+    #[gpui::test]
+    fn answerback_from_term_settings_is_sent_on_enq(cx: &mut TestAppContext) {
+        use std::io::Write as _;
+        let (term, wire, mut feed, cx) = pane_fed(cx, b"");
+        // The reader thread delivers this output: not deterministic for the scheduler, so allowed here.
+        cx.executor().allow_parking();
+        term.update(cx, |t, _| {
+            t.set_term_settings(myterm_sessions::TermSettings {
+                answerback: Some("MYTERM".into()),
+                ..Default::default()
+            });
+        });
+        feed.write_all(b"\x05").expect("write");
+        feed.flush().expect("flush");
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while std::time::Instant::now() < deadline && wire.0.lock().expect("wire").is_empty() {
+            settle(cx);
+        }
+        assert_eq!(wire.0.lock().expect("wire").as_slice(), b"MYTERM");
     }
 }
 

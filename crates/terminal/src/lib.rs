@@ -27,7 +27,7 @@ mod stream;
 mod tee;
 
 pub use cold_tier::ColdTier;
-pub use feed::Feeder;
+pub use feed::{Answerback, Feeder};
 pub use filter::{OutputFilter, RawWriter};
 pub use links::{LinkAction, LinkTable, Why};
 pub use marks::{ExitStatus, RowMark};
@@ -463,6 +463,8 @@ pub struct Session {
     gate: Arc<filter::WireGate>,
     /// The PTY tap's feeder (local PTYs on Unix), for flushing a synchronized update from the UI.
     feeder: Option<Arc<Mutex<Feeder>>>,
+    /// Answerback on ENQ (TERM-016 acceptance 3), shared with the feeder on the session's I/O thread.
+    answerback: Answerback,
     /// OSC 8 targets behind the filter's handles; `None` where output isn't filtered (Windows local shells).
     links: Option<Arc<LinkTable>>,
     /// The link under the pointer / keyboard focus, drawn underlined.
@@ -547,16 +549,13 @@ impl Session {
         let filter_slot = Arc::new(filter::FilterSlot::default());
         let cold_tier: Arc<Mutex<Option<ColdTier>>> =
             Arc::new(Mutex::new(cmd.scrollback_max_bytes.map(ColdTier::new)));
+        let answerback = Answerback::default();
         #[cfg(unix)]
         let (feeder, links) = if own_pty_parser() {
             let links = Arc::new(LinkTable::new());
-            (
-                Some(Arc::new(Mutex::new(Feeder::with_cold_tier(
-                    links.clone(),
-                    Some(cold_tier.clone()),
-                )))),
-                Some(links),
-            )
+            let mut feeder = Feeder::with_cold_tier(links.clone(), Some(cold_tier.clone()));
+            feeder.share_answerback(answerback.clone());
+            (Some(Arc::new(Mutex::new(feeder))), Some(links))
         } else {
             (None, None)
         };
@@ -589,6 +588,18 @@ impl Session {
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
         let _ = sender_cell.set(ReplySink::Pty(sender.clone()));
+        {
+            // TERM-016: the answerback goes to the peer through the same gate and input lock as any other reply.
+            let sender = sender.clone();
+            let input_lock = input_lock.clone();
+            let gate = gate.clone();
+            answerback.set_sink(Some(Arc::new(move |bytes: &[u8]| {
+                if tee::locked(&input_lock) || gate.blocks(bytes.len()) {
+                    return;
+                }
+                let _ = sender.send(Msg::Input(Cow::Owned(bytes.to_vec())));
+            })));
+        }
         let io = event_loop.spawn();
         Ok(Session {
             term,
@@ -609,6 +620,7 @@ impl Session {
             filter: filter_slot,
             gate,
             feeder,
+            answerback,
             links,
             hover: Mutex::new(None),
             cold_tier: cold_tier.clone(),
@@ -667,6 +679,20 @@ impl Session {
         let reader_filter = filter::FilterReader::new(filter_slot.clone());
         let links = Arc::new(LinkTable::new());
         let cold_tier: Arc<Mutex<Option<ColdTier>>> = Arc::new(Mutex::new(None));
+        // TERM-016: answerback on ENQ goes to the peer through the stream's input queue, under the same gate and
+        // input lock as any other input.
+        let answerback = Answerback::default();
+        {
+            let tx = tx.clone();
+            let input_lock = input_lock.clone();
+            let gate = gate.clone();
+            answerback.set_sink(Some(Arc::new(move |bytes: &[u8]| {
+                if tee::locked(&input_lock) || gate.blocks(bytes.len()) {
+                    return;
+                }
+                let _ = tx.try_send(stream::Out::Bytes(Cow::Owned(bytes.to_vec())));
+            })));
+        }
         let handle = stream::start(
             spec,
             term.clone(),
@@ -679,6 +705,7 @@ impl Session {
                 tee: reader_tee,
                 links: links.clone(),
                 cold_tier: Some(cold_tier.clone()),
+                answerback: answerback.clone(),
             },
         )?;
         Ok(Session {
@@ -697,6 +724,7 @@ impl Session {
             filter: Some(filter_slot),
             gate,
             feeder: None,
+            answerback,
             links: Some(links),
             hover: Mutex::new(None),
             cold_tier: cold_tier.clone(),
@@ -740,6 +768,21 @@ impl Session {
     /// Whether [`Session::set_output_filter`] works for this session.
     pub fn can_filter_output(&self) -> bool {
         self.filter.is_some()
+    }
+
+    /// Configures the answerback string sent back to the peer when it sends ENQ (0x05) (TERM-016 acceptance 3).
+    /// `None` disables answerback. Effective on stream sessions (built-in SSH, telnet, serial) and on local PTY
+    /// sessions whose output passes through the [`Feeder`] (Unix, default parser); local shells on Windows are not
+    /// routed through the feeder yet and get `Unsupported`.
+    pub fn set_answerback(&self, answerback: Option<String>) -> std::io::Result<()> {
+        if self.feeder.is_none() && !matches!(self.io, Io::Stream(_)) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "answerback needs the session's own output parser, which this platform doesn't have yet",
+            ));
+        }
+        self.answerback.set(answerback);
+        Ok(())
     }
 
     /// A writer for protocol bytes that bypasses [`RawWriter::own_wire`] (but not the input lock).

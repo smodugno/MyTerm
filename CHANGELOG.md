@@ -6,6 +6,9 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 
 ## [Unreleased]
 
+### Added
+- **Answerback on ENQ (TERM-016)**: a saved session or the app settings can set an answerback string, and when the remote sends ENQ (0x05) MyTerm now sends it back on stream sessions (built-in SSH, telnet, serial) and on local Unix PTY sessions. Unset or empty sends nothing; the reply respects the input lock and in-band transfer gate. Covered by automated tests (feed, stream session, headless pane); Windows local shells don't have the parser hook yet.
+
 ## [0.1.5] - 2026-12-21
 
 ### Added

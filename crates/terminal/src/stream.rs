@@ -172,6 +172,8 @@ pub(crate) struct OutputSide {
     /// Compressed cold tier (TERM-005) to capture new scrollback lines into, shared with the Session so
     /// `set_scrollback_cap` is visible to the reader. `None` when disabled.
     pub cold_tier: Option<Arc<Mutex<Option<crate::cold_tier::ColdTier>>>>,
+    /// Answerback on ENQ (TERM-016 acceptance 3), shared with the Session so `set_answerback` reaches this reader.
+    pub answerback: crate::feed::Answerback,
 }
 
 pub(crate) fn start(
@@ -261,10 +263,12 @@ fn reader(
         mut tee,
         links,
         cold_tier,
+        answerback,
     } = out;
     // Filter + parser + OSC 133 marks (TERM-008, TERM-010), capturing new scrollback lines into the cold tier
     // (TERM-005 feed-path auto-capture) when one is configured.
     let mut parser = Feeder::with_cold_tier(links, cold_tier);
+    parser.share_answerback(answerback);
     if let Some(msg) = &spec.connecting {
         local_line(&mut parser, &term, &listener, "\x1b[2m", msg);
     }
@@ -713,6 +717,35 @@ mod tests {
             .expect("queued");
         wait("break", || {
             r.control.breaks.lock().expect("breaks").as_slice() == [Duration::from_millis(250)]
+        });
+    }
+
+    /// TERM-016 acceptance 3: on a stream session (built-in SSH, telnet, serial) ENQ is answered with the configured
+    /// answerback string, and nothing is sent while answerback is off.
+    #[test]
+    fn answerback_answers_enq_on_a_stream_session() {
+        let r = rig();
+        r.session.set_answerback(None).expect("stream supports it");
+        r.feed(b"\x05");
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(
+            r.sink.0.lock().expect("sink").is_empty(),
+            "no answerback while off"
+        );
+
+        r.session
+            .set_answerback(Some("MYTERM 1.0".into()))
+            .expect("stream supports it");
+        r.feed(b"\x05");
+        wait("answerback", || {
+            r.sink.0.lock().expect("sink").as_slice() == b"MYTERM 1.0"
+        });
+
+        // Each ENQ in one chunk is answered.
+        r.sink.0.lock().expect("sink").clear();
+        r.feed(b"ab\x05cd\x05");
+        wait("two answers", || {
+            r.sink.0.lock().expect("sink").as_slice() == b"MYTERM 1.0MYTERM 1.0"
         });
     }
 

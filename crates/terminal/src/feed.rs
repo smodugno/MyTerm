@@ -14,6 +14,54 @@ use alacritty_terminal::term::Term;
 use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
 use std::sync::{Arc, Mutex};
 
+/// ENQ (0x05): the server asks the terminal to identify itself; the terminal answers with its answerback string.
+const ENQ: u8 = 0x05;
+
+/// Shared answerback configuration (TERM-016 acceptance 3): the [`crate::Session`] sets the string and where it goes,
+/// the [`Feeder`] on the session's I/O thread calls the sink for every ENQ (0x05) it receives. Cloned handles share
+/// one state, so the setting can change while the session runs.
+#[derive(Clone, Default)]
+pub struct Answerback {
+    inner: Arc<Mutex<AnswerbackState>>,
+}
+
+/// Writes the answerback bytes back to the peer.
+type AnswerSink = Arc<dyn Fn(&[u8]) + Send + Sync>;
+
+#[derive(Default)]
+struct AnswerbackState {
+    text: Option<String>,
+    /// Writes the answerback bytes back to the peer. `None` disables answering even when `text` is set.
+    sink: Option<AnswerSink>,
+}
+
+impl Answerback {
+    /// Sets the answerback string; `None` disables answering.
+    pub fn set(&self, text: Option<String>) {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).text = text;
+    }
+
+    /// Sets where the answerback goes; `None` disables answering even when a string is set.
+    pub fn set_sink(&self, sink: Option<AnswerSink>) {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).sink = sink;
+    }
+
+    /// Answers `count` ENQs with the configured string, if a string and a sink are set.
+    fn answer(&self, count: usize) {
+        if count == 0 {
+            return;
+        }
+        let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let (Some(text), Some(sink)) = (guard.text.as_ref(), guard.sink.as_ref()) else {
+            return;
+        };
+        let bytes = text.as_bytes();
+        for _ in 0..count {
+            sink(bytes);
+        }
+    }
+}
+
 pub struct Feeder {
     parser: Processor<StdSyncHandler>,
     filter: OscFilter,
@@ -27,6 +75,8 @@ pub struct Feeder {
     /// to detect the wrap case where the size doesn't grow but the bottom line does.
     last_hist: usize,
     last_bottom: Option<String>,
+    /// Answerback on ENQ (TERM-016 acceptance 3), shared with the [`crate::Session`].
+    answerback: Answerback,
 }
 use std::time::Instant;
 
@@ -75,11 +125,24 @@ impl Feeder {
             cold_tier,
             last_hist: 0,
             last_bottom: None,
+            answerback: Answerback::default(),
         }
+    }
+
+    /// Shares an answerback configuration with the session that owns this feeder (TERM-016 acceptance 3).
+    pub fn share_answerback(&mut self, answerback: Answerback) {
+        self.answerback = answerback;
     }
 
     /// Filters and parses `bytes` into `term`.
     pub fn feed<T: EventListener>(&mut self, term: &mut Term<T>, bytes: &[u8]) {
+        // TERM-016 acceptance 3: if answerback is configured and the peer sends ENQ (0x05), answer back at once.
+        // Scan the raw chunk before filtering: ENQ is a control byte, never part of an OSC or other sequence. The
+        // caller passes bytes already stripped of in-band transfer data (XFER-101).
+        let enq = bytes.iter().filter(|&&b| b == ENQ).count();
+        if enq > 0 {
+            self.answerback.answer(enq);
+        }
         self.marks.begin_chunk(term, bytes.len());
         let mut sink = FeedSink {
             parser: &mut self.parser,
@@ -942,5 +1005,84 @@ mod tests {
         });
         assert!(!drop_blank_history(&mut t));
         assert_eq!(text(&t, -(t.grid().history_size() as i32)), "x");
+    }
+
+    /// An answerback config with `text` and a sink that records every string sent to the peer.
+    fn answerback(text: Option<&str>) -> (Answerback, Arc<Mutex<Vec<String>>>) {
+        let ab = Answerback::default();
+        ab.set(text.map(str::to_owned));
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sent_cb = sent.clone();
+        ab.set_sink(Some(Arc::new(move |bytes: &[u8]| {
+            sent_cb
+                .lock()
+                .unwrap()
+                .push(String::from_utf8_lossy(bytes).into_owned());
+        })));
+        (ab, sent)
+    }
+
+    /// TERM-016 acceptance 3: ENQ (0x05) answers with the configured string.
+    #[test]
+    fn enq_triggers_answerback() {
+        let (ab, sent) = answerback(Some("MYTERM\r\n"));
+        let mut f = feeder();
+        f.share_answerback(ab);
+        let mut t = term(20, 10, 1000);
+        f.feed(&mut t, b"\x05");
+        assert_eq!(*sent.lock().unwrap(), vec!["MYTERM\r\n".to_string()]);
+    }
+
+    #[test]
+    fn each_enq_is_answered() {
+        let (ab, sent) = answerback(Some("M"));
+        let mut f = feeder();
+        f.share_answerback(ab);
+        let mut t = term(20, 10, 1000);
+        f.feed(&mut t, b"a\x05b\x05c\x05");
+        assert_eq!(sent.lock().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn no_enq_does_not_answer() {
+        let (ab, sent) = answerback(Some("MYTERM\r\n"));
+        let mut f = feeder();
+        f.share_answerback(ab);
+        let mut t = term(20, 10, 1000);
+        f.feed(&mut t, b"hello\r\n");
+        assert!(sent.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn answerback_none_does_not_answer() {
+        let (ab, sent) = answerback(None);
+        let mut f = feeder();
+        f.share_answerback(ab);
+        let mut t = term(20, 10, 1000);
+        f.feed(&mut t, b"\x05");
+        assert!(sent.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn no_sink_does_not_answer() {
+        let ab = Answerback::default();
+        ab.set(Some("MYTERM\r\n".into()));
+        let mut f = feeder();
+        f.share_answerback(ab);
+        // No sink set: ENQ must not panic.
+        let mut t = term(20, 10, 1000);
+        f.feed(&mut t, b"\x05");
+    }
+
+    /// The session sets the string after the feeder exists (the shared handle reaches the feeder's thread).
+    #[test]
+    fn answerback_set_after_sharing_reaches_the_feeder() {
+        let (ab, sent) = answerback(None);
+        let mut f = feeder();
+        f.share_answerback(ab.clone());
+        ab.set(Some("LATE".into()));
+        let mut t = term(20, 10, 1000);
+        f.feed(&mut t, b"\x05");
+        assert_eq!(*sent.lock().unwrap(), vec!["LATE".to_string()]);
     }
 }
