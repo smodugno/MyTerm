@@ -1196,6 +1196,11 @@ impl TerminalView {
     pub fn set_term_settings(&mut self, settings: myterm_sessions::TermSettings) {
         // Unsupported where the session's output parser isn't ours (local shells on Windows): the rest still applies.
         let _ = self.session.set_answerback(settings.answerback.clone());
+        let _ = self.session.set_charset(match settings.charset {
+            myterm_sessions::Charset::Iso8859_1 => myterm_terminal::Charset::Iso8859_1,
+            myterm_sessions::Charset::Cp437 => myterm_terminal::Charset::Cp437,
+            myterm_sessions::Charset::Cp1252 => myterm_terminal::Charset::Cp1252,
+        });
         self.term_settings = settings;
     }
 
@@ -7953,6 +7958,35 @@ mod scrollbar_tests {
             settle(cx);
         }
         assert_eq!(wire.0.lock().expect("wire").as_slice(), b"MYTERM");
+    }
+
+    /// TERM-016 acceptance 4: a pane's charset setting decodes incoming bytes (CP437 fixture) to the expected glyphs.
+    #[gpui::test]
+    fn charset_from_term_settings_renders_cp437(cx: &mut TestAppContext) {
+        use std::io::Write as _;
+        let (term, _wire, mut feed, cx) = pane_fed(cx, b"");
+        cx.executor().allow_parking();
+        term.update(cx, |t, _| {
+            t.set_term_settings(myterm_sessions::TermSettings {
+                charset: myterm_sessions::Charset::Cp437,
+                ..Default::default()
+            });
+        });
+        feed.write_all(b"\xdb\xb2\xc9\xcd\xbb\r\n").expect("write");
+        feed.flush().expect("flush");
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        let mut shown = false;
+        while std::time::Instant::now() < deadline && !shown {
+            settle(cx);
+            shown = term.read_with(cx, |t, _| {
+                t.session
+                    .snapshot(&myterm_terminal::Palette::default())
+                    .lines
+                    .iter()
+                    .any(|l| l.text.contains("█▓╔═╗"))
+            });
+        }
+        assert!(shown, "CP437 fixture renders on screen");
     }
 }
 

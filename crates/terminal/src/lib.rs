@@ -27,7 +27,7 @@ mod stream;
 mod tee;
 
 pub use cold_tier::ColdTier;
-pub use feed::{Answerback, Feeder};
+pub use feed::{Answerback, Charset, CharsetSlot, Feeder};
 pub use filter::{OutputFilter, RawWriter};
 pub use links::{LinkAction, LinkTable, Why};
 pub use marks::{ExitStatus, RowMark};
@@ -465,6 +465,8 @@ pub struct Session {
     feeder: Option<Arc<Mutex<Feeder>>>,
     /// Answerback on ENQ (TERM-016 acceptance 3), shared with the feeder on the session's I/O thread.
     answerback: Answerback,
+    /// Incoming charset (TERM-016 acceptance 4), shared with the feeder on the session's I/O thread.
+    charset: CharsetSlot,
     /// OSC 8 targets behind the filter's handles; `None` where output isn't filtered (Windows local shells).
     links: Option<Arc<LinkTable>>,
     /// The link under the pointer / keyboard focus, drawn underlined.
@@ -550,11 +552,13 @@ impl Session {
         let cold_tier: Arc<Mutex<Option<ColdTier>>> =
             Arc::new(Mutex::new(cmd.scrollback_max_bytes.map(ColdTier::new)));
         let answerback = Answerback::default();
+        let charset = CharsetSlot::default();
         #[cfg(unix)]
         let (feeder, links) = if own_pty_parser() {
             let links = Arc::new(LinkTable::new());
             let mut feeder = Feeder::with_cold_tier(links.clone(), Some(cold_tier.clone()));
             feeder.share_answerback(answerback.clone());
+            feeder.share_charset(charset.clone());
             (Some(Arc::new(Mutex::new(feeder))), Some(links))
         } else {
             (None, None)
@@ -621,6 +625,7 @@ impl Session {
             gate,
             feeder,
             answerback,
+            charset,
             links,
             hover: Mutex::new(None),
             cold_tier: cold_tier.clone(),
@@ -682,6 +687,7 @@ impl Session {
         // TERM-016: answerback on ENQ goes to the peer through the stream's input queue, under the same gate and
         // input lock as any other input.
         let answerback = Answerback::default();
+        let charset = CharsetSlot::default();
         {
             let tx = tx.clone();
             let input_lock = input_lock.clone();
@@ -706,6 +712,7 @@ impl Session {
                 links: links.clone(),
                 cold_tier: Some(cold_tier.clone()),
                 answerback: answerback.clone(),
+                charset: charset.clone(),
             },
         )?;
         Ok(Session {
@@ -725,6 +732,7 @@ impl Session {
             gate,
             feeder: None,
             answerback,
+            charset,
             links: Some(links),
             hover: Mutex::new(None),
             cold_tier: cold_tier.clone(),
@@ -770,18 +778,35 @@ impl Session {
         self.filter.is_some()
     }
 
+    /// Whether output passes through our own [`Feeder`] (stream sessions and Unix local PTYs), where answerback
+    /// and the incoming charset (TERM-016) are applied. Local shells on Windows aren't routed through it yet.
+    fn has_own_parser(&self) -> bool {
+        matches!(self.io, Io::Stream(_)) || self.feeder.is_some()
+    }
+
     /// Configures the answerback string sent back to the peer when it sends ENQ (0x05) (TERM-016 acceptance 3).
-    /// `None` disables answerback. Effective on stream sessions (built-in SSH, telnet, serial) and on local PTY
-    /// sessions whose output passes through the [`Feeder`] (Unix, default parser); local shells on Windows are not
-    /// routed through the feeder yet and get `Unsupported`.
+    /// `None` disables answerback. Effective where [`Session::has_own_parser`] is true; elsewhere `Unsupported`.
     pub fn set_answerback(&self, answerback: Option<String>) -> std::io::Result<()> {
-        if self.feeder.is_none() && !matches!(self.io, Io::Stream(_)) {
+        if !self.has_own_parser() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
                 "answerback needs the session's own output parser, which this platform doesn't have yet",
             ));
         }
         self.answerback.set(answerback);
+        Ok(())
+    }
+
+    /// Configures the charset incoming bytes are decoded with (TERM-016 acceptance 4). Effective where
+    /// [`Session::has_own_parser`] is true; elsewhere `Unsupported`.
+    pub fn set_charset(&self, charset: Charset) -> std::io::Result<()> {
+        if !self.has_own_parser() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "the incoming charset needs the session's own output parser, which this platform doesn't have yet",
+            ));
+        }
+        self.charset.set(charset);
         Ok(())
     }
 

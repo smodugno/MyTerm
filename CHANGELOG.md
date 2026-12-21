@@ -7,6 +7,7 @@ New entries go under `## [Unreleased]`. Before a release is tagged, rename that 
 ## [Unreleased]
 
 ### Added
+- **Character set per session (TERM-016)**: a saved session or the app settings can pick ISO 8859-1 (default: valid UTF-8 renders as before and stray high bytes as Latin-1), CP437 or CP1252, and incoming bytes are decoded with it before rendering on stream sessions (built-in SSH, telnet, serial) and on Unix local PTY sessions. Covered by automated feed, stream-session and headless pane tests; Windows local shells don't have the parser hook yet.
 - **Answerback on ENQ (TERM-016)**: a saved session or the app settings can set an answerback string, and when the remote sends ENQ (0x05) MyTerm now sends it back on stream sessions (built-in SSH, telnet, serial) and on local Unix PTY sessions. Unset or empty sends nothing; the reply respects the input lock and in-band transfer gate. Covered by automated tests (feed, stream session, headless pane); Windows local shells don't have the parser hook yet.
 
 ## [0.1.5] - 2026-12-21

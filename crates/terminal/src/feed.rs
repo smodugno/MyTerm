@@ -12,6 +12,7 @@ use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::term::Term;
 use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// ENQ (0x05): the server asks the terminal to identify itself; the terminal answers with its answerback string.
@@ -62,6 +63,163 @@ impl Answerback {
     }
 }
 
+/// Incoming single-byte charsets (TERM-016 acceptance 4). The default decodes ISO-8859-1 for bytes that are not
+/// valid UTF-8 and lets valid UTF-8 through unchanged, so modern UTF-8 output still renders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Charset {
+    #[default]
+    Iso8859_1,
+    Cp437,
+    Cp1252,
+    /// Bytes go to the VT parser unchanged (UTF-8 as the engine decodes it; internal, for raw-byte paths).
+    Utf8,
+}
+
+impl Charset {
+    fn code(self) -> u8 {
+        match self {
+            Charset::Iso8859_1 => 0,
+            Charset::Cp437 => 1,
+            Charset::Cp1252 => 2,
+            Charset::Utf8 => 3,
+        }
+    }
+
+    fn from_code(code: u8) -> Charset {
+        match code {
+            1 => Charset::Cp437,
+            2 => Charset::Cp1252,
+            3 => Charset::Utf8,
+            _ => Charset::Iso8859_1,
+        }
+    }
+}
+
+/// Shared incoming charset (TERM-016 acceptance 4), set by the [`crate::Session`] and read on the [`Feeder`]'s thread.
+#[derive(Clone, Default)]
+pub struct CharsetSlot {
+    code: Arc<AtomicU8>,
+}
+
+impl CharsetSlot {
+    pub fn set(&self, charset: Charset) {
+        self.code.store(charset.code(), Ordering::Release);
+    }
+
+    pub fn get(&self) -> Charset {
+        Charset::from_code(self.code.load(Ordering::Acquire))
+    }
+}
+
+/// Bytes of an incomplete UTF-8 sequence held back until the next chunk (ISO-8859-1 auto mode).
+#[derive(Default)]
+struct PendingUtf8 {
+    buf: [u8; 4],
+    len: usize,
+}
+
+impl PendingUtf8 {
+    fn set(&mut self, tail: &[u8]) {
+        let n = tail.len().min(self.buf.len());
+        self.buf[..n].copy_from_slice(&tail[tail.len() - n..]);
+        self.len = n;
+    }
+}
+
+/// Maps every byte >= 0x80 from a single-byte charset to its Unicode character (encoded as UTF-8). `None` when the
+/// chunk is pure ASCII (no allocation, no copy).
+fn transcode_high(bytes: &[u8], charset: Charset) -> Option<Vec<u8>> {
+    if bytes.is_ascii() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(bytes.len() + bytes.len() / 2);
+    for &b in bytes {
+        if b < 0x80 {
+            out.push(b);
+            continue;
+        }
+        let ch = match charset {
+            Charset::Cp437 => cp437_char(b),
+            Charset::Cp1252 => cp1252_char(b),
+            Charset::Iso8859_1 | Charset::Utf8 => char::from(b),
+        };
+        let mut buf = [0u8; 4];
+        out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+    }
+    Some(out)
+}
+
+/// Decodes bytes as UTF-8 where valid and as ISO-8859-1 for invalid bytes, holding back an incomplete trailing
+/// UTF-8 sequence in `pending`.
+fn decode_latin1_auto(out: &mut Vec<u8>, bytes: &[u8], pending: &mut PendingUtf8) {
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] < 0x80 {
+            out.push(bytes[i]);
+            i += 1;
+            continue;
+        }
+        match std::str::from_utf8(&bytes[i..]) {
+            Ok(s) => {
+                out.extend_from_slice(s.as_bytes());
+                return;
+            }
+            Err(e) => {
+                let valid = e.valid_up_to();
+                if valid > 0 {
+                    out.extend_from_slice(&bytes[i..i + valid]);
+                    i += valid;
+                }
+                if i >= bytes.len() {
+                    return;
+                }
+                match e.error_len() {
+                    None => {
+                        pending.set(&bytes[i..]);
+                        return;
+                    }
+                    Some(n) => {
+                        for &b in &bytes[i..i + n] {
+                            let mut buf = [0u8; 4];
+                            out.extend_from_slice(char::from(b).encode_utf8(&mut buf).as_bytes());
+                        }
+                        i += n;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// CP437 glyph for byte 0x80..=0xFF.
+fn cp437_char(b: u8) -> char {
+    const TABLE: [char; 128] = [
+        'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ì', 'Ä', 'Å', 'É', 'æ',
+        'Æ', 'ô', 'ö', 'ò', 'û', 'ù', 'ÿ', 'Ö', 'Ü', '¢', '£', '¥', '₧', 'ƒ', 'á', 'í', 'ó', 'ú',
+        'ñ', 'Ñ', 'ª', 'º', '¿', '⌐', '¬', '½', '¼', '¡', '«', '»', '░', '▒', '▓', '│', '┤', '╡',
+        '╢', '╖', '╕', '╣', '║', '╗', '╝', '╜', '╛', '┐', '└', '┴', '┬', '├', '─', '┼', '╞', '╟',
+        '╚', '╔', '╩', '╦', '╠', '═', '╬', '╧', '╨', '╤', '╥', '╙', '╘', '╒', '╓', '╫', '╪', '┘',
+        '┌', '█', '▄', '▌', '▐', '▀', 'α', 'ß', 'Γ', 'π', 'Σ', 'σ', 'µ', 'τ', 'Φ', 'Θ', 'Ω', 'δ',
+        '∞', 'φ', 'ε', '∩', '≡', '±', '≥', '≤', '⌠', '⌡', '÷', '≈', '°', '∙', '·', '√', 'ⁿ', '²',
+        '■', '\u{a0}',
+    ];
+    TABLE[usize::from(b - 0x80)]
+}
+
+/// CP1252 glyph for byte 0x80..=0xFF (undefined 0x81, 0x8D, 0x8F, 0x90, 0x9D map to their C1 control).
+fn cp1252_char(b: u8) -> char {
+    const HIGH: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž',
+        '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}',
+        'ž', 'Ÿ',
+    ];
+    if b < 0xa0 {
+        HIGH[usize::from(b - 0x80)]
+    } else {
+        char::from(b)
+    }
+}
+
 pub struct Feeder {
     parser: Processor<StdSyncHandler>,
     filter: OscFilter,
@@ -77,6 +235,10 @@ pub struct Feeder {
     last_bottom: Option<String>,
     /// Answerback on ENQ (TERM-016 acceptance 3), shared with the [`crate::Session`].
     answerback: Answerback,
+    /// Incoming charset (TERM-016 acceptance 4), shared with the [`crate::Session`].
+    charset: CharsetSlot,
+    /// Held-back tail of an incomplete UTF-8 sequence (ISO-8859-1 auto mode).
+    pending_utf8: PendingUtf8,
 }
 use std::time::Instant;
 
@@ -126,6 +288,8 @@ impl Feeder {
             last_hist: 0,
             last_bottom: None,
             answerback: Answerback::default(),
+            charset: CharsetSlot::default(),
+            pending_utf8: PendingUtf8::default(),
         }
     }
 
@@ -134,8 +298,48 @@ impl Feeder {
         self.answerback = answerback;
     }
 
+    /// Shares an incoming charset with the session that owns this feeder (TERM-016 acceptance 4).
+    pub fn share_charset(&mut self, charset: CharsetSlot) {
+        self.charset = charset;
+    }
+
+    /// Converts `bytes` from the configured charset to UTF-8 (TERM-016 acceptance 4). `None` means `bytes` can be
+    /// fed as they are: pure ASCII, or valid UTF-8 under the default ISO-8859-1 auto mode.
+    fn prepare(&mut self, bytes: &[u8]) -> Option<Vec<u8>> {
+        let charset = self.charset.get();
+        if charset == Charset::Utf8 {
+            return None;
+        }
+        if charset != Charset::Iso8859_1 {
+            return transcode_high(bytes, charset);
+        }
+        if self.pending_utf8.len == 0 {
+            if bytes.is_ascii() {
+                return None;
+            }
+            match std::str::from_utf8(bytes) {
+                Ok(_) => return None,
+                Err(e) if e.error_len().is_none() => {
+                    let valid = e.valid_up_to();
+                    self.pending_utf8.set(&bytes[valid..]);
+                    return Some(bytes[..valid].to_vec());
+                }
+                Err(_) => {}
+            }
+        }
+        let mut input = Vec::with_capacity(self.pending_utf8.len + bytes.len());
+        input.extend_from_slice(&self.pending_utf8.buf[..self.pending_utf8.len]);
+        input.extend_from_slice(bytes);
+        self.pending_utf8.len = 0;
+        let mut out = Vec::with_capacity(input.len());
+        decode_latin1_auto(&mut out, &input, &mut self.pending_utf8);
+        Some(out)
+    }
+
     /// Filters and parses `bytes` into `term`.
     pub fn feed<T: EventListener>(&mut self, term: &mut Term<T>, bytes: &[u8]) {
+        let mapped = self.prepare(bytes);
+        let bytes: &[u8] = mapped.as_deref().unwrap_or(bytes);
         // TERM-016 acceptance 3: if answerback is configured and the peer sends ENQ (0x05), answer back at once.
         // Scan the raw chunk before filtering: ENQ is a control byte, never part of an OSC or other sequence. The
         // caller passes bytes already stripped of in-band transfer data (XFER-101).
@@ -865,6 +1069,10 @@ mod tests {
 
             let mut ours = term(20, 6, 50);
             let mut f = feeder();
+            // Raw bytes: this test compares the OSC filter against vte itself, not the incoming charset.
+            let raw = CharsetSlot::default();
+            raw.set(Charset::Utf8);
+            f.share_charset(raw);
             for c in &cuts {
                 f.feed(&mut ours, &input[c.clone()]);
             }
@@ -1084,5 +1292,63 @@ mod tests {
         let mut t = term(20, 10, 1000);
         f.feed(&mut t, b"\x05");
         assert_eq!(*sent.lock().unwrap(), vec!["LATE".to_string()]);
+    }
+
+    fn shown(f: &mut Feeder, chunks: &[&[u8]]) -> String {
+        let mut t = term(40, 6, 1000);
+        for chunk in chunks {
+            f.feed(&mut t, chunk);
+        }
+        (0..t.screen_lines() as i32)
+            .map(|line| text(&t, line))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// TERM-016 acceptance 4: the default ISO-8859-1 mode renders valid UTF-8 and stray Latin-1 bytes alike.
+    #[test]
+    fn default_charset_renders_utf8_and_latin1() {
+        let mut f = feeder();
+        let text = shown(&mut f, &[b"caf\xc3\xa9 \xe9 \xa9 100\xb0"]);
+        assert!(text.contains("café é © 100°"), "{text}");
+    }
+
+    #[test]
+    fn utf8_split_across_chunks_still_renders() {
+        let mut f = feeder();
+        let text = shown(&mut f, &[b"caf\xc3", b"\xa9 \xe2\x9c", b"\x93"]);
+        assert!(text.contains("café ✓"), "{text}");
+    }
+
+    #[test]
+    fn cp437_charset_maps_high_bytes_to_glyphs() {
+        let ab = CharsetSlot::default();
+        ab.set(Charset::Cp437);
+        let mut f = feeder();
+        f.share_charset(ab);
+        let text = shown(&mut f, &[b"caf\x82 \xdb\xb2\xc9\xcd\xbb \xc3\xa9"]);
+        assert!(text.contains("café █▓╔═╗ ├⌐"), "{text}");
+    }
+
+    #[test]
+    fn cp1252_charset_maps_high_bytes_to_glyphs() {
+        let ab = CharsetSlot::default();
+        ab.set(Charset::Cp1252);
+        let mut f = feeder();
+        f.share_charset(ab);
+        let text = shown(&mut f, &[b"\x80 100\x93a\x94 \xe9"]);
+        assert!(text.contains("€ 100“a” é"), "{text}");
+    }
+
+    /// A charset set after sharing reaches the feeder's thread.
+    #[test]
+    fn charset_set_after_sharing_reaches_the_feeder() {
+        let slot = CharsetSlot::default();
+        let mut f = feeder();
+        f.share_charset(slot.clone());
+        assert_eq!(slot.get(), Charset::Iso8859_1);
+        slot.set(Charset::Cp437);
+        let text = shown(&mut f, &[b"\x82"]);
+        assert_eq!(text.trim(), "é");
     }
 }

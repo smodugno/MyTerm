@@ -174,6 +174,8 @@ pub(crate) struct OutputSide {
     pub cold_tier: Option<Arc<Mutex<Option<crate::cold_tier::ColdTier>>>>,
     /// Answerback on ENQ (TERM-016 acceptance 3), shared with the Session so `set_answerback` reaches this reader.
     pub answerback: crate::feed::Answerback,
+    /// Incoming charset (TERM-016 acceptance 4), shared with the Session so `set_charset` reaches this reader.
+    pub charset: crate::feed::CharsetSlot,
 }
 
 pub(crate) fn start(
@@ -264,11 +266,13 @@ fn reader(
         links,
         cold_tier,
         answerback,
+        charset,
     } = out;
     // Filter + parser + OSC 133 marks (TERM-008, TERM-010), capturing new scrollback lines into the cold tier
     // (TERM-005 feed-path auto-capture) when one is configured.
     let mut parser = Feeder::with_cold_tier(links, cold_tier);
     parser.share_answerback(answerback);
+    parser.share_charset(charset);
     if let Some(msg) = &spec.connecting {
         local_line(&mut parser, &term, &listener, "\x1b[2m", msg);
     }
@@ -747,6 +751,29 @@ mod tests {
         wait("two answers", || {
             r.sink.0.lock().expect("sink").as_slice() == b"MYTERM 1.0MYTERM 1.0"
         });
+    }
+
+    /// TERM-016 acceptance 4: a session's charset is applied to incoming bytes on its reader thread.
+    #[test]
+    fn charset_from_the_session_is_applied_to_incoming_bytes() {
+        let r = rig();
+        // Default ISO-8859-1: valid UTF-8 passes through; a stray Latin-1 byte becomes its glyph.
+        // The newline ends the fake UTF-8 prefix at the end of the chunk, so the stray Latin-1 byte renders too.
+        r.feed(b"caf\xc3\xa9 \xe9\r\n");
+        wait("utf-8 and latin1", || screen(&r.session).contains("café é"));
+
+        r.session
+            .set_charset(crate::Charset::Cp437)
+            .expect("stream supports it");
+        r.feed(b"\r\n\xdb\xb2\xc9\xcd\xbb");
+        wait("cp437", || screen(&r.session).contains("█▓╔═╗"));
+        assert!(screen(&r.session).contains('█'));
+
+        r.session
+            .set_charset(crate::Charset::Cp1252)
+            .expect("stream supports it");
+        r.feed(b"\r\n\x80 100\x93a\x94");
+        wait("cp1252", || screen(&r.session).contains("€ 100“a”"));
     }
 
     #[test]
