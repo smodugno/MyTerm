@@ -3577,6 +3577,17 @@ impl Workspace {
         self.activate(self.tabs.len() - 1, window, cx);
     }
 
+    /// The Workspaces page, where "New workspace" lives (APP-006 first-run tile). Opens it when it is
+    /// already open instead of adding a second tab.
+    fn open_workspaces(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Workspaces)) {
+            self.activate(i, window, cx);
+            return;
+        }
+        self.tabs.push(Tab::Workspaces);
+        self.activate(self.tabs.len() - 1, window, cx);
+    }
+
     /// Open SSH panes on the built-in engine that are signed in: where a public key can be deployed over the pane's own
     /// connection (SSH-111). System-OpenSSH panes have no engine link and are not offered.
     fn deploy_targets(&self, cx: &App) -> Vec<crate::keys_view::DeployTarget> {
@@ -5974,7 +5985,10 @@ impl Workspace {
         enabled: bool,
     ) -> gpui::Stateful<gpui::Div> {
         // The text column wraps inside the tile and the tile grows (lab finding: text ran past the border).
+        // The selector lets the UI tests find a tile by its stable id (e.g. the first-run tiles).
         focusable(div().id(id))
+            .debug_selector(move || id.to_string())
+            .w(px(284.0))
             .w(px(284.0))
             .max_w_full()
             .min_h(px(72.0))
@@ -6099,6 +6113,26 @@ impl Workspace {
                             true,
                         )
                         .on_click(cx.listener(|ws, _, window, cx| ws.open_local(window, cx))),
+                    )
+                    .child(
+                        Self::action_tile(
+                            "first-workspace",
+                            "grid",
+                            "Create workspace",
+                            "Save a set of tabs as one workspace".into(),
+                            true,
+                        )
+                        .on_click(cx.listener(|ws, _, window, cx| ws.open_workspaces(window, cx))),
+                    )
+                    .child(
+                        Self::action_tile(
+                            "first-keys",
+                            "lock",
+                            "Shortcuts",
+                            "Key bindings and SSH keys".into(),
+                            true,
+                        )
+                        .on_click(cx.listener(|ws, _, window, cx| ws.open_keys(window, cx))),
                     ),
             )
             .child(
@@ -11485,6 +11519,85 @@ mod settings_scroll_ui_tests {
             assert!(!low.contains("e-mail"), "{label}");
             assert!(!label.contains('@'), "{label}");
         }
+    }
+
+    /// APP-006 acceptance 1: the first-run screen shows every tile (Import from MobaXterm, ~/.ssh/config,
+    /// New SSH host, Local terminal, Create workspace, Shortcuts; Connect is the box's prompt) and
+    /// Shortcuts opens the SSH keys / shortcuts page.
+    #[test]
+    fn first_run_tiles_shortcuts() {
+        in_profile("workspace::settings_scroll_ui_tests::first_run_tiles_shortcuts_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by first_run_tiles_shortcuts"]
+    fn first_run_tiles_shortcuts_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0); // fresh profile, no hosts: the first-run body
+
+        for id in [
+            "first-import",
+            "first-sshcfg",
+            "first-new",
+            "first-local",
+            "first-workspace",
+            "first-keys",
+        ] {
+            assert!(
+                cx.debug_bounds(id).is_some(),
+                "{id} tile drawn on the first-run screen"
+            );
+        }
+
+        let b = cx.debug_bounds("first-keys").expect("shortcuts tile");
+        cx.simulate_click(b.center(), Modifiers::none());
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws
+                .tabs
+                .iter()
+                .any(|t| matches!(t, Tab::Keys(_)))),
+            "Shortcuts opens the SSH keys / shortcuts page"
+        );
+    }
+
+    /// APP-006 acceptance 1: Create workspace opens the Workspaces page (its "New workspace" button lives
+    /// there), next to the other first-run tiles.
+    #[test]
+    fn first_run_tiles_create_workspace() {
+        in_profile("workspace::settings_scroll_ui_tests::first_run_tiles_create_workspace_child");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by first_run_tiles_create_workspace"]
+    fn first_run_tiles_create_workspace_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0); // fresh profile, no hosts: the first-run body
+
+        for id in [
+            "first-import",
+            "first-sshcfg",
+            "first-new",
+            "first-local",
+            "first-workspace",
+            "first-keys",
+        ] {
+            assert!(
+                cx.debug_bounds(id).is_some(),
+                "{id} tile drawn on the first-run screen"
+            );
+        }
+
+        let b = cx
+            .debug_bounds("first-workspace")
+            .expect("create workspace tile");
+        cx.simulate_click(b.center(), Modifiers::none());
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| ws
+                .tabs
+                .iter()
+                .any(|t| matches!(t, Tab::Workspaces))),
+            "Create workspace opens the Workspaces page"
+        );
     }
 
     /// The page shown in the active tab, and its scroll position.
