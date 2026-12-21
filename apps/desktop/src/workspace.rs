@@ -1955,6 +1955,9 @@ impl Workspace {
             .and_then(|id| self.entry_by_id(id))
             .and_then(|e| e.highlight.enabled);
         view.update(cx, |v, _| v.set_highlight_override(override_));
+        // TERM-015: the pane's folder rules file (built-ins + the app custom file when it has none).
+        let rules_spec = session.as_deref().and_then(|id| self.rules_spec(id));
+        view.update(cx, |v, _| v.set_highlight_rules(rules_spec));
         // Telnet / serial: "Send saved password" for a credential the user marked "may be sent unencrypted" (index
         // hint; the vault re-checks the keychain record, the host and PROD at every press). Never on PROD.
         let saved = self.saved_password_for(session.as_deref(), prod);
@@ -4023,6 +4026,17 @@ impl Workspace {
                     .unwrap_or(usize::MAX),
             })
             .collect()
+    }
+
+    /// TERM-015: the highlight rules file of a session's folder, from its nearest explicit folder record
+    /// (absolute, or relative to the config folder); `None` = built-ins plus the app custom file.
+    fn rules_spec(&self, id: &str) -> Option<String> {
+        let entry = self.entry_by_id(id)?;
+        self.store
+            .as_ref()?
+            .folder_record(&entry.folder)?
+            .highlight_rules
+            .clone()
     }
 
     fn sidebar(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -8822,6 +8836,8 @@ impl Workspace {
         let mut paces = Vec::new();
         // TERM-15: every open pane follows its saved session's highlighting flag as it is now.
         let mut highlights = Vec::new();
+        // TERM-015: and its folder's rules file as it is now.
+        let mut rules_specs = Vec::new();
         for tab in &self.tabs {
             if let Tab::Terminal(t) = tab {
                 for p in &t.panes {
@@ -8829,6 +8845,7 @@ impl Workspace {
                         let entry = self.entry_by_id(id);
                         paces.push((p.view.clone(), paste_pace(entry)));
                         highlights.push((p.view.clone(), entry.and_then(|e| e.highlight.enabled)));
+                        rules_specs.push((p.view.clone(), self.rules_spec(id)));
                     }
                 }
             }
@@ -8838,6 +8855,9 @@ impl Workspace {
         }
         for (view, highlight) in highlights {
             view.update(cx, |v, _| v.set_highlight_override(highlight));
+        }
+        for (view, spec) in rules_specs {
+            view.update(cx, |v, _| v.set_highlight_rules(spec));
         }
         let mut panes = Vec::new();
         let mut desktops = Vec::new();

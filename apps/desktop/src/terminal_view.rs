@@ -481,6 +481,9 @@ pub struct TerminalView {
     /// Keyword highlighting of output for this pane (TERM-015): `None` follows the app switch, `Some` is the
     /// saved session's own flag.
     highlight_override: Option<bool>,
+    /// TERM-015: the highlight rules file of this pane's folder (absolute, or relative to the config folder);
+    /// `None` = built-ins plus the app-level custom file. Set when the pane opens and when saved sessions change.
+    rules_spec: Option<String>,
     /// A paced paste being sent; dropping it stops it (nothing more is written).
     paced: Option<PacedRun>,
     /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
@@ -1031,6 +1034,7 @@ impl TerminalView {
             environment: None,
             paste_pacing: None,
             highlight_override: None,
+            rules_spec: None,
             paced: None,
             bar_key_taken: false,
             bar_focus: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
@@ -1174,6 +1178,12 @@ impl TerminalView {
     /// Settings → Terminal → Highlight output. Set when the pane opens and whenever saved sessions change.
     pub fn set_highlight_override(&mut self, on: Option<bool>) {
         self.highlight_override = on;
+    }
+
+    /// TERM-015: the highlight rules file of this pane's folder; `None` = built-ins plus the app custom file.
+    /// Set when the pane opens and whenever saved sessions change (like the flag above).
+    pub fn set_highlight_rules(&mut self, spec: Option<String>) {
+        self.rules_spec = spec;
     }
 
     /// Sends a confirmed paste (after the paste guard): at once, or paced as the bound session says (TERM-104).
@@ -4471,6 +4481,7 @@ impl Render for TerminalView {
         let sb_entity = cx.entity();
         let marked = self.marked.clone();
         let highlight_override = self.highlight_override;
+        let rules_spec = self.rules_spec.clone();
         // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane: the card is
         // this pane's own connection asking, and a keyboard user must be able to answer it. Typing that was meant
         // for the terminal then lands on the card, so the card's guard (auth_card.rs, BUG-066) lets no such key
@@ -4571,6 +4582,7 @@ impl Render for TerminalView {
                                     line_h,
                                     focused,
                                     highlight_override,
+                                    rules_spec.as_deref(),
                                     window,
                                     cx,
                                 );
@@ -5052,18 +5064,77 @@ pub(crate) fn set_highlight_rich(on: bool) {
     HIGHLIGHT_RICH.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// The built-in rules (network devices, which include the generic words and addresses, plus syslog), for one
-/// profile. Each profile is compiled once.
-fn highlighter(rich: bool) -> &'static myterm_highlight::Highlighter {
-    use myterm_highlight::{Highlighter, Profile, RuleSet};
-    static STANDARD: std::sync::OnceLock<Highlighter> = std::sync::OnceLock::new();
-    static RICH: std::sync::OnceLock<Highlighter> = std::sync::OnceLock::new();
-    let (cell, profile) = if rich {
-        (&RICH, Profile::Rich)
+/// A rules spec: absolute, or relative to the config folder (`None` = built-ins plus the app custom file).
+fn rules_path(spec: &str) -> std::path::PathBuf {
+    let p = std::path::PathBuf::from(spec);
+    if p.is_absolute() {
+        p
     } else {
-        (&STANDARD, Profile::Standard)
-    };
-    cell.get_or_init(|| Highlighter::with_profile([RuleSet::network(), RuleSet::syslog()], profile))
+        myterm_paths::config_dir()
+            .unwrap_or_else(std::env::temp_dir)
+            .join(p)
+    }
+}
+
+/// Read and compile a rules file (TERM-015): `Err` on a read problem or any bad line, so a typo can't silently
+/// leave half a rule set in force.
+fn load_rules_file(spec: &str) -> Result<myterm_highlight::RuleSet, String> {
+    let path = rules_path(spec);
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let (set, bad) = myterm_highlight::RuleSet::parse(&path.display().to_string(), &text);
+    if bad.is_empty() {
+        Ok(set)
+    } else {
+        Err(format!("{}: {} bad line(s)", path.display(), bad.len()))
+    }
+}
+
+/// The app-level custom rules file (`highlight.rules` in the config folder), when it is present and valid.
+/// A missing or invalid file is `None` (the built-ins stand), never a startup error.
+fn load_custom_rules() -> Option<myterm_highlight::RuleSet> {
+    let path = myterm_paths::config_dir()?.join("highlight.rules");
+    let text = std::fs::read_to_string(path).ok()?;
+    let (set, bad) = myterm_highlight::RuleSet::parse("highlight.rules", &text);
+    bad.is_empty().then_some(set)
+}
+
+/// Compiled highlighters per (profile, rules spec), leaked so a frame can borrow them for its lifetime. The
+/// built-ins (network devices + syslog) are always included; a folder spec, or the app custom file when the
+/// pane has none, is added on top and wins over the built-ins (TERM-015 acceptance 1/2).
+fn highlighter_for(rich: bool, spec: Option<&str>) -> &'static myterm_highlight::Highlighter {
+    use myterm_highlight::{Highlighter, Profile, RuleSet};
+    type Key = (bool, Option<String>);
+    static CACHE: std::sync::LazyLock<
+        std::sync::Mutex<std::collections::HashMap<Key, &'static Highlighter>>,
+    > = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    let lock = || CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    let key = (rich, spec.map(str::to_string));
+    if let Some(h) = lock().get(&key).copied() {
+        return h;
+    }
+    let mut sets: Vec<RuleSet> = vec![RuleSet::network(), RuleSet::syslog()];
+    match spec {
+        Some(s) => {
+            if let Ok(set) = load_rules_file(s) {
+                sets.push(set);
+            }
+        }
+        None => {
+            if let Some(set) = load_custom_rules() {
+                sets.push(set);
+            }
+        }
+    }
+    let h: &'static Highlighter = Box::leak(Box::new(Highlighter::with_profile(
+        sets,
+        if rich {
+            Profile::Rich
+        } else {
+            Profile::Standard
+        },
+    )));
+    lock().insert(key, h);
+    h
 }
 
 /// The colour of each highlight role for `palette`: its ANSI colours with the contrast guard and a derived muted
@@ -5148,6 +5219,7 @@ fn paint_grid(
     line_h: Pixels,
     focused: bool,
     highlight_override: Option<bool>,
+    rules_spec: Option<&str>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -5235,7 +5307,7 @@ fn paint_grid(
             byte += run.len;
         }
         if highlight {
-            highlighter(rich).spans(&line.text, &mut spans);
+            highlighter_for(rich, rules_spec).spans(&line.text, &mut spans);
             // A role the scheme can't show readably keeps the default colour (contrast guard).
             runs = apply_highlight(runs, &spans, default_fg, |role| {
                 roles.get(role).map(lit).unwrap_or(default_fg)
@@ -9696,5 +9768,67 @@ mod ctrl_clip_tests {
             focused(cx),
             "escape does not move focus out of the terminal"
         );
+    }
+
+    /// TERM-015 acceptance 4: painting a full screen stays within budget (per line well under 200 µs through the
+    /// cached highlighter and apply_highlight), and the no-span fast path returns the runs unchanged. Also covers
+    /// the rules-file loader: a valid file compiles, a bad line or a missing file is an error.
+    #[test]
+    fn highlight_budget_fast_path_and_rule_file_loading() {
+        let h = highlighter_for(false, None);
+        let line = "2026-12-21T07:00:00Z gw1 sshd[123]: error: failed password for root from 192.0.2.5 port 22 ssh2";
+        let fg = gpui::Hsla::default();
+        let runs = vec![gpui::TextRun {
+            len: line.len(),
+            font: gpui::Font::default(),
+            color: fg,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        }];
+        let mut spans = Vec::new();
+        let n = 10_000;
+        let start = std::time::Instant::now();
+        for _ in 0..n {
+            h.spans(line, &mut spans);
+            assert!(!spans.is_empty(), "the sample should carry a role");
+            let out = apply_highlight(runs.clone(), &spans, fg, |_| fg);
+            assert!(out.len() > 1, "the error should split the run");
+        }
+        let per_line_ms = start.elapsed().as_secs_f64() * 1000.0 / n as f64;
+        assert!(per_line_ms < 200.0, "{per_line_ms:.3} ms/line");
+
+        // No spans: the same runs come back, uncopied.
+        let runs = vec![gpui::TextRun {
+            len: 3,
+            font: gpui::Font::default(),
+            color: fg,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        }];
+        let ptr = runs.as_ptr();
+        let out = apply_highlight(runs, &[], fg, |_| fg);
+        assert!(
+            std::ptr::eq(out.as_ptr(), ptr),
+            "the fast path copied the runs"
+        );
+
+        // A rules file compiles; a bad line or a missing file is an error.
+        let dir =
+            std::env::temp_dir().join(format!("MyTerm-highlight-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("mkdir");
+        let good = dir.join("good.rules");
+        std::fs::write(
+            &good,
+            "error  \\bpanic\\b\n# comment\n\nwarning  \\btimeout\\b",
+        )
+        .expect("write");
+        assert!(load_rules_file(good.to_str().expect("path")).is_ok());
+        let bad = dir.join("bad.rules");
+        std::fs::write(&bad, "error  \\bpanic\\b\nthis is not a rule").expect("write");
+        assert!(load_rules_file(bad.to_str().expect("path")).is_err());
+        assert!(load_rules_file(dir.join("missing.rules").to_str().expect("path")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
