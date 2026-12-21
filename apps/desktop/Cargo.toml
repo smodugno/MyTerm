@@ -1,6 +1,6 @@
 [package]
 name = "myterm-desktop"
-version = "0.1.4"
+version = "0.1.5"
 publish = false
 description = "Remote infrastructure workstation: terminals, SSH, SFTP and tunnels"
 homepage = "https://MyTerm.org"
