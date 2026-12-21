@@ -33,10 +33,38 @@ pub(crate) struct Toast {
     pub text: String,
     /// What the toast offers: none, one, or the disclosure's three.
     pub actions: Vec<ToastAction>,
+    /// The status level: it picks the glyph and colour (ok/info/warn/error) so the levels are distinguishable
+    /// without colour (APP-005 acceptance 5).
+    pub level: ToastLevel,
     /// Set for the "update available" toast.
     pub update: Option<UpdateToastClock>,
     /// The "update checks are on" disclosure.
     pub disclosure: bool,
+}
+
+/// The status level of a toast. Each maps to its own glyph shape and colour, so the levels read without colour.
+/// `Warn`/`Error` are emitted through `push_toast_leveled` by callers and pinned by the glyph test; today a
+/// warning or error that must stay visible is a banner (`is_warning`), so no non-test path builds them yet.
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ToastLevel {
+    Ok,
+    Info,
+    Warn,
+    Error,
+}
+
+impl ToastLevel {
+    /// The icon name and colour for the level. The four shapes are distinct (status-ok / info / warning /
+    /// status-error) so a grayscale screenshot still tells them apart (APP-005 acceptance 5).
+    fn glyph(self) -> (&'static str, u32) {
+        match self {
+            ToastLevel::Ok => ("status-ok", color::OK),
+            ToastLevel::Info => ("info", color::ACCENT),
+            ToastLevel::Warn => ("warning", color::WARN),
+            ToastLevel::Error => ("status-error", color::ERROR),
+        }
+    }
 }
 
 /// An action a toast can offer.
@@ -152,12 +180,26 @@ impl Workspace {
         action: Option<ToastAction>,
         cx: &mut Context<Self>,
     ) {
+        self.push_toast_leveled(text, ToastLevel::Ok, action, cx);
+    }
+
+    /// APP-005: push a toast with an explicit status level; the level picks the glyph and colour in the stack.
+    /// Warnings and errors that must stay visible are still banners (see `is_warning`); a level here is for a
+    /// message that deserves a non-ok glyph but can auto-dismiss.
+    pub(crate) fn push_toast_leveled(
+        &mut self,
+        text: String,
+        level: ToastLevel,
+        action: Option<ToastAction>,
+        cx: &mut Context<Self>,
+    ) {
         self.toast_seq += 1;
         let id = self.toast_seq;
         self.toasts.push(Toast {
             id,
             text,
             actions: action.into_iter().collect(),
+            level,
             update: None,
             disclosure: false,
         });
@@ -186,6 +228,7 @@ impl Workspace {
             id,
             text: t.text,
             actions: vec![ToastAction::UpdateDetails],
+            level: ToastLevel::Info,
             update: Some(UpdateToastClock {
                 version: t.version,
                 sticky: t.sticky,
@@ -212,6 +255,7 @@ impl Workspace {
             ],
             update: None,
             disclosure: true,
+            level: ToastLevel::Info,
         });
         self.trim_toasts();
         cx.notify();
@@ -380,8 +424,10 @@ impl Workspace {
             let glyph = match update {
                 Some(u) if u.sticky => icon("lock", 14.0, color::WARN),
                 Some(_) => icon("arrow-down", 14.0, color::ACCENT),
-                None if t.disclosure => icon("info", 14.0, color::ACCENT),
-                None => icon("status-ok", 14.0, color::OK),
+                None => {
+                    let (name, col) = t.level.glyph();
+                    icon(name, 14.0, col)
+                }
             };
             let text = div().flex_1().min_w_0().child(t.text.clone());
             // One action sits on the text's line; several get a row of their own under it.
@@ -537,5 +583,35 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// APP-005 acceptance 5: each status level has its own glyph shape, so ok/warn/error/info are distinguishable
+    /// without colour (a grayscale screenshot tells them apart). The four icons are distinct and known.
+    #[test]
+    fn toast_levels_have_distinct_glyph_shapes() {
+        use ToastLevel::{Error, Info, Ok, Warn};
+        let levels = [Ok, Info, Warn, Error];
+        let glyphs: Vec<(&str, u32)> = levels.map(|l| l.glyph()).to_vec();
+        let names: Vec<&str> = glyphs.iter().map(|(n, _)| *n).collect();
+        let mut distinct = names.len();
+        for i in 0..names.len() {
+            for j in (i + 1)..names.len() {
+                if names[i] == names[j] {
+                    distinct -= 1;
+                }
+            }
+        }
+        assert_eq!(distinct, 4, "levels must not share a glyph: {names:?}");
+        assert!(names.contains(&"status-ok"), "{names:?}");
+        assert!(names.contains(&"warning"), "{names:?}");
+        assert!(names.contains(&"status-error"), "{names:?}");
+        assert!(names.contains(&"info"), "{names:?}");
+        // The colours are distinct too, so the pair (shape, colour) is unambiguous.
+        let colours: std::collections::HashSet<u32> = glyphs.iter().map(|(_, c)| *c).collect();
+        assert_eq!(
+            colours.len(),
+            4,
+            "levels must not share a colour: {glyphs:?}"
+        );
     }
 }
