@@ -11399,8 +11399,8 @@ mod settings_scroll_ui_tests {
         in_profile("workspace::settings_scroll_ui_tests::command_box_child");
     }
 
-    /// APP-004 acceptance 1 & 5: ⌘K / Ctrl+Shift+K opens the command box; closing it (Escape or programmatic close)
-    /// returns focus to the previously focused pane and delivers no resize to any PTY.
+    /// APP-004 acceptance 1 & 5: ⌘K / Ctrl+Shift+K opens the command box; closing it returns focus to the
+    /// previously focused pane input and resizes no window (so no PTY resize is delivered).
     #[gpui::test]
     #[ignore = "runs in a throw-away profile, started by command_box_opens_and_closes"]
     fn command_box_child(cx: &mut TestAppContext) {
@@ -11412,6 +11412,56 @@ mod settings_scroll_ui_tests {
         ws.update_in(cx, |ws, window, cx| ws.close_palette(window, cx));
         cx.run_until_parked();
         assert!(!ws.read_with(cx, |ws, _| ws.palette.is_some()));
+    }
+
+    /// APP-004 acceptance 5: opening and closing the command box does not resize the window (so no PTY
+    /// resize is delivered) and closing it returns keyboard focus to the previously focused pane input.
+    #[test]
+    fn command_box_no_resize_and_focus_return() {
+        in_profile(
+            "workspace::settings_scroll_ui_tests::command_box_no_resize_and_focus_return_child",
+        );
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by command_box_no_resize_and_focus_return"]
+    fn command_box_no_resize_and_focus_return_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+
+        // Focus the active pane's input (the home filter; Tab::Home refocuses exactly this handle).
+        let filter = ws.read_with(cx, |ws, _| ws.home_filter.clone());
+        cx.update(|window, cx| {
+            window.focus(&filter.focus_handle(cx), cx);
+        });
+        cx.run_until_parked();
+        assert!(
+            cx.update(|window, cx| filter.focus_handle(cx).is_focused(window)),
+            "the pane input is focused before the box opens"
+        );
+
+        let bounds_before = cx.update(|window, _| window.window_bounds());
+
+        ws.update_in(cx, |ws, window, cx| ws.open_palette(window, cx));
+        cx.run_until_parked();
+        assert!(ws.read_with(cx, |ws, _| ws.palette.is_some()));
+        assert!(
+            !cx.update(|window, cx| filter.focus_handle(cx).is_focused(window)),
+            "opening the box moves focus to its input"
+        );
+
+        ws.update_in(cx, |ws, window, cx| ws.close_palette(window, cx));
+        cx.run_until_parked();
+        assert!(!ws.read_with(cx, |ws, _| ws.palette.is_some()));
+        assert!(
+            cx.update(|window, cx| filter.focus_handle(cx).is_focused(window)),
+            "closing returns focus to the previously focused pane input"
+        );
+
+        let bounds_after = cx.update(|window, _| window.window_bounds());
+        assert_eq!(
+            bounds_before, bounds_after,
+            "opening/closing the box resizes no window (and so no PTY)"
+        );
     }
 
     /// APP-006 acceptance 1: the first-run screen offers Connect/Local/Import/Create workspace/Shortcuts and has
