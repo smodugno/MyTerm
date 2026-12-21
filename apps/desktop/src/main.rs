@@ -196,7 +196,9 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-shift-[", "ctrl-pageup"), PrevTab, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PrevTab, None),
-        // UI_SPEC §6: the box is ⌘K / Ctrl+Shift+K; ⌘O and ⌘⇧P stay as aliases (design review R3 P4: one box).
+        // UI_SPEC §6: the box is ⌘K / Ctrl+Shift+K; ⌘O, ⌘P and ⌘⇧P (and Ctrl+Shift+O / Ctrl+Shift+P off macOS) stay
+        // as aliases (design review R3 P4: one box). Plain Ctrl+P is not an alias off macOS — it belongs to the
+        // shell (0x10); the Windows alias is Ctrl+Shift+P above.
         KeyBinding::new(k("cmd-k", "ctrl-shift-k"), OpenPalette, None),
         KeyBinding::new(k("cmd-o", "ctrl-shift-o"), OpenPalette, None),
         KeyBinding::new(k("cmd-c", "ctrl-shift-c"), Copy, None),
@@ -313,6 +315,9 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
     }
     if mac {
         b.push(KeyBinding::new("cmd-m", Minimize, None));
+        // ⌘P is a fourth alias of the command box (APP-004 acceptance 1); off macOS there is no plain-Ctrl+P
+        // alias because plain Ctrl+P belongs to the shell (0x10) — the Windows alias is Ctrl+Shift+P above.
+        b.push(KeyBinding::new("cmd-p", OpenPalette, None));
         // Keyboard resize of splits (APP_REVIEW_R1 #4): ⌃⌘ arrows move the focused pane's divider 5 %. Windows and Linux
         // have no chord for it (UI_SPEC §6 amendment, BUG-048): Alt+Shift+arrows switch the layout, Ctrl+Shift+arrows
         // select words in shells and editors, Ctrl+Alt+arrows switch workspaces on GNOME and Xfce, Alt+arrows move by
@@ -921,6 +926,45 @@ mod tests {
             .first()
             .map(|b| b.action().name().to_string());
         assert!(got.is_some_and(|n| n.ends_with("PrevPrompt")));
+    }
+
+    /// APP-004 acceptance 1: Ctrl+Shift+K opens the command box even with a terminal focused, while a bare Ctrl+K
+    /// is claimed by no app action there and so falls through to the PTY as kill-line (0x0B, the byte bash
+    /// readline expects). Fails if a bare Ctrl+K binding starts swallowing the key or Ctrl+Shift+K stops opening.
+    #[test]
+    fn bare_ctrl_k_reaches_the_terminal_while_ctrl_shift_k_opens_the_palette() {
+        use gpui::{KeyContext, Keymap, Keystroke, Modifiers};
+        let mut keymap = Keymap::new(super::key_bindings_for(false));
+        keymap.add_bindings(super::text_input::key_bindings());
+        let at: Vec<KeyContext> = ["Workspace", "Terminal"]
+            .iter()
+            .map(|n| KeyContext::parse(n).unwrap())
+            .collect();
+        let ctrl = Modifiers::control();
+        let ctrl_shift = Modifiers::control_shift();
+        let typed = |modifiers: Modifiers, key: &str| Keystroke {
+            modifiers,
+            key: key.into(),
+            key_char: None,
+        };
+        let winner = |ks: &Keystroke| {
+            keymap
+                .bindings_for_input(std::slice::from_ref(ks), &at)
+                .0
+                .first()
+                .map(|b| b.action().name().to_string())
+        };
+        assert!(
+            winner(&typed(ctrl_shift, "k")).is_some_and(|n| n.ends_with("OpenPalette")),
+            "ctrl-shift-k should open the box in a terminal, got {:?}",
+            winner(&typed(ctrl_shift, "k"))
+        );
+        // A bare Ctrl+K is claimed by no app action, so it is not swallowed and reaches the terminal.
+        let bare = winner(&typed(ctrl, "k"));
+        assert!(
+            bare.as_deref().is_none_or(|n| !n.ends_with("OpenPalette")),
+            "bare ctrl-k was claimed by {bare:?}"
+        );
     }
 
     /// BUG-048 (RC4 S5.02, Ubuntu X11 with `grp:alt_shift_toggle`): where Alt+Shift switches the keyboard layout (a

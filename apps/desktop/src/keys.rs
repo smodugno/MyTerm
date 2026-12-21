@@ -312,6 +312,7 @@ mod tests {
         let c = Mods { ctrl: true, ..NONE };
         assert_eq!(b("c", Some("c"), c), vec![0x03]);
         assert_eq!(b("d", None, c), vec![0x04]);
+        assert_eq!(b("k", None, c), vec![0x0b]);
         assert_eq!(b("[", None, c), vec![0x1b]);
         assert_eq!(b("space", None, c), vec![0x00]);
         assert_eq!(

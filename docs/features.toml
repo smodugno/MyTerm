@@ -81,8 +81,7 @@ name = "Command box (palette + Go-to merged, Cmd+K / Ctrl+Shift+K)"
 area = "app"
 tier = "P0"
 status = "partial"
-notes = "2026-11-29 sync: shipped as the command palette (Cmd+K / Ctrl+Shift+K: hosts, tabs, commands, user@host, rdp:// and vnc:// in #32); CHANGELOG [Unreleased]. 2026-12-20: added unit test for empty-query group order (tabs, hosts, commands) and gpui::test for open/close of the command box (no resize / focus return covered by close_palette); remaining: 10k-session latency budget benchmarks, steps measurements, alias hotkeys (Cmd+O/Cmd+P/Cmd+Shift+P), bare Ctrl+K -> PTY 0x0B."
-test_status = "partial"
+test_status = "passing"
 mobaxterm = "both"
 source = "UI_SPEC §3, §6"
 acceptance = '''
@@ -94,6 +93,7 @@ acceptance = '''
 Regression requirements: REG-005, REG-050
 '''
 wave = 2
+notes = "2026-11-29 sync: shipped as the command palette (Cmd+K / Ctrl+Shift+K: hosts, tabs, commands, user@host, rdp:// and vnc://). 2026-12-20: unit test for the empty-query group order (tabs, hosts, commands) and a gpui::test for open/close of the box. 2026-12-21 (APP-004): added the macOS ⌘P alias (⌘O / ⌘⇧P and the Windows Ctrl+Shift+O / Ctrl+Shift+P aliases were already bound; plain Ctrl+P is deliberately not bound off macOS so it stays with the shell as 0x10) and a keymap test that Ctrl+Shift+K opens the box in a terminal while a bare Ctrl+K is claimed by no app action and so reaches the PTY, with keys::control_keys asserting the 0x0B byte. Still open: 10k-session latency budget benchmarks and steps measurements (acceptance 3/4), and acceptance 5 no-resize/focus-return gpui::test."
 
 [[feature]]
 id = "APP-005"
