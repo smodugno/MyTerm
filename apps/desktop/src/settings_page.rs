@@ -905,8 +905,9 @@ impl Workspace {
         }
     }
 
-    /// Whether a setting differs from its default (shows the Reset button).
-    fn setting_changed(&self, id: &str) -> bool {
+    /// Whether a setting differs from its default (shows the Reset button). `pub(super)` so the UI
+    /// tests can drive and assert a per-setting reset (REG-055).
+    pub(super) fn setting_changed(&self, id: &str) -> bool {
         let d = crate::app_settings::Settings::default();
         match id {
             "theme" => self.theme_choice != d.theme,
@@ -949,7 +950,9 @@ impl Workspace {
         }
     }
 
-    fn reset_setting(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    /// Reset one setting to its default, leaving the others alone (APP-007 acceptance 2, REG-055).
+    /// `pub(super)` so the UI tests can drive it.
+    pub(super) fn reset_setting(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let d = crate::app_settings::Settings::default();
         match id {
             "theme" => return self.set_theme_choice(d.theme, window, cx),

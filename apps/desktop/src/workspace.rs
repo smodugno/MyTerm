@@ -11600,6 +11600,53 @@ mod settings_scroll_ui_tests {
         );
     }
 
+    /// APP-007 acceptance 2 / REG-055: resetting one setting restores that setting's default and leaves every
+    /// other setting (and its changed state) untouched; the reset setting is no longer "changed".
+    #[test]
+    fn reset_one_setting_leaves_the_others() {
+        in_profile(
+            "workspace::settings_scroll_ui_tests::reset_one_setting_leaves_the_others_child",
+        );
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by reset_one_setting_leaves_the_others"]
+    fn reset_one_setting_leaves_the_others_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let d = crate::app_settings::Settings::default();
+
+        ws.update_in(cx, |ws, window, cx| {
+            // Dirty three settings, then reset only the command bar pin.
+            ws.bar_pinned = !d.command_bar_pinned;
+            ws.files_auto = !d.files_auto_open;
+            ws.confirm_close = !d.confirm_close_live;
+            assert!(ws.setting_changed("command_bar_pinned"));
+            assert!(ws.setting_changed("files_auto_open"));
+            assert!(ws.setting_changed("confirm_close"));
+
+            ws.reset_setting("command_bar_pinned", window, cx);
+        });
+        cx.run_until_parked();
+
+        assert!(
+            !ws.read_with(cx, |ws, _| ws.setting_changed("command_bar_pinned")),
+            "reset returns the command bar pin to its default"
+        );
+        assert_eq!(
+            ws.read_with(cx, |ws, _| ws.bar_pinned),
+            d.command_bar_pinned,
+            "the reset setting holds the default value"
+        );
+        assert!(
+            ws.read_with(cx, |ws, _| ws.setting_changed("files_auto_open")),
+            "resetting one setting leaves another changed setting alone"
+        );
+        assert!(
+            ws.read_with(cx, |ws, _| ws.setting_changed("confirm_close")),
+            "resetting one setting leaves a third changed setting alone"
+        );
+    }
+
     /// The page shown in the active tab, and its scroll position.
     fn active_page(ws: &Workspace, cx: &App) -> (&'static str, PageScroll) {
         match &ws.tabs[ws.active] {
