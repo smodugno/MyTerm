@@ -651,6 +651,16 @@ mod tests {
         let b = myterm_sessions::backup::Backup {
             entries: vec![e],
             folders: vec![vec!["DC".into()], vec!["Lab".into()]],
+            folder_records: vec![
+                myterm_sessions::FolderRecord {
+                    path: vec!["DC".into()],
+                    highlight_rules: None,
+                },
+                myterm_sessions::FolderRecord {
+                    path: vec!["Lab".into()],
+                    highlight_rules: None,
+                },
+            ],
             labels: Default::default(),
         };
         let lines = backup_lines(&b, 3, 1);

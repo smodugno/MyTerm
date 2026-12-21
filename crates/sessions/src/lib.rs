@@ -805,6 +805,47 @@ pub fn highlight_enabled(entry: Option<&Entry>, app: bool) -> bool {
     entry.and_then(|e| e.highlight.enabled).unwrap_or(app)
 }
 
+/// The highlight settings that apply to `entry` (TERM-015): its own on/off (else the app setting) and the rules
+/// file of its folder (when it has one). Nothing is mutated and a folder is only read.
+pub struct HighlightResolution {
+    pub enabled: bool,
+    /// The folder's rules file: absolute, or relative to the app config folder. `None` = built-ins plus the
+    /// app-level custom file (if any).
+    pub rules: Option<String>,
+}
+
+/// Resolve a session's highlight settings through its folder record.
+pub fn resolve_highlight(
+    entry: Option<&Entry>,
+    folder: Option<&FolderRecord>,
+    app_enabled: bool,
+) -> HighlightResolution {
+    HighlightResolution {
+        enabled: entry
+            .and_then(|e| e.highlight.enabled)
+            .unwrap_or(app_enabled),
+        rules: folder.and_then(|f| f.highlight_rules.clone()),
+    }
+}
+
+impl Store {
+    /// The folder record for a session's folder: the exact one, or the nearest explicit ancestor. `None` when the
+    /// folder (or none of its parents) was given an explicit record.
+    pub fn folder_record(&self, folder: &[String]) -> Option<&FolderRecord> {
+        self.folder_records
+            .iter()
+            .filter(|r| folder.starts_with(&r.path))
+            .max_by_key(|r| r.path.len())
+    }
+
+    /// The highlight settings that apply to `entry` in this store: the session's flag (else the app setting) and
+    /// the folder's rules file.
+    pub fn highlight_for(&self, entry: &Entry, app_enabled: bool) -> HighlightResolution {
+        let folder = self.folder_record(&entry.folder);
+        resolve_highlight(Some(entry), folder, app_enabled)
+    }
+}
+
 impl Entry {
     /// The terminal type to send for this session: its own (checked with [`valid_term`]) or [`DEFAULT_TERM`]. A
     /// hand-edited value that isn't valid is refused here, so it never reaches a server or an environment.
@@ -966,8 +1007,20 @@ struct File {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct FolderRecord {
-    path: Vec<String>,
+pub struct FolderRecord {
+    pub path: Vec<String>,
+    /// TERM-015: a rules file for sessions in this folder (absolute, or relative to the app config folder);
+    /// `None` inherits the session/app setting. Absent in older files, so they keep reading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub highlight_rules: Option<String>,
+}
+
+/// The persisted state of the store: sessions, their explicit folders and those folders' highlight rules.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct State {
+    entries: Vec<Entry>,
+    folders: Vec<Vec<String>>,
+    folder_records: Vec<FolderRecord>,
 }
 
 /// The newest file format this build writes. A file with a higher version opens read-only.
@@ -997,6 +1050,8 @@ pub struct Store {
     entries: Vec<Entry>,
     /// Explicit folder paths (sorted, unique); see [`Store::folders`] for the union with implied ones.
     folders: Vec<Vec<String>>,
+    /// The explicit folders' records (path plus their optional highlight rules), in file order.
+    folder_records: Vec<FolderRecord>,
     /// The file was written by a newer MyTerm: shown, never overwritten.
     read_only: bool,
     /// Every change is refused with this reason (a portable data folder on read-only media, APP-101).
@@ -1005,16 +1060,12 @@ pub struct Store {
     revision: u64,
     /// The file as this store last read or wrote it (F-SEC-1): a save first checks that nobody changed it since.
     disk: myterm_paths::store::Fingerprint,
-    /// The sessions and folders as last read or written: the common base when another MyTerm changed the file
-    /// meanwhile and the two are merged.
-    base: (Vec<Entry>, Vec<Vec<String>>),
+    /// The sessions, folders and folder rules as last read or written: the common base when another MyTerm changed
+    /// the file meanwhile and the two are merged.
+    base: State,
     /// After a refused save ([`Error::Conflict`]): the file as it is now, taken over once the refused change is
     /// rolled back, so the next attempt starts from the other window's version instead of clashing again.
-    on_disk: Option<(
-        Vec<Entry>,
-        Vec<Vec<String>>,
-        myterm_paths::store::Fingerprint,
-    )>,
+    on_disk: Option<(State, myterm_paths::store::Fingerprint)>,
 }
 
 /// A process-wide unique revision: a reloaded store never reuses the number of the one it replaces.
@@ -1058,6 +1109,11 @@ pub enum Op {
     },
     /// Back to name order in one folder (issue #228): every session in it loses its place.
     SortByName(Vec<String>),
+    /// Set a folder's highlight rules file (`None` clears the folder's own spec, back to inheriting the session's).
+    SetFolderRules {
+        path: Vec<String>,
+        rules: Option<String>,
+    },
     /// Several operations as one: one write and one undo (a multi-selection move). If any part is refused,
     /// nothing changes.
     Batch(Vec<Op>),
@@ -1068,9 +1124,10 @@ pub enum Op {
 pub struct Undo {
     entries: Vec<Entry>,
     folders: Vec<Vec<String>>,
+    folder_records: Vec<FolderRecord>,
     /// The state right after the operation: undoing reverts only what the operation changed, so changes another
     /// MyTerm made meanwhile (merged on save) stay.
-    after: (Vec<Entry>, Vec<Vec<String>>),
+    after: (Vec<Entry>, Vec<Vec<String>>, Vec<FolderRecord>),
 }
 
 /// Why a folder name is refused, in words for the inline editor.
@@ -1270,12 +1327,13 @@ impl Store {
             None => File::default(),
         };
         let version = file.version;
-        let (entries, folders) = file_state(file);
+        let state = file_state(file);
         Ok(Store {
             path,
-            base: (entries.clone(), folders.clone()),
-            entries,
-            folders,
+            base: state.clone(),
+            entries: state.entries,
+            folders: state.folders,
+            folder_records: state.folder_records,
             read_only: version > FILE_VERSION,
             locked: None,
             revision: next_revision(),
@@ -1529,6 +1587,7 @@ impl Store {
         let mut undo = Undo {
             entries: self.entries.clone(),
             folders: self.folders.clone(),
+            folder_records: self.folder_records.clone(),
             after: Default::default(),
         };
         let changed = match self.apply_in_memory(op) {
@@ -1537,6 +1596,7 @@ impl Store {
                 // A refused part of a batch may follow parts already applied in memory.
                 self.entries = undo.entries;
                 self.folders = undo.folders;
+                self.folder_records = undo.folder_records;
                 return Err(e);
             }
         };
@@ -1546,10 +1606,15 @@ impl Store {
         self.folders.sort();
         self.folders.dedup();
         self.revision = next_revision();
-        undo.after = (self.entries.clone(), self.folders.clone());
+        undo.after = (
+            self.entries.clone(),
+            self.folders.clone(),
+            self.folder_records.clone(),
+        );
         if let Err(e) = self.save() {
             self.entries = undo.entries;
             self.folders = undo.folders;
+            self.folder_records = undo.folder_records;
             self.adopt_disk();
             return Err(e);
         }
@@ -1576,7 +1641,11 @@ impl Store {
                         full.last().map(String::as_str).unwrap_or_default()
                     )));
                 }
-                self.folders.push(full);
+                self.folders.push(full.clone());
+                self.folder_records.push(FolderRecord {
+                    path: full,
+                    highlight_rules: None,
+                });
                 true
             }
             Op::RenameFolder { path, name } => {
@@ -1603,6 +1672,11 @@ impl Store {
                 for f in &mut self.folders {
                     if f.starts_with(&path) {
                         f[at] = name.clone();
+                    }
+                }
+                for r in &mut self.folder_records {
+                    if r.path.starts_with(&path) {
+                        r.path[at] = name.clone();
                     }
                 }
                 true
@@ -1679,9 +1753,33 @@ impl Store {
                 };
                 self.entries.iter_mut().for_each(|e| rebase(&mut e.folder));
                 self.folders.iter_mut().for_each(rebase);
+                self.folder_records
+                    .iter_mut()
+                    .for_each(|r| rebase(&mut r.path));
                 // Keep the moved folder even if it has no sessions.
                 if !self.folders.contains(&target) {
                     self.folders.push(target.clone());
+                }
+                true
+            }
+            Op::SetFolderRules { path, rules } => {
+                if path.is_empty() {
+                    return invalid("Choose the folder its rules apply to.");
+                }
+                if !self.folder_exists(&path) {
+                    return invalid("That folder no longer exists.");
+                }
+                match self.folder_records.iter_mut().find(|r| r.path == path) {
+                    Some(r) => {
+                        if r.highlight_rules == rules {
+                            return Ok(false);
+                        }
+                        r.highlight_rules = rules;
+                    }
+                    None => self.folder_records.push(FolderRecord {
+                        path: path.clone(),
+                        highlight_rules: rules,
+                    }),
                 }
                 true
             }
@@ -1728,6 +1826,12 @@ impl Store {
                         f.remove(at);
                     }
                 }
+                self.folder_records.retain(|r| r.path != path);
+                for r in &mut self.folder_records {
+                    if r.path.starts_with(&path) {
+                        r.path.remove(at);
+                    }
+                }
                 true
             }
             Op::DeleteFolder(path) => {
@@ -1736,6 +1840,7 @@ impl Store {
                 }
                 self.entries.retain(|e| !e.folder.starts_with(&path));
                 self.folders.retain(|f| !f.starts_with(&path));
+                self.folder_records.retain(|r| !r.path.starts_with(&path));
                 true
             }
             Op::DeleteSessions(ids) => {
@@ -1782,14 +1887,19 @@ impl Store {
                     self.names(&ids)
                 ))
             })?;
-        let folders = myterm_paths::store::merge_set(&undo.after.1, &undo.folders, &self.folders);
+        // The folders are the explicit ones (the records' paths); the tree shows implied prefixes too. Undo merges
+        // them three-way so folders the operation removed come back and concurrent additions stay.
+        let folder_records =
+            merge_records_undo(&undo.folder_records, &undo.after.2, &self.folder_records);
+        let folders: Vec<Vec<String>> = folder_records.iter().map(|r| r.path.clone()).collect();
         let redo = (
             std::mem::replace(&mut self.entries, entries),
             std::mem::replace(&mut self.folders, folders),
+            std::mem::replace(&mut self.folder_records, folder_records),
         );
         self.revision = next_revision();
         if let Err(e) = self.save() {
-            (self.entries, self.folders) = redo;
+            (self.entries, self.folders, self.folder_records) = redo;
             self.adopt_disk();
             return Err(e);
         }
@@ -1829,8 +1939,8 @@ impl Store {
         self.writable()?;
         let path = self.path.clone();
         let io = |e| Error::Io(path.clone(), e);
-        let mut merged: Option<(Vec<Entry>, Vec<Vec<String>>)> = None;
-        let mut clash = None;
+        let mut merged: Option<State> = None;
+        let mut clash: Option<(State, myterm_paths::store::Fingerprint)> = None;
         let disk = myterm_paths::store::save_checked(&self.path, self.disk, true, |on_disk| {
             use myterm_paths::store::OnDisk;
             let theirs = match on_disk {
@@ -1849,29 +1959,41 @@ impl Store {
                     Some((file_state(file), fp))
                 }
             };
-            let (entries, folders) = match theirs {
-                None => (self.entries.clone(), self.folders.clone()),
-                Some(((t_entries, t_folders), fp)) => {
+            let state = match theirs {
+                None => State {
+                    entries: self.entries.clone(),
+                    folders: self.folders.clone(),
+                    folder_records: self.folder_records.clone(),
+                },
+                Some((t, fp)) => {
                     let entries = myterm_paths::store::merge_keyed(
-                        &self.base.0,
+                        &self.base.entries,
                         &self.entries,
-                        &t_entries,
+                        &t.entries,
                         |e| e.id.as_str(),
                     )
                     .map_err(|ids| {
-                        clash = Some((t_entries.clone(), t_folders.clone(), fp));
+                        clash = Some((t.clone(), fp));
                         Error::Conflict(format!(
                             "Not saved: {} was also changed in another MyTerm window (or by hand) at the same time. That version was kept; make the change again.",
                             self.names(&ids)
                         ))
                     })?;
-                    let folders =
-                        myterm_paths::store::merge_set(&self.base.1, &self.folders, &t_folders);
-                    (entries, folders)
+                    let folders = myterm_paths::store::merge_set(
+                        &self.base.folders,
+                        &self.folders,
+                        &t.folders,
+                    );
+                    let folder_records = merge_records(&self.folder_records, &t.folder_records);
+                    State {
+                        entries,
+                        folders,
+                        folder_records,
+                    }
                 }
             };
-            let text = file_text(&entries, &folders).map_err(|e| Error::Parse(path.clone(), e))?;
-            merged = Some((entries, folders));
+            let text = file_text(&state).map_err(|e| Error::Parse(path.clone(), e))?;
+            merged = Some(state);
             Ok::<_, Error>(text.into_bytes())
         });
         let disk = match disk {
@@ -1882,23 +2004,28 @@ impl Store {
                 return Err(e);
             }
         };
-        let (entries, folders) = merged.unwrap_or_default();
-        if entries != self.entries || folders != self.folders {
-            self.entries = entries.clone();
-            self.folders = folders.clone();
+        let state = merged.unwrap_or_default();
+        if state.entries != self.entries
+            || state.folders != self.folders
+            || state.folder_records != self.folder_records
+        {
+            self.entries = state.entries.clone();
+            self.folders = state.folders.clone();
+            self.folder_records = state.folder_records.clone();
             self.revision = next_revision();
         }
-        self.base = (entries, folders);
+        self.base = state;
         self.disk = disk;
         Ok(())
     }
 
     /// After a refused save and its rollback: takes over the file as it is now (see `on_disk`).
     fn adopt_disk(&mut self) {
-        if let Some((entries, folders, disk)) = self.on_disk.take() {
-            self.base = (entries.clone(), folders.clone());
-            self.entries = entries;
-            self.folders = folders;
+        if let Some((state, disk)) = self.on_disk.take() {
+            self.entries = state.entries.clone();
+            self.folders = state.folders.clone();
+            self.folder_records = state.folder_records.clone();
+            self.base = state;
             self.disk = disk;
             self.revision = next_revision();
         }
@@ -1913,7 +2040,7 @@ impl Store {
                 let name = self
                     .entries
                     .iter()
-                    .chain(&self.base.0)
+                    .chain(&self.base.entries)
                     .find(|e| &e.id == id)
                     .map_or(id.as_str(), |e| e.name.as_str());
                 format!("\u{201c}{name}\u{201d}")
@@ -1945,29 +2072,74 @@ fn parse_file(path: &Path, bytes: &[u8]) -> Result<File, Error> {
     toml::from_str::<File>(text).map_err(|e| Error::Parse(path.to_path_buf(), e.to_string()))
 }
 
-/// Entries and the sorted, unique explicit folders of a parsed file.
-fn file_state(file: File) -> (Vec<Entry>, Vec<Vec<String>>) {
-    let mut folders: Vec<Vec<String>> = file
+/// Entries, the sorted, unique explicit folders and those folders' records of a parsed file.
+fn file_state(file: File) -> State {
+    let folder_records: Vec<FolderRecord> = file
         .folders
         .into_iter()
-        .map(|f| f.path)
-        .filter(|p| !p.is_empty())
+        .filter(|f| !f.path.is_empty())
         .collect();
+    let mut folders: Vec<Vec<String>> = folder_records.iter().map(|f| f.path.clone()).collect();
     folders.sort();
     folders.dedup();
-    (file.sessions, folders)
+    State {
+        entries: file.sessions,
+        folders,
+        folder_records,
+    }
 }
 
-/// The file text for `entries` and `folders`.
-fn file_text(entries: &[Entry], folders: &[Vec<String>]) -> Result<String, String> {
+/// The folder records to write: the other window's folders plus the local ones (the local spec wins on a shared
+/// path, new folders on either side are kept).
+fn merge_records(local: &[FolderRecord], theirs: &[FolderRecord]) -> Vec<FolderRecord> {
+    let mut out: Vec<FolderRecord> = theirs.to_vec();
+    for r in local {
+        match out.iter_mut().find(|x| x.path == r.path) {
+            Some(existing) => *existing = r.clone(),
+            None => out.push(r.clone()),
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out.dedup_by(|a, b| a.path == b.path);
+    out
+}
+
+/// Undo merge of folder records: the before state wins on shared paths, folders the operation removed come
+/// back, and folders another window added since (absent from both) stay.
+fn merge_records_undo(
+    before: &[FolderRecord],
+    after: &[FolderRecord],
+    current: &[FolderRecord],
+) -> Vec<FolderRecord> {
+    let mut out: Vec<FolderRecord> = current
+        .iter()
+        .filter(|r| {
+            !(after.iter().any(|a| a.path == r.path) && !before.iter().any(|b| b.path == r.path))
+        })
+        .cloned()
+        .collect();
+    for b in before {
+        match out.iter_mut().find(|x| x.path == b.path) {
+            Some(existing) => *existing = b.clone(),
+            None => out.push(b.clone()),
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+    out.dedup_by(|a, b| a.path == b.path);
+    out
+}
+
+/// The file text for `state`.
+fn file_text(state: &State) -> Result<String, String> {
     // Version 1 unless explicit folders exist, so files without them stay readable by older builds.
     let file = File {
-        version: if folders.is_empty() { 1 } else { FILE_VERSION },
-        folders: folders
-            .iter()
-            .map(|p| FolderRecord { path: p.clone() })
-            .collect(),
-        sessions: entries.to_vec(),
+        version: if state.folders.is_empty() {
+            1
+        } else {
+            FILE_VERSION
+        },
+        folders: state.folder_records.clone(),
+        sessions: state.entries.clone(),
     };
     let text = toml::to_string_pretty(&file).map_err(|e| e.to_string())?;
     let header = "# MyTerm saved sessions. No passwords or keys are stored here.\n\n";
@@ -2243,6 +2415,7 @@ mod tests {
         assert!(s.folders().contains(&path(&["Fw", "Empty"])));
         s.undo(undo).expect("undo");
         assert_eq!(s.entries(), &original[..]);
+        assert_eq!(s.folders(), original_folders, "undo of ungroup");
 
         let undo = s
             .apply(Op::DeleteFolder(path(&["DC"])))
@@ -2476,6 +2649,80 @@ mod tests {
 
         assert!(highlight_enabled(None, true));
         assert!(!highlight_enabled(None, false));
+    }
+
+    #[test]
+    fn folder_rules_cascade_session_folder_app_and_backcompat() {
+        // Old file: no highlight_rules key anywhere, so the new field must default to None.
+        let p = tmp("hl-backcompat");
+        std::fs::create_dir_all(p.parent().expect("dir")).expect("mkdir");
+        std::fs::write(
+            &p,
+            "version = 2\n\
+             [[folder]]\npath = [\"DC\"]\n\
+             [[session]]\nid = \"a\"\nname = \"a\"\nhost = \"h\"\nfolder = [\"DC\"]\n\
+             [[session]]\nid = \"b\"\nname = \"b\"\nhost = \"h\"\nfolder = [\"DC\", \"Racks\"]\n\
+             [[session]]\nid = \"c\"\nname = \"c\"\nhost = \"h\"\nfolder = [\"Other\"]\n",
+        )
+        .expect("write");
+        let s = Store::load(&p).expect("load");
+        let a = s.entries().iter().find(|e| e.id == "a").expect("a");
+        assert!(
+            s.folder_record(&a.folder)
+                .expect("DC")
+                .highlight_rules
+                .is_none()
+        );
+        assert!(s.highlight_for(a, true).enabled);
+        assert!(!s.highlight_for(a, false).enabled);
+
+        let mut s = Store::load(&p).expect("reload");
+        s.apply(Op::SetFolderRules {
+            path: path(&["DC"]),
+            rules: Some("junos.rules".into()),
+        })
+        .expect("set folder rules");
+        let text = std::fs::read_to_string(s.path()).expect("read");
+        assert!(text.contains("highlight_rules = \"junos.rules\""), "{text}");
+
+        // The exact folder and its nearest ancestor's spec apply; a sibling doesn't.
+        let mut again = Store::load(s.path()).expect("reload");
+        let a = again.entries().iter().find(|e| e.id == "a").expect("a");
+        let b = again.entries().iter().find(|e| e.id == "b").expect("b");
+        let c = again.entries().iter().find(|e| e.id == "c").expect("c");
+        assert_eq!(
+            again.highlight_for(a, false).rules.as_deref(),
+            Some("junos.rules")
+        );
+        assert_eq!(
+            again.highlight_for(b, false).rules.as_deref(),
+            Some("junos.rules")
+        );
+        assert_eq!(again.highlight_for(c, false).rules, None);
+
+        // A session flag wins over the app default; the folder spec is unaffected.
+        let mut a_off = a.clone();
+        a_off.highlight.enabled = Some(false);
+        again.update(a_off).expect("update a");
+        let again = Store::load(s.path()).expect("reload");
+        let a = again.entries().iter().find(|e| e.id == "a").expect("a");
+        assert!(!again.highlight_for(a, true).enabled);
+        assert_eq!(
+            again.highlight_for(a, true).rules.as_deref(),
+            Some("junos.rules")
+        );
+
+        // Clearing the folder spec drops the key and inherits again.
+        s.apply(Op::SetFolderRules {
+            path: path(&["DC"]),
+            rules: None,
+        })
+        .expect("clear");
+        let text = std::fs::read_to_string(s.path()).expect("read");
+        assert!(!text.contains("highlight_rules"), "{text}");
+        let again = Store::load(s.path()).expect("reload");
+        let a = again.entries().iter().find(|e| e.id == "a").expect("a");
+        assert_eq!(again.highlight_for(a, true).rules, None);
     }
 
     #[test]

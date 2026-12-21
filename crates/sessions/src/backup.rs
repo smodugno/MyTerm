@@ -47,6 +47,8 @@ pub struct Backup {
     pub entries: Vec<Entry>,
     /// Explicit folders, sorted and unique (empty folders included).
     pub folders: Vec<Vec<String>>,
+    /// The folder specs (including their highlight rules), as stored.
+    pub folder_records: Vec<FolderRecord>,
     pub labels: EnvLabels,
 }
 
@@ -63,11 +65,7 @@ pub fn export_text(store: &Store, labels: &EnvLabels) -> Result<String, String> 
         myterm_backup: Some(BACKUP_VERSION),
         version: FILE_VERSION,
         labels: labels.labels().to_vec(),
-        folders: store
-            .folders
-            .iter()
-            .map(|p| FolderRecord { path: p.clone() })
-            .collect(),
+        folders: store.folder_records.clone(),
         sessions: store.entries.clone(),
     };
     let text = toml::to_string_pretty(&file).map_err(|e| e.to_string())?;
@@ -133,10 +131,10 @@ pub fn parse_bytes(bytes: &[u8]) -> Result<Backup, String> {
         }
     }
     let labels = EnvLabels::new(file.labels).map_err(|e| format!("environment labels: {e}"))?;
-    let mut folders: Vec<Vec<String>> = file
-        .folders
-        .into_iter()
-        .map(|f| f.path)
+    let folder_records = file.folders;
+    let mut folders: Vec<Vec<String>> = folder_records
+        .iter()
+        .map(|f| f.path.clone())
         .filter(|p| !p.is_empty())
         .collect();
     folders.sort();
@@ -144,6 +142,7 @@ pub fn parse_bytes(bytes: &[u8]) -> Result<Backup, String> {
     Ok(Backup {
         entries: file.sessions,
         folders,
+        folder_records,
         labels,
     })
 }
@@ -165,7 +164,11 @@ fn put(path: &Path, bytes: &[u8]) -> std::io::Result<Option<PathBuf>> {
 /// Replaces the sessions file at `sessions` and the labels file at `labels` with `b` (see the module notes). The
 /// caller loads both again afterwards.
 pub fn restore(sessions: &Path, labels: &Path, b: &Backup) -> Result<Restored, String> {
-    let session_text = crate::file_text(&b.entries, &b.folders)?;
+    let session_text = crate::file_text(&crate::State {
+        entries: b.entries.clone(),
+        folders: b.folders.clone(),
+        folder_records: b.folder_records.clone(),
+    })?;
     let mut kept = Vec::new();
     let label_kept = if b.labels.is_empty() && !labels.exists() {
         None
