@@ -484,6 +484,9 @@ pub struct TerminalView {
     /// TERM-015: the highlight rules file of this pane's folder (absolute, or relative to the config folder);
     /// `None` = built-ins plus the app-level custom file. Set when the pane opens and when saved sessions change.
     rules_spec: Option<String>,
+    /// TERM-016: this pane's terminal emulation settings (backspace/delete/keypad/answerback/charset), resolved
+    /// from the saved session's own override or the app defaults when the pane opened.
+    term_settings: myterm_sessions::TermSettings,
     /// A paced paste being sent; dropping it stops it (nothing more is written).
     paced: Option<PacedRun>,
     /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
@@ -1035,6 +1038,7 @@ impl TerminalView {
             paste_pacing: None,
             highlight_override: None,
             rules_spec: None,
+            term_settings: myterm_sessions::TermSettings::default(),
             paced: None,
             bar_key_taken: false,
             bar_focus: [cx.focus_handle(), cx.focus_handle(), cx.focus_handle()],
@@ -1184,6 +1188,12 @@ impl TerminalView {
     /// Set when the pane opens and whenever saved sessions change (like the flag above).
     pub fn set_highlight_rules(&mut self, spec: Option<String>) {
         self.rules_spec = spec;
+    }
+
+    /// TERM-016: this pane's terminal emulation settings, resolved when the pane opens from the saved session's
+    /// own override or the app defaults. Drives the Backspace/Delete/keypad encoding in `key_down`.
+    pub fn set_term_settings(&mut self, settings: myterm_sessions::TermSettings) {
+        self.term_settings = settings;
     }
 
     /// Sends a confirmed paste (after the paste guard): at once, or paced as the bound session says (TERM-104).
@@ -2342,11 +2352,18 @@ impl TerminalView {
                     None
                 },
             );
+        let ks = keys::KeySettings {
+            app_cursor: self.session.app_cursor(),
+            keypad_application: self.term_settings.keypad_mode
+                == myterm_sessions::KeypadMode::Application,
+            backspace_bs: self.term_settings.backspace_mode == myterm_sessions::BackspaceMode::Bs,
+            delete_del: self.term_settings.delete_mode == myterm_sessions::DeleteMode::Del,
+        };
         if let keys::Route::Bytes(bytes) = keys::route(
             &k.key,
             k.key_char.as_deref(),
             mods,
-            self.session.app_cursor(),
+            ks,
             meta,
             crate::platform::CTRL_ALT_IS_ALTGR,
         ) {
@@ -6641,7 +6658,7 @@ mod tests {
                         key,
                         ch,
                         Mods { ctrl, alt, shift },
-                        false,
+                        keys::KeySettings::default(),
                         false,
                         true,
                     ))

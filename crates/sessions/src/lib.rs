@@ -761,6 +761,10 @@ pub struct Entry {
     /// Terminal sessions: whether keyword highlighting of output is on (TERM-015). `None`: follow the app setting.
     #[serde(default, skip_serializing_if = "HighlightOptions::is_default")]
     pub highlight: HighlightOptions,
+    /// Terminal emulation settings (TERM-016): how Backspace and Delete are encoded, keypad mode, answerback and
+    /// charset. `None` = the app defaults.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub term_settings: Option<TermSettings>,
     /// Place inside its folder when the user arranged that folder by hand (issue #228): sessions with a place come
     /// first in that order, the rest follow by name. Absent = by name. Cleared when the session leaves the folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -859,6 +863,111 @@ impl Entry {
             )),
         }
     }
+}
+
+/// How Backspace is encoded (TERM-016): DEL (0x7F, the xterm default) or BS (0x08). The session setting chooses;
+/// the app setting can be the default when a session doesn't choose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum BackspaceMode {
+    /// DEL (0x7F).
+    #[default]
+    Del,
+    /// BS (0x08).
+    Bs,
+}
+
+impl BackspaceMode {
+    pub fn is_default(&self) -> bool {
+        matches!(self, BackspaceMode::Del)
+    }
+    /// The byte this mode sends for a Backspace key.
+    pub fn byte(self) -> u8 {
+        match self {
+            BackspaceMode::Del => 0x7f,
+            BackspaceMode::Bs => 0x08,
+        }
+    }
+}
+
+/// How Delete is encoded (TERM-016): `ESC [ 3 ~` (the xterm default) or DEL (0x7F).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum DeleteMode {
+    /// `ESC [ 3 ~`.
+    #[default]
+    CsiTilde,
+    /// DEL (0x7F).
+    Del,
+}
+
+impl DeleteMode {
+    pub fn is_default(&self) -> bool {
+        matches!(self, DeleteMode::CsiTilde)
+    }
+}
+
+/// Keypad / cursor-key mode (TERM-016): numeric sends CSI sequences (`ESC [ A`), application sends SS3 (`ESC O A`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum KeypadMode {
+    #[default]
+    Numeric,
+    Application,
+}
+
+impl KeypadMode {
+    pub fn is_default(&self) -> bool {
+        matches!(self, KeypadMode::Numeric)
+    }
+}
+
+/// Character set used to render incoming bytes (TERM-016). `Iso8859_1` is the default; the others map the 0x80-0xFF
+/// bytes the same way cp1252/cp437 do where they agree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum Charset {
+    #[default]
+    Iso8859_1,
+    Cp437,
+    Cp1252,
+}
+
+impl Charset {
+    pub fn is_default(&self) -> bool {
+        matches!(self, Charset::Iso8859_1)
+    }
+}
+
+/// Terminal emulation settings saved per session (TERM-016). `None` in `Entry::term_settings` means "use the app
+/// defaults"; the non-default fields of the struct are left out of the TOML so a default session stays minimal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct TermSettings {
+    #[serde(default, skip_serializing_if = "BackspaceMode::is_default")]
+    pub backspace_mode: BackspaceMode,
+    #[serde(default, skip_serializing_if = "DeleteMode::is_default")]
+    pub delete_mode: DeleteMode,
+    #[serde(default, skip_serializing_if = "KeypadMode::is_default")]
+    pub keypad_mode: KeypadMode,
+    /// What is sent on ENQ (0x05) when answerback is set; `None` = no answerback.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answerback: Option<String>,
+    #[serde(default, skip_serializing_if = "Charset::is_default")]
+    pub charset: Charset,
+}
+
+impl TermSettings {
+    pub fn is_default(&self) -> bool {
+        self.backspace_mode.is_default()
+            && self.delete_mode.is_default()
+            && self.keypad_mode.is_default()
+            && self.answerback.is_none()
+            && self.charset.is_default()
+    }
+}
+
+/// The terminal emulation settings that apply to `entry`: its own when set, else the app defaults.
+pub fn term_settings_for(entry: Option<&Entry>, app: TermSettings) -> TermSettings {
+    entry
+        .and_then(|e| e.term_settings.as_ref())
+        .cloned()
+        .unwrap_or(app)
 }
 
 /// The words that mean production on their own, whatever the labels say: `prod`, `production`, `prd` and `live`.
@@ -3866,5 +3975,71 @@ mod paste_options_tests {
         );
         let back: Entry = toml::from_str(&text).expect("read");
         assert_eq!(back.paste, o);
+    }
+
+    #[test]
+    fn term_settings_are_omitted_when_default_and_round_trip_otherwise() {
+        let d = TermSettings::default();
+        assert!(d.is_default());
+        assert_eq!(d.backspace_mode, BackspaceMode::Del);
+        assert_eq!(d.delete_mode, DeleteMode::CsiTilde);
+        assert_eq!(d.keypad_mode, KeypadMode::Numeric);
+        assert_eq!(d.charset, Charset::Iso8859_1);
+        assert_eq!(d.answerback, None);
+        // A fully default value is left out of the file, so a default session stays minimal.
+        let text = toml::to_string(&d).expect("write");
+        assert!(!text.contains("backspace_mode"), "{text}");
+        assert!(!text.contains("answerback"), "{text}");
+        let e = Entry {
+            id: "s".into(),
+            name: "x".into(),
+            host: "h".into(),
+            term_settings: Some(TermSettings {
+                backspace_mode: BackspaceMode::Bs,
+                delete_mode: DeleteMode::Del,
+                keypad_mode: KeypadMode::Application,
+                answerback: Some("MYTERM".into()),
+                charset: Charset::Cp437,
+            }),
+            ..Default::default()
+        };
+        let text = toml::to_string(&e).expect("write");
+        assert!(text.contains("term_settings"), "{text}");
+        let back: Entry = toml::from_str(&text).expect("read");
+        assert_eq!(back.term_settings, e.term_settings);
+        // An explicit default still round-trips as Some(defaults), not None.
+        let e2 = Entry {
+            term_settings: Some(TermSettings::default()),
+            ..Default::default()
+        };
+        let t2 = toml::to_string(&e2).expect("write");
+        let b2: Entry = toml::from_str(&t2).expect("read");
+        assert_eq!(b2.term_settings, Some(TermSettings::default()));
+        // The Backspace byte each mode sends.
+        assert_eq!(BackspaceMode::Del.byte(), 0x7f);
+        assert_eq!(BackspaceMode::Bs.byte(), 0x08);
+    }
+
+    #[test]
+    fn term_settings_for_prefers_the_whole_entry_over_the_app() {
+        let app = TermSettings {
+            keypad_mode: KeypadMode::Application,
+            ..Default::default()
+        };
+        // No entry override: the app defaults apply wholesale.
+        assert_eq!(term_settings_for(None, app.clone()), app);
+        let entry_none = Entry::default();
+        assert_eq!(term_settings_for(Some(&entry_none), app.clone()), app);
+        // An entry override wins wholesale (no field-by-field merge): its own keypad back to numeric.
+        let entry_some = Entry {
+            term_settings: Some(TermSettings {
+                backspace_mode: BackspaceMode::Bs,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let eff = term_settings_for(Some(&entry_some), app);
+        assert_eq!(eff.backspace_mode, BackspaceMode::Bs);
+        assert_eq!(eff.keypad_mode, KeypadMode::Numeric);
     }
 }

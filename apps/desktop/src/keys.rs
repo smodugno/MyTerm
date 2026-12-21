@@ -15,13 +15,33 @@ impl Mods {
     }
 }
 
+/// The per-key encoder settings a session (or the app defaults) resolves to (TERM-016): how Backspace/Delete are
+/// encoded and whether cursor keys use SS3 (keypad application mode) in addition to the runtime DECCKM.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct KeySettings {
+    /// DECCKM (application cursor keys) toggled by the server at runtime.
+    pub app_cursor: bool,
+    /// The session's keypad mode: application sends SS3 cursor keys, numeric sends CSI.
+    pub keypad_application: bool,
+    /// Backspace sends BS (0x08) when true, DEL (0x7F) when false.
+    pub backspace_bs: bool,
+    /// Delete sends DEL (0x7F) when true, `ESC [ 3 ~` when false.
+    pub delete_del: bool,
+}
+
+impl KeySettings {
+    fn application(self) -> bool {
+        self.app_cursor || self.keypad_application
+    }
+}
+
 /// `key` is GPUI's key name ("a", "enter", "up", "f5"…), `key_char` the typed text if any.
 /// `option_as_meta`: when true, Alt/Option sends ESC + key instead of the composed character.
 pub fn to_bytes(
     key: &str,
     key_char: Option<&str>,
     m: Mods,
-    app_cursor: bool,
+    ks: KeySettings,
     option_as_meta: bool,
 ) -> Option<Vec<u8>> {
     let csi = |final_: &str, m: Mods| -> Vec<u8> {
@@ -32,7 +52,7 @@ pub fn to_bytes(
         }
     };
     let ss3_or_csi = |final_: &str, m: Mods| -> Vec<u8> {
-        if m.param() == 1 && app_cursor {
+        if m.param() == 1 && ks.application() {
             format!("\x1bO{final_}").into_bytes()
         } else {
             csi(final_, m)
@@ -58,6 +78,8 @@ pub fn to_bytes(
                 vec![0x08]
             } else if m.alt {
                 b"\x1b\x7f".to_vec()
+            } else if ks.backspace_bs {
+                vec![0x08]
             } else {
                 vec![0x7f]
             }
@@ -80,7 +102,13 @@ pub fn to_bytes(
         "pageup" => tilde(5, m),
         "pagedown" => tilde(6, m),
         "insert" => tilde(2, m),
-        "delete" => tilde(3, m),
+        "delete" => {
+            if ks.delete_del {
+                vec![0x7f]
+            } else {
+                tilde(3, m)
+            }
+        }
         "f1" => ss3_or_fkey("P", m),
         "f2" => ss3_or_fkey("Q", m),
         "f3" => ss3_or_fkey("R", m),
@@ -136,14 +164,14 @@ pub fn route(
     key: &str,
     key_char: Option<&str>,
     m: Mods,
-    app_cursor: bool,
+    ks: KeySettings,
     option_as_meta: bool,
     ctrl_alt_is_altgr: bool,
 ) -> Route {
     if is_altgr_text(key, key_char, m, ctrl_alt_is_altgr) || is_plain_text(key, m, option_as_meta) {
         return Route::Text;
     }
-    match to_bytes(key, key_char, m, app_cursor, option_as_meta) {
+    match to_bytes(key, key_char, m, ks, option_as_meta) {
         Some(b) => Route::Bytes(b),
         None => Route::Nothing,
     }
@@ -251,7 +279,7 @@ mod tests {
     use super::*;
 
     fn b(key: &str, ch: Option<&str>, m: Mods) -> Vec<u8> {
-        to_bytes(key, ch, m, false, false).expect("mapped")
+        to_bytes(key, ch, m, KeySettings::default(), false).expect("mapped")
     }
     const NONE: Mods = Mods {
         ctrl: false,
@@ -304,7 +332,17 @@ mod tests {
     fn cursor_keys_normal_app_and_modified() {
         assert_eq!(b("up", None, NONE), b"\x1b[A");
         assert_eq!(
-            to_bytes("up", None, NONE, true, false).expect("mapped"),
+            to_bytes(
+                "up",
+                None,
+                NONE,
+                KeySettings {
+                    app_cursor: true,
+                    ..KeySettings::default()
+                },
+                false
+            )
+            .expect("mapped"),
             b"\x1bOA"
         );
         assert_eq!(b("right", None, Mods { ctrl: true, ..NONE }), b"\x1b[1;5C");
@@ -321,6 +359,62 @@ mod tests {
         );
         assert_eq!(b("pageup", None, NONE), b"\x1b[5~");
         assert_eq!(b("delete", None, NONE), b"\x1b[3~");
+    }
+
+    #[test]
+    fn term_modes_pick_the_encoding() {
+        // Backspace: DEL (0x7F) by default, BS (0x08) in the BS mode; Ctrl/Alt still override the mode.
+        assert_eq!(b("backspace", None, NONE), b"\x7f");
+        let bs = KeySettings {
+            backspace_bs: true,
+            ..KeySettings::default()
+        };
+        assert_eq!(
+            to_bytes("backspace", None, NONE, bs, false).expect("mapped"),
+            b"\x08"
+        );
+        assert_eq!(
+            to_bytes("backspace", None, Mods { ctrl: true, ..NONE }, bs, false).expect("mapped"),
+            b"\x08"
+        );
+        assert_eq!(
+            to_bytes("backspace", None, Mods { alt: true, ..NONE }, bs, false).expect("mapped"),
+            b"\x1b\x7f"
+        );
+        // Delete: ESC [ 3 ~ by default, DEL (0x7F) in the DEL mode.
+        assert_eq!(b("delete", None, NONE), b"\x1b[3~");
+        let del = KeySettings {
+            delete_del: true,
+            ..KeySettings::default()
+        };
+        assert_eq!(
+            to_bytes("delete", None, NONE, del, false).expect("mapped"),
+            b"\x7f"
+        );
+        // Keypad application mode sends SS3 cursor keys like DECCKM; numeric sends CSI.
+        let app = KeySettings {
+            keypad_application: true,
+            ..KeySettings::default()
+        };
+        assert_eq!(
+            to_bytes("up", None, NONE, app, false).expect("mapped"),
+            b"\x1bOA"
+        );
+        assert_eq!(
+            to_bytes("home", None, NONE, app, false).expect("mapped"),
+            b"\x1bOH"
+        );
+        assert_eq!(b("up", None, NONE), b"\x1b[A");
+        assert_eq!(b("home", None, NONE), b"\x1b[H");
+        // DECCKM at runtime still wins over numeric keypad mode.
+        let both = KeySettings {
+            app_cursor: true,
+            ..KeySettings::default()
+        };
+        assert_eq!(
+            to_bytes("up", None, NONE, both, false).expect("mapped"),
+            b"\x1bOA"
+        );
     }
 
     #[test]
@@ -346,12 +440,12 @@ mod tests {
         let alt = Mods { alt: true, ..NONE };
         // macOS default: Option composes characters.
         assert_eq!(
-            to_bytes("s", Some("ß"), alt, false, false).expect("mapped"),
+            to_bytes("s", Some("ß"), alt, KeySettings::default(), false).expect("mapped"),
             "ß".as_bytes()
         );
         // Option-as-Meta: ESC prefix.
         assert_eq!(
-            to_bytes("b", Some("∫"), alt, false, true).expect("mapped"),
+            to_bytes("b", Some("∫"), alt, KeySettings::default(), true).expect("mapped"),
             b"\x1bb"
         );
     }
@@ -382,7 +476,7 @@ mod tests {
             let meta = meta_applies(O::Left, left);
             assert!(!is_plain_text(key, alt, meta));
             assert_eq!(
-                to_bytes(key, Some(ch), alt, false, meta).expect("mapped"),
+                to_bytes(key, Some(ch), alt, KeySettings::default(), meta).expect("mapped"),
                 want
             );
             let meta = meta_applies(O::Off, left);
@@ -397,7 +491,7 @@ mod tests {
         };
         assert!(!is_plain_text("f10", shift, false));
         assert_eq!(
-            to_bytes("f10", None, shift, false, false).expect("mapped"),
+            to_bytes("f10", None, shift, KeySettings::default(), false).expect("mapped"),
             b"\x1b[21;2~"
         );
     }
@@ -421,13 +515,16 @@ mod tests {
 
     #[test]
     fn unknown_keys_without_text_send_nothing() {
-        assert_eq!(to_bytes("shift", None, NONE, false, false), None);
+        assert_eq!(
+            to_bytes("shift", None, NONE, KeySettings::default(), false),
+            None
+        );
         assert_eq!(
             route(
                 "shift",
                 None,
                 Mods { ctrl: true, ..NONE },
-                false,
+                KeySettings::default(),
                 false,
                 true
             ),
@@ -444,7 +541,7 @@ mod tests {
     /// The terminal's decision for a key-down as GPUI's Windows backend delivers it (Ctrl+Alt for AltGr, `key` from
     /// `MapVirtualKeyW`, `key_char` from `ToUnicode` with the full keyboard state), with Option-as-Meta off.
     fn windows(key: &str, key_char: Option<&str>, m: Mods) -> Route {
-        route(key, key_char, m, false, false, true)
+        route(key, key_char, m, KeySettings::default(), false, true)
     }
 
     /// BUG-067: AltGr characters on Windows are typed text, never ESC + a control byte. RC5 QA on German QWERTZ got
@@ -505,7 +602,7 @@ mod tests {
         );
         // Option-as-Meta set to Both on Windows doesn't turn AltGr into Meta either.
         assert_eq!(
-            route("q", Some("@"), CTRL_ALT, false, true, true),
+            route("q", Some("@"), CTRL_ALT, KeySettings::default(), true, true),
             Route::Text
         );
     }
@@ -563,7 +660,7 @@ mod tests {
     /// macOS Option composes (or is Meta), and a Ctrl+Alt chord there is ESC + the control byte even with a character.
     #[test]
     fn ctrl_alt_is_a_chord_off_windows() {
-        let off_windows = |key, ch, m, meta| route(key, ch, m, false, meta, false);
+        let off_windows = |key, ch, m, meta| route(key, ch, m, KeySettings::default(), meta, false);
         assert_eq!(off_windows("q", Some("@"), NONE, false), Route::Text);
         assert_eq!(
             off_windows("q", Some("@"), CTRL_ALT, false),

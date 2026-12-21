@@ -1958,6 +1958,18 @@ impl Workspace {
         // TERM-015: the pane's folder rules file (built-ins + the app custom file when it has none).
         let rules_spec = session.as_deref().and_then(|id| self.rules_spec(id));
         view.update(cx, |v, _| v.set_highlight_rules(rules_spec));
+        // TERM-016: this pane's terminal emulation settings: the saved session's own override, else the app defaults.
+        let term_settings = session
+            .as_deref()
+            .and_then(|id| self.entry_by_id(id))
+            .map(|e| {
+                myterm_sessions::term_settings_for(
+                    Some(e),
+                    myterm_sessions::TermSettings::default(),
+                )
+            })
+            .unwrap_or_default();
+        view.update(cx, |v, _| v.set_term_settings(term_settings));
         // Telnet / serial: "Send saved password" for a credential the user marked "may be sent unencrypted" (index
         // hint; the vault re-checks the keychain record, the host and PROD at every press). Never on PROD.
         let saved = self.saved_password_for(session.as_deref(), prod);

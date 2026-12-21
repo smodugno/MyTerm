@@ -178,6 +178,8 @@ enum Field {
     PasteChunk,
     EchoTimeout,
     TermOther,
+    /// TERM-016: the answerback string sent on ENQ (0x05); empty disables it.
+    TermAnswerback,
     LogFolder,
     LogTemplate,
     Folder,
@@ -208,6 +210,11 @@ enum Group {
     PastePacing,
     TermType,
     Highlight,
+    /// TERM-016: how Backspace/Delete/keypad/charset are encoded for this session.
+    TermBackspace,
+    TermDelete,
+    TermKeypad,
+    TermCharset,
     LogMode,
     LogExists,
     LogFormat,
@@ -239,6 +246,10 @@ impl Group {
             Group::PastePacing => "g-paste-pacing",
             Group::TermType => "g-term",
             Group::Highlight => "g-highlight",
+            Group::TermBackspace => "g-term-bs",
+            Group::TermDelete => "g-term-del",
+            Group::TermKeypad => "g-term-keypad",
+            Group::TermCharset => "g-term-charset",
             Group::LogMode => "g-log-mode",
             Group::LogExists => "g-log-exists",
             Group::LogFormat => "g-log-format",
@@ -506,6 +517,11 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
         Page::Terminal => {
             o.push(G::TermType.into());
             o.push(G::Highlight.into());
+            o.push(G::TermBackspace.into());
+            o.push(G::TermDelete.into());
+            o.push(G::TermKeypad.into());
+            o.push(G::TermCharset.into());
+            o.push(F::TermAnswerback.into());
             if s.term_other {
                 o.push(F::TermOther.into());
             }
@@ -766,6 +782,12 @@ pub struct SessionEditor {
     /// Terminal page (TERM-15): highlight output follows the app setting, or is on/off for this session.
     highlight_pick: HighlightPick,
     term_text: Entity<TextInput>,
+    /// TERM-016: this session's terminal emulation settings (backspace/delete/keypad/charset/answerback).
+    term_backspace: myterm_sessions::BackspaceMode,
+    term_delete: myterm_sessions::DeleteMode,
+    term_keypad: myterm_sessions::KeypadMode,
+    term_charset: myterm_sessions::Charset,
+    term_answerback: Entity<TextInput>,
     telnet_port: Entity<TextInput>,
     rdp_port: Entity<TextInput>,
     vnc_port: Entity<TextInput>,
@@ -1240,6 +1262,9 @@ impl SessionEditor {
             None => HighlightPick::Follow,
         };
         let term_text = field(myterm_sessions::DEFAULT_TERM, &typed_term, true, 64, cx);
+        // TERM-016: this session's terminal emulation settings, or the app defaults when it has none.
+        let ts = e.term_settings.clone().unwrap_or_default();
+        let term_answerback = field("", ts.answerback.as_deref().unwrap_or(""), false, 64, cx);
         let telnet_port = field(
             "23",
             &if e.kind == Kind::Telnet {
@@ -1301,6 +1326,11 @@ impl SessionEditor {
             term_pick,
             term_text,
             highlight_pick,
+            term_backspace: ts.backspace_mode,
+            term_delete: ts.delete_mode,
+            term_keypad: ts.keypad_mode,
+            term_charset: ts.charset,
+            term_answerback,
             telnet_port,
             rdp_port,
             vnc_port,
@@ -1641,6 +1671,16 @@ impl SessionEditor {
         } else {
             None
         };
+        if has_terminal_page(self.kind) {
+            let ts = myterm_sessions::TermSettings {
+                backspace_mode: self.term_backspace,
+                delete_mode: self.term_delete,
+                keypad_mode: self.term_keypad,
+                answerback: none_if_empty(self.text(&self.term_answerback, cx)),
+                charset: self.term_charset,
+            };
+            e.term_settings = ts.is_default().then_some(ts);
+        }
         e.notes = none_if_empty(self.text(&self.notes, cx));
         e.folder = self
             .text(&self.folder, cx)
@@ -2178,6 +2218,7 @@ impl SessionEditor {
             Field::PasteChunk => &self.paste_chunk,
             Field::EchoTimeout => &self.echo_timeout,
             Field::TermOther => &self.term_text,
+            Field::TermAnswerback => &self.term_answerback,
             Field::LogFolder => &self.log_folder,
             Field::LogTemplate => &self.log_template,
             Field::Folder => &self.folder,
@@ -2868,6 +2909,57 @@ impl SessionEditor {
                     |this, v| this.highlight_pick = v,
                     cx,
                 );
+                // TERM-016: Backspace/Delete/keypad/charset encodings and the answerback string.
+                let bs_values = [
+                    (myterm_sessions::BackspaceMode::Del, "DEL (0x7F)"),
+                    (myterm_sessions::BackspaceMode::Bs, "BS (0x08)"),
+                ];
+                let bs_chips = self.chip_row(
+                    Group::TermBackspace,
+                    &bs_values,
+                    self.term_backspace,
+                    |this, v| this.term_backspace = v,
+                    cx,
+                );
+                let del_values = [
+                    (myterm_sessions::DeleteMode::CsiTilde, "ESC [ 3 ~"),
+                    (myterm_sessions::DeleteMode::Del, "DEL (0x7F)"),
+                ];
+                let del_chips = self.chip_row(
+                    Group::TermDelete,
+                    &del_values,
+                    self.term_delete,
+                    |this, v| this.term_delete = v,
+                    cx,
+                );
+                let kp_values = [
+                    (myterm_sessions::KeypadMode::Numeric, "Numeric"),
+                    (myterm_sessions::KeypadMode::Application, "Application"),
+                ];
+                let kp_chips = self.chip_row(
+                    Group::TermKeypad,
+                    &kp_values,
+                    self.term_keypad,
+                    |this, v| this.term_keypad = v,
+                    cx,
+                );
+                let cs_values = [
+                    (myterm_sessions::Charset::Iso8859_1, "ISO-8859-1"),
+                    (myterm_sessions::Charset::Cp437, "CP437"),
+                    (myterm_sessions::Charset::Cp1252, "CP1252"),
+                ];
+                let cs_chips = self.chip_row(
+                    Group::TermCharset,
+                    &cs_values,
+                    self.term_charset,
+                    |this, v| this.term_charset = v,
+                    cx,
+                );
+                let answerback_row = Self::row(
+                    "Answerback (ENQ)",
+                    self.input(Field::TermAnswerback),
+                    Some("Sent on ENQ (0x05) when the server asks; empty disables. Applies the next time the session opens."),
+                );
                 let typed = self.text(&self.term_text, cx);
                 let bad = other
                     && !typed.trim().is_empty()
@@ -2894,6 +2986,11 @@ impl SessionEditor {
                         )
                     })
                     .child(Self::row("Highlight output", highlight_chips, None))
+                    .child(Self::row("Backspace", bs_chips, None))
+                    .child(Self::row("Delete", del_chips, None))
+                    .child(Self::row("Keypad", kp_chips, None))
+                    .child(Self::row("Character set", cs_chips, None))
+                    .child(answerback_row)
                     .child(Self::hint_line(format!(
                         "{how} Choose vt100 for old network gear that prints stray characters. MyTerm still behaves as xterm. Applies the next time the session opens."
                     )))
@@ -5568,10 +5665,15 @@ mod tests {
             .unwrap();
         assert_eq!(o[at + 1], Stop::Group(Group::TermType));
         assert_eq!(o[at + 2], Stop::Group(Group::Highlight));
+        assert_eq!(o[at + 3], Stop::Group(Group::TermBackspace));
+        assert_eq!(o[at + 4], Stop::Group(Group::TermDelete));
+        assert_eq!(o[at + 5], Stop::Group(Group::TermKeypad));
+        assert_eq!(o[at + 6], Stop::Group(Group::TermCharset));
+        assert_eq!(o[at + 7], Stop::Field(Field::TermAnswerback));
         assert!(!o.contains(&Stop::Field(Field::TermOther)));
         s.term_other = true;
         let o = tab_order(&s);
-        assert_eq!(o[at + 3], Stop::Field(Field::TermOther));
+        assert_eq!(o[at + 8], Stop::Field(Field::TermOther));
     }
 
     /// The pages and the optional controls slot in where they are drawn.
@@ -5804,6 +5906,7 @@ mod tests {
             F::PasteChunk,
             F::EchoTimeout,
             F::TermOther,
+            F::TermAnswerback,
             F::LogFolder,
             F::LogTemplate,
             F::Folder,
@@ -5834,6 +5937,10 @@ mod tests {
                 G::PastePacing,
                 G::TermType,
                 G::Highlight,
+                G::TermBackspace,
+                G::TermDelete,
+                G::TermKeypad,
+                G::TermCharset,
                 G::LogMode,
                 G::LogExists,
                 G::LogFormat,
