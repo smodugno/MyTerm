@@ -388,4 +388,42 @@ mod tests {
         assert!(info.contains(super::version()), "{info}");
         assert!(info.contains(super::commit()), "{info}");
     }
+
+    /// APP-008 acceptance 3: "Copy version info" reports the identity it advertises (version, commit, OS,
+    /// arch, renderer) and never the machine's identity (user, host, locale) or the data path/home.
+    #[test]
+    fn version_info_reports_identity_but_no_environment() {
+        let info = super::version_info();
+        assert!(info.contains("OS:"), "missing the OS line:\n{info}");
+        assert!(info.contains("Arch:"), "missing the arch line:\n{info}");
+        assert!(
+            info.contains("Renderer:"),
+            "missing the renderer line:\n{info}"
+        );
+
+        // The machine's own identifiers must not leak into the copied text. Read them but never set them:
+        // a future change that added hostname/username/locale would fail here.
+        for key in [
+            "USERNAME",
+            "USER",
+            "HOSTNAME",
+            "COMPUTERNAME",
+            "LANG",
+            "LC_ALL",
+        ] {
+            let Ok(value) = std::env::var(key) else {
+                continue;
+            };
+            let value = value.trim();
+            if value.len() >= 3 && !value.contains('/') && !value.contains('\\') {
+                assert!(
+                    !info.contains(value),
+                    "version info leaked {key}={value:?}:\n{info}"
+                );
+            }
+        }
+
+        // The home/data location stays out (APP-101 keeps the path out of the copied text too).
+        assert!(!info.contains(&super::data_location()), "{info}");
+    }
 }
