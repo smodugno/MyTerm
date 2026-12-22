@@ -272,6 +272,7 @@ enum Check {
     X11Trusted,
     Engine,
     Favorite,
+    PreventClose,
 }
 
 impl Check {
@@ -288,6 +289,7 @@ impl Check {
             Check::X11Trusted => "o-x11-trusted",
             Check::Engine => "o-engine",
             Check::Favorite => "o-favorite",
+            Check::PreventClose => "o-prevent-close",
         }
     }
 }
@@ -546,7 +548,11 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
             if s.folders {
                 o.push(G::Folders.into());
             }
-            o.extend([Stop::from(F::Notes), C::Favorite.into()]);
+            o.extend([
+                Stop::from(F::Notes),
+                C::Favorite.into(),
+                C::PreventClose.into(),
+            ]);
         }
     }
     if s.copy_cmd {
@@ -838,6 +844,7 @@ pub struct SessionEditor {
     /// Which SSH implementation opens the terminal (ADR-0004).
     engine: Engine,
     favorite: bool,
+    prevent_close: bool,
     env: Option<String>,
     /// "Custom…" is picked: `env` is what `env_text` holds.
     env_custom: bool,
@@ -1377,6 +1384,7 @@ impl SessionEditor {
             agent: base.ssh.agent_forwarding,
             engine: base.ssh.engine,
             favorite: base.favorite,
+            prevent_close: base.prevent_close,
             env: base.environment.clone(),
             env_custom,
             env_text,
@@ -1654,6 +1662,7 @@ impl SessionEditor {
         e.environment = self.env.clone();
         e.credential = self.credential.clone();
         e.favorite = self.favorite;
+        e.prevent_close = self.prevent_close;
         // A type without the Terminal page keeps nothing (a Windows local shell keeps what another computer set).
         e.term = if has_terminal_page(self.kind) {
             term_of_pick(self.term_pick, &self.text(&self.term_text, cx))?
@@ -2436,52 +2445,58 @@ impl SessionEditor {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         // DES-007 §5.7: a Tab stop with the standard ring; on = accent fill + white check, off = inset + 3:1 border.
-        self.stop(check.into(), div().id(check.id()), cx)
-            .flex()
-            .items_center()
-            .gap_2()
-            .h(px(28.0))
-            .px_1()
-            .rounded(px(size::R_SM))
-            .cursor_pointer()
-            .on_click(cx.listener(move |this, _, _, cx| {
-                toggle(this);
-                this.copied = false;
-                cx.notify();
-            }))
-            .child(
+        self.stop(
+            check.into(),
+            div()
+                .id(check.id())
+                .debug_selector(move || check.id().into()),
+            cx,
+        )
+        .flex()
+        .items_center()
+        .gap_2()
+        .h(px(28.0))
+        .px_1()
+        .rounded(px(size::R_SM))
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, _, _, cx| {
+            toggle(this);
+            this.copied = false;
+            cx.notify();
+        }))
+        .child(
+            div()
+                .size(px(16.0))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(size::R_SM))
+                .when(!on, |d| {
+                    d.bg(c(color::APP))
+                        .border_1()
+                        .border_color(c(color::CONTROL_BORDER))
+                })
+                .when(on, |d| {
+                    d.bg(c(color::ACCENT_FILL))
+                        .child(icon("check", 12.0, color::ON_ACCENT))
+                }),
+        )
+        .child(
+            div()
+                .text_size(px(size::UI_TEXT))
+                .text_color(c(color::TEXT))
+                .child(text),
+        )
+        .when_some(warn.filter(|_| on), |d, w| {
+            d.child(
                 div()
-                    .size(px(16.0))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(size::R_SM))
-                    .when(!on, |d| {
-                        d.bg(c(color::APP))
-                            .border_1()
-                            .border_color(c(color::CONTROL_BORDER))
-                    })
-                    .when(on, |d| {
-                        d.bg(c(color::ACCENT_FILL))
-                            .child(icon("check", 12.0, color::ON_ACCENT))
-                    }),
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::WARN))
+                    .child(w),
             )
-            .child(
-                div()
-                    .text_size(px(size::UI_TEXT))
-                    .text_color(c(color::TEXT))
-                    .child(text),
-            )
-            .when_some(warn.filter(|_| on), |d, w| {
-                d.child(
-                    div()
-                        .text_size(px(size::UI_SECONDARY))
-                        .text_color(c(color::WARN))
-                        .child(w),
-                )
-            })
-            .into_any_element()
+        })
+        .into_any_element()
     }
 
     /// `compact` (a small window, [`editor_fit`]): only the selected type keeps its name; the others are icons with
@@ -3030,14 +3045,28 @@ impl SessionEditor {
                 body.child(Self::row("Folder", self.input(Field::Folder), None))
                     .children(chips.map(|g| div().pl(px(162.0)).pt_1().child(g)))
                     .child(Self::row("Notes", self.input(Field::Notes), None))
-                    .child(div().pl(px(162.0)).child(self.checkbox(
-                        Check::Favorite,
-                        self.favorite,
-                        "Favorite (pinned at the top of Hosts)",
-                        None,
-                        |t| t.favorite = !t.favorite,
-                        cx,
-                    )))
+                    .child(
+                        div()
+                            .pl(px(162.0))
+                            .flex()
+                            .flex_col()
+                            .child(self.checkbox(
+                                Check::Favorite,
+                                self.favorite,
+                                "Favorite (pinned at the top of Hosts)",
+                                None,
+                                |t| t.favorite = !t.favorite,
+                                cx,
+                            ))
+                            .child(self.checkbox(
+                                Check::PreventClose,
+                                self.prevent_close,
+                                "Prevent close (refuse closing this session until cleared)",
+                                None,
+                                |t| t.prevent_close = !t.prevent_close,
+                                cx,
+                            )),
+                    )
                     .into_any_element()
             }
         }
@@ -5523,6 +5552,7 @@ mod tests {
                     f(F::Folder),
                     f(F::Notes),
                     c(C::Favorite),
+                    c(C::PreventClose),
                 ]),
             ),
             (
@@ -5565,6 +5595,7 @@ mod tests {
                     f(F::Folder),
                     f(F::Notes),
                     c(C::Favorite),
+                    c(C::PreventClose),
                 ]),
             ),
             (
@@ -5582,6 +5613,7 @@ mod tests {
                     f(F::Folder),
                     f(F::Notes),
                     c(C::Favorite),
+                    c(C::PreventClose),
                 ]),
             ),
             (
@@ -5595,6 +5627,7 @@ mod tests {
                     f(F::Folder),
                     f(F::Notes),
                     c(C::Favorite),
+                    c(C::PreventClose),
                 ]),
             ),
         ];
@@ -5962,6 +5995,7 @@ mod tests {
                 C::X11Trusted,
                 C::Engine,
                 C::Favorite,
+                C::PreventClose,
             ]
             .map(Stop::Check),
         )
@@ -6676,5 +6710,60 @@ mod env_custom_ui_tests {
         let (ed, cx) = open(cx, Some("PRODUCTION"));
         assert!(!ed.read_with(cx, |e, _| e.env_custom));
         assert_eq!(saved_env(&ed, cx).as_deref(), Some("PRODUCTION"));
+    }
+}
+
+/// TERM-105: the "Prevent close" checkbox in Edit session > Bookmark saves the session's flag.
+#[cfg(test)]
+mod prevent_close_ui_tests {
+    use super::*;
+    use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
+
+    fn open(
+        cx: &mut TestAppContext,
+        prevent_close: bool,
+    ) -> (Entity<SessionEditor>, &mut VisualTestContext) {
+        let mut e = myterm_sessions::entry("keep", "192.0.2.1", Some("admin"), None);
+        e.prevent_close = prevent_close;
+        let (ed, cx) = cx.add_window_view(|window, cx| {
+            SessionEditor::new(Some(&e), Vec::new(), Vec::new(), Vec::new(), window, cx)
+        });
+        ed.update(cx, |e, cx| {
+            e.page = Page::Bookmark;
+            cx.notify();
+        });
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        (ed, cx)
+    }
+
+    fn click(cx: &mut VisualTestContext, selector: &'static str) {
+        // Any input draws a dirty window first: then the bounds are this frame's.
+        cx.simulate_mouse_move(point(px(1.0), px(1.0)), None, Modifiers::none());
+        let b = cx.debug_bounds(selector).expect(selector);
+        cx.simulate_click(b.center(), Modifiers::none());
+        cx.run_until_parked();
+    }
+
+    fn saved(ed: &Entity<SessionEditor>, cx: &mut VisualTestContext) -> bool {
+        cx.update(|_, cx| ed.read(cx).build(cx))
+            .expect("the form is valid")
+            .prevent_close
+    }
+
+    #[gpui::test]
+    fn the_prevent_close_checkbox_saves_the_flag(cx: &mut TestAppContext) {
+        let (ed, cx) = open(cx, false);
+        assert!(cx.update(|_, cx| {
+            tab_order(&ed.read(cx).shape(cx)).contains(&Stop::Check(Check::PreventClose))
+        }));
+        assert!(!saved(&ed, cx), "off by default");
+        click(cx, Check::PreventClose.id());
+        assert!(saved(&ed, cx), "clicked on");
+        click(cx, Check::PreventClose.id());
+        assert!(!saved(&ed, cx), "clicked off");
+        // A saved session with the flag opens with it set and keeps it on Save.
+        let (ed, cx) = open(cx, true);
+        assert!(saved(&ed, cx));
     }
 }

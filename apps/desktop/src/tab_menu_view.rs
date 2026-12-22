@@ -763,6 +763,17 @@ impl Workspace {
             self.activate(self.active, window, cx);
             return;
         };
+        if !self.pending_disconnect {
+            let blocked = self
+                .pending_pane
+                .clone()
+                .and_then(|v| self.prevent_close_of_view(&v))
+                .or_else(|| self.prevent_close_in(&tabs));
+            if let Some(name) = blocked {
+                self.refuse_prevent_close(&name, cx);
+                return;
+            }
+        }
         self.pending_close = None;
         if std::mem::take(&mut self.pending_disconnect) {
             if let Some(&i) = tabs.first() {

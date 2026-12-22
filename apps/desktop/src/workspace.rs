@@ -3265,10 +3265,73 @@ impl Workspace {
         shells.iter().any(|pid| !idle.contains(pid))
     }
 
+    /// The name of the saved session `id` when it has "Prevent close" set (TERM-105).
+    fn prevent_close_name(&self, id: &str) -> Option<String> {
+        self.entry_by_id(id)
+            .filter(|e| e.prevent_close)
+            .map(|e| e.name.clone())
+    }
+
+    /// The name of the first session with "Prevent close" set among the panes and desktops of `tabs` (TERM-105).
+    fn prevent_close_in(&self, tabs: &[usize]) -> Option<String> {
+        tabs.iter().find_map(|&i| match self.tabs.get(i)? {
+            Tab::Terminal(t) => t
+                .panes
+                .iter()
+                .filter_map(|p| p.session.as_deref())
+                .find_map(|id| self.prevent_close_name(id)),
+            Tab::Rdp(v) => self
+                .rdp_ids
+                .get(&v.entity_id())
+                .and_then(|id| self.prevent_close_name(id)),
+            Tab::Vnc(v) => self
+                .vnc_ids
+                .get(&v.entity_id())
+                .and_then(|id| self.prevent_close_name(id)),
+            Tab::Cold(t) => t
+                .saved
+                .panes
+                .iter()
+                .filter_map(|p| p.session.as_deref())
+                .find_map(|id| self.prevent_close_name(id)),
+            _ => None,
+        })
+    }
+
+    /// The name of the session with "Prevent close" set that `view` shows, if any (TERM-105).
+    fn prevent_close_of_view(&self, view: &Entity<TerminalView>) -> Option<String> {
+        self.tabs.iter().find_map(|t| match t {
+            Tab::Terminal(tt) => tt
+                .panes
+                .iter()
+                .find(|p| &p.view == view)
+                .and_then(|p| p.session.as_deref())
+                .and_then(|id| self.prevent_close_name(id)),
+            _ => None,
+        })
+    }
+
+    /// Refuses a close command because a session has "Prevent close" set (TERM-105): shows the explanation and
+    /// leaves the tabs and panes open.
+    fn refuse_prevent_close(&mut self, name: &str, cx: &mut Context<Self>) {
+        self.banner = Some(format!(
+            "Can't close \"{name}\": \"Prevent close\" is set for this session. Clear it in the session's settings to close."
+        ));
+        self.menu = None;
+        if self.pending_close.is_some() || self.pending_quit || self.pending_pane.is_some() {
+            self.drop_pending_close();
+        }
+        cx.notify();
+    }
+
     /// Closes tabs, asking first when any of them still has a live session (TERM-105 close guard).
     fn request_close(&mut self, mut tabs: Vec<usize>, window: &mut Window, cx: &mut Context<Self>) {
         tabs.retain(|&i| i < self.tabs.len() && !matches!(self.tabs[i], Tab::Home));
         if tabs.is_empty() {
+            return;
+        }
+        if let Some(name) = self.prevent_close_in(&tabs) {
+            self.refuse_prevent_close(&name, cx);
             return;
         }
         if !self.close_asks(&tabs, cx) {
@@ -7119,6 +7182,10 @@ impl Workspace {
     /// operations are running (BUG-064: they used to stop without a question). True: nothing live, go ahead.
     fn request_quit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let all: Vec<usize> = (0..self.tabs.len()).collect();
+        if let Some(name) = self.prevent_close_in(&all) {
+            self.refuse_prevent_close(&name, cx);
+            return false;
+        }
         if !self.close_asks(&all, cx) && self.quit_work(cx).is_empty() {
             return true;
         }
@@ -11042,13 +11109,13 @@ mod close_guard_ui_tests {
     use super::*;
     use gpui::{TestAppContext, VisualTestContext};
 
-    /// Opens a live SSH tab for a new saved session `name` (environment `env`) at the end; returns its key.
-    fn live_tab(
+    /// A live pane for a new saved session `name` (environment `env`); returns its session id and view.
+    fn live_pane(
         ws: &mut Workspace,
         name: &str,
         env: Option<&str>,
         cx: &mut Context<Workspace>,
-    ) -> u64 {
+    ) -> (String, Entity<TerminalView>) {
         let host = format!("{name}.example.test");
         let id = ws
             .store
@@ -11075,19 +11142,77 @@ mod close_guard_ui_tests {
         };
         let target = crate::connect::parse(&format!("ops@{host}")).expect("target");
         let view = TerminalView::open_stream(spec, Identity::Ssh(target), cx).expect("view");
-        let pane = Pane {
+        (id, view)
+    }
+
+    fn pane_of(view: Entity<TerminalView>, session: Option<String>) -> Pane {
+        Pane {
             view,
-            session: Some(id),
+            session,
             files: None,
             conn: None,
             link: None,
             dock: Some(false),
             auto_dock: false,
-        };
-        let tab = TermTab::single(pane, cx);
+        }
+    }
+
+    /// Opens a live SSH tab for a new saved session `name` (environment `env`) at the end; returns its key.
+    fn live_tab(
+        ws: &mut Workspace,
+        name: &str,
+        env: Option<&str>,
+        cx: &mut Context<Workspace>,
+    ) -> u64 {
+        let (id, view) = live_pane(ws, name, env, cx);
+        let tab = TermTab::single(pane_of(view, Some(id)), cx);
         let key = tab.uid;
         ws.tabs.push(Tab::Terminal(tab));
         key
+    }
+
+    /// A live two-pane split tab for saved sessions `left` and `right` (environment lab);
+    /// returns the tab's key and the right pane's view.
+    fn live_split(
+        ws: &mut Workspace,
+        left: &str,
+        right: &str,
+        cx: &mut Context<Workspace>,
+    ) -> (u64, Entity<TerminalView>) {
+        let (lid, lview) = live_pane(ws, left, Some("lab"), cx);
+        let (rid, rview) = live_pane(ws, right, Some("lab"), cx);
+        let tab = TermTab::new(
+            next_tab_uid(cx),
+            vec![pane_of(lview, Some(lid)), pane_of(rview.clone(), Some(rid))],
+            0,
+            Layout::Columns,
+        );
+        let key = tab.uid;
+        ws.tabs.push(Tab::Terminal(tab));
+        (key, rview)
+    }
+
+    /// Flips "Prevent close" on the saved session `name`, as the session editor's Save would.
+    fn set_prevent_close(ws: &mut Workspace, name: &str, on: bool) {
+        let store = ws.store.as_mut().expect("store");
+        let mut e = store
+            .entries()
+            .iter()
+            .find(|e| e.name == name)
+            .expect("entry")
+            .clone();
+        e.prevent_close = on;
+        store.update(e).expect("update");
+    }
+
+    /// The number of panes of the tab with `key`.
+    fn panes(ws: &Entity<Workspace>, cx: &mut VisualTestContext, key: u64) -> usize {
+        ws.read_with(cx, |ws, _| {
+            match ws.tabs.get(ws.tab_index(key).expect("open tab")) {
+                Some(Tab::Terminal(t)) => t.panes.len(),
+                _ => 0,
+            }
+        })
     }
 
     fn index(ws: &Entity<Workspace>, cx: &mut VisualTestContext, key: u64) -> Option<usize> {
@@ -11170,6 +11295,94 @@ mod close_guard_ui_tests {
         assert!(index(&ws, cx, prod).is_some(), "not closed before Close");
         confirm(&ws, cx);
         assert_eq!(index(&ws, cx, prod), None);
+    }
+
+    #[test]
+    fn prevent_close_refuses_tab_pane_and_quit_until_cleared() {
+        in_profile("workspace::close_guard_ui_tests::prevent_close_child");
+    }
+
+    /// TERM-105 acceptance 2: a session with "Prevent close" set refuses closing its tab, its split pane and
+    /// quitting, naming it in a banner instead of opening the close sheet; once the flag is cleared they close as
+    /// usual.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by prevent_close_refuses_tab_pane_and_quit_until_cleared"]
+    fn prevent_close_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let (keep, split_key, split_view, lab) = ws.update(cx, |ws, cx| {
+            let keep = live_tab(ws, "keep-1", Some("lab"), cx);
+            set_prevent_close(ws, "keep-1", true);
+            let (split_key, split_view) = live_split(ws, "split-a", "split-b", cx);
+            set_prevent_close(ws, "split-b", true);
+            let lab = live_tab(ws, "lab-1", Some("lab"), cx);
+            (keep, split_key, split_view, lab)
+        });
+        cx.run_until_parked();
+        let banner = |ws: &Entity<Workspace>, cx: &mut VisualTestContext| {
+            ws.read_with(cx, |ws, _| ws.banner.clone())
+        };
+
+        // Closing the guarded tab is refused with an explanation, not the live-session sheet.
+        close_at(&ws, cx, keep);
+        assert!(
+            sheet(&ws, cx).is_none(),
+            "no close sheet for a refused close"
+        );
+        assert!(index(&ws, cx, keep).is_some(), "the tab stayed open");
+        let text = banner(&ws, cx).expect("the explanation");
+        assert!(
+            text.contains("Prevent close") && text.contains("keep-1"),
+            "{text}"
+        );
+
+        // Closing the guarded split pane is refused too.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.request_close_pane(split_view.clone(), window, cx)
+        });
+        cx.run_until_parked();
+        assert_eq!(panes(&ws, cx, split_key), 2, "the pane stayed open");
+        let text = banner(&ws, cx).expect("the explanation");
+        assert!(
+            text.contains("Prevent close") && text.contains("split-b"),
+            "{text}"
+        );
+
+        // With the confirmation setting off, a permitted tab closes at once; the guarded one is still refused.
+        ws.update(cx, |ws, _| ws.confirm_close = false);
+        close_at(&ws, cx, lab);
+        assert_eq!(index(&ws, cx, lab), None, "an unguarded tab closes");
+        close_at(&ws, cx, keep);
+        assert!(index(&ws, cx, keep).is_some(), "still refused");
+        assert!(banner(&ws, cx).is_some_and(|t| t.contains("keep-1")));
+
+        // Quitting is refused while a guarded session is open (it would otherwise go through with the setting off).
+        let ok = ws.update_in(cx, |ws, window, cx| ws.request_quit(window, cx));
+        assert!(!ok, "quit refused");
+        assert!(
+            ws.read_with(cx, |ws, _| ws.pending_close.is_none() && !ws.pending_quit),
+            "no quit sheet"
+        );
+        assert!(
+            banner(&ws, cx).is_some_and(|t| t.contains("Prevent close")),
+            "explains the refusal"
+        );
+        assert!(index(&ws, cx, keep).is_some());
+        assert_eq!(panes(&ws, cx, split_key), 2);
+
+        // Clearing the flag (as the session editor saves it) lets the close commands through.
+        ws.update(cx, |ws, _| {
+            set_prevent_close(ws, "keep-1", false);
+            set_prevent_close(ws, "split-b", false);
+        });
+        let ok = ws.update_in(cx, |ws, window, cx| ws.request_quit(window, cx));
+        assert!(ok, "quit allowed once no guarded session is open");
+        ws.update_in(cx, |ws, window, cx| {
+            ws.request_close_pane(split_view.clone(), window, cx)
+        });
+        cx.run_until_parked();
+        assert_eq!(panes(&ws, cx, split_key), 1, "the pane closed");
+        close_at(&ws, cx, keep);
+        assert_eq!(index(&ws, cx, keep), None, "the tab closed");
     }
 
     #[test]

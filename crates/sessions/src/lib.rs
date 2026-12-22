@@ -747,6 +747,10 @@ pub struct Entry {
     pub desktop: DesktopOptions,
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
+    /// "Prevent close" (TERM-105): closing the session's tab, pane or the app is refused with an explanation
+    /// until this flag is cleared in the session editor.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub prevent_close: bool,
     /// Terminal sessions: this session's logging (TERM-014). Default = follow Settings → Logging.
     #[serde(default, skip_serializing_if = "LogOptions::is_default")]
     pub log: LogOptions,
@@ -2738,6 +2742,23 @@ mod tests {
         assert_eq!(back.term.as_deref(), Some("VT100"));
         e.term = Some("vt100; rm -rf ~".into());
         assert!(e.term_type().is_err());
+    }
+
+    /// TERM-105: "Prevent close" is stored only when on and defaults to off in older files.
+    #[test]
+    fn prevent_close_round_trips_and_is_omitted_when_off() {
+        let mut e = entry("keep", "192.0.2.1", None, None);
+        assert!(!e.prevent_close);
+        let text = toml::to_string(&e).expect("write");
+        assert!(!text.contains("prevent_close"), "{text}");
+        e.prevent_close = true;
+        let text = toml::to_string(&e).expect("write");
+        assert!(text.contains("prevent_close = true"), "{text}");
+        let back: Entry = toml::from_str(&text).expect("read");
+        assert!(back.prevent_close);
+        let old: Entry =
+            toml::from_str("id = \"x\"\nname = \"x\"\nhost = \"h\"\n").expect("older file");
+        assert!(!old.prevent_close);
     }
 
     #[test]

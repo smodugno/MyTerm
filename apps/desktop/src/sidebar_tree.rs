@@ -2148,6 +2148,11 @@ impl Workspace {
                 })
                 .filter(|e| self.is_open(&e.id))
                 .cloned()
+                // A deleted session can no longer be edited, so its prevent-close flag goes with it (TERM-105).
+                .map(|mut e| {
+                    e.prevent_close = false;
+                    e
+                })
                 .collect();
             self.detached.extend(gone);
         }

@@ -543,6 +543,10 @@ impl Workspace {
             return;
         };
         let split = matches!(&self.tabs[ti], Tab::Terminal(t) if t.panes.len() > 1);
+        if let Some(name) = self.prevent_close_of_view(&view) {
+            self.refuse_prevent_close(&name, cx);
+            return;
+        }
         // A local shell with nothing running under it closes without asking (S3.01), like an exited pane.
         let idle_shell = || {
             view.read(cx)

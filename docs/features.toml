@@ -1962,8 +1962,8 @@ id = "TERM-105"
 name = "Close guards: confirm closing a tab/window with a running process or live remote session; per-session 'prevent close' flag"
 area = "terminal"
 tier = "P0"
-status = "partial"
-test_status = "partial"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#3_2"
 acceptance = '''
@@ -1973,7 +1973,7 @@ acceptance = '''
 Regression requirements: REG-057
 '''
 wave = 2
-notes = "MobaXterm 'Show confirmation on terminal exit' and telnet 'Prevent MobaXterm from closing' (docs §3.2, §4.2). | Close sheet for live tabs, panes and quit exists (criteria 1 and 3, workspace::close_guard_ui_tests). 2026-12-13 (issue #227): Settings > Terminal > \"Confirm closing live sessions\" (default on); off, a non-PROD live tab or split pane closes without the sheet; PROD, a running Run on hosts, Disconnect and quit still ask; the sheet names the setting on non-PROD closes. Test confirm_close_off_skips_the_sheet_except_for_prod. Still missing: per-session prevent-close flag (criterion 2)."
+notes = "MobaXterm 'Show confirmation on terminal exit' and telnet 'Prevent MobaXterm from closing' (docs §3.2, §4.2). | Close sheet for live tabs, panes and quit exists (criteria 1 and 3, workspace::close_guard_ui_tests). 2026-12-13 (issue #227): Settings > Terminal > \"Confirm closing live sessions\" (default on); off, a non-PROD live tab or split pane closes without the sheet; PROD, a running Run on hosts, Disconnect and quit still ask; the sheet names the setting on non-PROD closes. Test confirm_close_off_skips_the_sheet_except_for_prod. 2026-12-22 (TERM-105): per-session \"Prevent close\" flag (acceptance 2) - Entry.prevent_close (sessions.toml, omitted when off, older files default off); Edit session > Bookmark checkbox \"Prevent close (refuse closing this session until cleared)\" saved by build(); closing a tab (single, Close others/left/right), closing a split pane and quitting are refused while a matching session has the flag set (terminal panes, RDP/VNC tabs and restored cold tabs), leaving a banner that names the session and says to clear the setting, with no close sheet and without quitting; the guard is rechecked when an open close sheet is confirmed; deleting a saved session clears the flag on the open tab's detached identity so it can still be closed. Tests: sessions prevent_close_round_trips_and_is_omitted_when_off, session_editor prevent_close_ui_tests::the_prevent_close_checkbox_saves_the_flag (gpui headless click), workspace close_guard_ui_tests::prevent_close_refuses_tab_pane_and_quit_until_cleared (gpui headless: guarded tab, split pane and quit refused with the banner, unguarded tab still closes, cleared then closes). Verified on Windows 2026-12-22; not visually verified."
 
 [[feature]]
 id = "TERM-106"
