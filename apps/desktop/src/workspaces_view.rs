@@ -2769,7 +2769,7 @@ mod open_all_ui_tests {
         // Real sockets: the sessions' I/O threads wake the views' tasks from their own threads.
         cx.executor().allow_parking();
         profile();
-        let (ws, cx) = cx.add_window_view(Workspace::new);
+        let (ws, cx) = cx.add_window_view(|window, cx| Workspace::new(window, cx, None));
         cx.simulate_resize(gpui::size(px(1280.0), px(800.0)));
         cx.run_until_parked();
         let names = ["lab-1", "lab-2", "lab-3", "lab-4", "lab-prod"];

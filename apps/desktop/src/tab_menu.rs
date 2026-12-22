@@ -86,6 +86,8 @@ pub(crate) enum Action {
     MoveLeft,
     MoveRight,
     Disconnect,
+    /// Detach the focused pane into its own GPUI window (APP-001 acceptance 3).
+    DetachPane,
     Close,
     /// Opens the "close several tabs" section (others / left / right) in place of the menu's rows.
     CloseMore,
@@ -296,6 +298,9 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
             shortcut: shortcut(SPLIT_RIGHT_SHORTCUT),
             ..row(Action::SplitRight, "Split right", "s", 3)
         });
+        out.push(Row {
+            ..row(Action::DetachPane, "Detach pane to new window", "t", 3)
+        });
     }
     // 4. Copy (never gated: copying acts on no host).
     if matches!(f.kind, TabKind::Remote | TabKind::Rdp) && f.address {
@@ -332,7 +337,7 @@ pub(crate) fn rows(f: &Facts) -> Vec<Row> {
 }
 
 /// The most rows a tab menu shows (R1).
-pub(crate) const MAX_ROWS: usize = 12;
+pub(crate) const MAX_ROWS: usize = 13;
 
 /// The "Copy" section: host address, SSH command, Back.
 pub(crate) fn copy_rows(f: &Facts) -> Vec<Row> {
@@ -631,6 +636,7 @@ mod tests {
                 EditSession,
                 OpenFiles,
                 SplitRight,
+                DetachPane,
                 CopyAddress,
                 CopySsh,
                 Disconnect,
@@ -651,6 +657,7 @@ mod tests {
                 Rename,
                 EditSession,
                 SplitRight,
+                DetachPane,
                 Disconnect,
                 Close,
                 CloseMore
@@ -662,7 +669,7 @@ mod tests {
         // A local shell has nothing to disconnect: Close tab is the same act.
         assert_eq!(
             actions(&facts(TabKind::Local)),
-            [Duplicate, Rename, SplitRight, Close, CloseMore]
+            [Duplicate, Rename, SplitRight, DetachPane, Close, CloseMore]
         );
         assert_eq!(
             actions(&facts(TabKind::Rdp)),
@@ -702,7 +709,7 @@ mod tests {
             f.password = true;
             assert!(!actions(&f).contains(&ChangePassword), "{k:?}");
         }
-        // The fullest SSH tab (dropped, movable, a stored password): 12 rows, Copy folded into its section.
+        // The fullest SSH tab (dropped, movable, a stored password): 13 rows, Copy folded into its section.
         let mut ssh = facts(TabKind::Remote);
         ssh.dropped = true;
         ssh.can_left = true;
@@ -937,7 +944,7 @@ mod tests {
         let mut worst = facts(TabKind::Remote);
         worst.dropped = true;
         worst.can_left = true;
-        assert_eq!(rows(&worst).len(), 12);
+        assert_eq!(rows(&worst).len(), 13);
     }
 
     #[test]

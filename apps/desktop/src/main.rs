@@ -641,7 +641,7 @@ fn main() {
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| {
-                cx.new(|cx| Workspace::new(window, cx))
+                cx.new(|cx| Workspace::new(window, cx, None))
             })
             .expect("open the main window");
             cx.activate(true);

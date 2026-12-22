@@ -363,6 +363,10 @@ impl Workspace {
                 self.ensure_files(window, cx);
             }
             (Action::SplitRight, Some(_)) => self.split(Layout::Columns, window, cx),
+            (Action::DetachPane, Some(_)) => {
+                self.menu_return = None;
+                self.detach_pane_to_new_window(window, cx);
+            }
             (Action::CopyAddress, Some(i)) => {
                 self.give_focus_back(window, cx);
                 if let Some(host) = self.tab_address(&self.tabs[i], cx) {

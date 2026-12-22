@@ -109,7 +109,7 @@ fn next_tab_uid(cx: &mut App) -> u64 {
 }
 
 /// One terminal in a tab. A tab holds one or more panes (split view).
-struct Pane {
+pub(crate) struct Pane {
     view: Entity<TerminalView>,
     session: Option<String>,
     /// Files panel bound to this pane's host for its lifetime (created on first use, or by itself: files_auto).
@@ -857,7 +857,7 @@ pub(crate) fn target_from_entry(e: &Entry) -> Result<SshTarget, String> {
 }
 
 impl Workspace {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Workspace {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>, detached: Option<Pane>) -> Workspace {
         let side_filter = cx.new(|cx| {
             TextInput::new("Filter this tree", "", cx)
                 .bare()
@@ -1236,6 +1236,13 @@ impl Workspace {
                 });
             }
             _ => {}
+        }
+        // APP-001 acceptance 3: a pane detached from another window is adopted here, transferring
+        // ownership of its TerminalView (PTY/SSH channel, scrollback, PROD state, prevent_close flag)
+        // without closing or reconnecting it.
+        if let Some(pane) = detached {
+            ws.tabs.push(Tab::Terminal(TermTab::single(pane, cx)));
+            ws.activate(0, window, cx);
         }
         ws
     }
@@ -2042,6 +2049,58 @@ impl Workspace {
             dock: None,
             auto_dock,
         }
+    }
+
+    /// Detaches the focused pane of the active terminal tab: removes it from this window's tabs and returns it,
+    /// ready to be adopted by a new window's workspace. The `TerminalView` (and its PTY/SSH channel, scrollback,
+    /// PROD state and `prevent_close` flag) is not destroyed — only this window's place for it is given up
+    /// (APP-001 acceptance 3). Returns `None` if there is no terminal tab or no focused pane.
+    fn detach_active_pane(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Pane> {
+        let ti = self.active;
+        if ti >= self.tabs.len() {
+            return None;
+        }
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(ti) else {
+            return None;
+        };
+        if t.panes.is_empty() {
+            return None;
+        }
+        let focused = t.focused.min(t.panes.len() - 1);
+        let pane = t.panes.remove(focused);
+        if t.panes.is_empty() {
+            // The tab is now empty: remove it too.
+            let gone = self.tabs.remove(ti);
+            self.forget_tab(gone.key());
+            if self.tabs.is_empty() {
+                cx.quit();
+                return None;
+            }
+            let next = self.active.min(self.tabs.len() - 1);
+            self.activate(next, window, cx);
+        } else {
+            if t.focused >= t.panes.len() {
+                t.focused = t.panes.len() - 1;
+            }
+            let focus = t.pane().view.focus_handle(cx);
+            window.focus(&focus, cx);
+            cx.notify();
+        }
+        Some(pane)
+    }
+
+    /// Detaches the focused pane of the active tab into a new GPUI window, transferring ownership of its
+    /// `TerminalView` (PTY/SSH channel, scrollback, PROD state, `prevent_close` flag) without closing or
+    /// reconnecting it (APP-001 acceptance 3).
+    fn detach_pane_to_new_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(pane) = self.detach_active_pane(window, cx) else {
+            return;
+        };
+        cx.open_window(gpui::WindowOptions::default(), move |window, cx| {
+            cx.new(|cx| Workspace::new(window, cx, Some(pane)))
+        })
+        .expect("new window for detached pane");
+        cx.notify();
     }
 
     /// Whether saved session `id`'s server had SFTP the last time it answered.
@@ -10407,7 +10466,7 @@ mod hosts_ui_tests {
         sessions: usize,
     ) -> (Entity<Workspace>, &mut VisualTestContext) {
         profile(sessions);
-        let (ws, cx) = cx.add_window_view(Workspace::new);
+        let (ws, cx) = cx.add_window_view(|window, cx| Workspace::new(window, cx, None));
         cx.simulate_resize(gpui::size(px(1024.0), px(700.0)));
         cx.run_until_parked();
         (ws, cx)
@@ -10473,7 +10532,7 @@ mod hosts_ui_tests {
         // The next start (a new workspace on the same profile) opens without the sidebar.
         let next = cx.update(|_, app| {
             app.open_window(gpui::WindowOptions::default(), |window, cx| {
-                cx.new(|cx| Workspace::new(window, cx))
+                cx.new(|cx| Workspace::new(window, cx, None))
             })
             .expect("second window")
         });
@@ -13088,5 +13147,203 @@ mod default_shell_ui_tests {
         let (cmd, notice, _) = ws.read_with(cx, |ws, _| ws.local_command(None));
         assert!(notice.is_none());
         assert_eq!(cmd.program.as_deref(), Some(sys_prog.as_str()));
+    }
+}
+
+/// APP-001 acceptance 3: detach moves the TerminalView (PTY/SSH channel, scrollback, PROD state,
+/// prevent_close flag) to a new GPUI window without closing or reconnecting it.
+#[cfg(test)]
+mod detach_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[test]
+    fn detach_pane_moves_terminal_view_to_new_window() {
+        in_profile("workspace::detach_ui_tests::detach_pane_child");
+    }
+
+    /// Detaching the focused pane of an active terminal tab removes it from this window and returns
+    /// the Pane with the same TerminalView entity, ready to be adopted by a new window.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by detach_pane_moves_terminal_view_to_new_window"]
+    fn detach_pane_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+
+        // Create a terminal view with a known prelude (simulates output already streamed).
+        let view = cx
+            .update(|_, app| {
+                let (program, args, _shell_name) = crate::platform::local_shell();
+                let identity = Identity::Local {
+                    shell: "detached-test-shell".into(),
+                };
+                TerminalView::open(
+                    Command {
+                        program: Some(program),
+                        args,
+                        ..Default::default()
+                    },
+                    identity,
+                    app,
+                )
+            })
+            .expect("create terminal view");
+
+        let pane = Pane {
+            view,
+            session: None,
+            files: None,
+            conn: None,
+            link: None,
+            dock: None,
+            auto_dock: false,
+        };
+
+        // Add the pane as a second tab and activate it.
+        ws.update_in(cx, |ws, _window, cx| {
+            ws.tabs.push(Tab::Terminal(TermTab::single(pane, cx)));
+            ws.active = 1;
+        });
+        cx.run_until_parked();
+
+        // Two tabs: Home + terminal.
+        let tab_count = ws.read_with(cx, |ws, _| ws.tabs.len());
+        assert_eq!(tab_count, 2, "Home plus one terminal tab");
+
+        // The active tab is the terminal.
+        let active_is_terminal = ws.read_with(cx, |ws, _| {
+            matches!(ws.tabs.get(ws.active), Some(Tab::Terminal(_)))
+        });
+        assert!(active_is_terminal, "terminal tab is active");
+
+        // Capture the view's entity id before detach.
+        let view_id = ws.read_with(cx, |ws, _| {
+            if let Some(Tab::Terminal(t)) = ws.tabs.get(1) {
+                t.pane().view.entity_id()
+            } else {
+                gpui::EntityId::default()
+            }
+        });
+
+        // Detach the pane.
+        let detached = ws.update_in(cx, |ws, window, cx| ws.detach_active_pane(window, cx));
+
+        assert!(detached.is_some(), "detach returned a pane");
+        let detached = detached.unwrap();
+
+        // The detached pane carries the same TerminalView entity: PTY/SSH channel is preserved.
+        assert_eq!(
+            detached.view.entity_id(),
+            view_id,
+            "same TerminalView entity (no reconnect)"
+        );
+
+        // Only the Home tab remains in this window.
+        let tab_count = ws.read_with(cx, |ws, _| ws.tabs.len());
+        assert_eq!(tab_count, 1, "only Home tab remains after detach");
+        assert!(
+            ws.read_with(cx, |ws, _| matches!(ws.tabs.first(), Some(Tab::Home))),
+            "remaining tab is Home"
+        );
+
+        // The active tab is now Home.
+        let active = ws.read_with(cx, |ws, _| ws.active);
+        assert_eq!(active, 0, "focus returned to Home tab");
+    }
+
+    /// A detached pane can be adopted by a new window's workspace, transferring the TerminalView
+    /// without closing or reconnecting it (APP-001 acceptance 3).
+    #[test]
+    fn adopt_detached_pane_in_new_window_wrapper() {
+        in_profile("workspace::detach_ui_tests::adopt_detached_pane_in_new_window");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by adopt_detached_pane_in_new_window_wrapper"]
+    fn adopt_detached_pane_in_new_window(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+
+        // Create a terminal view.
+        let view = cx
+            .update(|_, app| {
+                let (program, args, _shell_name) = crate::platform::local_shell();
+                let identity = Identity::Local {
+                    shell: "adopt-test-shell".into(),
+                };
+                TerminalView::open(
+                    Command {
+                        program: Some(program),
+                        args,
+                        ..Default::default()
+                    },
+                    identity,
+                    app,
+                )
+            })
+            .expect("create terminal view");
+
+        let pane = Pane {
+            view,
+            session: None,
+            files: None,
+            conn: None,
+            link: None,
+            dock: None,
+            auto_dock: false,
+        };
+
+        // Detach from the first workspace.
+        let detached = ws.update_in(cx, |ws, window, cx| {
+            ws.tabs.push(Tab::Terminal(TermTab::single(pane, cx)));
+            ws.active = 1;
+            ws.detach_active_pane(window, cx)
+        });
+        cx.run_until_parked();
+        let detached = detached.expect("detach returned a pane");
+
+        // Verify the first window no longer has the terminal tab.
+        let tab_count = ws.read_with(cx, |ws, _| ws.tabs.len());
+        assert_eq!(tab_count, 1, "first window back to Home only");
+
+        // Remember the view id before detached is moved into the new window.
+        let detached_view_id = detached.view.entity_id();
+
+        // Adopt the pane into a second window's workspace.
+        let second = cx.update(|_, app| {
+            app.open_window(gpui::WindowOptions::default(), |window, cx| {
+                cx.new(|cx| Workspace::new(window, cx, Some(detached)))
+            })
+            .expect("second window")
+        });
+        cx.run_until_parked();
+
+        // The second window's workspace has the adopted pane as a terminal tab.
+        let has_terminal = cx.update(|_, app| {
+            second
+                .update(app, |ws, _, _| {
+                    ws.tabs.iter().any(|t| matches!(t, Tab::Terminal(_)))
+                })
+                .expect("read second workspace")
+        });
+        assert!(has_terminal, "second window has the adopted terminal tab");
+
+        // The adopted pane carries the same TerminalView entity.
+        let adopted_view_id = cx.update(|_, app| {
+            second
+                .update(app, |ws, _, _| {
+                    ws.tabs
+                        .iter()
+                        .find_map(|t| match t {
+                            Tab::Terminal(t) => Some(t.pane().view.entity_id()),
+                            _ => None,
+                        })
+                        .expect("adopted terminal tab found")
+                })
+                .expect("read second workspace")
+        });
+        assert_eq!(
+            adopted_view_id, detached_view_id,
+            "adopted pane keeps the same TerminalView entity"
+        );
     }
 }
