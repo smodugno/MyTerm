@@ -300,6 +300,36 @@ impl StreamControl for Ctl {
             .block_on(async move { w.resize(u32::from(size.cols), u32::from(size.rows)).await });
     }
 
+    fn send_break(&self, duration: Duration) -> io::Result<()> {
+        // Runs on the session's writer thread. The SSH "break" request only carries a length in milliseconds.
+        let ms = u32::try_from(duration.as_millis()).unwrap_or(u32::MAX);
+        let w = self.writer.clone();
+        self.rt
+            .block_on(async move { w.break_(ms).await })
+            .map_err(io::Error::other)
+    }
+
+    fn send_signal(&self, signal: myterm_terminal::Signal) -> io::Result<()> {
+        // Runs on the session's writer thread. Telnet-only commands have no SSH signal.
+        let sig = match signal {
+            myterm_terminal::Signal::Int => myterm_ssh::Signal::Int,
+            myterm_terminal::Signal::Quit => myterm_ssh::Signal::Quit,
+            myterm_terminal::Signal::Term => myterm_ssh::Signal::Term,
+            myterm_terminal::Signal::Kill => myterm_ssh::Signal::Kill,
+            myterm_terminal::Signal::Hup => myterm_ssh::Signal::Hup,
+            _ => {
+                return Err(io::Error::new(
+                    io::ErrorKind::Unsupported,
+                    "SSH has no signal for this command",
+                ));
+            }
+        };
+        let w = self.writer.clone();
+        self.rt
+            .block_on(async move { w.signal(sig).await })
+            .map_err(io::Error::other)
+    }
+
     fn set_read_timeout(&self, timeout: Option<Duration>) {
         *self.read_timeout.lock().unwrap_or_else(|p| p.into_inner()) = timeout;
     }

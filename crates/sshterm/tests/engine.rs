@@ -313,6 +313,42 @@ fn shell_echo_resize_and_password_card_through_a_session_grid() {
     });
 }
 
+/// TERM-016 acceptance 1: Break on an engine session reaches the server as an SSH "break" channel request.
+#[test]
+fn break_on_an_engine_session_reaches_the_server() {
+    let server = password_server(CANARY);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (broker, rx) = UiBroker::new(&t, None, None);
+    let _log = pane(rx, type_password(CANARY));
+    let spec = myterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
+    wait_for("shell", || server.count("shell") == 1);
+
+    session
+        .send_break(Duration::from_millis(250))
+        .expect("engine supports BREAK");
+    wait_for("break at the server", || server.count("break:250") == 1);
+}
+
+/// A signal on an engine session reaches the server as an SSH signal channel request.
+#[test]
+fn signal_on_an_engine_session_reaches_the_server() {
+    let server = password_server(CANARY);
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(&server, "alice", known_hosts(dir.path(), &server));
+    let (broker, rx) = UiBroker::new(&t, None, None);
+    let _log = pane(rx, type_password(CANARY));
+    let spec = myterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
+    wait_for("shell", || server.count("shell") == 1);
+
+    session
+        .send_signal(myterm_terminal::Signal::Int)
+        .expect("engine supports signals");
+    wait_for("signal at the server", || server.count("signal:INT") == 1);
+}
+
 /// Issue #292: a session's remote command (`sudo -i`) runs on the PTY instead of the login shell, through the whole
 /// built-in engine, as `ssh -t` does with system OpenSSH.
 #[test]

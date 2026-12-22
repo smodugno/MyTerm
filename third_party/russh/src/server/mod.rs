@@ -1,3 +1,4 @@
+// Modified by the MyXterm project, 2026-12: "break" channel request for the terminal (see MYXTERM_PATCH.md).
 // Copyright 2016 Pierre-Étienne Meunier
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
@@ -799,6 +800,17 @@ pub trait Handler: Sized {
         &mut self,
         channel: ChannelId,
         signal: Sig,
+        session: &mut Session,
+    ) -> impl Future<Output = Result<(), Self::Error>> + Send {
+        async { Ok(()) }
+    }
+
+    /// MyXterm: the client sent a "break" channel request (RFC 4254 section 6.5) with `length` ms.
+    #[allow(unused_variables)]
+    fn break_request(
+        &mut self,
+        channel: ChannelId,
+        length: u32,
         session: &mut Session,
     ) -> impl Future<Output = Result<(), Self::Error>> + Send {
         async { Ok(()) }

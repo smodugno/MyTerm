@@ -489,7 +489,7 @@ pub struct TerminalView {
     term_settings: myterm_sessions::TermSettings,
     /// A paced paste being sent; dropping it stops it (nothing more is written).
     paced: Option<PacedRun>,
-    /// A short note in the identity strip: the last Send BREAK on a serial tab, prompt navigation, copy output.
+    /// A short note in the identity strip: the last Send BREAK, prompt navigation, copy output.
     break_note: Option<StripNote>,
     /// The OSC 8 link under the pointer (TERM-008): underlined; its real target is shown in the link status line.
     hover_link: Option<LinkHit>,
@@ -1202,6 +1202,64 @@ impl TerminalView {
             myterm_sessions::Charset::Cp1252 => myterm_terminal::Charset::Cp1252,
         });
         self.term_settings = settings;
+    }
+
+    /// The live key encoding settings `key_down` and the Special keys menu share (TERM-016): the session's runtime
+    /// DECCKM plus the pane's Backspace/Delete/keypad settings.
+    pub(crate) fn key_settings(&self) -> keys::KeySettings {
+        keys::KeySettings {
+            app_cursor: self.session.app_cursor(),
+            keypad_application: self.term_settings.keypad_mode
+                == myterm_sessions::KeypadMode::Application,
+            backspace_bs: self.term_settings.backspace_mode == myterm_sessions::BackspaceMode::Bs,
+            delete_del: self.term_settings.delete_mode == myterm_sessions::DeleteMode::Del,
+        }
+    }
+
+    /// What Break sends on this pane's transport, for the Special keys menu (TERM-016).
+    pub(crate) fn break_on(&self) -> crate::special_keys::BreakOn {
+        match &self.identity {
+            Identity::Ssh(t) if t.is_builtin() => crate::special_keys::BreakOn::Ssh { ms: 250 },
+            Identity::Telnet { .. } => crate::special_keys::BreakOn::Telnet,
+            Identity::Serial { break_len, .. } => crate::special_keys::BreakOn::Serial {
+                ms: u64::try_from(break_len.as_millis()).unwrap_or(u64::MAX),
+            },
+            _ => crate::special_keys::BreakOn::Unavailable,
+        }
+    }
+
+    /// Sends one Special keys menu entry's bytes as if the key were typed (TERM-016): same write path, type-ahead,
+    /// multi-input broadcast and command history as `key_down`.
+    pub(crate) fn send_special_bytes(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        self.session.scroll_to_bottom();
+        self.session.selection_clear();
+        self.typed(bytes, cx);
+        cx.notify();
+    }
+
+    /// Send BREAK from the Special keys menu: the same action as the Send BREAK command and strip button.
+    pub(crate) fn send_break_now(&mut self, cx: &mut Context<Self>) {
+        if self.exited || !self.identity.is_stream() {
+            return;
+        }
+        let break_len = match &self.identity {
+            Identity::Serial { break_len, .. } => *break_len,
+            _ => std::time::Duration::from_millis(250),
+        };
+        self.break_note = Some(
+            match self.session.send_break(break_len) {
+                Ok(()) if matches!(self.identity, Identity::Telnet { .. }) => {
+                    ("BREAK sent".to_string(), false)
+                }
+                Ok(()) => (format!("BREAK sent ({} ms)", break_len.as_millis()), false),
+                Err(e) => (format!("BREAK failed: {e}"), true),
+            }
+            .into(),
+        );
+        cx.notify();
     }
 
     /// Sends a confirmed paste (after the paste guard): at once, or paced as the bound session says (TERM-104).
@@ -2360,13 +2418,7 @@ impl TerminalView {
                     None
                 },
             );
-        let ks = keys::KeySettings {
-            app_cursor: self.session.app_cursor(),
-            keypad_application: self.term_settings.keypad_mode
-                == myterm_sessions::KeypadMode::Application,
-            backspace_bs: self.term_settings.backspace_mode == myterm_sessions::BackspaceMode::Bs,
-            delete_del: self.term_settings.delete_mode == myterm_sessions::DeleteMode::Del,
-        };
+        let ks = self.key_settings();
         if let keys::Route::Bytes(bytes) = keys::route(
             &k.key,
             k.key_char.as_deref(),
@@ -3429,23 +3481,11 @@ impl TerminalView {
         Some(col)
     }
 
-    /// Send BREAK (serial tabs): holds the line in BREAK for the session's length, after any queued input. Runs on
-    /// the session's writer thread, so the UI never waits for it.
+    /// Send BREAK (TERM-016): on a serial tab it holds the line in BREAK for the session's length; on telnet it sends
+    /// IAC BRK; on a built-in-engine SSH tab it sends the SSH "break" channel request. Runs on the session's writer
+    /// thread, so the UI never waits for it.
     fn send_break(&mut self, _: &SendBreak, _window: &mut Window, cx: &mut Context<Self>) {
-        let Identity::Serial { break_len, .. } = &self.identity else {
-            return;
-        };
-        if self.exited {
-            return;
-        }
-        self.break_note = Some(
-            match self.session.send_break(*break_len) {
-                Ok(()) => (format!("BREAK sent ({} ms)", break_len.as_millis()), false),
-                Err(e) => (format!("BREAK failed: {e}"), true),
-            }
-            .into(),
-        );
-        cx.notify();
+        self.send_break_now(cx);
     }
 
     fn copy(&mut self, _: &Copy, _window: &mut Window, cx: &mut Context<Self>) {
@@ -3755,6 +3795,8 @@ impl TerminalView {
             (failed, failed && l.settings.lock_input)
         });
         // The reason is on the reconnect bar under the terminal (SSH-012).
+        // The strip's Send BREAK button stays a serial-console control (as before); the Special keys menu and the
+        // command palette offer BREAK on every stream transport that can carry it.
         let serial_live = matches!(self.identity, Identity::Serial { .. }) && !self.exited;
         let saved_live = self.saved_password.is_some()
             && !self.exited
@@ -7987,6 +8029,64 @@ mod scrollbar_tests {
             });
         }
         assert!(shown, "CP437 fixture renders on screen");
+    }
+
+    /// TERM-016 acceptance 1: the Special keys menu rows use the pane's live settings/transport and clicking a
+    /// bytes row sends exactly the bytes it shows.
+    #[gpui::test]
+    fn special_keys_rows_match_pane_settings_and_send_their_bytes(cx: &mut TestAppContext) {
+        let (term, wire, _feed, cx) = pane_fed(cx, b"");
+        cx.executor().allow_parking();
+        term.update(cx, |t, _| {
+            t.set_term_settings(myterm_sessions::TermSettings {
+                backspace_mode: myterm_sessions::BackspaceMode::Bs,
+                delete_mode: myterm_sessions::DeleteMode::Del,
+                ..Default::default()
+            });
+        });
+        let (left, right) = term.read_with(cx, |t, _| {
+            crate::special_keys::columns(t.key_settings(), t.break_on())
+        });
+        assert_eq!(
+            left.iter()
+                .find(|r| r.label == "Backspace")
+                .map(|r| r.shown.as_str()),
+            Some("08"),
+            "Backspace follows the session setting"
+        );
+        assert_eq!(
+            left.iter()
+                .find(|r| r.label == "Delete")
+                .map(|r| r.shown.as_str()),
+            Some("7F")
+        );
+        assert_eq!(
+            left.iter()
+                .find(|r| r.label == "Break")
+                .map(|r| r.shown.as_str()),
+            Some("telnet IAC BRK (FF F3)"),
+            "the test pane is a telnet stream"
+        );
+        assert_eq!(
+            right
+                .iter()
+                .find(|r| r.label == "F5")
+                .map(|r| r.shown.as_str()),
+            Some("1B 5B 31 35 7E")
+        );
+        let row = left.iter().find(|r| r.label == "Up").expect("Up").clone();
+        term.update(cx, |t, cx| t.send_special_bytes(row.bytes.clone(), cx));
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while std::time::Instant::now() < deadline
+            && wire.0.lock().expect("wire").len() < row.bytes.len()
+        {
+            settle(cx);
+        }
+        assert_eq!(
+            wire.0.lock().expect("wire").as_slice(),
+            row.bytes.as_slice(),
+            "the menu sent the bytes it shows"
+        );
     }
 }
 

@@ -1,3 +1,4 @@
+// Modified by the MyXterm project, 2026-12: "break" channel request for the terminal (see MYXTERM_PATCH.md).
 use log::error;
 use ssh_encoding::Encode;
 use tokio::sync::oneshot;
@@ -252,6 +253,22 @@ impl Session {
                 "signal".encode(&mut enc.write)?;
                 0u8.encode(&mut enc.write)?;
                 signal.name().encode(&mut enc.write)?;
+            });
+        }
+        Ok(())
+    }
+
+    /// MyXterm: RFC 4254 section 6.5 "break" channel request (no reply wanted).
+    pub fn break_(&mut self, channel: ChannelId, length: u32) -> Result<(), crate::Error> {
+        if let Some(ref mut enc) = self.common.encrypted
+            && let Some(channel) = enc.channels.get(&channel)
+        {
+            push_packet!(enc.write, {
+                msg::CHANNEL_REQUEST.encode(&mut enc.write)?;
+                channel.recipient_channel.encode(&mut enc.write)?;
+                "break".encode(&mut enc.write)?;
+                0u8.encode(&mut enc.write)?;
+                length.encode(&mut enc.write)?;
             });
         }
         Ok(())

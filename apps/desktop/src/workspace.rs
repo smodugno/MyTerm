@@ -365,6 +365,8 @@ enum MenuTarget {
     Tab(u64),
     /// The tab strip's empty area and the Hosts tab: new terminal / session / connect.
     Strip,
+    /// TERM-016: the Special keys menu (bytes each entry sends, click to send).
+    SpecialKeys,
 }
 
 /// DES-007 §5.1.
@@ -5046,6 +5048,9 @@ impl Render for Workspace {
             .on_action(
                 cx.listener(|ws, _: &CommandHistory, window, cx| ws.open_history(window, cx)),
             )
+            .on_action(
+                cx.listener(|ws, _: &SpecialKeys, window, cx| ws.open_special_keys(window, cx)),
+            )
             .on_action(cx.listener(|ws, _: &ConnectColdTabs, window, cx| {
                 ws.connect_all_eligible(window, cx)
             }))
@@ -7298,7 +7303,7 @@ impl Workspace {
                 Some("No dropped connection in this tab")
             }
             "a-split-r" | "a-split-d" | "a-find" | "a-clear" | "a-zoom-in" | "a-zoom-out"
-            | "a-zoom-0" | "a-log" | "a-notes"
+            | "a-zoom-0" | "a-log" | "a-notes" | "a-special-keys" | "a-break"
                 if term.is_none() =>
             {
                 if matches!(self.tabs.get(self.active), Some(Tab::Cold(_))) {
@@ -7306,6 +7311,9 @@ impl Workspace {
                 } else {
                     Some("Needs a terminal tab")
                 }
+            }
+            "a-break" if term.is_some_and(|t| !t.pane().view.read(cx).break_on().available()) => {
+                Some("BREAK is not available on this session")
             }
             "a-connect-cold" if self.cold_summary(cx).eligible.is_empty() => {
                 Some("No tab waiting to connect can connect in bulk")
@@ -7465,6 +7473,98 @@ impl Workspace {
         }
     }
 
+    /// TERM-016: the Special keys menu for the active terminal tab, opened from the Pane menu, the palette or the
+    /// `SpecialKeys` action. Anchored under the menu bar at the left of the pane area.
+    fn open_special_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu_password = None;
+        self.palette = None;
+        if !matches!(self.tabs.get(self.active), Some(Tab::Terminal(_))) {
+            self.banner = Some("Special keys open on a terminal tab".into());
+            cx.notify();
+            return;
+        }
+        let at = gpui::point(
+            px(if self.sidebar_open {
+                sidebar_w(window)
+            } else {
+                0.0
+            } + 16.0),
+            px(self.bar_height() + size::TAB_BAR + 8.0),
+        );
+        self.menu = Some(ContextMenu {
+            target: MenuTarget::SpecialKeys,
+            at,
+        });
+        cx.notify();
+    }
+
+    /// One row of the Special keys menu: label, the bytes it sends on the right, click to send. Disabled rows
+    /// (Break on a transport without BREAK) are dimmed and do nothing.
+    fn special_key_row(
+        row: crate::special_keys::Row,
+        view: Entity<TerminalView>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        use crate::special_keys::Kind;
+        let clickable = row.clickable();
+        let id = row.id;
+        let bytes = row.bytes;
+        let kind = row.kind;
+        let built = focusable(div().id(id))
+            .h(px(26.0))
+            .px_2()
+            .mx_1()
+            .flex()
+            .items_center()
+            .gap_2()
+            .rounded(px(size::R_MD))
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(color::TEXT))
+            .child(div().flex_none().child(row.label))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .justify_end()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_size(px(size::CAPTION))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(row.shown),
+            );
+        if clickable {
+            built
+                .cursor_pointer()
+                .hover(|s| s.bg(c(color::HOVER)))
+                .on_click(cx.listener(move |ws, _, window, cx| {
+                    ws.menu = None;
+                    ws.bar_peek = false;
+                    ws.refocus_active(window, cx);
+                    view.update(cx, |v, cx| match kind {
+                        Kind::Bytes => v.send_special_bytes(bytes.clone(), cx),
+                        Kind::Break => v.send_break_now(cx),
+                    });
+                    cx.notify();
+                }))
+        } else {
+            built.opacity(0.45).cursor_default()
+        }
+    }
+
+    fn special_keys_column(
+        rows: Vec<crate::special_keys::Row>,
+        view: Entity<TerminalView>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let mut col = div().flex().flex_col().flex_1().min_w_0();
+        for row in rows {
+            col = col.child(Self::special_key_row(row, view.clone(), cx));
+        }
+        col
+    }
+
     /// TERM-125: the Command history sheet for the terminal that has the keyboard (the focused pane of the active
     /// terminal tab). A command goes back to that pane only.
     fn open_history(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -7572,6 +7672,9 @@ impl Workspace {
         let mut items = div()
             .min_w(px(200.0))
             .max_w(px(320.0))
+            .when(matches!(m.target, MenuTarget::SpecialKeys), |d| {
+                d.min_w(px(520.0)).max_w(px(560.0))
+            })
             .p_1()
             .bg(c(color::RAISED))
             .border_1()
@@ -7992,6 +8095,35 @@ impl Workspace {
                             })),
                     );
                 }
+            }
+            MenuTarget::SpecialKeys => {
+                let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+                    return None;
+                };
+                let view = t.pane().view.clone();
+                let (left, right) = {
+                    let v = view.read(cx);
+                    crate::special_keys::columns(v.key_settings(), v.break_on())
+                };
+                let title = view.read(cx).title();
+                items = items
+                    .child(
+                        div()
+                            .px_3()
+                            .pt_1()
+                            .pb_1()
+                            .text_size(px(size::CAPTION))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(format!("Special keys — click a row to send it ({title})")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .gap_1()
+                            .child(Self::special_keys_column(left, view.clone(), cx))
+                            .child(Self::special_keys_column(right, view.clone(), cx)),
+                    );
             }
             MenuTarget::Import => {
                 items = items

@@ -679,6 +679,48 @@ async fn shell_echo_resize_exec_and_missing_sftp() {
     ));
 }
 
+/// TERM-016 acceptance 1: Break on a shell sends the SSH "break" channel request (RFC 4254 6.5), with its length in
+/// milliseconds, and the fixture server sees it.
+#[tokio::test]
+async fn shell_break_sends_the_ssh_break_channel_request() {
+    let (server, c, _d) = key_server(8).await;
+    let conn = connect(c, ScriptBroker::new(vec![])).await.unwrap();
+    let shell = conn
+        .open_shell(Pty::new("xterm-256color", 80, 24))
+        .await
+        .unwrap();
+    assert_eq!(server.count("break:"), 0);
+    shell.break_(250).await.unwrap();
+    for _ in 0..100 {
+        if server.count("break:250") == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(server.count("break:250"), 1, "{:?}", server.events());
+}
+
+/// SSH signals reach the server as an RFC 4254 section 6.9 "signal" channel request, by signal name.
+#[tokio::test]
+async fn shell_signal_reaches_the_server() {
+    let (server, c, _d) = key_server(8).await;
+    let conn = connect(c, ScriptBroker::new(vec![])).await.unwrap();
+    let shell = conn
+        .open_shell(Pty::new("xterm-256color", 80, 24))
+        .await
+        .unwrap();
+    shell.signal(myterm_ssh::Signal::Int).await.unwrap();
+    shell.signal(myterm_ssh::Signal::Term).await.unwrap();
+    for _ in 0..100 {
+        if server.count("signal:INT") == 1 && server.count("signal:TERM") == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(server.count("signal:INT"), 1, "{:?}", server.events());
+    assert_eq!(server.count("signal:TERM"), 1, "{:?}", server.events());
+}
+
 async fn echo_server() -> (std::net::SocketAddr, tokio::task::JoinHandle<()>) {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = l.local_addr().unwrap();

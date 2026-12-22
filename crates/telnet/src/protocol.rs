@@ -11,6 +11,20 @@ pub const DONT: u8 = 254;
 pub const DO: u8 = 253;
 pub const WONT: u8 = 252;
 pub const WILL: u8 = 251;
+/// BREAK (RFC 854): a client-to-server command, sent as IAC BRK.
+pub const BRK: u8 = 243;
+/// Interrupt Process (RFC 854).
+pub const IP: u8 = 244;
+/// Abort Output (RFC 854).
+pub const AO: u8 = 245;
+/// Are You There (RFC 854).
+pub const AYT: u8 = 246;
+/// Erase Character (RFC 854).
+pub const EC: u8 = 247;
+/// Erase Line (RFC 854).
+pub const EL: u8 = 248;
+/// Go Ahead (RFC 854).
+pub const GA: u8 = 249;
 pub const SB: u8 = 250;
 pub const SE: u8 = 240;
 

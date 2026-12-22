@@ -13,7 +13,7 @@ use myterm_ssh::{
 use russh::keys::ssh_key::private::Ed25519Keypair;
 use russh::keys::ssh_key::{LineEnding, PrivateKey, PublicKey};
 use russh::server::{self, Auth, Msg, Session};
-use russh::{Channel, ChannelId, MethodKind, MethodSet};
+use russh::{Channel, ChannelId, MethodKind, MethodSet, Sig};
 use std::borrow::Cow;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -472,6 +472,26 @@ impl server::Handler for Handler {
         _session: &mut Session,
     ) -> Result<(), Self::Error> {
         self.log(format!("resize:{cols}x{rows}"));
+        Ok(())
+    }
+
+    async fn break_request(
+        &mut self,
+        _channel: ChannelId,
+        length: u32,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("break:{length}"));
+        Ok(())
+    }
+
+    async fn signal(
+        &mut self,
+        _channel: ChannelId,
+        signal: Sig,
+        _session: &mut Session,
+    ) -> Result<(), Self::Error> {
+        self.log(format!("signal:{signal:?}"));
         Ok(())
     }
 

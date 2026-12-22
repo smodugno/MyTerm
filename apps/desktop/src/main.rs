@@ -47,6 +47,7 @@ mod session_log;
 mod session_tree;
 mod shell_idle;
 mod shells;
+mod special_keys;
 mod splits;
 mod ssh_tab;
 mod tab_menu;
@@ -120,6 +121,7 @@ actions!(
         MoveTabRight,
         OpenTunnels,
         SendBreak,
+        SpecialKeys,
         SendSavedPassword,
         DismissPaneNotes,
         StartXQuartz,

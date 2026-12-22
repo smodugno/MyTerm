@@ -36,6 +36,33 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::runtime::Handle as Runtime;
 
+/// Signals that can be sent to a remote process (RFC 4254 section 6.9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Signal {
+    /// Interrupt (SIGINT).
+    Int,
+    /// Quit (SIGQUIT).
+    Quit,
+    /// Terminate (SIGTERM).
+    Term,
+    /// Kill (SIGKILL).
+    Kill,
+    /// Hangup (SIGHUP).
+    Hup,
+}
+
+impl Signal {
+    fn russh(self) -> russh::Sig {
+        match self {
+            Signal::Int => russh::Sig::INT,
+            Signal::Quit => russh::Sig::QUIT,
+            Signal::Term => russh::Sig::TERM,
+            Signal::Kill => russh::Sig::KILL,
+            Signal::Hup => russh::Sig::HUP,
+        }
+    }
+}
+
 /// The receive window russh grants every channel (its `Config::window_size`; OpenSSH's session default too).
 pub const WINDOW: u32 = 2 * 1024 * 1024;
 /// Bytes accounted per queued event on top of its payload, so many tiny events are bounded too.
@@ -710,6 +737,22 @@ impl ChannelWriter {
             .map_err(|e| Error::Channel(e.to_string()))
     }
 
+    /// Sends the RFC 4254 "break" channel request (`length_ms` long): a terminal BREAK to the remote side.
+    pub async fn break_(&self, length_ms: u32) -> Result<()> {
+        self.tx()?
+            .break_(length_ms)
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))
+    }
+
+    /// Sends a signal to the remote process (RFC 4254 section 6.9).
+    pub async fn signal(&self, signal: Signal) -> Result<()> {
+        self.tx()?
+            .signal(signal.russh())
+            .await
+            .map_err(|e| Error::Channel(e.to_string()))
+    }
+
     /// Half-closes: no more input from us.
     pub async fn eof(&self) -> Result<()> {
         self.tx()?
@@ -789,6 +832,14 @@ impl Shell {
     }
     pub async fn resize(&self, cols: u32, rows: u32) -> Result<()> {
         self.writer.resize(cols, rows).await
+    }
+    /// Sends the RFC 4254 "break" channel request (`length_ms` long).
+    pub async fn break_(&self, length_ms: u32) -> Result<()> {
+        self.writer.break_(length_ms).await
+    }
+    /// Sends a signal to the remote process (RFC 4254 section 6.9).
+    pub async fn signal(&self, signal: Signal) -> Result<()> {
+        self.writer.signal(signal).await
     }
     /// Separate halves so reading and writing can live in different tasks.
     pub fn split(self) -> (ChannelReader, ChannelWriter) {

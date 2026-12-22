@@ -48,7 +48,7 @@ pub use broker::{
 pub use channel::WINDOW as CHANNEL_WINDOW;
 pub use channel::{
     ChannelCloseReason, ChannelEvent, ChannelReader, ChannelStream, ChannelWriter, Exec,
-    ExecOutput, Pty, Shell, shell_quote,
+    ExecOutput, Pty, Shell, Signal, shell_quote,
 };
 pub use client::{AgentKey, AgentListing, HopInfo, IMPLICIT_MAC, Negotiated, agent_identities};
 pub use config::{AgentSource, AuthMethods, ConnectConfig, HopConfig, Keepalive, LegacyAlgorithms};

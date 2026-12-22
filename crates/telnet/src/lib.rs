@@ -175,6 +175,17 @@ impl Write for Writer {
     }
 }
 
+/// A telnet command the terminal can send for a signal (RFC 854).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Signal {
+    /// Interrupt Process (IAC IP): like Ctrl+C on the remote side.
+    Interrupt,
+    /// Abort Output (IAC AO).
+    AbortOutput,
+    /// Are You There (IAC AYT).
+    AreYouThere,
+}
+
 /// Window size, read timeout and shutdown. Safe to share between threads.
 pub struct Control {
     sock: TcpStream,
@@ -194,6 +205,26 @@ impl Control {
         // A zero duration is an error for std; the caller's intent is "return as soon as possible".
         let t = timeout.map(|d| d.max(Duration::from_millis(1)));
         self.sock.set_read_timeout(t)
+    }
+
+    /// Sends the telnet BREAK command (IAC BRK, RFC 854): the remote serial console sees a line BREAK.
+    pub fn break_(&self) -> io::Result<()> {
+        self.command(protocol::BRK)
+    }
+
+    /// Sends a telnet command for `signal` (IAC IP, IAC AO, IAC AYT).
+    pub fn signal(&self, signal: Signal) -> io::Result<()> {
+        match signal {
+            Signal::Interrupt => self.command(protocol::IP),
+            Signal::AbortOutput => self.command(protocol::AO),
+            Signal::AreYouThere => self.command(protocol::AYT),
+        }
+    }
+
+    /// Writes IAC plus one command byte under the data write lock.
+    fn command(&self, cmd: u8) -> io::Result<()> {
+        // Same write lock as data and replies, so the two bytes are never split by a typed chunk.
+        lock(&self.shared.sock).write_all(&[protocol::IAC, cmd])
     }
 
     /// Ends the connection; a blocked read returns. Never blocks.
@@ -364,6 +395,62 @@ mod tests {
             "a passive client waits for the server"
         );
         drop(conn);
+    }
+
+    /// TERM-016 acceptance 1: Break sends IAC BRK (0xFF 0xF3) to the telnet server.
+    #[test]
+    fn break_sends_iac_brk() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().expect("accept");
+            let mut got = Vec::new();
+            read_until(&mut s, &mut got, |g| contains(g, &[IAC, protocol::BRK]));
+            // Nothing else is sent with it (no stray BREAK bytes).
+            let break_at = got
+                .windows(2)
+                .position(|w| w == [IAC, protocol::BRK])
+                .expect("break");
+            let rest = &got[break_at + 2..];
+            assert!(
+                !contains(rest, &[protocol::BRK]),
+                "one BREAK per call: {rest:?}"
+            );
+            got
+        });
+        let mut cfg = Config::new("127.0.0.1", port);
+        cfg.passive = true;
+        let Connection { control, .. } = connect(&cfg).expect("connect");
+        control.break_().expect("break");
+        let got = server.join().expect("server");
+        assert!(contains(&got, &[IAC, protocol::BRK]), "{got:?}");
+    }
+
+    /// Signals map to the telnet commands (IP, AO, AYT).
+    #[test]
+    fn signals_send_telnet_commands() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().expect("accept");
+            let mut got = Vec::new();
+            read_until(&mut s, &mut got, |g| {
+                contains(g, &[IAC, protocol::IP])
+                    && contains(g, &[IAC, protocol::AO])
+                    && contains(g, &[IAC, protocol::AYT])
+            });
+            got
+        });
+        let mut cfg = Config::new("127.0.0.1", port);
+        cfg.passive = true;
+        let Connection { control, .. } = connect(&cfg).expect("connect");
+        control.signal(Signal::Interrupt).expect("IP");
+        control.signal(Signal::AbortOutput).expect("AO");
+        control.signal(Signal::AreYouThere).expect("AYT");
+        let got = server.join().expect("server");
+        assert!(contains(&got, &[IAC, protocol::IP]), "{got:?}");
+        assert!(contains(&got, &[IAC, protocol::AO]), "{got:?}");
+        assert!(contains(&got, &[IAC, protocol::AYT]), "{got:?}");
     }
 
     #[test]

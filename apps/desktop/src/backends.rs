@@ -3,7 +3,7 @@
 //! never on the UI thread.
 
 use myterm_sessions::{Flow, Parity, SerialOptions};
-use myterm_terminal::{Size, Stream, StreamControl, StreamSpec};
+use myterm_terminal::{Signal, Size, Stream, StreamControl, StreamSpec};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -93,6 +93,24 @@ impl StreamControl for TelnetCtl {
     fn resize(&self, size: Size) {
         // A failed NAWS write means the socket is gone; the reader reports the disconnect.
         let _ = self.0.resize(size.cols, size.rows);
+    }
+    fn send_break(&self, _duration: Duration) -> std::io::Result<()> {
+        // Telnet's BREAK is a command byte (IAC BRK), not a line condition: the duration doesn't apply.
+        self.0.break_()
+    }
+    fn send_signal(&self, signal: Signal) -> std::io::Result<()> {
+        let s = match signal {
+            Signal::Int => myterm_telnet::Signal::Interrupt,
+            Signal::AbortOutput => myterm_telnet::Signal::AbortOutput,
+            Signal::AreYouThere => myterm_telnet::Signal::AreYouThere,
+            _ => {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    "telnet has no command for this signal",
+                ));
+            }
+        };
+        self.0.signal(s)
     }
     fn set_read_timeout(&self, timeout: Option<Duration>) {
         let _ = self.0.set_read_timeout(timeout);

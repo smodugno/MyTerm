@@ -43,7 +43,7 @@ pub use search::{
     FindStatus, GridPoint, MAX_MATCHES, MAX_QUERY_LEN, SearchError, SearchMatch, SearchOptions,
     SearchResults, build_pattern,
 };
-pub use stream::{INPUT_QUEUE, NoControl, READ_BUFFER, Stream, StreamControl, StreamSpec};
+pub use stream::{INPUT_QUEUE, NoControl, READ_BUFFER, Signal, Stream, StreamControl, StreamSpec};
 pub use tee::{InputLock, OutputSink};
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
@@ -883,9 +883,27 @@ impl Session {
         match &self.io {
             Io::Pty { .. } => Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
-                "BREAK is only available on serial sessions",
+                "BREAK is not available on this connection",
             )),
             Io::Stream(h) => h.send_break(duration),
+        }
+    }
+
+    /// Sends `signal` to the remote side after any input already queued (SSH signals, telnet commands). Returns at
+    /// once; fails on PTY sessions, on transports without signals and when the session is closed.
+    pub fn send_signal(&self, signal: Signal) -> std::io::Result<()> {
+        if self.gate.blocks(0) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::ResourceBusy,
+                "a file transfer is using the connection",
+            ));
+        }
+        match &self.io {
+            Io::Pty { .. } => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "Signals are not available on this connection",
+            )),
+            Io::Stream(h) => h.send_signal(signal),
         }
     }
 

@@ -58,6 +58,10 @@ pub enum ChannelMsg {
     Signal {
         signal: Sig,
     },
+    /// (client only) MyXterm: RFC 4254 section 6.5 "break" request.
+    Break {
+        length: u32,
+    },
     /// (client only)
     RequestSubsystem {
         want_reply: bool,
@@ -297,6 +301,11 @@ impl<S: From<(ChannelId, ChannelMsg)> + Send + Sync + 'static> ChannelWriteHalf<
     /// Signal a remote process.
     pub async fn signal(&self, signal: Sig) -> Result<(), Error> {
         self.send_msg(ChannelMsg::Signal { signal }).await
+    }
+
+    /// MyXterm: send a "break" channel request (RFC 4254 section 6.5).
+    pub async fn break_(&self, length: u32) -> Result<(), Error> {
+        self.send_msg(ChannelMsg::Break { length }).await
     }
 
     /// Request the start of a subsystem with the given name.
@@ -605,6 +614,11 @@ impl<S: From<(ChannelId, ChannelMsg)> + Send + Sync + 'static> Channel<S> {
     /// Signal a remote process.
     pub async fn signal(&self, signal: Sig) -> Result<(), Error> {
         self.write_half.signal(signal).await
+    }
+
+    /// MyXterm: send a "break" channel request (RFC 4254 section 6.5).
+    pub async fn break_(&self, length: u32) -> Result<(), Error> {
+        self.write_half.break_(length).await
     }
 
     /// Request the start of a subsystem with the given name.

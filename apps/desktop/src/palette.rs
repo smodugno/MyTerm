@@ -455,13 +455,30 @@ pub fn commands() -> Vec<Cmd> {
             "",
             ShowOpenTabs
         ),
-        c!(
+        p!(
             "a-notes",
             "Pane",
             "close",
             "Dismiss pane notes",
             "",
             DismissPaneNotes
+        ),
+        // TERM-016: the Special keys menu (bytes each entry sends, click to send) and Break on the palette.
+        c!(
+            "a-special-keys",
+            "Pane",
+            "keyboard",
+            "Special keys…",
+            "",
+            SpecialKeys
+        ),
+        p!(
+            "a-break",
+            "Pane",
+            "bolt",
+            "Send BREAK",
+            key("⌘⌥B", "Ctrl+Shift+F9"),
+            SendBreak
         ),
         c!(
             "a-rename-tab",

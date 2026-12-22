@@ -61,6 +61,20 @@ Upstream: related proposals exist but none is merged as of 2026-12-02: <https://
 consumption, closed unmerged), issue #829 (open). Nothing was filed from this project; proposing this patch upstream
 (and a public fork, if wanted) is the owner's decision.
 
+## The patch: "break" channel request (TERM-016)
+
+russh 0.65.4 already carries `signal` (RFC 4254 section 6.9) but not the "break" channel request (section 6.5)
+that terminal clients use for a serial BREAK on the remote side (ROMMON, boot loaders). The same patch adds it,
+client and server:
+
+- `ChannelMsg::Break { length }`, `ChannelWriteHalf::break_` and `Channel::break_` (`src/channels/mod.rs`).
+- Client session dispatch (`src/client/mod.rs`) and packet encoding as `CHANNEL_REQUEST` `"break"`, `want_reply`
+  false, `length` as `u32` milliseconds (`src/client/session.rs`).
+- Server parsing (`src/server/encrypted.rs`) and a default-no-op `Handler::break_request` (`src/server/mod.rs`), so
+  a client's BREAK reaches the server application instead of an `unknown channel request` failure.
+
+Upstream has no issue or PR for "break" as of 2026-12-22; nothing was filed.
+
 ## Re-vendoring (new upstream version)
 
 1. `scripts/vendor/russh.sh update <version> <sha256-of-the-.crate>` (the SHA-256 from crates.io or from a

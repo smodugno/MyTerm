@@ -33,9 +33,9 @@ pub const INPUT_QUEUE: usize = 4096;
 
 /// Transport-specific controls of a stream backend. Every method has a do-nothing default.
 ///
-/// `resize` and `send_break` run on the session's writer thread (they may block briefly); `set_read_timeout` runs
-/// on the reader thread; `close` runs on whichever thread ends the session (often the UI thread), so it must not
-/// block: shut a socket down, set a flag.
+/// `resize`, `send_break` and `send_signal` run on the session's writer thread (they may block briefly);
+/// `set_read_timeout` runs on the reader thread; `close` runs on whichever thread ends the session (often the UI
+/// thread), so it must not block: shut a socket down, set a flag.
 pub trait StreamControl: Send + Sync {
     /// The terminal grid changed size (telnet NAWS). Also called once right after connecting.
     fn resize(&self, _size: Size) {}
@@ -43,7 +43,14 @@ pub trait StreamControl: Send + Sync {
     fn send_break(&self, _duration: Duration) -> io::Result<()> {
         Err(io::Error::new(
             ErrorKind::Unsupported,
-            "BREAK is only available on serial sessions",
+            "BREAK is not available on this connection",
+        ))
+    }
+    /// Sends a signal to the remote side (SSH signals, Telnet commands).
+    fn send_signal(&self, _signal: Signal) -> io::Result<()> {
+        Err(io::Error::new(
+            ErrorKind::Unsupported,
+            "Signals are not available on this connection",
         ))
     }
     /// Bounds the next reads (`Some`) or makes them block again (`None`). The reader uses it only while a
@@ -52,6 +59,25 @@ pub trait StreamControl: Send + Sync {
     fn set_read_timeout(&self, _timeout: Option<Duration>) {}
     /// Unblocks a pending read so the reader thread can end. Must not block.
     fn close(&self) {}
+}
+
+/// Signals that can be sent to the remote side (SSH signals, Telnet commands).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Signal {
+    /// Interrupt (SSH SIGINT, Telnet IP).
+    Int,
+    /// Quit (SSH SIGQUIT).
+    Quit,
+    /// Terminate (SSH SIGTERM).
+    Term,
+    /// Kill (SSH SIGKILL).
+    Kill,
+    /// Hangup (SSH SIGHUP).
+    Hup,
+    /// Telnet Abort Output (AO).
+    AbortOutput,
+    /// Telnet Are You There (AYT).
+    AreYouThere,
 }
 
 /// A [`StreamControl`] with no transport-specific behaviour.
@@ -81,6 +107,7 @@ pub struct StreamSpec {
 pub(crate) enum Out {
     Bytes(Cow<'static, [u8]>),
     Break(Duration),
+    Signal(Signal),
     /// Wakes the writer so it applies a pending resize.
     Resize,
     Shutdown,
@@ -129,6 +156,26 @@ impl Handle {
             ));
         }
         match self.tx.try_send(Out::Break(duration)) {
+            Ok(()) => Ok(()),
+            Err(TrySendError::Full(_)) => Err(io::Error::new(
+                ErrorKind::WouldBlock,
+                "the device isn't accepting input (queue full)",
+            )),
+            Err(TrySendError::Disconnected(_)) => Err(io::Error::new(
+                ErrorKind::NotConnected,
+                "the session is closed",
+            )),
+        }
+    }
+
+    pub(crate) fn send_signal(&self, signal: Signal) -> io::Result<()> {
+        if self.shared.closed.load(Ordering::Acquire) {
+            return Err(io::Error::new(
+                ErrorKind::NotConnected,
+                "the session is closed",
+            ));
+        }
+        match self.tx.try_send(Out::Signal(signal)) {
             Ok(()) => Ok(()),
             Err(TrySendError::Full(_)) => Err(io::Error::new(
                 ErrorKind::WouldBlock,
@@ -443,6 +490,11 @@ fn write_loop(
                 let _ = control.send_break(d);
                 Ok(())
             }
+            Out::Signal(s) => {
+                // Likewise a failed signal is reported by the transport, never a disconnect on its own.
+                let _ = control.send_signal(s);
+                Ok(())
+            }
             Out::Resize => Ok(()),
             Out::Shutdown => break,
         };
@@ -464,7 +516,7 @@ fn write_loop(
 
 #[cfg(test)]
 mod tests {
-    use crate::{Notice, Palette, Session, Size, Stream, StreamControl, StreamSpec};
+    use crate::{Notice, Palette, Session, Signal, Size, Stream, StreamControl, StreamSpec};
     use std::io::{self, Read, Write};
     use std::sync::mpsc;
     use std::sync::{Arc, Mutex};
@@ -508,6 +560,7 @@ mod tests {
     struct Recorder {
         sizes: Mutex<Vec<(u16, u16)>>,
         breaks: Mutex<Vec<Duration>>,
+        signals: Mutex<Vec<Signal>>,
         closed: Mutex<bool>,
     }
 
@@ -520,6 +573,10 @@ mod tests {
         }
         fn send_break(&self, d: Duration) -> io::Result<()> {
             self.breaks.lock().expect("breaks").push(d);
+            Ok(())
+        }
+        fn send_signal(&self, s: Signal) -> io::Result<()> {
+            self.signals.lock().expect("signals").push(s);
             Ok(())
         }
         fn close(&self) {
@@ -721,6 +778,15 @@ mod tests {
             .expect("queued");
         wait("break", || {
             r.control.breaks.lock().expect("breaks").as_slice() == [Duration::from_millis(250)]
+        });
+
+        r.session.send_signal(Signal::Int).expect("signal queued");
+        r.session
+            .send_signal(Signal::AreYouThere)
+            .expect("signal queued");
+        wait("signals", || {
+            r.control.signals.lock().expect("signals").as_slice()
+                == [Signal::Int, Signal::AreYouThere]
         });
     }
 
