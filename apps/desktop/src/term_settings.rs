@@ -41,6 +41,7 @@ impl TermLook {
 pub(crate) enum PickerFor {
     Font,
     Scheme,
+    Shell,
 }
 
 /// The fixed-width font scan: started by the first open of the font picker, once per process.
@@ -50,6 +51,14 @@ pub(crate) enum FontScan {
     Done(Vec<String>),
 }
 
+/// The local shell scan for the default-shell picker: started by the first open of that picker, once per process
+/// (on demand, never at startup: TERM-111 acceptance 4).
+pub(crate) enum ShellScan {
+    NotStarted,
+    Running(#[allow(dead_code)] Task<()>),
+    Done(Vec<crate::shells::Profile>),
+}
+
 pub(crate) struct TermUi {
     pub size_input: Option<Entity<TextInput>>,
     /// Custom colours (issue #238): the field, and why the last text was refused.
@@ -57,11 +66,13 @@ pub(crate) struct TermUi {
     pub colors_error: Option<String>,
     pub picker: Option<(PickerFor, Entity<ListPicker>)>,
     pub scan: FontScan,
+    pub shell_scan: ShellScan,
     /// The stored family as measured when applied: `None` = bundled; `Some(None)` = not installed here;
     /// `Some(Some(fixed))` = installed, fixed-width or not.
     pub font_state: Option<Option<bool>>,
     pub font_button: FocusHandle,
     pub scheme_button: FocusHandle,
+    pub shell_button: FocusHandle,
     pub generation: u32,
     /// The picker closed by a press outside it, and when: the press on its own button then doesn't reopen it.
     pub closed: Option<(PickerFor, std::time::Instant)>,
@@ -76,9 +87,11 @@ impl TermUi {
             colors_error: None,
             picker: None,
             scan: FontScan::NotStarted,
+            shell_scan: ShellScan::NotStarted,
             font_state: None,
             font_button: cx.focus_handle(),
             scheme_button: cx.focus_handle(),
+            shell_button: cx.focus_handle(),
             generation: 0,
             closed: None,
             subs: Vec::new(),
@@ -173,6 +186,75 @@ pub(crate) fn scheme_of_id(id: &str) -> TerminalScheme {
         .into_iter()
         .find(|t| t.fixed().map(Scheme::id) == Some(id))
         .unwrap_or(TerminalScheme::Auto)
+}
+
+/// The default-shell picker's rows (TERM-111): the system default, every detected shell, WSL distributions on
+/// Windows, and a chosen shell that detection didn't find (marked as not found, once detection is done).
+pub(crate) fn shell_items(
+    found: Option<&[crate::shells::Profile]>,
+    shell: Option<&str>,
+    wsl: Option<&str>,
+) -> Vec<PickItem> {
+    let mut v = vec![PickItem {
+        id: "".into(),
+        label: format!("System default ({})", crate::platform::local_shell().2).into(),
+        detail: None,
+        swatch: None,
+        font: None,
+    }];
+    let Some(found) = found else {
+        return v;
+    };
+    let mut listed = shell.is_none() && wsl.is_none();
+    for p in found {
+        let (id, detail) = match &p.wsl_distro {
+            Some(d) => (format!("wsl:{d}"), format!("wsl.exe -d {d}")),
+            None => (p.path.clone(), p.path.clone()),
+        };
+        listed |= match (&p.wsl_distro, shell, wsl) {
+            (Some(d), _, Some(w)) => d == w,
+            (None, Some(s), None) => p.path == s,
+            _ => false,
+        };
+        v.push(PickItem {
+            id: id.into(),
+            label: p.name.clone().into(),
+            detail: Some(detail.into()),
+            swatch: None,
+            font: None,
+        });
+    }
+    if !listed {
+        match (wsl, shell) {
+            (Some(d), _) => v.push(PickItem {
+                id: format!("wsl:{d}").into(),
+                label: format!("WSL \u{b7} {d} (not found)").into(),
+                detail: Some("Not on this computer: new tabs open the system default.".into()),
+                swatch: None,
+                font: None,
+            }),
+            (None, Some(s)) => v.push(PickItem {
+                id: s.to_string().into(),
+                label: format!("{} (not found)", crate::shells::display_name(s)).into(),
+                detail: Some(s.to_string().into()),
+                swatch: None,
+                font: None,
+            }),
+            (None, None) => {}
+        }
+    }
+    v
+}
+
+/// What a picked default-shell row id means: `(shell path, WSL distribution)`. Empty = the system default.
+pub(crate) fn shell_of_id(id: &str) -> (Option<String>, Option<String>) {
+    if id.is_empty() {
+        (None, None)
+    } else if let Some(d) = id.strip_prefix("wsl:") {
+        (None, Some(d.to_string()))
+    } else {
+        (Some(id.to_string()), None)
+    }
 }
 
 /// Loads a terminal colour scheme from a TOML file (APP-002 acceptance 4: import in a documented format).
@@ -319,6 +401,28 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Settings > Terminal > Default shell (TERM-111): the shell new local tabs open, saved to settings.toml. The
+    /// choice is checked when a tab opens; a vanished shell falls back to the system one with a notice.
+    pub(super) fn set_default_shell(
+        &mut self,
+        shell: Option<String>,
+        wsl: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let wsl = wsl.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+        let shell = shell
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        let shell = if wsl.is_some() { None } else { shell };
+        if self.default_shell == shell && self.default_shell_wsl == wsl {
+            return;
+        }
+        self.default_shell = shell;
+        self.default_shell_wsl = wsl;
+        self.save_settings();
+        cx.notify();
+    }
+
     /// Commits what the size field holds (Enter, leaving the field): a number is clamped to 8–32, anything else
     /// puts the current size back.
     pub(super) fn commit_term_size(&mut self, cx: &mut Context<Self>) {
@@ -423,6 +527,39 @@ impl Workspace {
                 let items = scheme_items(theme::theme());
                 cx.new(|cx| ListPicker::new("Colour scheme", items, selected, false, cx))
             }
+            PickerFor::Shell => {
+                let selected: SharedString = match (&self.default_shell_wsl, &self.default_shell) {
+                    (Some(d), _) => format!("wsl:{d}").into(),
+                    (None, Some(s)) => s.clone().into(),
+                    (None, None) => "".into(),
+                };
+                let found = match &self.term_ui.shell_scan {
+                    ShellScan::Done(f) => Some(f.clone()),
+                    _ => None,
+                };
+                let items = shell_items(
+                    found.as_deref(),
+                    self.default_shell.as_deref(),
+                    self.default_shell_wsl.as_deref(),
+                );
+                let picker = cx.new(|cx| {
+                    let mut p = ListPicker::new("Default shell", items, selected, true, cx);
+                    p.set_footer(Some(
+                        "New local tabs open this shell. Saved sessions keep their own.".into(),
+                    ));
+                    p
+                });
+                match found {
+                    Some(_) => {}
+                    None => {
+                        picker.update(cx, |p, cx| {
+                            p.set_status(Some("Looking for shells\u{2026}".into()), cx)
+                        });
+                        self.start_shell_scan(cx);
+                    }
+                }
+                picker
+            }
         };
         let sub = cx.subscribe_in(
             &picker,
@@ -435,6 +572,10 @@ impl Workspace {
                             ws.set_term_font(family, cx);
                         }
                         PickerFor::Scheme => ws.set_term_scheme(scheme_of_id(id), cx),
+                        PickerFor::Shell => {
+                            let (shell, wsl) = shell_of_id(id);
+                            ws.set_default_shell(shell, wsl, cx);
+                        }
                     }
                 }
                 ws.close_term_picker(window, cx);
@@ -453,6 +594,7 @@ impl Workspace {
             let button = match which {
                 PickerFor::Font => self.term_ui.font_button.clone(),
                 PickerFor::Scheme => self.term_ui.scheme_button.clone(),
+                PickerFor::Shell => self.term_ui.shell_button.clone(),
             };
             window.focus(&button, cx);
             cx.notify();
@@ -485,6 +627,32 @@ impl Workspace {
         self.term_ui.scan = FontScan::Running(task);
     }
 
+    fn start_shell_scan(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.term_ui.shell_scan, ShellScan::NotStarted) {
+            return;
+        }
+        let task = cx.spawn(async move |ws, cx| {
+            let found = cx.background_spawn(async { crate::shells::detect() }).await;
+            let _ = ws.update(cx, |ws, cx| {
+                let picker = ws.term_ui.picker.clone();
+                if let Some((PickerFor::Shell, picker)) = picker {
+                    let items = shell_items(
+                        Some(&found),
+                        ws.default_shell.as_deref(),
+                        ws.default_shell_wsl.as_deref(),
+                    );
+                    picker.update(cx, |p, cx| {
+                        p.set_items(items, cx);
+                        p.set_status(None, cx);
+                    });
+                }
+                ws.term_ui.shell_scan = ShellScan::Done(found);
+                cx.notify();
+            });
+        });
+        self.term_ui.shell_scan = ShellScan::Running(task);
+    }
+
     fn font_scan_done_note(&self, picker: &Entity<ListPicker>, found: &[String], cx: &mut App) {
         let only_bundled = font_items(found).len() == 1;
         picker.update(cx, |p, cx| {
@@ -514,6 +682,7 @@ impl Workspace {
         let (id, focus) = match which {
             PickerFor::Font => ("set-term-font", self.term_ui.font_button.clone()),
             PickerFor::Scheme => ("set-term-scheme", self.term_ui.scheme_button.clone()),
+            PickerFor::Shell => ("set-default-shell", self.term_ui.shell_button.clone()),
         };
         let open = self
             .term_ui
@@ -619,6 +788,40 @@ impl Workspace {
                         .text_size(px(size::UI_SECONDARY))
                         .text_color(c(color::TEXT_SECONDARY))
                         .child(n),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// Settings > Terminal > Default shell (TERM-111): the picker and, when the stored shell isn't on this
+    /// computer, a note that new tabs will open the system shell and say so.
+    pub(super) fn default_shell_control(
+        &self,
+        enabled: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let label = match (&self.default_shell_wsl, &self.default_shell) {
+            (Some(d), _) => format!("WSL \u{b7} {d}"),
+            (None, Some(s)) => crate::shells::display_name(s),
+            (None, None) => format!("System default ({})", crate::platform::local_shell().2),
+        };
+        let missing = self.default_shell_wsl.is_none()
+            && self.default_shell.as_deref().is_some_and(|s| {
+                let p = std::path::Path::new(s);
+                !p.is_absolute() || !crate::platform::is_executable(p)
+            });
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(self.picker_button(PickerFor::Shell, None, None, label, enabled, cx))
+            .when(missing, |d| {
+                d.child(
+                    div()
+                        .max_w(px(crate::list_picker::WIDTH - 40.0))
+                        .text_size(px(size::UI_SECONDARY))
+                        .text_color(c(color::WARN))
+                        .child("Not found on this computer. New tabs open the system default and a notice says so."),
                 )
             })
             .into_any_element()
@@ -897,6 +1100,79 @@ mod tests {
         assert_eq!(
             theme::TerminalLook::default().scheme_for(T::HighContrast),
             Scheme::NightHc
+        );
+    }
+
+    /// TERM-111 acceptance 3: the default-shell picker lists the system default, the detected shells (WSL
+    /// distributions too on Windows), keeps a chosen shell that is gone visible as not found, and ids round-trip.
+    #[test]
+    fn default_shell_rows_list_every_choice_and_round_trip() {
+        let profiles = vec![
+            crate::shells::Profile {
+                name: "zsh".into(),
+                path: "/bin/zsh".into(),
+                wsl_distro: None,
+            },
+            crate::shells::Profile {
+                name: "PowerShell 7".into(),
+                path: "C:\\Program Files\\PowerShell\\7\\pwsh.exe".into(),
+                wsl_distro: None,
+            },
+            crate::shells::Profile {
+                name: "WSL \u{b7} Ubuntu".into(),
+                path: "C:\\Windows\\System32\\wsl.exe".into(),
+                wsl_distro: Some("Ubuntu".into()),
+            },
+        ];
+        let items = shell_items(Some(&profiles), None, None);
+        assert_eq!(items.len(), 4, "system default + three shells");
+        assert_eq!(items[0].id.as_ref(), "");
+        assert!(
+            items[0].label.as_ref().starts_with("System default"),
+            "{}",
+            items[0].label
+        );
+        assert_eq!(items[1].id.as_ref(), "/bin/zsh");
+        assert_eq!(items[1].detail.as_deref(), Some("/bin/zsh"));
+        assert_eq!(items[3].id.as_ref(), "wsl:Ubuntu");
+        assert_eq!(items[3].label.as_ref(), "WSL \u{b7} Ubuntu");
+        assert_eq!(items[3].detail.as_deref(), Some("wsl.exe -d Ubuntu"));
+        // While detection runs only the system default is listed (no false "not found").
+        assert_eq!(shell_items(None, Some("/gone/fish"), None).len(), 1);
+        // A chosen shell that is gone stays visible and selected.
+        let items = shell_items(Some(&profiles), Some("/gone/fish"), None);
+        assert_eq!(items.len(), 5);
+        assert_eq!(items[4].id.as_ref(), "/gone/fish");
+        assert!(
+            items[4].label.as_ref().contains("fish")
+                && items[4].label.as_ref().contains("not found"),
+            "{}",
+            items[4].label
+        );
+        let items = shell_items(Some(&profiles), None, Some("Debian"));
+        assert!(
+            items
+                .last()
+                .expect("row")
+                .label
+                .as_ref()
+                .contains("WSL \u{b7} Debian")
+        );
+        // A detected shell is not repeated as not found.
+        assert_eq!(
+            shell_items(Some(&profiles), Some("/bin/zsh"), None).len(),
+            4
+        );
+        assert_eq!(shell_items(Some(&profiles), None, Some("Ubuntu")).len(), 4);
+        // Ids parse back.
+        assert_eq!(shell_of_id(""), (None, None));
+        assert_eq!(
+            shell_of_id("/bin/zsh"),
+            (Some("/bin/zsh".to_string()), None)
+        );
+        assert_eq!(
+            shell_of_id("wsl:Ubuntu-24.04"),
+            (None, Some("Ubuntu-24.04".to_string()))
         );
     }
 

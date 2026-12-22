@@ -24,7 +24,7 @@ pub(crate) struct SettingDef {
     pub needs: Needs,
 }
 
-pub(crate) const SETTINGS: [SettingDef; 43] = [
+pub(crate) const SETTINGS: [SettingDef; 44] = [
     SettingDef {
         id: "theme",
         section: "Appearance",
@@ -167,6 +167,25 @@ pub(crate) const SETTINGS: [SettingDef; 43] = [
             "xterm-256color",
         ],
         needs: Needs::Reconnect,
+    },
+    // TERM-111: the shell new local tabs open; saved sessions keep their own shell choice.
+    SettingDef {
+        id: "default_shell",
+        section: "Terminal",
+        label: "Default shell",
+        help: "The shell new local tabs open: the system shell, a shell found on this computer, or a WSL distribution. Saved sessions keep their own shell. A shell that is gone falls back to the system one with a notice.",
+        synonyms: &[
+            "shell",
+            "terminal",
+            "bash",
+            "zsh",
+            "fish",
+            "powershell",
+            "cmd",
+            "wsl",
+            "default",
+        ],
+        needs: Needs::Now,
     },
     // TERM-014 session logging.
     SettingDef {
@@ -945,6 +964,7 @@ impl Workspace {
             "terminal_font_size" => self.term_look.size != d.terminal_font_size,
             "terminal_scheme" => self.term_look.scheme != d.terminal_scheme,
             "terminal_colors" => self.term_look.colors.is_some(),
+            "default_shell" => self.default_shell.is_some() || self.default_shell_wsl.is_some(),
             "offline_mode" => self.offline != d.offline_mode,
             _ => false,
         }
@@ -1000,6 +1020,7 @@ impl Workspace {
             "terminal_font_size" => return self.set_term_size(d.terminal_font_size, cx),
             "terminal_scheme" => return self.set_term_scheme(d.terminal_scheme, cx),
             "terminal_colors" => return self.set_term_colors(None, cx),
+            "default_shell" => return self.set_default_shell(None, None, cx),
             "highlight_output" => {
                 self.highlight = d.highlight_output;
                 crate::terminal_view::set_highlight(self.highlight);
@@ -1740,6 +1761,7 @@ impl Workspace {
                 .text_color(c(color::TEXT_SECONDARY))
                 .child(myterm_sessions::DEFAULT_TERM)
                 .into_any_element(),
+            "default_shell" => self.default_shell_control(locked.is_none(), cx),
             _ => div()
                 .text_color(c(color::TEXT_SECONDARY))
                 .child("System")
@@ -2634,7 +2656,7 @@ fn shown_here(d: &SettingDef) -> bool {
 }
 
 /// Element ids of the per-row Reset buttons, in [`SETTINGS`] order.
-const SETTING_RESET_IDS: [&str; 43] = [
+const SETTING_RESET_IDS: [&str; 44] = [
     "reset-theme",
     "reset-accent",
     "reset-pin",
@@ -2645,6 +2667,7 @@ const SETTING_RESET_IDS: [&str; 43] = [
     "reset-term-scheme",
     "reset-term-colors",
     "reset-term-type",
+    "reset-default-shell",
     "reset-log",
     "reset-log-folder",
     "reset-log-template",
@@ -2922,6 +2945,35 @@ mod tests {
         assert!(p.lock_of("terminal_font").is_some());
         assert!(p.lock_of("terminal_scheme").is_some());
         assert_eq!(p.lock_of("terminal_font_size"), None);
+    }
+
+    /// TERM-111 acceptance 3: the Default shell row is in the Terminal section, found by the words people type
+    /// and locked by policy like any other preference.
+    #[test]
+    fn default_shell_row_is_in_terminal_and_found_by_shell_words() {
+        let d = SETTINGS
+            .iter()
+            .find(|d| d.id == "default_shell")
+            .expect("row");
+        assert_eq!(d.section, "Terminal");
+        assert_eq!(d.needs, Needs::Now);
+        assert!(matches(d, "shell"));
+        for q in ["default shell", "powershell", "wsl", "bash", "cmd"] {
+            assert!(
+                SETTINGS
+                    .iter()
+                    .any(|d| d.id == "default_shell" && matches(d, q)),
+                "{q}"
+            );
+        }
+        let p = Policy {
+            origin: "policy test",
+            locked: vec![("default_shell", "set by your administrator")],
+        };
+        assert_eq!(
+            p.lock_of("default_shell"),
+            Some("set by your administrator")
+        );
     }
 
     #[test]

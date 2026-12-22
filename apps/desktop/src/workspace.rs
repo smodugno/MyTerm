@@ -536,6 +536,10 @@ pub struct Workspace {
     /// Settings → Terminal (TERM-126): the stored font, size and scheme, and the page's controls.
     term_look: term_settings::TermLook,
     term_ui: term_settings::TermUi,
+    /// Settings > Terminal > Default shell (TERM-111): the shell new local tabs open, or a WSL distribution name
+    /// (`wsl.exe -d <name>`). Both `None` = the system shell.
+    default_shell: Option<String>,
+    default_shell_wsl: Option<String>,
     active: usize,
     /// A warning or error (stays until dismissed). Confirmations go to `info` and become toasts.
     banner: Option<String>,
@@ -700,16 +704,6 @@ fn crash_text(report: &std::path::Path) -> String {
         crate::about::NAME,
         report.display()
     )
-}
-
-fn local_command(dir: Option<std::path::PathBuf>) -> Command {
-    let (program, args, _) = crate::platform::local_shell();
-    Command {
-        program: Some(program),
-        args,
-        working_directory: dir.or_else(crate::platform::home_dir),
-        ..Default::default()
-    }
 }
 
 /// Sets the process-wide theme from a choice (System reads the window's current OS appearance).
@@ -1011,6 +1005,14 @@ impl Workspace {
             open_many_cold: settings.open_many_cold,
             term_look: term_settings::TermLook::from_settings(&settings),
             term_ui: term_settings::TermUi::new(cx),
+            default_shell: settings
+                .default_shell
+                .clone()
+                .filter(|s| !s.trim().is_empty()),
+            default_shell_wsl: settings
+                .default_shell_wsl
+                .clone()
+                .filter(|s| !s.trim().is_empty()),
             active: 0,
             banner,
             data_notice: settings_notice,
@@ -1239,17 +1241,13 @@ impl Workspace {
     }
 
     fn open_local(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // Login shell on Unix (profile and PATH load), PowerShell on Windows: see platform::local_shell.
-        let cmd = local_command(None);
-        self.open_terminal(
-            cmd,
-            Identity::Local {
-                shell: shell_name(),
-            },
-            None,
-            window,
-            cx,
-        );
+        // The default shell chosen in Settings (TERM-111), else the system shell (login shell on Unix, PowerShell
+        // on Windows: see platform::local_shell); a chosen shell that is gone falls back with a notice.
+        let (cmd, notice, shell) = self.local_command(None);
+        if notice.is_some() {
+            self.banner = notice;
+        }
+        self.open_terminal(cmd, Identity::Local { shell }, None, window, cx);
     }
 
     fn open_entry(
@@ -1830,11 +1828,47 @@ impl Workspace {
         cx.notify();
     }
 
+    /// The command a new unsaved local tab runs: the default shell chosen in Settings (TERM-111) or the system
+    /// shell; a chosen shell that is gone falls back to the system one with a notice. Returns the command, the
+    /// notice and the shell's short name.
+    fn local_command(&self, dir: Option<std::path::PathBuf>) -> (Command, Option<String>, String) {
+        let system = crate::platform::local_shell();
+        let wsl = crate::shells::wsl_exe();
+        let chosen = crate::shells::command_for(
+            self.default_shell.as_deref(),
+            self.default_shell_wsl.as_deref(),
+            cfg!(windows),
+            wsl.as_deref(),
+            &crate::platform::is_executable,
+        );
+        let (program, args, name, notice) = crate::shells::with_fallback(chosen, system);
+        // WSL starts in its Linux home; a Windows start folder would be a path it can't use.
+        let is_wsl = self.default_shell_wsl.is_some() && notice.is_none();
+        let working_directory = if is_wsl {
+            None
+        } else {
+            dir.or_else(crate::platform::home_dir)
+        };
+        (
+            Command {
+                program: Some(program),
+                args,
+                working_directory,
+                ..Default::default()
+            },
+            notice,
+            name,
+        )
+    }
+
     /// The command a split or duplicate of a local pane runs: its saved session's shell, else the default shell.
-    fn local_pane_command(&self, session: Option<&str>) -> Command {
+    fn local_pane_command(&self, session: Option<&str>) -> (Command, Option<String>, String) {
         match session.and_then(|id| self.entry_by_id(id)) {
-            Some(e) if e.kind == Kind::Local => crate::shells::session_command(e).0,
-            _ => local_command(None),
+            Some(e) if e.kind == Kind::Local => {
+                let (cmd, name, notice) = crate::shells::session_command(e);
+                (cmd, notice, name)
+            }
+            _ => self.local_command(None),
         }
     }
 
@@ -2213,8 +2247,11 @@ impl Workspace {
         let made = match &identity {
             Identity::Ssh(target) => self.ssh_pane(target.clone(), session, window, cx),
             Identity::Local { .. } => {
-                let cmd = self.local_pane_command(session.as_deref());
-                self.new_pane(cmd, identity, session, window, cx)
+                let (cmd, notice, shell) = self.local_pane_command(session.as_deref());
+                if notice.is_some() {
+                    self.banner = notice;
+                }
+                self.new_pane(cmd, Identity::Local { shell }, session, window, cx)
             }
             // Another mosh session to the same host.
             Identity::Mosh { launch, .. } => {
@@ -2290,6 +2327,8 @@ impl Workspace {
         let p = t.pane();
         let identity = p.view.read(cx).identity().clone();
         let session = p.session.clone();
+        // For local tabs, the shell the new tab actually runs (the chosen default, or a saved session's own).
+        let mut local_name: Option<String> = None;
         let cmd = match &identity {
             Identity::Ssh(target) => {
                 let target = target.clone();
@@ -2304,11 +2343,23 @@ impl Workspace {
                     .and_then(|id| self.entry_by_id(id))
                     .is_none_or(|e| e.kind != Kind::Local) =>
             {
-                local_command(crate::tab_menu::local_dir(
+                let (cmd, notice, name) = self.local_command(crate::tab_menu::local_dir(
                     p.view.read(cx).cwd().map(|d| d.path.as_str()),
-                ))
+                ));
+                if notice.is_some() {
+                    self.banner = notice;
+                }
+                local_name = Some(name);
+                cmd
             }
-            Identity::Local { .. } => self.local_pane_command(session.as_deref()),
+            Identity::Local { .. } => {
+                let (cmd, notice, name) = self.local_pane_command(session.as_deref());
+                if notice.is_some() {
+                    self.banner = notice;
+                }
+                local_name = Some(name);
+                cmd
+            }
             Identity::Mosh { launch, .. } => launch.clone(),
             Identity::Serial { .. } => {
                 self.banner = Some("A serial port can only be open in one tab.".into());
@@ -2330,6 +2381,10 @@ impl Workspace {
                 }
                 return;
             }
+        };
+        let identity = match (identity, local_name) {
+            (Identity::Local { .. }, Some(shell)) => Identity::Local { shell },
+            (other, _) => other,
         };
         self.open_terminal(cmd, identity, session, window, cx);
     }
@@ -7350,6 +7405,8 @@ impl Workspace {
                 .colors
                 .map(|c| c.to_words())
                 .unwrap_or_default(),
+            default_shell: self.default_shell.clone(),
+            default_shell_wsl: self.default_shell_wsl.clone(),
         };
         if let Err(e) = crate::app_settings::save(&s) {
             self.banner = Some(format!("Couldn't save preferences: {e}"));
@@ -9244,7 +9301,7 @@ impl Workspace {
             req.session.as_deref(),
             entry.as_ref(),
             target_of,
-            || local_command(None),
+            || self.local_command(None).0,
         )
         .and_then(|r| crate::reconnect::launch(r, entry.as_ref(), &sessions, bound_prod, size));
         let new_link = view.update(cx, |v, cx| {
@@ -12898,5 +12955,138 @@ mod window_focus_tests {
             }
             _ => panic!("expected windowed bounds"),
         }
+    }
+}
+
+#[cfg(test)]
+mod default_shell_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use gpui::TestAppContext;
+    use std::path::PathBuf;
+
+    /// An executable shell on this machine to use as the chosen default shell.
+    fn a_real_shell() -> Option<PathBuf> {
+        let candidates: [&str; 3] = if cfg!(windows) {
+            [
+                "C:\\Windows\\System32\\cmd.exe",
+                "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "C:\\Windows\\System32\\wsl.exe",
+            ]
+        } else {
+            ["/bin/sh", "/bin/bash", "/bin/zsh"]
+        };
+        candidates
+            .into_iter()
+            .map(PathBuf::from)
+            .find(|p| crate::platform::is_executable(p))
+    }
+
+    #[test]
+    fn the_default_shell_choice_persists_and_new_local_tabs_use_it() {
+        in_profile("workspace::default_shell_ui_tests::default_shell_child");
+    }
+
+    /// TERM-111 acceptance 3: the default-shell choice is saved to settings.toml, new local tabs run it, a
+    /// chosen shell that has disappeared falls back to the system shell with a notice, and Reset returns to the
+    /// system shell.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by the_default_shell_choice_persists_and_new_local_tabs_use_it"]
+    fn default_shell_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let shell = a_real_shell().expect("a shell on this machine");
+        let shell_s = shell.to_string_lossy().into_owned();
+        // No choice: the system shell, no notice.
+        let (sys_prog, _, sys_name) = crate::platform::local_shell();
+        let (cmd, notice, name) = ws.read_with(cx, |ws, _| ws.local_command(None));
+        assert!(notice.is_none(), "no notice without a choice");
+        assert_eq!(cmd.program.as_deref(), Some(sys_prog.as_str()));
+        assert_eq!(name, sys_name);
+
+        // Choose a real shell (the Settings row's own setter, which saves).
+        ws.update(cx, |ws, cx| {
+            ws.set_default_shell(Some(shell_s.clone()), None, cx)
+        });
+        cx.run_until_parked();
+        let saved = crate::app_settings::load().0;
+        assert_eq!(saved.default_shell.as_deref(), Some(shell_s.as_str()));
+        assert_eq!(saved.default_shell_wsl, None);
+        assert!(ws.read_with(cx, |ws, _| ws.setting_changed("default_shell")));
+        let (cmd, notice, name) = ws.read_with(cx, |ws, _| ws.local_command(None));
+        assert!(notice.is_none(), "the chosen shell is on this computer");
+        assert_eq!(cmd.program.as_deref(), Some(shell_s.as_str()));
+        assert_eq!(
+            cmd.args,
+            crate::shells::shell_args(&shell_s, cfg!(windows)),
+            "the shell's own arguments"
+        );
+        assert_eq!(name, crate::shells::display_name(&shell_s));
+
+        // A valid WSL distribution (Windows, when wsl.exe is installed) opens through wsl.exe -d.
+        if cfg!(windows) && crate::shells::wsl_exe().is_some() {
+            ws.update(cx, |ws, cx| {
+                ws.set_default_shell(None, Some("Ubuntu-24.04".into()), cx)
+            });
+            cx.run_until_parked();
+            let (cmd, notice, name) = ws.read_with(cx, |ws, _| ws.local_command(None));
+            assert!(notice.is_none());
+            assert_eq!(
+                cmd.program.as_deref(),
+                crate::shells::wsl_exe().unwrap().to_str()
+            );
+            assert_eq!(cmd.args, ["-d", "Ubuntu-24.04"]);
+            assert_eq!(cmd.working_directory, None, "WSL starts in its Linux home");
+            assert_eq!(name, "WSL Ubuntu-24.04");
+            let saved = crate::app_settings::load().0;
+            assert_eq!(saved.default_shell, None, "WSL replaces the shell path");
+            assert_eq!(saved.default_shell_wsl.as_deref(), Some("Ubuntu-24.04"));
+        }
+
+        // A shell that has disappeared (or an invalid WSL name): the system shell runs and the notice says so.
+        let gone = if cfg!(windows) {
+            "C:\\NoSuchDir\\MyTerm-gone-shell.exe"
+        } else {
+            "/no-such-dir/myterm-gone-shell"
+        };
+        ws.update(cx, |ws, cx| {
+            ws.set_default_shell(Some(gone.into()), None, cx)
+        });
+        cx.run_until_parked();
+        let (cmd, notice, name) = ws.read_with(cx, |ws, _| ws.local_command(None));
+        let (sys_prog, _, sys_name) = crate::platform::local_shell();
+        assert_eq!(cmd.program.as_deref(), Some(sys_prog.as_str()));
+        assert_eq!(name, sys_name);
+        let notice = notice.expect("a notice");
+        assert!(
+            notice.contains(gone) && notice.contains("instead"),
+            "{notice}"
+        );
+        assert_eq!(
+            crate::app_settings::load().0.default_shell.as_deref(),
+            Some(gone),
+            "kept as written, so it works again where that shell exists"
+        );
+        ws.update(cx, |ws, cx| {
+            ws.set_default_shell(None, Some("-e rm".into()), cx)
+        });
+        cx.run_until_parked();
+        let (cmd, notice, _) = ws.read_with(cx, |ws, _| ws.local_command(None));
+        assert!(
+            notice.is_some_and(|n| n.contains("WSL") && n.contains("instead")),
+            "an invalid WSL name falls back too"
+        );
+        assert_eq!(cmd.program.as_deref(), Some(sys_prog.as_str()));
+
+        // Reset returns to the system shell and clears the stored choice.
+        ws.update_in(cx, |ws, window, cx| {
+            ws.reset_setting("default_shell", window, cx)
+        });
+        cx.run_until_parked();
+        let saved = crate::app_settings::load().0;
+        assert_eq!(saved.default_shell, None);
+        assert_eq!(saved.default_shell_wsl, None);
+        assert!(!ws.read_with(cx, |ws, _| ws.setting_changed("default_shell")));
+        let (cmd, notice, _) = ws.read_with(cx, |ws, _| ws.local_command(None));
+        assert!(notice.is_none());
+        assert_eq!(cmd.program.as_deref(), Some(sys_prog.as_str()));
     }
 }

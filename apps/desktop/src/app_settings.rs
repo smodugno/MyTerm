@@ -268,6 +268,14 @@ pub struct Settings {
     /// scheme's own colours.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub terminal_colors: Vec<String>,
+    /// Settings > Terminal > Default shell (TERM-111): absolute path of the shell new local tabs open, `None` = the
+    /// system default. Kept as written when the shell disappears (the system default runs and a notice says so).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_shell: Option<String>,
+    /// Settings > Terminal > Default shell (TERM-111): a WSL distribution name (`wsl.exe -d <name>`) for new local
+    /// tabs; `None` unless WSL is the choice. Validated at open time like `default_shell`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_shell_wsl: Option<String>,
 }
 
 fn is_auto_scheme(s: &TerminalScheme) -> bool {
@@ -489,6 +497,8 @@ impl Default for Settings {
             terminal_font_size: default_terminal_font_size(),
             terminal_scheme: TerminalScheme::Auto,
             terminal_colors: Vec::new(),
+            default_shell: None,
+            default_shell_wsl: None,
         }
     }
 }
@@ -1023,6 +1033,38 @@ mod tests {
         assert_eq!(read.terminal_scheme, TerminalScheme::Auto);
         assert_eq!(read.terminal_font_size, 14);
         assert_eq!(bad, ["terminal_scheme"]);
+    }
+
+    /// TERM-111: the default shell for new local tabs is the system shell until chosen; choices round-trip and
+    /// write no key while unset; an older settings file keeps them unset.
+    #[test]
+    fn default_shell_is_the_system_one_until_chosen_and_round_trips() {
+        let d = Settings::default();
+        assert_eq!(d.default_shell, None);
+        assert_eq!(d.default_shell_wsl, None);
+        let text = toml::to_string(&d).expect("write");
+        assert!(!text.contains("default_shell"), "{text}");
+        let old: Settings = toml::from_str("theme = \"dark\"").expect("old file");
+        assert_eq!(old.default_shell, None);
+        assert_eq!(old.default_shell_wsl, None);
+        let shell = Settings {
+            default_shell: Some("/bin/zsh".into()),
+            ..Settings::default()
+        };
+        let text = toml::to_string(&shell).expect("write");
+        assert!(text.contains("default_shell = \"/bin/zsh\""), "{text}");
+        assert!(!text.contains("default_shell_wsl"), "{text}");
+        assert_eq!(toml::from_str::<Settings>(&text).expect("read"), shell);
+        let wsl = Settings {
+            default_shell_wsl: Some("Ubuntu-24.04".into()),
+            ..Settings::default()
+        };
+        let text = toml::to_string(&wsl).expect("write");
+        assert!(
+            text.contains("default_shell_wsl = \"Ubuntu-24.04\""),
+            "{text}"
+        );
+        assert_eq!(toml::from_str::<Settings>(&text).expect("read"), wsl);
     }
 
     #[test]

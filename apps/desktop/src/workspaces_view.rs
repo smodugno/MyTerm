@@ -894,17 +894,14 @@ impl Workspace {
                     opened.push(e.id.clone());
                     self.entry_pane(&e, window, cx)
                 }
-                Plan::Local(dir) => self
-                    .new_pane(
-                        local_command(dir),
-                        Identity::Local {
-                            shell: shell_name(),
-                        },
-                        None,
-                        window,
-                        cx,
-                    )
-                    .map_err(|e| e.to_string()),
+                Plan::Local(dir) => {
+                    let (cmd, notice, shell) = self.local_command(dir);
+                    if notice.is_some() {
+                        self.banner = notice;
+                    }
+                    self.new_pane(cmd, Identity::Local { shell }, None, window, cx)
+                        .map_err(|e| e.to_string())
+                }
                 Plan::Ssh(target) => self
                     .ssh_pane(*target, None, window, cx)
                     .map_err(|e| e.to_string()),

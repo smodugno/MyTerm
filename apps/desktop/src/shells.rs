@@ -165,6 +165,22 @@ pub fn command_for(
     )))
 }
 
+/// The command a new local tab runs: the chosen default shell when it is usable, the system shell when none is
+/// chosen, and the system shell with a notice saying why when the chosen one is gone (TERM-111 acceptance 3).
+pub fn with_fallback(
+    chosen: Result<Option<(String, Vec<String>, String)>, String>,
+    system: (String, Vec<String>, String),
+) -> (String, Vec<String>, String, Option<String>) {
+    match chosen {
+        Ok(Some((program, args, name))) => (program, args, name, None),
+        Ok(None) => (system.0, system.1, system.2, None),
+        Err(why) => {
+            let notice = format!("Default shell: {why}; opened {} instead.", system.2);
+            (system.0, system.1, system.2, Some(notice))
+        }
+    }
+}
+
 /// The terminal command of a saved Local shell session: program and arguments, start directory, display name, and
 /// a notice when the saved shell is gone and the platform default runs instead (TERM-111 acceptance 3).
 pub fn session_command(
@@ -458,6 +474,57 @@ mod tests {
     }
 
     #[test]
+    fn a_chosen_shell_falls_back_to_the_system_one_with_a_notice() {
+        let yes = |_: &Path| true;
+        let no = |_: &Path| false;
+        let system = || {
+            (
+                "system".to_string(),
+                vec!["-l".to_string()],
+                "system-sh".to_string(),
+            )
+        };
+        // No choice: the system shell, quietly.
+        let (p, a, n, notice) = with_fallback(command_for(None, None, false, None, &yes), system());
+        assert_eq!(
+            (p.as_str(), a, n.as_str(), notice),
+            ("system", vec!["-l".to_string()], "system-sh", None)
+        );
+        // A usable choice runs itself.
+        let wsl = PathBuf::from("C:\\Windows\\System32\\wsl.exe");
+        let chosen = command_for(None, Some("Ubuntu"), true, Some(&wsl), &yes);
+        let (p, a, n, notice) = with_fallback(chosen, system());
+        assert_eq!(
+            (p, a, n, notice),
+            (
+                wsl.to_string_lossy().into_owned(),
+                vec!["-d".to_string(), "Ubuntu".to_string()],
+                "WSL Ubuntu".to_string(),
+                None
+            )
+        );
+        // Gone: the system shell runs and the notice says what happened.
+        let gone = if cfg!(windows) {
+            "C:\\gone\\fish.exe"
+        } else {
+            "/gone/fish"
+        };
+        let chosen = command_for(Some(gone), None, cfg!(windows), None, &no);
+        let (p, a, n, notice) = with_fallback(chosen, system());
+        assert_eq!(
+            (p.as_str(), a, n.as_str()),
+            ("system", vec!["-l".to_string()], "system-sh")
+        );
+        let notice = notice.expect("a notice");
+        assert!(
+            notice.starts_with("Default shell: ")
+                && notice.contains(gone)
+                && notice.contains("opened system-sh instead."),
+            "{notice}"
+        );
+    }
+
+    #[test]
     fn detection_finds_at_least_one_shell_here() {
         // Every CI image (macOS, Linux, Windows) has at least one shell.
         let found = detect();
@@ -467,5 +534,90 @@ mod tests {
                 .iter()
                 .all(|p| !p.name.is_empty() && Path::new(&p.path).is_absolute())
         );
+    }
+
+    /// TERM-111 acceptance 1 (Windows): shells installed in the standard locations are detected, missing ones are
+    /// not listed, every listed profile is an executable (or a WSL distribution of `wsl.exe`), and no program is
+    /// listed twice.
+    #[cfg(windows)]
+    #[test]
+    fn windows_detection_lists_installed_shells_and_not_missing_ones() {
+        let found = detect();
+        assert!(!found.is_empty());
+        for p in &found {
+            assert!(Path::new(&p.path).is_absolute(), "{}", p.path);
+            match &p.wsl_distro {
+                Some(d) => {
+                    assert!(valid_wsl_distro(d), "{d}");
+                    assert_eq!(Some(PathBuf::from(&p.path)), wsl_exe(), "WSL runs wsl.exe");
+                }
+                None => assert!(
+                    crate::platform::is_executable(Path::new(&p.path)),
+                    "{} is not executable",
+                    p.path
+                ),
+            }
+        }
+        // System32 always has cmd.exe and Windows PowerShell.
+        let sys = crate::platform::system32().expect("SystemRoot");
+        for (path, name) in [
+            (sys.join("cmd.exe"), "cmd"),
+            (
+                sys.join("WindowsPowerShell\\v1.0\\powershell.exe"),
+                "Windows PowerShell",
+            ),
+        ] {
+            assert!(path.is_file(), "{}", path.display());
+            assert!(
+                found
+                    .iter()
+                    .any(|p| p.name == name && p.path == path.to_string_lossy()),
+                "{name} not detected"
+            );
+        }
+        // PowerShell 7: listed when Program Files or PATH has it, never when neither does.
+        let mut pwsh: Vec<PathBuf> = crate::platform::program_files()
+            .iter()
+            .map(|d| d.join("PowerShell\\7\\pwsh.exe"))
+            .collect();
+        pwsh.extend(crate::platform::find_program("pwsh"));
+        assert_eq!(
+            found.iter().any(|p| p.name == "PowerShell 7"),
+            pwsh.iter().any(|p| crate::platform::is_executable(p)),
+            "PowerShell 7 detection matches the installed copies"
+        );
+        // Git Bash: the same for the Program Files and per-user locations detection looks at.
+        let mut git: Vec<PathBuf> = crate::platform::program_files()
+            .iter()
+            .map(|d| d.join("Git\\bin\\bash.exe"))
+            .collect();
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            git.push(PathBuf::from(local).join("Programs\\Git\\bin\\bash.exe"));
+        }
+        assert_eq!(
+            found.iter().any(|p| p.name == "Git Bash"),
+            git.iter().any(|p| crate::platform::is_executable(p)),
+            "Git Bash detection matches the installed copies"
+        );
+        // MSYS2 and Cygwin: fixed paths only.
+        for (path, name) in [
+            (PathBuf::from("C:\\msys64\\usr\\bin\\bash.exe"), "MSYS2"),
+            (PathBuf::from("C:\\cygwin64\\bin\\bash.exe"), "Cygwin"),
+        ] {
+            assert_eq!(
+                found.iter().any(|p| p.name == name),
+                crate::platform::is_executable(&path),
+                "{name} detection"
+            );
+        }
+        let mut programs: Vec<&str> = found
+            .iter()
+            .filter(|p| p.wsl_distro.is_none())
+            .map(|p| p.path.as_str())
+            .collect();
+        let listed = programs.len();
+        programs.sort_unstable();
+        programs.dedup();
+        assert_eq!(programs.len(), listed, "a program is listed once");
     }
 }
