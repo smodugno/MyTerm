@@ -1476,9 +1476,9 @@ id = "AUTO-003"
 name = "Live broadcast input with safeguards (ships after AUTO-002)"
 area = "automation"
 tier = "P0"
-status = "partial"
+status = "implemented"
 wave = 2
-test_status = "partial"
+test_status = "passing"
 notes = "v0.3 (owner request: MobaXterm MultiExec): per-tab multi-input across split panes (⌘⌥I / Ctrl+Shift+I); typed keys, IME text and confirmed pastes mirror to every pane (each applies its own bracketed-paste mode); amber outline + MULTI-INPUT badge on every pane; a tab with a PROD pane needs a second toggle. Verified on a lab VM with 3 panes."
 acceptance = '''
 1. With multi-input on, keystrokes, IME commits and confirmed pastes reach every pane of the tab exactly once; with it off, only the focused pane. [all]
