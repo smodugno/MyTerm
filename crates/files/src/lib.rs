@@ -31,6 +31,7 @@ use edit::{EditApprovals, EditShown};
 pub use remote::{Caps, HashCap, NoclobberCommit};
 use remote::{ErrorKind, FsError, Meta, NoHash, RemoteFs, Seal};
 use russh_sftp::client::SftpSession;
+pub use scp::quote_path_for;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};

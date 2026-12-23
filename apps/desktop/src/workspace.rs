@@ -21,6 +21,7 @@ use gpui::{
     AnyView, App, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, MouseButton,
     MouseDownEvent, Subscription, Window, div, prelude::*, px,
 };
+use myterm_files::quote_path_for;
 use myterm_sessions::{Entry, Kind, Store, ssh_config};
 use myterm_terminal::{Command, StreamSpec};
 
@@ -3134,6 +3135,22 @@ impl Workspace {
                 FilesEvent::OpenTerminalHere(dir) => {
                     if let Some(view) = source.upgrade() {
                         ws.open_terminal_here(&view, dir, window, cx);
+                    }
+                }
+                FilesEvent::CdHere(dir) => {
+                    if let Some(view) = source.upgrade() {
+                        let quoted = match quote_path_for(dir, true) {
+                            Ok(q) => q,
+                            Err(e) => {
+                                ws.banner = Some(format!("Can't cd to that folder: {e}"));
+                                cx.notify();
+                                return;
+                            }
+                        };
+                        let cmd = format!("cd {quoted}\n");
+                        view.update(cx, |v, cx| {
+                            let _ = v.insert_command(&cmd, cx);
+                        });
                     }
                 }
                 // Nothing moves: not the dock (files_auto, BUG-075), not the keyboard.

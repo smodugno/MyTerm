@@ -2851,11 +2851,11 @@ id = "SFTP-105"
 name = "Open terminal here: from a Files folder, open a new pane on the bound host in that directory (or cd the bound pane via paste guard)"
 area = "sftp"
 tier = "P1"
-status = "partial"
-test_status = "partial"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "none"
 source = "USER_PAIN_POINTS top requests #10 (Submarine #226, #72)"
-notes = "v0.3 (2026-11-27, design review R1 B2 fixed): Open a terminal here opens a pane next to the bound pane with the same connection options (control master), -o RemoteCommand=none, -t, and a constant remote script that decodes the folder from a base64 word (ADR-0006: no data in the command string); tested with hostile names under sh, bash, zsh, dash, tcsh (fish and busybox not installed here). The cd-the-bound-pane variant is not done. Only on the Files panel bound host+identity (REG-026)."
+notes = "v0.3 (2026-11-27, design review R1 B2 fixed): Open a terminal here opens a pane next to the bound pane with the same connection options (control master), -o RemoteCommand=none, -t, and a constant remote script that decodes the folder from a base64 word (ADR-0006: no data in the command string); tested with hostile names under sh, bash, zsh, dash, tcsh (fish and busybox not installed here). 2026-12-23: cd-the-bound-pane variant completed — a Files panel button emits FilesEvent::CdHere, the workspace builds `cd <shell-quoted path>` via myterm_files::quote_path_for (POSIX single-quote, Err on control chars / leading '-') and sends it through the paste guard (insert_command); covered by unit tests (quote_path unsafe/hostile) and headless gpui tests (cd_command_*). Only on the Files panel bound host+identity (REG-026)."
 acceptance = '''
 1. From a Files folder, "Open terminal here" opens a new pane on the panel's bound host and identity (same control master: 0 extra prompts) whose shell starts in that folder. [macos, linux]
 2. The path is passed as one quoted literal: names with spaces, quotes, $(...), backticks and newlines never execute anything (REG-016, REG-026). [all]

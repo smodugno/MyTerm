@@ -652,6 +652,9 @@ struct Chmod {
 pub enum FilesEvent {
     /// Open a new pane on the bound host in this folder (SFTP-105). The path is data: it is quoted, never interpreted.
     OpenTerminalHere(String),
+    /// `cd` the bound pane to this folder via the paste guard (SFTP-105). The path is shell-quoted before it reaches
+    /// the pane, never interpreted by MyTerm.
+    CdHere(String),
     /// [`FilesPanel::sftp`] changed (the dock follows it: files_auto).
     SftpChanged,
     /// "Open in Commander" was pressed in the dock header.
@@ -1472,6 +1475,19 @@ impl FilesPanel {
         }
     }
 
+    /// `cd` the bound terminal pane to the selected/current folder via the paste guard.
+    /// The path is shell-quoted by `quote_path_for` before it reaches the pane, so hostile names
+    /// (spaces, quotes, `$(...)`, backticks, newlines) are data, never executed.
+    fn cd_here(&mut self, cx: &mut Context<Self>) {
+        if self.conn != Conn::Ready {
+            return;
+        }
+        let Some(dir) = self.terminal_target() else {
+            return;
+        };
+        cx.emit(FilesEvent::CdHere(dir));
+    }
+
     fn copy_path(&self, cx: &mut Context<Self>) {
         let path = match self.list.selected_entry() {
             Some(e) => join_remote(&self.list.path, &e.name),
@@ -1988,6 +2004,16 @@ impl FilesPanel {
                     ))
                     .when(ready, |d| {
                         d.on_click(cx.listener(|p, _, _, cx| p.open_terminal_here(cx)))
+                    }),
+            )
+            .child(
+                tool_button("files-cd-here", "terminal", ready && self.terminal_target().is_some(), false)
+                    .tooltip(tip(
+                        "cd the bound terminal pane to this folder (paste guard: path is shell-quoted, never executed)",
+                        &[],
+                    ))
+                    .when(ready && self.terminal_target().is_some(), |d| {
+                        d.on_click(cx.listener(|p, _, _, cx| p.cd_here(cx)))
                     }),
             )
             .child(

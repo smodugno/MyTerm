@@ -73,7 +73,7 @@ pub(crate) fn quote_path(path: &str) -> Result<String, String> {
 
 /// Quotes like `quote_path`; with `posix` false (the server is Windows OpenSSH, whose `cmd.exe` or PowerShell doesn't follow
 /// POSIX quoting) only plain paths are sent and everything that would need quoting is refused (review R1 S4).
-pub(crate) fn quote_path_for(path: &str, posix: bool) -> Result<String, String> {
+pub fn quote_path_for(path: &str, posix: bool) -> Result<String, String> {
     if path.is_empty() {
         return Err("no remote path".into());
     }

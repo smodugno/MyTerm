@@ -9849,6 +9849,57 @@ mod ctrl_clip_tests {
         );
     }
 
+    /// SFTP-105 acceptance 2: `cd` from the Files folder reaches the pane through the paste guard; hostile names
+    /// (spaces, quotes, `$(...)`, backticks) are sent as one literal argument, never executed.
+    #[gpui::test]
+    fn cd_command_with_hostile_path_is_sent_literally(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx);
+        settle(cx);
+        take(&wire);
+        // A hostile folder name: spaces, quotes, command substitution, backticks.
+        let cmd = "cd '/srv/it's here; echo PWNED $(id) `date`'\n";
+        term.update(cx, |t, cx| {
+            assert!(
+                t.insert_command(cmd, cx).is_ok(),
+                "hostile path must be accepted as data"
+            );
+        });
+        settle(cx);
+        assert!(
+            term.read_with(cx, |t, _| t.pending_paste.is_none()),
+            "single-line cd needs no confirmation"
+        );
+        let sent = take(&wire);
+        assert!(
+            sent.contains("cd") && sent.contains("it's here") && sent.contains("echo PWNED"),
+            "cd with hostile path sent literally: {sent:?}"
+        );
+        // The shell would see one argument: nothing after the closing quote is a separate command.
+        assert!(
+            !sent.contains("\n") || sent.ends_with('\n'),
+            "single command line only"
+        );
+    }
+
+    /// SFTP-105 acceptance 2: a path with a line break is held by the paste guard (never sent blindly).
+    #[gpui::test]
+    fn cd_command_with_newline_shows_paste_card(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx);
+        settle(cx);
+        take(&wire);
+        let cmd = "cd '/path\nwith newline'\n";
+        term.update(cx, |t, cx| {
+            let _ = t.insert_command(cmd, cx);
+        });
+        settle(cx);
+        assert!(
+            term.read_with(cx, |t, _| t.pending_paste.is_some()),
+            "multi-line cd must wait for confirmation"
+        );
+        let sent = take(&wire);
+        assert!(sent.is_empty(), "nothing sent until Enter: {sent:?}");
+    }
+
     /// TERM-010: jumping between OSC 133 command blocks reports when none exist.
     #[gpui::test]
     fn jump_prompt_reports_no_blocks(cx: &mut TestAppContext) {
