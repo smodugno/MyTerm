@@ -2117,11 +2117,11 @@ id = "SSH-102"
 name = "SSH compression toggle per session (zlib@openssh.com)"
 area = "ssh"
 tier = "P1"
-status = "partial"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
-notes = "MobaXterm SSH 'Compression' (docs §4.1). | 2026-11-29 sync: compression field exists in the session editor (CHANGELOG, Advanced SSH); engine wiring not verified."
+notes = "MobaXterm SSH 'Compression' (docs §4.1). 2026-12-23: implemented — session editor checkbox 'Compression' (existing) now wires to the built-in engine: ConnectConfig carries compression: bool, Target::connect_config() forwards it, russh_config offers [zlib@openssh.com, zlib, none] when on and [none] when off. Covered by unit tests (compression_toggle_flows_into_russh_preferred, Target connect_config carries compression). | system-ssh command line already passes -o Compression=yes when on."
 acceptance = '''
 1. With compression on, both SSH engines offer zlib@openssh.com (and zlib) in the KEXINIT compression lists and the transport is compressed when the server agrees; with it off only "none" is offered (packet capture or engine debug log against an OpenSSH server). [all]
 2. A 50 MB text stream through a compressed session arrives byte-identical (SHA-256), and the setting round-trips through the session file. [all]

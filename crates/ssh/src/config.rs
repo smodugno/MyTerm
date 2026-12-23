@@ -165,6 +165,8 @@ pub struct ConnectConfig {
     /// How the first hop (the nearest jump host, or the target without jumps) is reached: a SOCKS5/HTTP proxy or a
     /// ProxyCommand child. `None` = direct TCP. Later hops always go through the previous hop.
     pub proxy: Option<Proxy>,
+    /// SSH-102: offer zlib@openssh.com / zlib when the session has compression enabled.
+    pub compression: bool,
     /// Test only: the window the engine's violation check assumes the peer was given, smaller than the one russh really
     /// grants, so an honest test server trips the check (FLOW_CONTROL_R1 Q6.10). Also lifts the two-window minimum of
     /// `channel_byte_cap`.
@@ -193,6 +195,7 @@ impl ConnectConfig {
             agent_timeout: Duration::from_secs(5),
             agent_sign_timeout: Duration::from_secs(120),
             proxy: None,
+            compression: false,
             #[cfg(feature = "test-fixture")]
             test_assumed_window: None,
             #[cfg(feature = "test-fixture")]

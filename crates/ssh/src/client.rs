@@ -561,11 +561,21 @@ fn consumer_window(_: &ConnectConfig) -> bool {
 }
 
 fn russh_config(cfg: &ConnectConfig, known_algs: &[Algorithm]) -> Arc<client::Config> {
+    let compression: Cow<'static, [russh::compression::Name]> = if cfg.compression {
+        // SSH-102: offer zlib@openssh.com (deferred, RFC 4253) and zlib (immediate); the server picks.
+        Cow::Borrowed(&[
+            russh::compression::ZLIB_LEGACY,
+            russh::compression::ZLIB,
+            russh::compression::NONE,
+        ])
+    } else {
+        // No compression unless asked for (F22).
+        Cow::Borrowed(&[russh::compression::NONE])
+    };
     let preferred = Preferred {
         kex: Cow::Owned(kex_preference()),
         key: Cow::Owned(host_key_preference(known_algs)),
-        // No compression unless asked for (F22).
-        compression: Cow::Borrowed(&[russh::compression::NONE]),
+        compression,
         ..Preferred::DEFAULT
     };
     Arc::new(client::Config {
@@ -1764,6 +1774,43 @@ mod tests {
             !names.iter().any(|n| n.contains("sha1")),
             "no SHA-1 key exchange by default"
         );
+    }
+
+    /// SSH-102: compression toggle flows into the russh preferred list.
+    #[test]
+    fn compression_toggle_flows_into_russh_preferred() {
+        use russh::compression::{NONE, ZLIB, ZLIB_LEGACY};
+
+        // Compression off: only "none".
+        let cfg_off = super::ConnectConfig::new(super::HopConfig::new("h", 22, "u"), vec![]);
+        let config_off = super::russh_config(&cfg_off, &[]);
+        let names: Vec<&str> = config_off
+            .preferred
+            .compression
+            .iter()
+            .map(|n| n.as_ref())
+            .collect();
+        assert_eq!(names, vec!["none"], "{names:?}");
+
+        // Compression on: zlib@openssh.com first, then zlib, then none.
+        let mut cfg_on = cfg_off.clone();
+        cfg_on.compression = true;
+        let config_on = super::russh_config(&cfg_on, &[]);
+        let names: Vec<&str> = config_on
+            .preferred
+            .compression
+            .iter()
+            .map(|n| n.as_ref())
+            .collect();
+        assert_eq!(names, vec!["zlib@openssh.com", "zlib", "none"], "{names:?}");
+        assert!(names.contains(&"zlib@openssh.com"));
+        assert!(names.contains(&"zlib"));
+        assert!(names.contains(&"none"));
+        // NONE must always be last (fallback).
+        assert_eq!(names.last(), Some(&"none"));
+        let _ = ZLIB_LEGACY;
+        let _ = ZLIB;
+        let _ = NONE;
     }
 
     use super::*;

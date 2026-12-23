@@ -65,6 +65,8 @@ pub struct Target {
     pub x11: Option<X11Mode>,
     /// Runs instead of the login shell, on the PTY (the session's remote command, issue #292); `None` = the shell.
     pub command: Option<String>,
+    /// SSH-102: offer zlib@openssh.com / zlib compression; the server decides whether to use it.
+    pub compression: bool,
 }
 
 impl Target {
@@ -80,6 +82,7 @@ impl Target {
             proxy: None,
             x11: None,
             command: None,
+            compression: false,
         }
     }
 
@@ -119,6 +122,7 @@ impl Target {
                 ..Keepalive::default()
             });
         }
+        c.compression = self.compression;
         c
     }
 
@@ -142,6 +146,7 @@ mod tests {
         t.jumps.push(Hop::new("bastion", 22, "ops"));
         t.keepalive = Some(Duration::from_secs(10));
         t.timeout = Some(Duration::from_secs(7));
+        t.compression = true;
         assert_eq!(t.label(), "root@db.example:2222 via ops@bastion");
         let c = t.connect_config();
         assert_eq!(c.target.host, "db.example");
@@ -160,6 +165,10 @@ mod tests {
         assert_eq!(c.known_hosts, vec![PathBuf::from("/tmp/kh")]);
         assert_eq!(t.save_file(), Some(&PathBuf::from("/tmp/kh")));
         assert!(c.proxy.is_none());
+        assert!(
+            c.compression,
+            "compression must flow from Target to ConnectConfig"
+        );
     }
 
     #[test]

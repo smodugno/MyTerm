@@ -1097,6 +1097,8 @@ impl SshTarget {
         if let Some(term) = &self.term {
             t.term = term.clone();
         }
+        // SSH-102: pass the session's compression toggle to the built-in engine.
+        t.compression = self.options.compression;
         Ok(t)
     }
 }
