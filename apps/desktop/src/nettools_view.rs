@@ -107,7 +107,7 @@ pub struct NettoolsView {
     /// The page's scroll position and scrollbar (BUG-110).
     pub(crate) scroll: crate::page_scroll::PageScroll,
     tool: Tool,
-    states: [ToolState; 5],
+    states: [ToolState; TOOLS.len()],
     target: Entity<TextInput>,
     count: Entity<TextInput>,
     ports: Entity<TextInput>,
