@@ -31,14 +31,16 @@ enum Tool {
     Dns,
     Trace,
     Wol,
+    Subnet,
 }
 
-const TOOLS: [(Tool, &str, &str); 5] = [
+const TOOLS: [(Tool, &str, &str); 6] = [
     (Tool::Ping, "Ping", "clock"),
     (Tool::Ports, "Port check", "plug"),
     (Tool::Dns, "DNS", "globe"),
     (Tool::Trace, "Traceroute", "link"),
     (Tool::Wol, "Wake-on-LAN", "bolt"),
+    (Tool::Subnet, "Subnet", "globe"),
 ];
 
 impl Tool {
@@ -114,6 +116,7 @@ pub struct NettoolsView {
     resolve_names: bool,
     /// The selected session's host, offered as a one-click target when it isn't the current one.
     suggestion: Option<String>,
+    subnet_result: Option<String>,
     error: Option<String>,
     copied: bool,
     focus: FocusHandle,
@@ -163,6 +166,7 @@ impl NettoolsView {
             broadcast: field("255.255.255.255", "", 15, cx),
             resolve_names: false,
             suggestion: None,
+            subnet_result: None,
             error: None,
             copied: false,
             focus: cx.focus_handle(),
@@ -183,6 +187,7 @@ impl NettoolsView {
     fn select(&mut self, tool: Tool, window: &mut Window, cx: &mut Context<Self>) {
         self.tool = tool;
         self.error = None;
+        self.subnet_result = None;
         self.copied = false;
         let field = if tool == Tool::Wol {
             &self.mac
@@ -195,6 +200,43 @@ impl NettoolsView {
 
     fn start(&mut self, cx: &mut Context<Self>) {
         let tool = self.tool;
+        if tool == Tool::Subnet {
+            let target = self.target.read(cx).text().trim().to_string();
+            match myterm_nettools::subnet::calculate(&target) {
+                Ok(s) => {
+                    let bc = s
+                        .broadcast
+                        .map(|b| b.to_string())
+                        .unwrap_or_else(|| "n/a (IPv6)".into());
+                    let mask = if s.prefix <= 32 {
+                        // compute netmask for ipv4
+                        if target.contains(':') {
+                            format!("/{}", s.prefix)
+                        } else {
+                            let m: u32 = if s.prefix == 0 {
+                                0
+                            } else {
+                                !0u32 << (32 - s.prefix)
+                            };
+                            format!("{}", std::net::Ipv4Addr::from(m))
+                        }
+                    } else {
+                        format!("/{}", s.prefix)
+                    };
+                    self.subnet_result = Some(format!(
+                        "Network: {}\nBroadcast: {}\nPrefix: /{}\nHosts: {}\nNetmask: {}",
+                        s.network, bc, s.prefix, s.host_count, mask
+                    ));
+                    self.error = None;
+                }
+                Err(e) => {
+                    self.subnet_result = None;
+                    self.error = Some(e);
+                }
+            }
+            cx.notify();
+            return;
+        }
         if self.states[tool.index()].run.is_some() {
             return;
         }
@@ -228,6 +270,10 @@ impl NettoolsView {
             Tool::Dns => nt::dns_lookup(&target, notify),
             Tool::Trace => nt::traceroute(&target, self.resolve_names, notify),
             Tool::Wol => nt::wake_on_lan(&text(&self.mac, cx), &text(&self.broadcast, cx), notify),
+            Tool::Subnet => {
+                // handled above; unreachable
+                Err("unused".into())
+            }
         };
         match started {
             Err(e) => self.error = Some(e),
@@ -486,11 +532,21 @@ impl NettoolsView {
                             .into_any_element(),
                     ));
             }
+            Tool::Subnet => {
+                d = d.child(row(
+                    "",
+                    caption("Enter a CIDR (IPv4 or IPv6), e.g. 192.168.1.0/24 or 2001:db8::/64, then press Run.")
+                        .into_any_element(),
+                ));
+            }
         }
         let running = self.state().run.is_some();
         let has_rows = !self.state().rows.is_empty();
         d.when_some(self.error.clone(), |d, e| {
             d.child(div().text_color(c(color::ERROR)).child(e))
+        })
+        .when_some(self.subnet_result.clone(), |d, r| {
+            d.child(div().text_color(c(color::TEXT_SECONDARY)).whitespace_normal().child(r))
         })
         .child(
             div()
@@ -1039,3 +1095,4 @@ mod tests {
         }
     }
 }
+

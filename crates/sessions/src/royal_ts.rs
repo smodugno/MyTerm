@@ -89,9 +89,7 @@ pub fn parse_xml(bytes: &[u8]) -> Result<Import, ImportError> {
                 process_element(&e, &mut b)?;
             }
             Ok(Event::End(_)) => {
-                if depth > 0 {
-                    depth -= 1;
-                }
+                depth = depth.saturating_sub(1);
             }
             Ok(Event::Eof) => break,
             Err(e) => return Err(ImportError::Malformed(e.to_string())),
