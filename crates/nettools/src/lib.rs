@@ -17,6 +17,7 @@
 pub mod dns;
 pub mod ping;
 pub mod port;
+pub mod subnet;
 pub mod trace;
 pub mod validate;
 pub mod wol;
