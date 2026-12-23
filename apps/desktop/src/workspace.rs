@@ -388,6 +388,8 @@ pub(crate) enum ImportSource {
     CsvJson,
     /// mRemoteNG's confCons.xml (SESS-107).
     MRemoteNg,
+    /// Royal TS exports (.rts/.xml): the parser is in `myterm_sessions::royal_ts`; the menu entry lands separately.
+    #[allow(dead_code)]
     RoyalTs,
 }
 

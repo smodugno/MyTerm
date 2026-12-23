@@ -2348,7 +2348,10 @@ impl TerminalView {
             return;
         }
         if self.marked.is_some() {
-            return; // An IME composition is in progress: every key belongs to the input method.
+            // An IME composition is in progress: every key belongs to the input method. Stop propagation so the
+            // raw key character is not committed in place of the composition and nothing reaches the PTY.
+            cx.stop_propagation();
+            return;
         }
         // "Ctrl+C copies the selection" / "Ctrl+V pastes" (TERM-127), Windows and Linux, both opt-in.
         let selection = (k.key.eq_ignore_ascii_case("c") && ctrl_c_copies())
@@ -10058,5 +10061,108 @@ mod ctrl_clip_tests {
         assert!(load_rules_file(bad.to_str().expect("path")).is_err());
         assert!(load_rules_file(dir.join("missing.rules").to_str().expect("path")).is_err());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// TERM-012: IME/CJK composition, dead keys, Option-as-Meta and AltGr.
+#[cfg(test)]
+mod ime_tests {
+    use super::scrollbar_tests::{Wire, pane, settle};
+    use super::*;
+    use gpui::{EntityInputHandler, TestAppContext};
+
+    fn take(wire: &Wire) -> Vec<u8> {
+        std::mem::take(&mut *wire.0.lock().expect("wire"))
+    }
+
+    fn bounds() -> Bounds<Pixels> {
+        Bounds::new(point(px(10.0), px(20.0)), gsize(px(800.0), px(600.0)))
+    }
+
+    /// TERM-012 acceptance 1: during composition no bytes reach the PTY, the pre-edit stays in the pane and the
+    /// candidate window anchors at the cursor cell; the committed Japanese string is written once as UTF-8.
+    #[gpui::test]
+    fn ime_preedit_is_drawn_at_the_cursor_and_commit_is_sent_once_as_utf8(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx, b"$ ");
+        settle(cx);
+        assert!(take(&wire).is_empty());
+
+        // Start a composition (Japanese IME: hiragana pre-edit).
+        term.update_in(cx, |t, window, cx| {
+            t.replace_and_mark_text_in_range(None, "にほ", None, window, cx)
+        });
+        let (marked, cursor, pad, cell, anchor, range) = term.update_in(cx, |t, window, cx| {
+            let range = EntityInputHandler::marked_text_range(t, window, cx);
+            let anchor = t.bounds_for_range(0..1, bounds(), window, cx);
+            (
+                t.marked.clone(),
+                t.last_cursor,
+                t.pad,
+                t.cell,
+                anchor,
+                range,
+            )
+        });
+        assert_eq!(marked.as_deref(), Some("にほ"));
+        assert_eq!(range, Some(0..2), "two UTF-16 units composed");
+        // The candidate window / pre-edit anchor is the cursor cell (col 2 after "$ ").
+        let (c, r) = cursor.unwrap_or((0, 0));
+        assert_eq!((c, r), (2, 0), "cursor after the prompt");
+        let anchor = anchor.expect("anchor");
+        assert_eq!(
+            anchor.origin.x,
+            bounds().origin.x + pad.0 + cell.0 * 2.0,
+            "x anchored at the cursor column"
+        );
+        assert_eq!(
+            anchor.origin.y,
+            bounds().origin.y + pad.1,
+            "y anchored at the cursor row"
+        );
+        // No bytes reach the PTY while composing; a key-down belongs to the input method.
+        cx.simulate_keystrokes("a");
+        settle(cx);
+        assert!(take(&wire).is_empty(), "nothing is sent during composition");
+        assert_eq!(
+            term.read_with(cx, |t, _| t.marked.clone()).as_deref(),
+            Some("にほ")
+        );
+
+        // Update the pre-edit (candidate selection changed) and commit.
+        term.update_in(cx, |t, window, cx| {
+            t.replace_and_mark_text_in_range(Some(0..2), "にほん", None, window, cx)
+        });
+        term.update_in(cx, |t, window, cx| {
+            t.replace_text_in_range(None, "日本語", window, cx)
+        });
+        settle(cx);
+        assert_eq!(take(&wire), "日本語".as_bytes(), "committed once as UTF-8");
+        assert_eq!(term.read_with(cx, |t, _| t.marked.clone()), None);
+    }
+
+    /// TERM-012 acceptance 2 (REG-040): a dead key composes through the text-input system; the composed letter
+    /// arrives once as UTF-8 (dead acute + e -> C3 A9).
+    #[gpui::test]
+    fn dead_key_composition_sends_the_composed_character_as_utf8(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane(cx, b"");
+        settle(cx);
+        take(&wire);
+        // Dead acute shows as pre-edit; nothing reaches the PTY.
+        term.update_in(cx, |t, window, cx| {
+            t.replace_and_mark_text_in_range(None, "´", None, window, cx)
+        });
+        settle(cx);
+        assert!(take(&wire).is_empty(), "dead key alone sends nothing");
+        assert_eq!(
+            term.read_with(cx, |t, _| t.marked.clone()).as_deref(),
+            Some("´")
+        );
+        // The following e composes to é: the OS commits it.
+        term.update_in(cx, |t, window, cx| {
+            t.replace_text_in_range(None, "é", window, cx)
+        });
+        settle(cx);
+        assert_eq!(take(&wire), [0xC3, 0xA9], "é is C3 A9");
+        assert_eq!(term.read_with(cx, |t, _| t.marked.clone()), None);
     }
 }

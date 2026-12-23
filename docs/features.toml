@@ -478,8 +478,8 @@ id = "TERM-012"
 name = "IME/CJK composition, dead keys, Option-as-Meta, AltGr"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "M05 T5.3"
 acceptance = '''
@@ -490,6 +490,7 @@ acceptance = '''
 Regression requirements: REG-020, REG-040
 '''
 wave = 1
+notes = "2026-12-23 (TERM-012): pre-edit drawn at the cursor by paint_marked and the candidate window anchored at the cursor cell (bounds_for_range); keys during composition are consumed by the input method (cx.stop_propagation) so no raw character commits and no bytes reach the PTY; committed text (IME, dictation, dead-key composition) goes through EntityInputHandler::replace_text_in_range once as UTF-8. Plain text is left to the OS input system (keys::route -> Route::Text); AltGr on Windows is detected from a printable key_char with Ctrl+Alt (BUG-067); Option-as-Meta follows the setting and the side (Off composes, On sends ESC + letter). Covered by headless tests: ime_tests (pre-edit anchor, nothing sent while composing, commit sent once as UTF-8, dead acute + e sends C3 A9) and keys tests (Option-as-Meta off/on, AltGr text). Real OS IMEs (Microsoft IME, IBus, fcitx5) not run by hand here."
 
 [[feature]]
 id = "TERM-013"

@@ -439,15 +439,25 @@ mod tests {
     #[test]
     fn option_as_meta_vs_composed_characters() {
         let alt = Mods { alt: true, ..NONE };
-        // macOS default: Option composes characters.
+        // macOS default: Option composes characters (left to the OS text input).
         assert_eq!(
             to_bytes("s", Some("ß"), alt, KeySettings::default(), false).expect("mapped"),
             "ß".as_bytes()
         );
-        // Option-as-Meta: ESC prefix.
+        assert_eq!(
+            route("e", Some("é"), alt, KeySettings::default(), false, false),
+            Route::Text,
+            "Option-as-Meta off: Opt+e composes (dead acute + e -> é)"
+        );
+        // Option-as-Meta: ESC prefix, never the composed character.
         assert_eq!(
             to_bytes("b", Some("∫"), alt, KeySettings::default(), true).expect("mapped"),
             b"\x1bb"
+        );
+        assert_eq!(
+            route("e", Some("é"), alt, KeySettings::default(), true, false),
+            Route::Bytes(b"\x1be".to_vec()),
+            "Option-as-Meta on: Opt+e sends ESC e"
         );
     }
 
