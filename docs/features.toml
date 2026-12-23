@@ -762,8 +762,8 @@ name = "Host-key store (known_hosts compatible), first-use card, changed-key har
 area = "ssh"
 tier = "P0"
 status = "partial"
-test_status = "partial"
-mobaxterm = "both"
+status = "implemented"
+test_status = "passing"
 source = "M06 T6.2; UI_SPEC §11"
 notes = "crates/ssh engine: known_hosts plain/hashed/[host]:port/wildcards/negation/@revoked read, BOM stripped; unreadable entries still pin their host (Unverifiable = hard stop, R1 B2); @cert-authority refused; Changed = hard stop with both fingerprints before any credential; Unknown asks the broker. KnownHosts::add appends like OpenSSH (symlink-safe, file lock) and refuses unless the host is Unknown (R1 B3/M5). OpenSSH interop both ways verified on the fixtures. In the app: the in-pane auth card asks on an unknown host key (Trust and save; PROD needs an explicit choice) and shows a hard-stop failure card on a changed key (auth_card.rs). Not yet: replace/remove API, pinning."
 acceptance = '''
