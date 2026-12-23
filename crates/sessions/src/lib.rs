@@ -13,6 +13,7 @@ pub mod env_labels;
 pub mod mobaxterm;
 pub mod mremoteng;
 pub mod putty;
+pub mod royal_ts;
 pub mod securecrt;
 pub mod ssh_config;
 pub mod workspaces;
