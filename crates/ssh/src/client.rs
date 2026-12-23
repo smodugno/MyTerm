@@ -6,7 +6,7 @@ use crate::broker::{
     Unverified,
 };
 use crate::channel::ChannelStream;
-use crate::config::{AgentSource, ConnectConfig, HopConfig};
+use crate::config::{AgentSource, ConnectConfig, HopConfig, LegacyAlgorithms};
 use crate::error::{Error, Result};
 use crate::known_hosts::{HostKey, HostKeyCheck, KnownHosts};
 use crate::proxy::{self, Proxy};
@@ -170,6 +170,7 @@ struct HopShared {
     refusal: Option<Error>,
     banner: Option<Unverified>,
     negotiated: Option<Negotiated>,
+    legacy_used: Vec<String>,
 }
 
 pub(crate) struct ClientHandler {
@@ -351,6 +352,8 @@ impl client::Handler for ClientHandler {
             .map(|&b| b as char)
             .collect();
         if let Ok(mut s) = self.shared.lock() {
+            s.legacy_used =
+                legacy_used_for(&names.kex, &names.key, &names.cipher, &names.client_mac);
             s.negotiated = Some(Negotiated {
                 server_id,
                 kex: names.kex.as_ref().to_string(),
@@ -550,6 +553,96 @@ fn kex_preference() -> Vec<russh::kex::Name> {
     kex
 }
 
+/// CBC ciphers that are legacy and therefore opt-in only (SSH-015).
+const CBC_CIPHERS: &[russh::cipher::Name] = &[
+    russh::cipher::AES_128_CBC,
+    russh::cipher::AES_192_CBC,
+    russh::cipher::AES_256_CBC,
+    russh::cipher::TRIPLE_DES_CBC,
+];
+
+/// CBC ciphers to offer first (SSH-015: only when the hop explicitly allows them).
+fn cipher_preference(legacy: &LegacyAlgorithms) -> Vec<russh::cipher::Name> {
+    let mut out: Vec<russh::cipher::Name> = Preferred::DEFAULT.cipher.to_vec();
+    if legacy.cbc_ciphers {
+        for c in CBC_CIPHERS {
+            if !out.contains(c) {
+                out.push(*c);
+            }
+        }
+    }
+    out
+}
+
+/// MACs to offer (SSH-015: SHA-1 MACs only when the hop explicitly allows them).
+fn mac_preference(legacy: &LegacyAlgorithms) -> Vec<russh::mac::Name> {
+    let mut out: Vec<russh::mac::Name> = Preferred::DEFAULT.mac.to_vec();
+    if legacy.hmac_sha1 {
+        for m in [russh::mac::HMAC_SHA1, russh::mac::HMAC_SHA1_ETM] {
+            if !out.contains(&m) {
+                out.push(m);
+            }
+        }
+    }
+    out
+}
+
+/// KEX list including the legacy SHA-1 groups requested by the hop (SSH-015).
+fn kex_preference_with(legacy: &LegacyAlgorithms) -> Vec<russh::kex::Name> {
+    let mut kex = kex_preference();
+    if legacy.kex_dh_group14_sha1 && !kex.contains(&russh::kex::DH_G14_SHA1) {
+        kex.push(russh::kex::DH_G14_SHA1);
+    }
+    if legacy.kex_dh_group1_sha1 && !kex.contains(&russh::kex::DH_G1_SHA1) {
+        kex.push(russh::kex::DH_G1_SHA1);
+    }
+    kex
+}
+
+/// Host-key list including SHA-1 `ssh-rsa` when the hop explicitly allows it (SSH-015).
+fn host_key_preference_with(known: &[Algorithm], legacy: &LegacyAlgorithms) -> Vec<Algorithm> {
+    let mut out = host_key_preference(known);
+    if legacy.ssh_rsa_host_key {
+        let sha1 = Algorithm::Rsa { hash: None };
+        if !out.contains(&sha1) {
+            out.push(sha1);
+        }
+    }
+    out
+}
+
+/// Which legacy algorithms the negotiated names came from. Never enabled silently: this is the explicit
+/// record of a per-hop opt-in that actually took effect.
+fn legacy_used_for(
+    kex: &russh::kex::Name,
+    key: &Algorithm,
+    cipher: &russh::cipher::Name,
+    client_mac: &russh::mac::Name,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    if key == &(Algorithm::Rsa { hash: None }) {
+        out.push("SHA-1 ssh-rsa host key".into());
+    }
+    if matches!(
+        kex.as_ref(),
+        "diffie-hellman-group14-sha1" | "diffie-hellman-group1-sha1"
+    ) {
+        out.push(format!("SHA-1 {} KEX", kex.as_ref()));
+    }
+    let cipher = cipher.as_ref();
+    if matches!(
+        cipher,
+        "aes128-cbc" | "aes192-cbc" | "aes256-cbc" | "3des-cbc"
+    ) {
+        out.push(format!("CBC cipher {cipher}"));
+    }
+    let mac = client_mac.as_ref();
+    if matches!(mac, "hmac-sha1" | "hmac-sha1-etm@openssh.com") {
+        out.push(format!("SHA-1 MAC {mac}"));
+    }
+    out
+}
+
 #[cfg(feature = "test-fixture")]
 fn consumer_window(cfg: &ConnectConfig) -> bool {
     !cfg.test_receipt_window
@@ -560,7 +653,11 @@ fn consumer_window(_: &ConnectConfig) -> bool {
     true
 }
 
-fn russh_config(cfg: &ConnectConfig, known_algs: &[Algorithm]) -> Arc<client::Config> {
+fn russh_config(
+    cfg: &ConnectConfig,
+    hop: &HopConfig,
+    known_algs: &[Algorithm],
+) -> Arc<client::Config> {
     let compression: Cow<'static, [russh::compression::Name]> = if cfg.compression {
         // SSH-102: offer zlib@openssh.com (deferred, RFC 4253) and zlib (immediate); the server picks.
         Cow::Borrowed(&[
@@ -573,8 +670,10 @@ fn russh_config(cfg: &ConnectConfig, known_algs: &[Algorithm]) -> Arc<client::Co
         Cow::Borrowed(&[russh::compression::NONE])
     };
     let preferred = Preferred {
-        kex: Cow::Owned(kex_preference()),
-        key: Cow::Owned(host_key_preference(known_algs)),
+        kex: Cow::Owned(kex_preference_with(&hop.legacy)),
+        key: Cow::Owned(host_key_preference_with(known_algs, &hop.legacy)),
+        cipher: Cow::Owned(cipher_preference(&hop.legacy)),
+        mac: Cow::Owned(mac_preference(&hop.legacy)),
         compression,
         ..Preferred::DEFAULT
     };
@@ -707,7 +806,11 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         ended: ended_tx,
         inbound,
     };
-    let rcfg = russh_config(cfg, &known.known_algorithms(&hop_cfg.host, hop_cfg.port));
+    let rcfg = russh_config(
+        cfg,
+        hop_cfg,
+        &known.known_algorithms(&hop_cfg.host, hop_cfg.port),
+    );
     let phase = |p: ConnectPhase| broker.notice_dyn(&label, Notice::Phase(p));
     phase(ConnectPhase::Connecting);
 
@@ -858,11 +961,20 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
     };
     broker.notice_dyn(&label, Notice::Phase(ConnectPhase::Authenticated));
 
-    let (banner, negotiated) = shared
+    let (banner, negotiated, kex_legacy_used) = shared
         .lock()
         .ok()
-        .map(|mut s| (s.banner.take(), s.negotiated.take()))
+        .map(|mut s| {
+            let kex_legacy_used = std::mem::take(&mut s.legacy_used);
+            (s.banner.take(), s.negotiated.take(), kex_legacy_used)
+        })
         .unwrap_or_default();
+    let mut legacy_used = done.legacy_used;
+    for algorithm in kex_legacy_used {
+        if !legacy_used.contains(&algorithm) {
+            legacy_used.push(algorithm);
+        }
+    }
     Ok(ConnectedHop {
         handle,
         ended,
@@ -873,7 +985,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
             banner,
             negotiated,
             authenticated_with: done.method,
-            legacy_used: done.legacy_used,
+            legacy_used,
             peer_addr,
         },
     })
@@ -1783,7 +1895,7 @@ mod tests {
 
         // Compression off: only "none".
         let cfg_off = super::ConnectConfig::new(super::HopConfig::new("h", 22, "u"), vec![]);
-        let config_off = super::russh_config(&cfg_off, &[]);
+        let config_off = super::russh_config(&cfg_off, &cfg_off.target, &[]);
         let names: Vec<&str> = config_off
             .preferred
             .compression
@@ -1795,7 +1907,7 @@ mod tests {
         // Compression on: zlib@openssh.com first, then zlib, then none.
         let mut cfg_on = cfg_off.clone();
         cfg_on.compression = true;
-        let config_on = super::russh_config(&cfg_on, &[]);
+        let config_on = super::russh_config(&cfg_on, &cfg_on.target, &[]);
         let names: Vec<&str> = config_on
             .preferred
             .compression
@@ -1883,6 +1995,105 @@ mod tests {
             .unwrap();
         assert!(ecdh < ext, "{names:?}");
         assert!(!names.iter().any(|n| n.contains("sha1")), "{names:?}");
+    }
+
+    #[test]
+    fn legacy_algorithms_are_off_by_default() {
+        let cfg = super::ConnectConfig::new(super::HopConfig::new("h", 22, "u"), vec![]);
+        let config = super::russh_config(&cfg, &cfg.target, &[]);
+        let p = &config.preferred;
+        assert!(
+            p.kex.iter().all(|n| !n.as_ref().contains("sha1")),
+            "no SHA-1 KEX by default"
+        );
+        assert!(!p.key.contains(&Algorithm::Rsa { hash: None }));
+        assert!(
+            p.cipher.iter().all(|n| !matches!(
+                n.as_ref(),
+                "aes128-cbc" | "aes192-cbc" | "aes256-cbc" | "3des-cbc"
+            )),
+            "no CBC ciphers by default"
+        );
+        assert!(
+            p.mac
+                .iter()
+                .all(|n| !matches!(n.as_ref(), "hmac-sha1" | "hmac-sha1-etm@openssh.com")),
+            "no SHA-1 MAC by default"
+        );
+    }
+
+    #[test]
+    fn legacy_opt_in_adds_only_the_selected_algorithms() {
+        let mut hop = super::HopConfig::new("h", 22, "u");
+        hop.legacy = LegacyAlgorithms {
+            cbc_ciphers: true,
+            ..Default::default()
+        };
+        let cfg = super::ConnectConfig::new(hop, vec![]);
+        let config = super::russh_config(&cfg, &cfg.target, &[]);
+        let p = &config.preferred;
+        assert!(p.cipher.contains(&russh::cipher::AES_256_CBC));
+        assert!(p.cipher.contains(&russh::cipher::TRIPLE_DES_CBC));
+        assert!(
+            p.kex.iter().all(|n| !n.as_ref().contains("sha1")),
+            "CBC opt-in must not enable legacy KEX"
+        );
+        assert!(
+            p.mac.iter().all(|n| !n.as_ref().contains("hmac-sha1")),
+            "CBC opt-in must not enable SHA-1 MAC"
+        );
+        assert_eq!(
+            p.kex.first().map(|n| n.as_ref()),
+            Some("mlkem768x25519-sha256")
+        );
+    }
+
+    #[test]
+    fn every_legacy_switch_adds_its_algorithm() {
+        let mut hop = super::HopConfig::new("h", 22, "u");
+        hop.legacy = LegacyAlgorithms {
+            rsa_sha1_user_sig: true,
+            ssh_rsa_host_key: true,
+            kex_dh_group1_sha1: true,
+            kex_dh_group14_sha1: true,
+            cbc_ciphers: true,
+            hmac_sha1: true,
+        };
+        let cfg = super::ConnectConfig::new(hop, vec![]);
+        let config = super::russh_config(&cfg, &cfg.target, &[]);
+        let p = &config.preferred;
+        assert!(p.key.contains(&Algorithm::Rsa { hash: None }));
+        assert!(p.kex.contains(&russh::kex::DH_G1_SHA1));
+        assert!(p.kex.contains(&russh::kex::DH_G14_SHA1));
+        assert!(p.cipher.contains(&russh::cipher::TRIPLE_DES_CBC));
+        assert!(p.mac.contains(&russh::mac::HMAC_SHA1));
+        assert!(p.mac.contains(&russh::mac::HMAC_SHA1_ETM));
+    }
+
+    #[test]
+    fn legacy_used_for_reports_each_negotiated_legacy_algorithm() {
+        let used = legacy_used_for(
+            &russh::kex::DH_G14_SHA1,
+            &Algorithm::Rsa { hash: None },
+            &russh::cipher::AES_256_CBC,
+            &russh::mac::HMAC_SHA1,
+        );
+        assert_eq!(used.len(), 4, "{used:?}");
+        assert!(
+            used.iter()
+                .any(|s| s.contains("diffie-hellman-group14-sha1"))
+        );
+        assert!(used.iter().any(|s| s.contains("SHA-1 ssh-rsa host key")));
+        assert!(used.iter().any(|s| s.contains("aes256-cbc")));
+        assert!(used.iter().any(|s| s.contains("hmac-sha1")));
+
+        let clean = legacy_used_for(
+            &russh::kex::ECDH_SHA2_NISTP256,
+            &Algorithm::Ed25519,
+            &russh::cipher::CHACHA20_POLY1305,
+            &russh::mac::HMAC_SHA256,
+        );
+        assert!(clean.is_empty(), "{clean:?}");
     }
 
     #[tokio::test(start_paused = true)]

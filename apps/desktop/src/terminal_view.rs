@@ -3774,6 +3774,7 @@ impl TerminalView {
 
     fn identity_strip(&self, focused: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let mut warn_text: Option<&'static str> = None;
+        let mut ssh_legacy_used: Vec<String> = Vec::new();
         // `text` (who and where) is never cut; `detail` (how: engine, confidence) gives way first when the pane is
         // narrow, so a note at the strip's end stays inside the pane (BUG-081).
         let (kind, text, detail) = match &self.identity {
@@ -3788,6 +3789,21 @@ impl TerminalView {
                     .as_ref()
                     .map(|j| format!("  ·  via {j}"))
                     .unwrap_or_default();
+                let legacy_used = if t.is_builtin() {
+                    self.auth
+                        .as_ref()
+                        .and_then(|a| a.read(cx).connected())
+                        .map(|c| {
+                            c.hops
+                                .iter()
+                                .flat_map(|h| h.legacy_used.iter())
+                                .cloned()
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
                 let engine = if t.is_builtin() {
                     match self.auth.as_ref().and_then(|a| {
                         a.read(cx)
@@ -3803,11 +3819,12 @@ impl TerminalView {
                 } else {
                     "system OpenSSH (reported)"
                 };
-                (
-                    "SSH",
-                    format!("{}{via}", t.label()),
-                    format!("  ·  {engine}"),
-                )
+                let mut detail = format!("  ·  {engine}");
+                if !legacy_used.is_empty() {
+                    detail.push_str("  ·  legacy algorithms");
+                }
+                ssh_legacy_used = legacy_used;
+                ("SSH", format!("{}{via}", t.label()), detail)
             }
             Identity::Mosh { label, .. } => (
                 "MOSH",
@@ -3831,6 +3848,9 @@ impl TerminalView {
                 )
             }
         };
+        if !ssh_legacy_used.is_empty() && warn_text.is_none() {
+            warn_text = Some("legacy algorithms used");
+        }
         let spec = strip_spec(&self.identity, self.environment.as_deref());
         let state = if self.exited {
             Some((

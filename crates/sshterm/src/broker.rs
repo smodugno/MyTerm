@@ -415,6 +415,8 @@ pub struct HopSummary {
     /// True when the key was in known_hosts; false when the user trusted it on this connection.
     pub known: bool,
     pub method: &'static str,
+    /// SSH-015 legacy algorithms this hop actually used (empty when the connection is modern).
+    pub legacy_used: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -710,6 +712,7 @@ impl UiBroker {
                 fingerprint: h.host_key.fingerprint(),
                 known: h.host_key_status == HostKeyStatus::Known,
                 method: h.authenticated_with,
+                legacy_used: h.legacy_used.clone(),
             })
             .collect();
         self.send(Request::Connected(Connected { hops }));

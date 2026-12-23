@@ -855,7 +855,7 @@ pub(crate) fn target_from_entry(e: &Entry) -> Result<SshTarget, String> {
             jump: e.jump.clone(),
             identity_file: e.identity_file.clone(),
             options: Default::default(),
-            // An invalid hand-edited terminal type is never sent: the default applies (TERM-126).
+            legacy: e.legacy,
             term: None,
         })
     })

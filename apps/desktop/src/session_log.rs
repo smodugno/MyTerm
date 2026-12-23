@@ -219,6 +219,7 @@ mod tests {
             jump: None,
             identity_file: None,
             options: Default::default(),
+            legacy: Default::default(),
             term: None,
         })
     }

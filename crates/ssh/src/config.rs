@@ -39,6 +39,9 @@ pub struct LegacyAlgorithms {
     pub kex_dh_group14_sha1: bool,
     /// Allow legacy CBC ciphers.
     pub cbc_ciphers: bool,
+    /// Allow SHA-1 `hmac-sha1` / `hmac-sha1-etm@openssh.com` MACs. Always paired with CBC ciphers; AEAD
+    /// ciphers do not use a separate MAC.
+    pub hmac_sha1: bool,
 }
 
 /// One SSH server in the chain (a jump host or the target).

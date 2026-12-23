@@ -18,9 +18,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use myterm_sessions::{
-    Engine, Entry, Flow, Kind, LogFormat, LogIfExists, LogMode, LogOptions, LogStamps,
-    PASTE_CHUNK_MAX, PASTE_CHUNK_MIN, PASTE_DELAY_MAX_MS, PASTE_ECHO_TIMEOUT_MAX_MS, Parity,
-    PasteOptions, PastePacing, Proxy, ProxyKind, SerialOptions,
+    Engine, Entry, Flow, Kind, LegacyOptions, LogFormat, LogIfExists, LogMode, LogOptions,
+    LogStamps, PASTE_CHUNK_MAX, PASTE_CHUNK_MIN, PASTE_DELAY_MAX_MS, PASTE_ECHO_TIMEOUT_MAX_MS,
+    Parity, PasteOptions, PastePacing, Proxy, ProxyKind, SerialOptions,
 };
 
 pub enum EditorEvent {
@@ -271,6 +271,12 @@ enum Check {
     Agent,
     X11Trusted,
     Engine,
+    LegacyRsaUserSig,
+    LegacyRsaHostKey,
+    LegacyKexGroup1,
+    LegacyKexGroup14,
+    LegacyCbc,
+    LegacyHmacSha1,
     Favorite,
     PreventClose,
 }
@@ -288,6 +294,12 @@ impl Check {
             Check::Agent => "o-agent",
             Check::X11Trusted => "o-x11-trusted",
             Check::Engine => "o-engine",
+            Check::LegacyRsaUserSig => "o-legacy-rsa-user-sig",
+            Check::LegacyRsaHostKey => "o-legacy-rsa-host-key",
+            Check::LegacyKexGroup1 => "o-legacy-kex-group1",
+            Check::LegacyKexGroup14 => "o-legacy-kex-group14",
+            Check::LegacyCbc => "o-legacy-cbc",
+            Check::LegacyHmacSha1 => "o-legacy-hmac-sha1",
             Check::Favorite => "o-favorite",
             Check::PreventClose => "o-prevent-close",
         }
@@ -485,6 +497,16 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
                     o.push(C::X11Trusted.into());
                 }
                 o.push(C::Engine.into());
+                if s.kind == Kind::Ssh && s.builtin {
+                    o.extend([
+                        Stop::from(C::LegacyRsaUserSig),
+                        Stop::from(C::LegacyRsaHostKey),
+                        Stop::from(C::LegacyKexGroup1),
+                        Stop::from(C::LegacyKexGroup14),
+                        Stop::from(C::LegacyCbc),
+                        Stop::from(C::LegacyHmacSha1),
+                    ]);
+                }
             }
         }
         Page::Network => {
@@ -841,6 +863,13 @@ pub struct SessionEditor {
     /// Trusted X11 forwarding (only with `x11`).
     x11_trusted: bool,
     agent: bool,
+    /// SSH-015 per-host legacy algorithm opt-ins (built-in engine only).
+    legacy_rsa_sha1_user_sig: bool,
+    legacy_ssh_rsa_host_key: bool,
+    legacy_kex_dh_group1_sha1: bool,
+    legacy_kex_dh_group14_sha1: bool,
+    legacy_cbc_ciphers: bool,
+    legacy_hmac_sha1: bool,
     /// Which SSH implementation opens the terminal (ADR-0004).
     engine: Engine,
     favorite: bool,
@@ -1382,6 +1411,12 @@ impl SessionEditor {
             x11: base.ssh.x11,
             x11_trusted: base.ssh.x11_trusted,
             agent: base.ssh.agent_forwarding,
+            legacy_rsa_sha1_user_sig: base.legacy.rsa_sha1_user_sig,
+            legacy_ssh_rsa_host_key: base.legacy.ssh_rsa_host_key,
+            legacy_kex_dh_group1_sha1: base.legacy.kex_dh_group1_sha1,
+            legacy_kex_dh_group14_sha1: base.legacy.kex_dh_group14_sha1,
+            legacy_cbc_ciphers: base.legacy.cbc_ciphers,
+            legacy_hmac_sha1: base.legacy.hmac_sha1,
             engine: base.ssh.engine,
             favorite: base.favorite,
             prevent_close: base.prevent_close,
@@ -1862,6 +1897,18 @@ impl SessionEditor {
                 e.ssh.x11_trusted = self.x11 && self.x11_trusted;
                 e.ssh.agent_forwarding = self.agent;
                 e.ssh.engine = self.engine;
+                e.legacy = if self.engine == Engine::Builtin {
+                    LegacyOptions {
+                        rsa_sha1_user_sig: self.legacy_rsa_sha1_user_sig,
+                        ssh_rsa_host_key: self.legacy_ssh_rsa_host_key,
+                        kex_dh_group1_sha1: self.legacy_kex_dh_group1_sha1,
+                        kex_dh_group14_sha1: self.legacy_kex_dh_group14_sha1,
+                        cbc_ciphers: self.legacy_cbc_ciphers,
+                        hmac_sha1: self.legacy_hmac_sha1,
+                    }
+                } else {
+                    LegacyOptions::default()
+                };
                 e.ssh.remote_command = none_if_empty(self.text(&self.remote_cmd, cx));
                 e.ssh.keepalive_secs = parse_num("keepalive", &self.text(&self.keepalive, cx))?;
                 e.ssh.connect_timeout_secs =
@@ -2835,6 +2882,83 @@ impl SessionEditor {
                                 .child(engine_hint(self.engine)),
                         ),
                 ))
+                .when(self.kind == Kind::Ssh && self.engine == Engine::Builtin, |d| {
+                    d.child(
+                        div()
+                            .pl(px(162.0))
+                            .pt_2()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::WARN))
+                                    .child("Legacy algorithms (SSH-015): off by default"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child("Each switch enables one weak algorithm only for this session; the connection reports what was used. System ssh ignores these."),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap_x_6()
+                                    .gap_y_1()
+                                    .child(self.checkbox(
+                                        Check::LegacyRsaUserSig,
+                                        self.legacy_rsa_sha1_user_sig,
+                                        "SHA-1 ssh-rsa user signatures",
+                                        None,
+                                        |t| t.legacy_rsa_sha1_user_sig = !t.legacy_rsa_sha1_user_sig,
+                                        cx,
+                                    ))
+                                    .child(self.checkbox(
+                                        Check::LegacyRsaHostKey,
+                                        self.legacy_ssh_rsa_host_key,
+                                        "SHA-1 ssh-rsa host keys",
+                                        None,
+                                        |t| t.legacy_ssh_rsa_host_key = !t.legacy_ssh_rsa_host_key,
+                                        cx,
+                                    ))
+                                    .child(self.checkbox(
+                                        Check::LegacyKexGroup1,
+                                        self.legacy_kex_dh_group1_sha1,
+                                        "diffie-hellman-group1-sha1",
+                                        None,
+                                        |t| t.legacy_kex_dh_group1_sha1 = !t.legacy_kex_dh_group1_sha1,
+                                        cx,
+                                    ))
+                                    .child(self.checkbox(
+                                        Check::LegacyKexGroup14,
+                                        self.legacy_kex_dh_group14_sha1,
+                                        "diffie-hellman-group14-sha1",
+                                        None,
+                                        |t| t.legacy_kex_dh_group14_sha1 = !t.legacy_kex_dh_group14_sha1,
+                                        cx,
+                                    ))
+                                    .child(self.checkbox(
+                                        Check::LegacyCbc,
+                                        self.legacy_cbc_ciphers,
+                                        "CBC ciphers",
+                                        None,
+                                        |t| t.legacy_cbc_ciphers = !t.legacy_cbc_ciphers,
+                                        cx,
+                                    ))
+                                    .child(self.checkbox(
+                                        Check::LegacyHmacSha1,
+                                        self.legacy_hmac_sha1,
+                                        "SHA-1 MACs",
+                                        None,
+                                        |t| t.legacy_hmac_sha1 = !t.legacy_hmac_sha1,
+                                        cx,
+                                    )),
+                            ),
+                    )
+                })
                 .into_any_element(),
             Page::Network => body
                 .child(Self::row("Jump hosts", self.input(Field::Jump), Some("ProxyJump, in order")))
@@ -5525,6 +5649,12 @@ mod tests {
                     c(C::X11),
                     c(C::Agent),
                     c(C::Engine),
+                    c(C::LegacyRsaUserSig),
+                    c(C::LegacyRsaHostKey),
+                    c(C::LegacyKexGroup1),
+                    c(C::LegacyKexGroup14),
+                    c(C::LegacyCbc),
+                    c(C::LegacyHmacSha1),
                 ]),
             ),
             (
@@ -5727,7 +5857,16 @@ mod tests {
         s.x11 = true;
         assert_eq!(
             after(&s, Stop::Check(C::Agent)),
-            vec![Stop::Check(C::X11Trusted), Stop::Check(C::Engine)]
+            vec![
+                Stop::Check(C::X11Trusted),
+                Stop::Check(C::Engine),
+                Stop::Check(C::LegacyRsaUserSig),
+                Stop::Check(C::LegacyRsaHostKey),
+                Stop::Check(C::LegacyKexGroup1),
+                Stop::Check(C::LegacyKexGroup14),
+                Stop::Check(C::LegacyCbc),
+                Stop::Check(C::LegacyHmacSha1),
+            ]
         );
 
         s.page = Page::Network;
@@ -5994,6 +6133,12 @@ mod tests {
                 C::Agent,
                 C::X11Trusted,
                 C::Engine,
+                C::LegacyRsaUserSig,
+                C::LegacyRsaHostKey,
+                C::LegacyKexGroup1,
+                C::LegacyKexGroup14,
+                C::LegacyCbc,
+                C::LegacyHmacSha1,
                 C::Favorite,
                 C::PreventClose,
             ]
@@ -6765,5 +6910,32 @@ mod prevent_close_ui_tests {
         // A saved session with the flag opens with it set and keeps it on Save.
         let (ed, cx) = open(cx, true);
         assert!(saved(&ed, cx));
+    }
+
+    /// SSH-015: each built-in SSH toggle maps to its own per-host opt-in, and switching to the system engine
+    /// drops them (the built-in engine is the only one that understands them).
+    #[gpui::test]
+    fn legacy_algorithms_save_for_builtin_and_reset_for_system(cx: &mut TestAppContext) {
+        let (ed, cx) = open(cx, false);
+        ed.update(cx, |e, cx| {
+            e.page = Page::Advanced;
+            e.engine = Engine::Builtin;
+            cx.notify();
+        });
+        assert!(!ed.read_with(cx, |e, _| e.legacy_rsa_sha1_user_sig));
+        assert!(
+            cx.update(|_, cx| tab_order(&ed.read(cx).shape(cx)))
+                .contains(&Stop::Check(Check::LegacyRsaUserSig)),
+            "the built-in legacy group must be in the tab order"
+        );
+        click(cx, Check::LegacyRsaUserSig.id());
+        assert!(ed.read_with(cx, |e, _| e.legacy_rsa_sha1_user_sig));
+        let e = cx.update(|_, cx| ed.read(cx).build(cx)).expect("valid");
+        assert!(e.legacy.rsa_sha1_user_sig);
+        assert!(!e.legacy.ssh_rsa_host_key, "one toggle only");
+
+        ed.update(cx, |e, _cx| e.engine = Engine::System);
+        let e = cx.update(|_, cx| ed.read(cx).build(cx)).expect("valid");
+        assert!(e.legacy.is_all_false(), "system ssh ignores legacy");
     }
 }

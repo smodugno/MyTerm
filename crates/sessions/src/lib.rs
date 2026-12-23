@@ -712,6 +712,9 @@ pub struct LegacyOptions {
     pub kex_dh_group14_sha1: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub cbc_ciphers: bool,
+    /// Allow SHA-1 `hmac-sha1` / `hmac-sha1-etm@openssh.com` MACs (SSH-015).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub hmac_sha1: bool,
 }
 
 impl LegacyOptions {
@@ -721,6 +724,7 @@ impl LegacyOptions {
             && !self.kex_dh_group1_sha1
             && !self.kex_dh_group14_sha1
             && !self.cbc_ciphers
+            && !self.hmac_sha1
     }
 }
 
@@ -777,10 +781,10 @@ pub struct Entry {
     /// until this flag is cleared in the session editor.
     #[serde(default, skip_serializing_if = "is_false")]
     pub prevent_close: bool,
-    /// Per-host opt-in for legacy/deprecated SSH algorithms (SSH-015). Default alse: legacy algorithms are
     /// Per-host opt-in for legacy/deprecated SSH algorithms (SSH-015). All false by default; serialized only
-    /// when at least one is true.
+    /// when at least one is true. Legacy algorithms are never enabled implicitly and their use is reported.
     #[serde(default, skip_serializing_if = "LegacyOptions::is_all_false")]
+    pub legacy: LegacyOptions,
     /// Terminal sessions: this session's logging (TERM-014). Default = follow Settings → Logging.
     #[serde(default, skip_serializing_if = "LogOptions::is_default")]
     pub log: LogOptions,

@@ -10,7 +10,7 @@ use myterm_ssh::{
     Answer, AuthOutcome, Broker, HopLabel, HostKey, Notice, Prompt, PromptKind, PromptKindTag,
     Secret,
 };
-use russh::keys::ssh_key::private::Ed25519Keypair;
+use russh::keys::ssh_key::private::{Ed25519Keypair, RsaKeypair};
 use russh::keys::ssh_key::{LineEnding, PrivateKey, PublicKey};
 use russh::server::{self, Auth, Msg, Session};
 use russh::{Channel, ChannelId, MethodKind, MethodSet, Sig};
@@ -58,6 +58,14 @@ pub struct ServerOpts {
     pub exec_home: Option<PathBuf>,
     /// Offer only these ciphers (default: russh's list).
     pub ciphers: Option<Vec<russh::cipher::Name>>,
+    /// Offer only these MACs (default: russh's list).
+    pub mac: Option<Vec<russh::mac::Name>>,
+    /// Offer only these KEX algorithms (default: russh's list).
+    pub kex: Option<Vec<russh::kex::Name>>,
+    /// Offer only these host-key algorithms (default: russh's list).
+    pub key: Option<Vec<russh::keys::Algorithm>>,
+    /// Generate an RSA host key instead of the Ed25519 seed key (SSH-015 host-key tests).
+    pub rsa_host_key: bool,
     /// Refuse `x11-req` (like sshd with `X11Forwarding no`).
     pub x11_refuse: bool,
     /// Keep session channels so `exec pattern <bytes> <packet>` can stream through the channel's window-aware writer
@@ -103,7 +111,11 @@ pub struct TestServer {
 
 impl TestServer {
     pub fn start(host_seed: u8, opts: ServerOpts) -> TestServer {
-        let key = ed25519(host_seed);
+        let key = if opts.rsa_host_key {
+            PrivateKey::from(RsaKeypair::random(&mut rand_010::rng(), 2048).unwrap())
+        } else {
+            ed25519(host_seed)
+        };
         let host_key = host_key_of(&key);
         let log: Log = Arc::default();
         let (addr_tx, addr_rx) = std::sync::mpsc::channel();
@@ -143,6 +155,15 @@ impl TestServer {
                 }
                 if let Some(c) = &opts.ciphers {
                     config.preferred.cipher = Cow::Owned(c.clone());
+                }
+                if let Some(m) = &opts.mac {
+                    config.preferred.mac = Cow::Owned(m.clone());
+                }
+                if let Some(k) = &opts.kex {
+                    config.preferred.kex = Cow::Owned(k.clone());
+                }
+                if let Some(k) = &opts.key {
+                    config.preferred.key = Cow::Owned(k.clone());
                 }
                 if let Some(b) = opts.rekey_bytes {
                     config.limits = russh::Limits::new(b, b, Duration::from_secs(3600));

@@ -1,7 +1,9 @@
 //! Where a built-in-engine tab connects: an explicit, validated description built by the app from a saved session.
 //! Nothing here reads `~/.ssh/config` (ADR-0004: the system-ssh path keeps that).
 
-use myterm_ssh::{AgentSource, ConnectConfig, HopConfig, Keepalive, Proxy, X11Mode};
+use myterm_ssh::{
+    AgentSource, ConnectConfig, HopConfig, Keepalive, LegacyAlgorithms, Proxy, X11Mode,
+};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -15,6 +17,8 @@ pub struct Hop {
     pub identity_files: Vec<PathBuf>,
     /// OpenSSH's default identities, tried after `identity_files`; missing ones are skipped silently.
     pub default_identity_files: Vec<PathBuf>,
+    /// SSH-015 legacy algorithm opt-in for this hop (default: none).
+    pub legacy: LegacyAlgorithms,
 }
 
 impl Hop {
@@ -25,6 +29,7 @@ impl Hop {
             user: user.into(),
             identity_files: Vec::new(),
             default_identity_files: Vec::new(),
+            legacy: LegacyAlgorithms::default(),
         }
     }
 
@@ -32,6 +37,7 @@ impl Hop {
         let mut h = HopConfig::new(self.host.clone(), self.port, self.user.clone());
         h.identity_files = self.identity_files.clone();
         h.default_identity_files = self.default_identity_files.clone();
+        h.legacy = self.legacy;
         h
     }
 
@@ -67,6 +73,8 @@ pub struct Target {
     pub command: Option<String>,
     /// SSH-102: offer zlib@openssh.com / zlib compression; the server decides whether to use it.
     pub compression: bool,
+    /// SSH-015 per-host legacy algorithm opt-in for the target and every jump (default: none).
+    pub legacy: LegacyAlgorithms,
 }
 
 impl Target {
@@ -83,6 +91,7 @@ impl Target {
             x11: None,
             command: None,
             compression: false,
+            legacy: LegacyAlgorithms::default(),
         }
     }
 
@@ -110,7 +119,16 @@ impl Target {
     /// The engine configuration. Validation of hosts and users happens in `myterm_ssh::connect`.
     pub fn connect_config(&self) -> ConnectConfig {
         let mut c = ConnectConfig::new(self.hop.config(), self.known_hosts.clone());
-        c.jumps = self.jumps.iter().map(Hop::config).collect();
+        c.target.legacy = self.legacy;
+        c.jumps = self
+            .jumps
+            .iter()
+            .map(|h| {
+                let mut h = h.config();
+                h.legacy = self.legacy;
+                h
+            })
+            .collect();
         c.agent = self.agent.clone();
         c.proxy = self.proxy.clone();
         if let Some(t) = self.timeout {

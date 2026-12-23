@@ -10,7 +10,7 @@ license.workspace = true
 [dependencies]
 myterm-paths = { path = "../paths" }
 # ADR-0004. Default features: aws-lc-rs crypto backend, RSA, zlib compression.
-russh = "0.65.4"
+russh = { version = "0.65.4", features = ["des"] }
 russh-sftp = "4"
 tokio = { version = "1.47", features = ["rt", "net", "io-util", "time", "sync", "macros", "process"] }
 bytes = "1.7"
@@ -51,3 +51,4 @@ myterm-ssh = { path = ".", features = ["test-fixture"] }
 tempfile = "3"
 tokio = { version = "1.47", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync", "test-util", "process"] }
 rand = "0.8"
+rand_010 = { package = "rand", version = "0.10" }

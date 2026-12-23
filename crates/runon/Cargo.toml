@@ -17,6 +17,7 @@ jiff = { version = "1", default-features = false, features = ["std"] }
 [dev-dependencies]
 # The in-process russh test server of crates/ssh (tests/support/mod.rs), included by path.
 russh = "0.65.4"
+rand_010 = { package = "rand", version = "0.10" }
 bytes = "1.7"
 tempfile = "3"
 tokio = { version = "1.47", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync", "process"] }

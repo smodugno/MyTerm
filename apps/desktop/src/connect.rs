@@ -1,8 +1,20 @@
 //! Quick connect / paste-to-connect parsing (UI_SPEC §15). Turns user text into a validated SSH target and a
 //! structured argument vector for the system `ssh` (v0.1 transport; russh replaces it in M06). Nothing here runs a shell.
 
-use myterm_sessions::{Entry, ProxyKind, SshOptions, X11Forward};
+use myterm_sessions::{Entry, LegacyOptions, ProxyKind, SshOptions, X11Forward};
+use myterm_ssh::LegacyAlgorithms;
 use myterm_terminal::Command;
+
+fn legacy_algorithms(l: &LegacyOptions) -> LegacyAlgorithms {
+    LegacyAlgorithms {
+        rsa_sha1_user_sig: l.rsa_sha1_user_sig,
+        ssh_rsa_host_key: l.ssh_rsa_host_key,
+        kex_dh_group1_sha1: l.kex_dh_group1_sha1,
+        kex_dh_group14_sha1: l.kex_dh_group14_sha1,
+        cbc_ciphers: l.cbc_ciphers,
+        hmac_sha1: l.hmac_sha1,
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SshTarget {
@@ -13,6 +25,8 @@ pub struct SshTarget {
     pub identity_file: Option<String>,
     /// Advanced settings of a saved session (terminal connection only; the Files panel never runs a remote command).
     pub options: SshOptions,
+    /// SSH-015 per-host legacy algorithm opt-in (built-in engine only; default: none).
+    pub legacy: LegacyOptions,
     /// The terminal type of a saved session (TERM-126), already checked; `None` = xterm-256color. Terminal only.
     pub term: Option<String>,
 }
@@ -760,6 +774,7 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
             .map(|j| j.split(',').map(str::trim).collect::<Vec<_>>().join(",")),
         identity_file: e.identity_file.clone(),
         options: e.ssh.clone(),
+        legacy: e.legacy,
         term: e
             .term_type()
             .map(|t| (t != myterm_sessions::DEFAULT_TERM).then(|| t.to_string()))?,
@@ -1071,6 +1086,7 @@ impl SshTarget {
                 .ok_or("no home directory, so there is no known_hosts file to verify host keys")?,
         };
         let mut t = myterm_sshterm::Target::new(hop, vec![known]);
+        t.legacy = legacy_algorithms(&self.legacy);
         if let Some(j) = &self.jump {
             for spec in j.split(',').map(str::trim).filter(|s| !s.is_empty()) {
                 let (u, h, p) = parse_destination(spec).map_err(|m| format!("jump host: {m}"))?;
@@ -2191,5 +2207,22 @@ mod tests {
         e.kind = myterm_sessions::Kind::Ssh;
         let t = from_entry(&e).expect("valid");
         assert!(!t.shared_options().iter().any(|a| a.contains("vt220")));
+    }
+
+    /// SSH-015: the saved per-host opt-ins travel from Entry through SshTarget into the built-in target,
+    /// one-to-one, and stay off for algorithms the user did not enable.
+    #[test]
+    fn per_host_legacy_opt_in_reaches_the_builtin_target() {
+        let mut e = myterm_sessions::entry("legacy", "legacy.example", Some("ops"), None);
+        e.ssh.engine = myterm_sessions::Engine::Builtin;
+        e.legacy.rsa_sha1_user_sig = true;
+        e.legacy.hmac_sha1 = true;
+        let t = from_entry(&e).expect("valid");
+        assert!(t.legacy.rsa_sha1_user_sig);
+        assert!(!t.legacy.cbc_ciphers);
+        let b = t.builtin(Some("me")).expect("builtin");
+        assert!(b.legacy.rsa_sha1_user_sig);
+        assert!(b.legacy.hmac_sha1);
+        assert!(!b.legacy.cbc_ciphers);
     }
 }

@@ -231,13 +231,25 @@ fn connected_line(conn: &Connection) -> String {
     } else {
         String::new()
     };
+    let legacy: Vec<&str> = conn
+        .hops()
+        .iter()
+        .flat_map(|h| h.legacy_used.iter())
+        .map(String::as_str)
+        .collect();
+    let legacy = if legacy.is_empty() {
+        String::new()
+    } else {
+        format!("; legacy: {}", legacy.join(", "))
+    };
     format!(
-        "Connected to {}@{}{via} ({} {}, {trust}); signed in with {}.",
+        "Connected to {}@{}{via} ({} {}, {trust}); signed in with {}.{}",
         t.label.user,
         t.label.host,
         t.host_key.algorithm(),
         t.host_key.fingerprint(),
-        t.authenticated_with
+        t.authenticated_with,
+        legacy
     )
 }
 
