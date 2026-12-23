@@ -752,6 +752,10 @@ pub struct Entry {
     /// until this flag is cleared in the session editor.
     #[serde(default, skip_serializing_if = "is_false")]
     pub prevent_close: bool,
+    /// Per-host opt-in for legacy/deprecated SSH algorithms (SSH-015). Default alse: legacy algorithms are
+    /// disabled. Serialized only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub allow_legacy_algorithms: bool,
     /// Terminal sessions: this session's logging (TERM-014). Default = follow Settings → Logging.
     #[serde(default, skip_serializing_if = "LogOptions::is_default")]
     pub log: LogOptions,
