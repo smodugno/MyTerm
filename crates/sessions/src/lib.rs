@@ -716,8 +716,11 @@ pub struct LegacyOptions {
 
 impl LegacyOptions {
     pub fn is_all_false(&self) -> bool {
-        !self.rsa_sha1_user_sig && !self.ssh_rsa_host_key && !self.kex_dh_group1_sha1
-            && !self.kex_dh_group14_sha1 && !self.cbc_ciphers
+        !self.rsa_sha1_user_sig
+            && !self.ssh_rsa_host_key
+            && !self.kex_dh_group1_sha1
+            && !self.kex_dh_group14_sha1
+            && !self.cbc_ciphers
     }
 }
 
@@ -778,7 +781,7 @@ pub struct Entry {
     /// Per-host opt-in for legacy/deprecated SSH algorithms (SSH-015). All false by default; serialized only
     /// when at least one is true.
     #[serde(default, skip_serializing_if = "LegacyOptions::is_all_false")]
-    pub legacy: LegacyOptions,
+    /// Terminal sessions: this session's logging (TERM-014). Default = follow Settings → Logging.
     #[serde(default, skip_serializing_if = "LogOptions::is_default")]
     pub log: LogOptions,
     /// Terminal sessions: how a paste is sent (TERM-104). Default = all at once.
