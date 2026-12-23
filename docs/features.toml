@@ -2548,9 +2548,9 @@ id = "VAULT-102"
 name = "External secret providers resolved at connect time (1Password, Bitwarden, KeePassXC CLIs; structured args), never cached to disk"
 area = "vault"
 tier = "P0"
-status = "partial"
+status = "implemented"
 wave = 2
-test_status = "partial"
+test_status = "passing"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
 acceptance = '''
 1. A credential's source (1Password `op://` ref, Bitwarden item UUID, KeePassXC .kdbx + entry path) is stored in the keychain record with the host scope; `credentials.toml` holds only the provider name, and an index/record provider mismatch releases nothing (unit tests). [all]
