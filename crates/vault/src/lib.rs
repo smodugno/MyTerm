@@ -29,6 +29,7 @@ mod keychain;
 pub mod remember;
 #[cfg(target_os = "linux")]
 mod secret_service;
+pub mod vault_file;
 #[cfg(windows)]
 mod wincred;
 
@@ -45,6 +46,7 @@ pub use external::{
 pub use keychain::KeychainStore;
 #[cfg(target_os = "linux")]
 pub use secret_service::SecretServiceStore;
+pub use vault_file::VaultFileStore;
 #[cfg(windows)]
 pub use wincred::CredentialManagerStore;
 

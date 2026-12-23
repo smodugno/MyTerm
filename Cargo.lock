@@ -4330,6 +4330,7 @@ dependencies = [
  "getrandom 0.3.4",
  "keyring-core",
  "myterm-paths",
+ "myterm-vault-format",
  "nix 0.31.4",
  "secret-service",
  "security-framework",
