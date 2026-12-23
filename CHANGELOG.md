@@ -1,3 +1,5 @@
+## [Unreleased]
+- VAULT-002: encrypted vault file IO layer (crates/vault/vault_file.rs) with atomic writes, crash-safety, 0600 perms, round-trip/wrong-password/tampering tests. UI wiring deferred (settings toggle/unlock flow to follow).
 # Changelog
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
@@ -533,3 +535,4 @@ MyTerm 0.1.0 is the first stable release: the release candidates 0.1.0-rc.1 to r
 [0.1.0-rc.3]: https://github.com/smodugno/MyTerm/compare/v0.1.0-rc.2...v0.1.0-rc.3
 [0.1.0-rc.2]: https://github.com/smodugno/MyTerm/compare/v0.1.0-rc.1...v0.1.0-rc.2
 [0.1.0-rc.1]: https://github.com/smodugno/MyTerm/releases/tag/v0.1.0-rc.1
+
