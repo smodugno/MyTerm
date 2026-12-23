@@ -6,8 +6,8 @@ use crate::putty::{
 };
 pub use crate::putty::{Import, ImportError, Skipped};
 use crate::{Entry, Kind};
-use quick_xml::events::Event;
 use quick_xml::Reader;
+use quick_xml::events::Event;
 
 fn attr(e: &quick_xml::events::BytesStart, key: &str) -> Option<String> {
     for a in e.attributes().flatten() {

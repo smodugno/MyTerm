@@ -194,6 +194,7 @@ impl Workspace {
             ),
             ImportSource::CsvJson => (true, false, "Import sessions from a CSV or JSON list"),
             ImportSource::MRemoteNg => (true, false, "Import mRemoteNG connections (confCons.xml)"),
+            ImportSource::RoyalTs => (true, false, "Import Royal TS sessions (.rts/.xml)"),
         };
         let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
             files,
@@ -219,6 +220,19 @@ impl Workspace {
                         passwords: p.saved_passwords,
                     })
                     .map_err(|e| format!("Couldn't import {}: {e}", path.display())),
+                ImportSource::RoyalTs => std::fs::read(&path)
+                    .map_err(|e| format!("Couldn't read {}: {e}", path.display()))
+                    .and_then(|bytes| {
+                        myterm_sessions::royal_ts::parse_xml(&bytes)
+                            .map(|p| PendingImport {
+                                source,
+                                entries: p.entries,
+                                skipped: p.skipped,
+                                unsupported: p.unsupported_fields,
+                                passwords: p.saved_passwords,
+                            })
+                            .map_err(|e| format!("Couldn't import {}: {e}", path.display()))
+                    }),
                 ImportSource::CsvJson => csv_json::parse_file(&path)
                     .map(|p| PendingImport {
                         source,

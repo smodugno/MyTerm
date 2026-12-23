@@ -546,7 +546,12 @@ impl NettoolsView {
             d.child(div().text_color(c(color::ERROR)).child(e))
         })
         .when_some(self.subnet_result.clone(), |d, r| {
-            d.child(div().text_color(c(color::TEXT_SECONDARY)).whitespace_normal().child(r))
+            d.child(
+                div()
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .whitespace_normal()
+                    .child(r),
+            )
         })
         .child(
             div()
@@ -1095,4 +1100,3 @@ mod tests {
         }
     }
 }
-

@@ -388,6 +388,7 @@ pub(crate) enum ImportSource {
     CsvJson,
     /// mRemoteNG's confCons.xml (SESS-107).
     MRemoteNg,
+    RoyalTs,
 }
 
 impl ImportSource {
@@ -398,6 +399,7 @@ impl ImportSource {
             ImportSource::SecureCrt => "SecureCRT",
             ImportSource::CsvJson => "CSV/JSON",
             ImportSource::MRemoteNg => "mRemoteNG",
+            ImportSource::RoyalTs => "Royal TS",
         }
     }
 }
