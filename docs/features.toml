@@ -1383,8 +1383,8 @@ id = "SAFE-001"
 name = "Production safety policy (tags, bands, behaviour defaults) with its own test suite"
 area = "safety"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 source = "UI_SPEC §5"
 acceptance = '''
 1. For a PROD pane the PROD text tag appears in the strip, tab, tree, status bar, box rows and every confirmation (UI-tree enumeration test). [all]

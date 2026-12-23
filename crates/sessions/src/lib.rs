@@ -4065,3 +4065,4 @@ mod paste_options_tests {
         assert_eq!(eff.keypad_mode, KeypadMode::Numeric);
     }
 }
+pub mod safety_policy;
