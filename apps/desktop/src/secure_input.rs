@@ -273,6 +273,12 @@ pub fn problem_text(why: Again) -> &'static str {
     }
 }
 
+/// What the screen and the accessibility tree see of a secret: one bullet per character, capped, never
+/// the text itself (TERM-013, REG-029). Shared by the drawn field and its accessible value.
+pub fn masked_value(chars: usize) -> String {
+    "\u{2022}".repeat(chars.min(64))
+}
+
 /// What a form says when [`Again::Dropped`] refuses it.
 pub const DROPPED_TEXT: &str =
     "Some of what was typed couldn't be put into the field. Nothing was saved: type it again.";
@@ -534,13 +540,19 @@ impl Render for SecureInput {
             hints
         };
         let n = self.buf.chars();
-        let shown: String = if self.buf.is_empty() {
-            String::new()
+        let shown = masked_value(n);
+        // TERM-013 (REG-029): a real password field for assistive technology, named by its placeholder, whose
+        // accessible value is only the mask above (the same bullets on screen), never the secret.
+        let accessible_label = if self.placeholder.is_empty() {
+            "Password"
         } else {
-            "•".repeat(n.min(64))
+            self.placeholder
         };
         let field = div()
             .id("secure-input")
+            .role(gpui::Role::PasswordInput)
+            .aria_label(accessible_label)
+            .aria_value(shown.clone())
             .key_context("SecureInput")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key_down))
@@ -1176,5 +1188,48 @@ mod tests {
         assert_eq!(b.chars(), SecretBuf::CAPACITY);
         b.clear();
         assert!(b.raw().iter().all(|x| *x == 0));
+    }
+
+    /// TERM-013 acceptance 3 (REG-029): a password/passphrase field exposes no plaintext through the
+    /// accessibility API; its accessible value is the same bullet mask shown on screen (capped), and the
+    /// OS text-input handler still returns nothing for the secret.
+    #[test]
+    fn accessibility_exposes_only_the_mask_never_the_secret() {
+        let mask = masked_value(12);
+        assert_eq!(mask.chars().count(), 12);
+        assert!(mask.chars().all(|c| c == '\u{2022}'));
+        assert_eq!(masked_value(0), "");
+        assert_eq!(
+            masked_value(100).chars().count(),
+            64,
+            "capped like the screen"
+        );
+        // The typed secret and the canary never enter the mask.
+        let secret = "S3cr3t-\u{1f511}";
+        assert!(!masked_value(secret.chars().count()).contains("S3cr3t"));
+        assert!(!mask.contains(&CANARY[..6]));
+        // Render source: the field is a PasswordInput whose aria_label is the placeholder and whose
+        // aria_value is the mask; the secret buffer is never passed to an a11y attribute.
+        let src = include_str!("secure_input.rs");
+        let start = src.find("impl Render for SecureInput").unwrap();
+        let end = start
+            + src[start..]
+                .find("impl EntityInputHandler for SecureInput")
+                .unwrap();
+        let render = &src[start..end];
+        assert!(
+            render.contains(".role(gpui::Role::PasswordInput)"),
+            "{render}"
+        );
+        assert!(render.contains(".aria_label(accessible_label)"));
+        assert!(render.contains(".aria_value(shown.clone())"));
+        assert!(render.contains("let shown = masked_value(n);"));
+        assert!(!render.contains("aria_value(self.buf"));
+        assert!(!render.contains("aria_label(self.placeholder"));
+        let handler = &src[end..];
+        let text_for_range = &handler[handler.find("fn text_for_range").unwrap()..];
+        let text_for_range =
+            &text_for_range[..text_for_range.find("fn selected_text_range").unwrap()];
+        assert!(text_for_range.contains("None"));
     }
 }

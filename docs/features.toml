@@ -497,8 +497,8 @@ id = "TERM-013"
 name = "Screen-reader support for terminal output (scope per owner decision)"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 source = "UI_SPEC §12"
 acceptance = '''
 1. UI_SPEC §12 gate with VoiceOver: (1) read the last command's output, (2) answer an in-pane password card, (3) respond to a changed-host-key card — scripted pass/fail protocol. [macOS]
@@ -508,7 +508,7 @@ acceptance = '''
 Regression requirements: REG-029
 '''
 wave = 1
-notes = "Scope reopened by ARCH-001: decided after bake-off gate 3; Windows (NVDA) first if only one platform passes. Design: accessible buffer view + coalesced announcements"
+notes = "2026-12-23 (TERM-013): accessible buffer view + coalesced polite announcements per UI_SPEC §21. The terminal pane is an accessible Role::Terminal node named after the session whose value is the visible screen text (apps/desktop/src/a11y.rs: trimmed grid padding and blank edges, tail capped at 16k chars, built only while window.is_a11y_active()), plus a synthetic Role::Status live-region child with Live::Polite whose label and value are the new output and whose node id includes a fresh sequence per announcement (so repeated identical output is announced again; multiple chunks within 500 ms coalesce into one announcement via a one-shot timer armed only while output is pending). Password/passphrase fields (secure_input.rs) are Role::PasswordInput named by their placeholder with aria_value set ONLY to the bullet mask (no plaintext through the accessibility API, REG-029; EntityInputHandler::text_for_range stays None). Auth cards are a named Role::Group (e.g. Password, Key passphrase, New host key, Host key changed: not connecting) and card/workspace buttons are Role::Button with aria_label. Covered by automated tests: a11y.rs model tests (buffer trim/tail, delta across appends/redraws/scroll, coalescing, baseline, repeat announcements), terminal_view::a11y_tests (accessible buffer/role source invariants, coalesced timer + advance_clock, 0 frames idle with no timer), secure_input tests (masked value only, no canary in aria attributes), auth_card tests (named group titles, buttons); protocol written in docs/testing/ACCESSIBILITY_GATE.md. Pending / not run here: real screen-reader passes with VoiceOver (macOS; no macOS host), NVDA (Windows) and Orca (Linux) are recorded as pending per O-1 (owner decision unresolved). The headless test platform has no accessibility bridge, so the 0-frame idle check covers the bridge-off/idle path and the bridge-active logic is tested through the pane's a11y frame entry point."
 
 [[feature]]
 id = "TERM-014"

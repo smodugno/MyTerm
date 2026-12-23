@@ -6004,6 +6004,8 @@ impl Workspace {
             ButtonKind::Danger => (color::PROD_TEXT, color::PROD_TEXT),
         };
         focusable(div().id(id))
+            .role(gpui::Role::Button)
+            .aria_label(label.clone())
             .h(px(28.0))
             .px_3()
             .flex_none()

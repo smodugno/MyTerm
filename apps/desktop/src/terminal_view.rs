@@ -504,6 +504,10 @@ pub struct TerminalView {
     link_armed_at: Option<std::time::Instant>,
     /// One-shot timer flushing an open synchronized update (DEC 2026) on a local PTY (OSC8_OSC133_R1 M4).
     sync_timer: Option<Task<()>>,
+    /// TERM-013: screen-reader state: the baseline/latest visible buffer and the last polite announcement.
+    a11y: crate::a11y::Announcer,
+    /// TERM-013: one-shot timer coalescing output announcements; armed only while new output waits.
+    announce_timer: Option<Task<()>>,
     /// The overlay scrollbar's state (issue #175).
     sb: Scrollbar,
     /// IME pre-edit text (e.g. Japanese/Chinese composition), drawn at the cursor until committed.
@@ -1018,6 +1022,8 @@ impl TerminalView {
             hover_cell: None,
             link_armed_at: None,
             sync_timer: None,
+            a11y: crate::a11y::Announcer::default(),
+            announce_timer: None,
             sb: Scrollbar::default(),
             marked: None,
             last_cursor: None,
@@ -2134,6 +2140,52 @@ impl TerminalView {
                 }
             }
         }));
+    }
+
+    /// TERM-013: with assistive technology active, keeps the announcer's baseline and latest visible buffer in
+    /// step, arms the one-shot coalescing timer only while new output waits, and returns the announcement to
+    /// expose this frame. With no output nothing is armed (an idle pane stays at zero frames); with the bridge
+    /// off the baseline and any pending timer are dropped, so reactivation starts clean.
+    fn a11y_frame(
+        &mut self,
+        active: bool,
+        buffer: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<crate::a11y::Announcement> {
+        if !active {
+            if self.a11y.is_synced() {
+                self.a11y.reset();
+            }
+            self.announce_timer = None;
+            return None;
+        }
+        let first = self.a11y.see(buffer);
+        if !first && self.a11y.has_pending() && self.announce_timer.is_none() {
+            self.arm_announce_timer(cx);
+        }
+        self.a11y.current().cloned()
+    }
+
+    /// TERM-013: arms the one-shot coalescing timer if none is armed. Everything that arrives before it fires
+    /// is announced together, politely, at most once per [`crate::a11y::ANNOUNCE_INTERVAL`].
+    fn arm_announce_timer(&mut self, cx: &mut Context<Self>) {
+        if self.announce_timer.is_some() {
+            return;
+        }
+        let interval = crate::a11y::ANNOUNCE_INTERVAL;
+        self.announce_timer = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(interval).await;
+            this.update(cx, |v, cx| v.flush_announcement(cx)).ok();
+        }));
+    }
+
+    /// TERM-013: flushes the coalesced announcement and redraws so the live-region node reaches assistive
+    /// technology. The redraw only happens when there is new text to announce.
+    fn flush_announcement(&mut self, cx: &mut Context<Self>) {
+        self.announce_timer = None;
+        if self.a11y.flush().is_some() {
+            cx.notify();
+        }
     }
 
     /// Called from the canvas prepaint with the real bounds: fits the grid to the pane. When that resized the grid,
@@ -4530,6 +4582,20 @@ impl Render for TerminalView {
         // Set again at prepaint while the link plate is drawn.
         self.plate_bounds.set(None);
         let snapshot = self.session.snapshot(&self.palette);
+        // TERM-013: the accessible buffer view and coalesced polite announcements. The buffer text is built
+        // only while a screen reader is connected; the label is always cheap.
+        let a11y_label = if self.title.is_empty() {
+            "Terminal".to_string()
+        } else {
+            format!("Terminal: {}", self.title)
+        };
+        let a11y_active = window.is_a11y_active();
+        let a11y_buffer = if a11y_active {
+            crate::a11y::buffer_text(snapshot.lines.iter().map(|l| l.text.as_str()))
+        } else {
+            String::new()
+        };
+        let announcement = self.a11y_frame(a11y_active, &a11y_buffer, cx);
         let palette = self.palette.clone();
         let focused = self.focus.is_focused(window);
         let entity = cx.entity();
@@ -4571,6 +4637,22 @@ impl Render for TerminalView {
             .child(
                 div()
                     .id("terminal")
+                    // TERM-013: the visible buffer as a text view named after the session, and a polite live
+                    // region (one fresh Status node per announcement) so new output is read without flooding.
+                    .role(gpui::Role::Terminal)
+                    .aria_label(a11y_label)
+                    .aria_value(a11y_buffer)
+                    .a11y_synthetic_children(move |builder| {
+                        if let Some(a) = announcement {
+                            let seq = a.seq;
+                            let mut node = gpui::accesskit::Node::new(gpui::Role::Status);
+                            node.set_label(a.text.clone());
+                            node.set_value(a.text);
+                            node.set_live(gpui::accesskit::Live::Polite);
+                            let id = builder.synthetic_node_id(seq);
+                            builder.push_child(id, node);
+                        }
+                    })
                     .flex_1()
                     .relative()
                     .overflow_hidden()
@@ -10164,5 +10246,150 @@ mod ime_tests {
         settle(cx);
         assert_eq!(take(&wire), [0xC3, 0xA9], "é is C3 A9");
         assert_eq!(term.read_with(cx, |t, _| t.marked.clone()), None);
+    }
+}
+
+/// TERM-013: the accessible buffer view and coalesced polite announcements of new output.
+#[cfg(test)]
+mod a11y_tests {
+    use super::scrollbar_tests::pane;
+    use gpui::{Entity, TestAppContext};
+    use std::time::Duration;
+
+    /// A pane with no window behind it: notifications from the announcement timer are recorded but no
+    /// frame is drawn (the headless test window has no accessibility bridge and would reset the state).
+    fn headless_pane(cx: &mut TestAppContext) -> Entity<super::TerminalView> {
+        let (spec, _wire, _feed) = super::scrollbar_tests::test_stream();
+        cx.update(|cx| {
+            super::TerminalView::open_stream_seeded(
+                spec,
+                super::Identity::Telnet {
+                    host: "127.0.0.1".into(),
+                    port: 23,
+                },
+                b"",
+                cx,
+            )
+            .expect("view")
+        })
+    }
+
+    /// The terminal element is an accessible Terminal node named after the session whose value is the
+    /// visible buffer, with a polite live region as a synthetic child (label + value, fresh seq per
+    /// announcement). The buffer text is computed only while a screen reader is active.
+    #[test]
+    fn terminal_exposes_the_accessible_buffer_and_a_polite_live_region() {
+        let src = include_str!("terminal_view.rs");
+        let code = src
+            .split("#[cfg(test)]\nmod a11y_tests")
+            .next()
+            .unwrap_or(src);
+        assert!(code.contains(".role(gpui::Role::Terminal)"));
+        assert!(code.contains(".aria_label(a11y_label)"));
+        assert!(code.contains(".aria_value(a11y_buffer)"));
+        assert!(code.contains(".a11y_synthetic_children("));
+        assert!(code.contains("gpui::Role::Status"));
+        assert!(code.contains("node.set_label(a.text.clone());"));
+        assert!(code.contains("node.set_value(a.text);"));
+        assert!(code.contains("node.set_live(gpui::accesskit::Live::Polite);"));
+        assert!(code.contains("builder.synthetic_node_id(seq)"));
+        assert!(code.contains("window.is_a11y_active()"));
+        assert!(code.contains("crate::a11y::buffer_text("));
+        assert!(
+            code.contains("let a11y_buffer = if a11y_active {")
+                && code.contains("} else {\n            String::new()\n        };"),
+            "buffer text is only built while a screen reader is connected"
+        );
+        assert!(code.contains("self.a11y_frame(a11y_active, &a11y_buffer, cx)"));
+        // Rendering never notifies or arms timers while idle: the timer is only armed for pending output.
+        assert!(
+            code.contains("if !first && self.a11y.has_pending() && self.announce_timer.is_none()")
+        );
+    }
+
+    /// Chunks arriving inside one window are coalesced into a single announcement (the latest buffer
+    /// wins), the timer fires once after ANNOUNCE_INTERVAL, and identical screens afterwards stay idle.
+    #[gpui::test]
+    fn output_announcements_are_coalesced_and_idle_after_the_flush(cx: &mut TestAppContext) {
+        let term = headless_pane(cx);
+        // First frame with the bridge active: baseline only, nothing announced, no timer.
+        let first = term.update(cx, |t, cx| t.a11y_frame(true, "$ ls", cx));
+        assert!(first.is_none());
+        term.update(cx, |t, _| {
+            assert!(t.a11y.is_synced());
+            assert!(t.announce_timer.is_none());
+        });
+        // Several chunks in one window: still one timer, no announcement yet.
+        term.update(cx, |t, cx| {
+            assert!(t.a11y_frame(true, "$ ls\nfile1", cx).is_none());
+            assert!(t.a11y_frame(true, "$ ls\nfile1\nfile2", cx).is_none());
+            assert!(t.announce_timer.is_some(), "one coalescing timer");
+        });
+        // Let the spawned timer task register its deadline at the current clock.
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(499));
+        cx.run_until_parked();
+        term.read_with(cx, |t, _| assert!(t.a11y.current().is_none()));
+        cx.executor().advance_clock(Duration::from_millis(2));
+        cx.run_until_parked();
+        term.update(cx, |t, _| {
+            let a = t.a11y.current().expect("one polite announcement");
+            assert_eq!(a.seq, 1);
+            assert_eq!(a.text, "file1\nfile2");
+            assert!(t.announce_timer.is_none(), "one-shot timer cleared");
+        });
+        // Same screen again while idle: nothing pending, no timer, same announcement node.
+        let again = term.update(cx, |t, cx| t.a11y_frame(true, "$ ls\nfile1\nfile2", cx));
+        assert_eq!(again.map(|a| a.seq), Some(1));
+        term.read_with(cx, |t, _| assert!(t.announce_timer.is_none()));
+        // New output after the flush gets a fresh seq so it is announced again.
+        term.update(cx, |t, cx| {
+            assert_eq!(
+                t.a11y_frame(true, "$ ls\nfile1\nfile2\n$ ", cx)
+                    .map(|a| a.seq),
+                Some(1),
+                "the node on screen is still the previous announcement"
+            );
+            assert!(t.announce_timer.is_some());
+        });
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(501));
+        cx.run_until_parked();
+        term.read_with(cx, |t, _| {
+            let a = t.a11y.current().expect("announcement");
+            assert_eq!(a.seq, 2);
+            assert_eq!(a.text, "$ ");
+        });
+        // The bridge goes away: baseline and pending timer are dropped, nothing is exposed.
+        let off = term.update(cx, |t, cx| t.a11y_frame(false, "$ ls", cx));
+        assert!(off.is_none());
+        term.read_with(cx, |t, _| {
+            assert!(!t.a11y.is_synced());
+            assert!(t.a11y.current().is_none());
+            assert!(t.announce_timer.is_none());
+        });
+    }
+
+    /// Acceptance 4: with no output there is no announcement timer and the pane draws no frames,
+    /// even when the clock advances past the announcement interval. (The headless test platform has
+    /// no accessibility bridge, so this checks the idle side that does not depend on it; the
+    /// model/timer path above exercises the bridge-active logic directly.)
+    #[gpui::test]
+    fn idle_pane_arms_nothing_and_draws_no_frames(cx: &mut TestAppContext) {
+        let (term, _wire, cx) = pane(cx, b"");
+        cx.run_until_parked();
+        term.update(cx, |t, _| {
+            t.take_drawn_frames();
+            assert!(t.announce_timer.is_none());
+        });
+        cx.executor().advance_clock(Duration::from_millis(600));
+        cx.run_until_parked();
+        term.update(cx, |t, _| {
+            assert!(t.announce_timer.is_none(), "no timer armed with no output");
+            assert!(
+                t.take_drawn_frames().is_empty(),
+                "idle pane with no output draws no frame"
+            );
+        });
     }
 }

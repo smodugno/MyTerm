@@ -5,6 +5,7 @@
 // keep the console for logs. `--version` still prints when stdout is redirected (CI, `MyTerm --version > f`).
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod a11y;
 mod about;
 mod app_settings;
 mod assets;

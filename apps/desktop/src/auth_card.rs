@@ -1326,6 +1326,16 @@ impl AuthPane {
 }
 
 impl AuthPane {
+    fn card_aria_label(&self) -> String {
+        if let Some(a) = &self.active {
+            return card_title(&a.card.ask).to_string();
+        }
+        if let Some(Failure::HostKey { stop, .. }) = &self.failure {
+            return hard_stop_title(stop).to_string();
+        }
+        "Sign-in".to_string()
+    }
+
     /// "Remember this password" under the field: a real checkbox (DES-007 §5.7, as in the session editor and the RDP
     /// card), unticked until the user ticks it; or the reason it isn't offered for this hop.
     fn remember_row(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
@@ -1434,6 +1444,31 @@ impl AuthPane {
     }
 }
 
+/// The accessible name of a card (TERM-013): the same words as its heading, never any secret.
+fn card_title(ask: &Ask) -> &'static str {
+    match ask {
+        Ask::Ssh(p) => match &p.kind {
+            PromptKind::HostKey { .. } => "New host key",
+            PromptKind::Password => "Password",
+            PromptKind::KeyPassphrase { .. } => "Key passphrase",
+            PromptKind::KeyboardInteractive { .. } => "Sign-in question",
+        },
+        Ask::SystemPassword { .. } => "Password",
+        Ask::ConfirmRelease { .. } => "Send stored password?",
+        Ask::ConfirmProxyRelease { .. } => "Sign in to the proxy?",
+    }
+}
+
+/// The accessible name of a host-key hard stop (TERM-013): the same warning as its heading.
+fn hard_stop_title(stop: &HardStop) -> &'static str {
+    match stop {
+        HardStop::Changed { .. } => "Host key changed: not connecting",
+        HardStop::Revoked { .. } => "Host key revoked: not connecting",
+        HardStop::Unverifiable { .. } => "Host key can't be checked: not connecting",
+        HardStop::Unsupported { .. } => "Host key can't be verified: not connecting",
+    }
+}
+
 /// The line a card shows once its guard held a key back (BUG-066).
 fn paused_text(ask: &Ask) -> &'static str {
     match ask {
@@ -1470,6 +1505,7 @@ impl Render for AuthPane {
         } else {
             None
         };
+        let card_label = self.card_aria_label();
         div()
             .id("auth-pane")
             // Drawn over the terminal: no pointer event on the card, its progress line or banner reaches the grid
@@ -1488,6 +1524,11 @@ impl Render for AuthPane {
             .when_some(card, |d, card| {
                 d.child(
                     div()
+                        // TERM-013: one named group per card (e.g. "Password", "Key passphrase",
+                        // "Host key changed: not connecting"), so a screen reader can find and answer it.
+                        .id("auth-card")
+                        .role(Role::Group)
+                        .aria_label(card_label)
                         .w_full()
                         .flex()
                         .justify_center()
@@ -1547,6 +1588,46 @@ mod tests {
         assert!(code.contains("answer(Answer::Responses(answers))"));
         // The checkbox is real: a Tab stop exposed as a checkbox with its state.
         assert!(code.contains(".role(Role::CheckBox)") && code.contains(".aria_toggled("));
+    }
+
+    /// TERM-013: the card is a named group (the same heading a sighted user reads) and its buttons are
+    /// exposed as labelled buttons; password/passphrase fields are masked PasswordInputs (REG-029).
+    #[test]
+    fn the_card_is_a_named_accessible_group() {
+        let src = include_str!("auth_card.rs");
+        let code = src.split("#[cfg(test)]").next().unwrap_or(src);
+        assert!(code.contains(".id(\"auth-card\")"));
+        assert!(code.contains(".role(Role::Group)"));
+        assert!(code.contains(".aria_label(card_label)"));
+        assert!(code.contains("let card_label = self.card_aria_label();"));
+        assert!(code.contains("Ask::ConfirmProxyRelease { .. } => \"Sign in to the proxy?\""));
+        assert!(code.contains(".role(Role::CheckBox)") && code.contains(".aria_toggled("));
+        use super::{Ask, card_title, hard_stop_title};
+        let target = hop("db1.lab.example");
+        assert_eq!(
+            card_title(&Ask::SystemPassword {
+                hop: target.clone()
+            }),
+            "Password"
+        );
+        assert_eq!(
+            card_title(&Ask::ConfirmRelease {
+                hop: target,
+                credential: "prod-db".into()
+            }),
+            "Send stored password?"
+        );
+        let stop = super::HardStop::Changed {
+            expected: "SHA256:expected".into(),
+            got: "SHA256:presented".into(),
+            line: 7,
+        };
+        assert_eq!(hard_stop_title(&stop), "Host key changed: not connecting");
+        // A changed-host-key card can be found by that name and has a Disconnect button.
+        assert!(code.contains("HardStop::Changed {"));
+        assert!(
+            code.contains("Workspace::button(\"hk-disconnect\", \"disconnected\", \"Disconnect\"")
+        );
     }
 
     fn hop(host: &str) -> myterm_ssh::HopLabel {
