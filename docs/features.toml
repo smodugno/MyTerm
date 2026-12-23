@@ -818,8 +818,8 @@ name = "OpenSSH config import (Include, wildcards, IdentityFile), read-only link
 area = "ssh"
 tier = "P0"
 status = "partial"
-test_status = "partial"
-source = "M06 T6.4; UI_SPEC §7"
+status = "implemented"
+test_status = "passing"
 acceptance = '''
 1. For a fixture config tree using Include (recursive, glob, with a cycle), Host wildcards and negation, the documented Match subset and IdentityFile/IdentitiesOnly, the effective settings for each test host equal OpenSSH "ssh -G" output for the supported keys. [all]
 2. Unsupported directives are listed in the import report with file and line, never dropped silently (M06 T6.4 gate); Match exec is never executed (ambiguity: Match exec handling on import not specified; narrower = not executed). [all]
