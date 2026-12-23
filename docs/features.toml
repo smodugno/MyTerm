@@ -2634,8 +2634,8 @@ id = "TERM-114"
 name = "Synchronized output (DEC mode 2026) with safety timeout, focus events, modern bracketed paste"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
 acceptance = '''
 1. With DEC mode 2026 set, no frame is presented between begin and end; if the end never arrives the pane presents after the safety timeout (ambiguity: timeout value not specified). [all]
