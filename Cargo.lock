@@ -4231,6 +4231,7 @@ dependencies = [
  "md5",
  "myterm-paths",
  "myterm-ssh",
+ "rand 0.8.8",
  "russh",
  "russh-sftp",
  "rustix",

@@ -957,6 +957,110 @@ async fn deploy_public_key_appends_once() {
     assert!(server.events().iter().all(|e| !e.contains(&blob)));
 }
 
+/// SSH-111: after deploy, the deployed key logs in to the host (login after deploy),
+/// and ~/.ssh (0700) and authorized_keys (0600) have the right permissions.
+#[cfg(unix)]
+#[tokio::test]
+async fn login_after_deploy_uses_deployed_key_and_right_perms() {
+    use myterm_ssh::deploy::{DeployOutcome, deploy_public_key};
+    use myterm_ssh::keys::KeyInfo;
+    use myterm_ssh::{AgentSource, ConnectConfig, HopConfig};
+    use russh::keys::ssh_key::private::Ed25519Keypair;
+    use russh::keys::ssh_key::{LineEnding, PrivateKey};
+    use std::os::unix::fs::PermissionsExt;
+    use std::time::Duration;
+    use support::*;
+
+    // 1. Generate an Ed25519 key directly (to hold both PrivateKey and PublicKey).
+    let keypair = Ed25519Keypair::random(&mut rand::rng()).unwrap();
+    let private_key = PrivateKey::Ed25519(keypair);
+    let public_key = private_key.public_key();
+    let info = KeyInfo::from_public(&public_key);
+
+    // 2. Write the private key (unencrypted OpenSSH) and the public key to a temp dir.
+    let keys = tempfile::tempdir().unwrap();
+    let private_path = keys.path().join("id_ed25519");
+    let public_path = keys.path().join("id_ed25519.pub");
+    let private_text = private_key.to_openssh(LineEnding::LF).unwrap();
+    std::fs::write(&private_path, private_text.as_bytes()).unwrap();
+    std::fs::set_permissions(&private_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let public_text = public_key.to_openssh().unwrap();
+    std::fs::write(&public_path, format!("{public_text}\n").as_bytes()).unwrap();
+
+    // 3. Start a server that accepts password (for the initial deploy connection)
+    //    and this exact public key.
+    let home = tempfile::tempdir().unwrap();
+    let server = TestServer::start(
+        1,
+        ServerOpts {
+            methods: vec![MethodKind::Password, MethodKind::PublicKey],
+            password: Some("pw".into()),
+            accepted_key: Some(public_key.clone()),
+            exec_shell: true,
+            exec_home: Some(home.path().to_path_buf()),
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+
+    // 4. Connect with password to deploy the key.
+    let broker = support::ScriptBroker::new(vec![support::password("pw")]);
+    let conn = connect(
+        ConnectConfig::new(
+            HopConfig::new("127.0.0.1", server.port(), USER),
+            vec![kh.clone()],
+        ),
+        std::sync::Arc::new(broker),
+    )
+    .await
+    .unwrap();
+
+    // 5. Deploy the public key.
+    assert_eq!(
+        deploy_public_key(&conn, &info, Duration::from_secs(10)).await,
+        Ok(DeployOutcome::Added)
+    );
+
+    // 6. Verify permissions: ~/.ssh is 0700, authorized_keys is 0600.
+    let ssh_dir = home.path().join(".ssh");
+    let ak = ssh_dir.join("authorized_keys");
+    let ssh_meta = std::fs::metadata(&ssh_dir).unwrap();
+    let ak_meta = std::fs::metadata(&ak).unwrap();
+    assert_eq!(
+        ssh_meta.permissions().mode() & 0o777,
+        0o700,
+        "{ssh_dir:?} must be 0700"
+    );
+    assert_eq!(
+        ak_meta.permissions().mode() & 0o777,
+        0o600,
+        "{ak:?} must be 0600"
+    );
+    let ak_text = std::fs::read_to_string(&ak).unwrap();
+    assert_eq!(ak_text, format!("{} me@laptop\n", info.openssh_public()));
+
+    drop(conn);
+
+    // 7. Log in with the deployed private key (no password, no agent).
+    let mut hop = HopConfig::new("127.0.0.1", server.port(), USER);
+    hop.identity_files = vec![private_path.clone()];
+    hop.default_identity_files = Vec::new();
+    let broker = support::ScriptBroker::new(vec![]);
+    let conn = connect(
+        ConnectConfig::new(hop, vec![kh]),
+        std::sync::Arc::new(broker),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        server.count(&format!("auth:publickey:{USER}:ok")),
+        1,
+        "the deployed key must be accepted for login"
+    );
+    drop(conn);
+}
+
 /// R3 M1: a host that does not run the script (here the canned exec reply, exit 7) is never reported as added.
 #[cfg(unix)]
 #[tokio::test]
