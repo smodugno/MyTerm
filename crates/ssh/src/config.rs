@@ -31,6 +31,14 @@ impl Default for AuthMethods {
 pub struct LegacyAlgorithms {
     /// Allow SHA-1 `ssh-rsa` user-authentication signatures for servers that accept nothing else.
     pub rsa_sha1_user_sig: bool,
+    /// Allow SHA-1 `ssh-rsa` host keys.
+    pub ssh_rsa_host_key: bool,
+    /// Allow `diffie-hellman-group1-sha1` KEX.
+    pub kex_dh_group1_sha1: bool,
+    /// Allow `diffie-hellman-group14-sha1` KEX.
+    pub kex_dh_group14_sha1: bool,
+    /// Allow legacy CBC ciphers.
+    pub cbc_ciphers: bool,
 }
 
 /// One SSH server in the chain (a jump host or the target).

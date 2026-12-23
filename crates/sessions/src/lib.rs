@@ -699,6 +699,28 @@ impl PasteOptions {
     }
 }
 
+/// Per-host legacy algorithm opt-in (SSH-015). All fields default to `false`; serialized only when at least one is `true`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct LegacyOptions {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub rsa_sha1_user_sig: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub ssh_rsa_host_key: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub kex_dh_group1_sha1: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub kex_dh_group14_sha1: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub cbc_ciphers: bool,
+}
+
+impl LegacyOptions {
+    pub fn is_all_false(&self) -> bool {
+        !self.rsa_sha1_user_sig && !self.ssh_rsa_host_key && !self.kex_dh_group1_sha1
+            && !self.kex_dh_group14_sha1 && !self.cbc_ciphers
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
@@ -753,10 +775,10 @@ pub struct Entry {
     #[serde(default, skip_serializing_if = "is_false")]
     pub prevent_close: bool,
     /// Per-host opt-in for legacy/deprecated SSH algorithms (SSH-015). Default alse: legacy algorithms are
-    /// disabled. Serialized only when true.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub allow_legacy_algorithms: bool,
-    /// Terminal sessions: this session's logging (TERM-014). Default = follow Settings → Logging.
+    /// Per-host opt-in for legacy/deprecated SSH algorithms (SSH-015). All false by default; serialized only
+    /// when at least one is true.
+    #[serde(default, skip_serializing_if = "LegacyOptions::is_all_false")]
+    pub legacy: LegacyOptions,
     #[serde(default, skip_serializing_if = "LogOptions::is_default")]
     pub log: LogOptions,
     /// Terminal sessions: how a paste is sent (TERM-104). Default = all at once.
