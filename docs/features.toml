@@ -612,7 +612,6 @@ area = "terminal"
 tier = "P0"
 status = "implemented"
 test_status = "passing"
-test_status = "none"
 mobaxterm = "both"
 source = "UI_SPEC §9"
 acceptance = '''
