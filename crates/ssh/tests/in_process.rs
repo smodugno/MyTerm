@@ -8,7 +8,9 @@ use myterm_ssh::{
     KeyFileProblem, KnownHosts, LocalForward, Notice, PromptKind, PromptKindTag, Pty, Secret,
     connect,
 };
+use rand_010;
 use russh::MethodKind;
+use russh::keys::ssh_key::PrivateKey;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use support::*;
@@ -202,6 +204,276 @@ async fn revoked_and_cert_authority_hosts_are_refused() {
         assert!(broker.seen().is_empty());
     }
     assert_eq!(server.count("auth:"), 0);
+}
+
+// --- SSH-006: host certificates from @cert-authority ---------------------------------------------
+
+/// A server that presents a host certificate for its own host key, signed by `ca` and listing `principal`.
+fn cert_server(ca: &PrivateKey, principal: &str) -> TestServer {
+    TestServer::start(
+        1,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("pw1".into()),
+            host_cert_ca: Some((ca.clone(), vec![principal.to_string()])),
+            ..Default::default()
+        },
+    )
+}
+
+/// Like [`cert_server`] but with a host certificate that is already expired.
+fn cert_server_expired(ca: &PrivateKey, principal: &str) -> TestServer {
+    TestServer::start(
+        1,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("pw1".into()),
+            host_cert_ca: Some((ca.clone(), vec![principal.to_string()])),
+            host_cert_expired: true,
+            ..Default::default()
+        },
+    )
+}
+
+/// A CA that signs a host certificate for the test host (127.0.0.1).
+const CA_PRINCIPAL: &str = "127.0.0.1";
+
+/// Writes `@cert-authority [127.0.0.1]:port <CA>` so the client trusts `ca` for the host.
+fn trust_ca(known_hosts: &Path, server: &TestServer, ca: &PrivateKey) {
+    let line = format!(
+        "@cert-authority [127.0.0.1]:{} {}\n",
+        server.port(),
+        ca.public_key().to_openssh().unwrap()
+    );
+    std::fs::write(known_hosts, line).unwrap();
+}
+
+/// A trusted CA and a server presenting a host certificate signed by it: the connection is accepted with no
+/// first-use card at all (the host-key prompt must not appear).
+#[tokio::test]
+async fn host_certificate_from_trusted_ca_is_accepted_without_a_card() {
+    let ca = ed25519(60);
+    let server = cert_server(&ca, CA_PRINCIPAL);
+    let (_d, kh) = tmp();
+    trust_ca(&kh, &server, &ca);
+    // The broker would refuse any host-key prompt, so a first-use card would fail the test.
+    let broker = ScriptBroker::new(vec![password("pw1")]);
+    let conn = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .expect("trusted host certificate must authenticate");
+    assert_eq!(
+        broker.seen().len(),
+        1,
+        "no host-key prompt: {:?}",
+        broker.seen()
+    );
+    assert!(matches!(broker.seen()[0].kind, PromptKind::Password));
+    assert_eq!(conn.hops()[0].host_key_status, HostKeyStatus::Known);
+    drop(conn);
+}
+
+/// A certificate signed by an untrusted CA is refused, not silently trusted.
+#[tokio::test]
+async fn host_certificate_from_untrusted_ca_is_refused() {
+    let trusted = ed25519(61);
+    let evil_ca = ed25519(62);
+    // Server's cert is signed by evil_ca, but known_hosts trusts `trusted` only.
+    let server = cert_server(&evil_ca, CA_PRINCIPAL);
+    let (_d, kh) = tmp();
+    trust_ca(&kh, &server, &trusted);
+    let broker = ScriptBroker::new(vec![password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker).await.unwrap_err();
+    assert!(
+        matches!(err, Error::HostKeyCertUntrusted { .. }),
+        "got {err}"
+    );
+}
+
+/// A certificate that is outside its validity period is refused as expired.
+#[tokio::test]
+async fn expired_host_certificate_is_refused() {
+    let ca = ed25519(63);
+    let server = cert_server_expired(&ca, CA_PRINCIPAL);
+    let (_d, kh) = tmp();
+    trust_ca(&kh, &server, &ca);
+    let broker = ScriptBroker::new(vec![password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker).await.unwrap_err();
+    assert!(matches!(err, Error::HostKeyCertExpired { .. }), "got {err}");
+}
+
+/// A certificate that does not list the connection host among its principals is refused.
+#[tokio::test]
+async fn host_certificate_with_wrong_principal_is_refused() {
+    let ca = ed25519(64);
+    // Principal is a different host than the one the client connects to (127.0.0.1).
+    let server = cert_server(&ca, "wrong.example.com");
+    let (_d, kh) = tmp();
+    trust_ca(&kh, &server, &ca);
+    let broker = ScriptBroker::new(vec![password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker).await.unwrap_err();
+    assert!(
+        matches!(err, Error::HostKeyCertWrongPrincipal { .. }),
+        "got {err}"
+    );
+}
+
+/// A host certificate whose certified key is listed under `@revoked` is refused (REVOKED applies to the key, not
+/// the certificate blob).
+#[tokio::test]
+async fn revoked_certified_key_refuses_host_certificate() {
+    let ca = ed25519(65);
+    let server = cert_server(&ca, CA_PRINCIPAL);
+    let (_d, kh) = tmp();
+    // Revoke the server's host key (the certified key inside the certificate) AND trust the CA, so the only
+    // remaining path is the revocation check.
+    std::fs::write(
+        &kh,
+        format!(
+            "@revoked [127.0.0.1]:{} {}\n@cert-authority [127.0.0.1]:{} {}\n",
+            server.port(),
+            server.host_key.to_openssh(),
+            server.port(),
+            ca.public_key().to_openssh().unwrap()
+        ),
+    )
+    .unwrap();
+    let broker = ScriptBroker::new(vec![password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker).await.unwrap_err();
+    assert!(matches!(err, Error::HostKeyRevoked { .. }), "got {err}");
+}
+
+/// A server presenting a plain key while known_hosts only has @cert-authority entries is still refused (a plain
+/// key cannot be checked against a CA) — this is the existing SSH-006 boundary for plain keys.
+#[tokio::test]
+async fn plain_key_with_only_cert_authority_is_refused() {
+    let ca = ed25519(66);
+    let server = password_server("pw1");
+    let (_d, kh) = tmp();
+    trust_ca(&kh, &server, &ca);
+    let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::HostKeyUnsupported { .. }), "got {err}");
+    assert!(broker.seen().is_empty());
+}
+
+// --- SSH-006: user certificates ----------------------------------------------------------------
+
+/// A user certificate signed by the trusted CA, valid for the login user and inside its validity window,
+/// authenticates; the broker is never asked for a password.
+#[tokio::test]
+async fn user_certificate_signed_by_ca_authenticates() {
+    let ca = ed25519(70);
+    let user_key = ed25519(71);
+    let server = TestServer::start(
+        7,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey],
+            accepted_key: Some(user_key.public_key().clone()),
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let key_path = write_key(_d.path(), "id_test", &user_key);
+    write_cert(
+        _d.path(),
+        "id_test-cert.pub",
+        &make_user_cert(&user_key, &ca, USER),
+    );
+    let mut c = cfg(&server, &kh);
+    c.target = c.target.with_identity_file(&key_path);
+    let broker = ScriptBroker::new(vec![password("never_used")]);
+    connect(c, broker.clone())
+        .await
+        .expect("trusted user certificate authenticates");
+    assert_eq!(broker.seen().is_empty(), true, "no password prompt asked");
+    assert_eq!(
+        server.count("auth:publickey:tester:ok"),
+        1,
+        "certified key accepted"
+    );
+}
+
+/// An expired user certificate fails before being offered, with a specific error.
+#[tokio::test]
+async fn expired_user_certificate_fails_with_specific_error() {
+    let ca = ed25519(72);
+    let user_key = ed25519(73);
+    let expired = {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let mut b = russh::keys::ssh_key::certificate::Builder::new_with_random_nonce(
+            &mut rand_010::rng(),
+            user_key.public_key().clone(),
+            now - 7200,
+            now - 3600,
+        )
+        .unwrap();
+        b.key_id("expired").unwrap();
+        b.cert_type(russh::keys::ssh_key::certificate::CertType::User)
+            .unwrap();
+        b.valid_principal(USER).unwrap();
+        b.sign(&ca).unwrap()
+    };
+    let server = TestServer::start(
+        8,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey],
+            accepted_key: Some(user_key.public_key().clone()),
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let key_path = write_key(_d.path(), "id_test", &user_key);
+    write_cert(_d.path(), "id_test-cert.pub", &expired);
+    let mut c = cfg(&server, &kh);
+    c.target = c.target.with_identity_file(&key_path);
+    let broker = ScriptBroker::new(vec![password("pw")]);
+    let err = connect(c, broker).await.unwrap_err();
+    assert!(
+        matches!(err, Error::UserCertExpired { .. }),
+        "expired user cert should give a specific error: {err}"
+    );
+}
+
+/// A user certificate whose principals do not include the login user fails before being offered,
+/// with a specific error.
+#[tokio::test]
+async fn user_certificate_wrong_principal_fails_with_specific_error() {
+    let ca = ed25519(74);
+    let user_key = ed25519(75);
+    let server = TestServer::start(
+        9,
+        ServerOpts {
+            methods: vec![MethodKind::PublicKey],
+            accepted_key: Some(user_key.public_key().clone()),
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let key_path = write_key(_d.path(), "id_test", &user_key);
+    write_cert(
+        _d.path(),
+        "id_test-cert.pub",
+        &make_user_cert(&user_key, &ca, "otheruser"),
+    );
+    let mut c = cfg(&server, &kh);
+    c.target = c.target.with_identity_file(&key_path);
+    let broker = ScriptBroker::new(vec![password("pw")]);
+    let err = connect(c, broker).await.unwrap_err();
+    assert!(
+        matches!(
+            err,
+            Error::UserCertWrongPrincipal { ref user, .. } if user == USER
+        ),
+        "wrong-principal user cert should give a specific error: {err}"
+    );
 }
 
 #[tokio::test]

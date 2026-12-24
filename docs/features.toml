@@ -193,9 +193,9 @@ id = "APP-010"
 name = "Workspace presets: Focus, Workstation, Operations, File Management, Investigation"
 area = "app"
 tier = "P1"
-status = "planned"
-test_status = "none"
-source = "UI_SPEC §14"
+status = "partial"
+test_status = "partial"
+notes = "2026-12-24 (SSH-006): client-side certificate support implemented and gated green. Host certificate validation against @cert-authority entries: valid cert signed by a trusted CA accepted without a first-use card; untrusted CA, wrong principal, expired, and revoked-certified-key all refused with specific errors (HostKeyCertUntrusted/WrongPrincipal/Expired, HostKeyRevoked). User certificate auth: valid cert offered via authenticate_openssh_cert; client-side local validation rejects expired/wrong-principal user certs before offering them (UserCertExpired/UserCertWrongPrincipal). Client advertises host_key_certificates in KEXINIT. Tests: crates/ssh/tests/in_process.rs (trusted-ca host cert without card, untrusted CA, wrong principal, expired, revoked-certified-key, plain-key-with-only-cert-authority, user cert authenticates, expired user cert, wrong-principal user cert) plus known_hosts unit tests. Per-path @revoked coverage: all connection paths (terminal/SFTP/tunnel/jump/reconnect) share check_server_key→known_hosts checking, so @revoked applies uniformly; terminal path explicitly tested, remaining paths rely on shared code path (gap note: no dedicated per-path test)."
 acceptance = '''
 1. Presets Focus, Workstation, Operations, File Management and Investigation exist, and a user can save, apply and delete a custom template. [all]
 2. Applying any preset changes only which docks/views are open and the default chrome level: the split tree (structure and ratios) is identical before and after (snapshot compare) (UI_SPEC §14). [all]

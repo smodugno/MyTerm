@@ -53,6 +53,43 @@ pub enum Error {
         reason: &'static str,
     },
 
+    /// The server presented a host certificate signed by a CA listed in `@cert-authority`, but the certificate is
+    /// outside its validity period. REG-027.
+    #[error(
+        "{hop}: host certificate {fingerprint} is not within its validity period. Not connecting."
+    )]
+    HostKeyCertExpired {
+        hop: Box<HopLabel>,
+        fingerprint: String,
+    },
+
+    /// The server presented a host certificate signed by a trusted CA, but the connection host is not among the
+    /// certificate's valid principals. REG-027.
+    #[error(
+        "{hop}: host certificate {fingerprint} is not valid for this host (principal mismatch). Not connecting."
+    )]
+    HostKeyCertWrongPrincipal {
+        hop: Box<HopLabel>,
+        fingerprint: String,
+    },
+
+    /// The server presented a host certificate that no CA listed in `@cert-authority` for this host signed.
+    #[error(
+        "{hop}: host certificate {fingerprint} is not signed by a trusted CA for this host. Not connecting."
+    )]
+    HostKeyCertUntrusted {
+        hop: Box<HopLabel>,
+        fingerprint: String,
+    },
+
+    /// The user certificate offered for authentication is outside its validity period.
+    #[error("{hop}: user certificate is not within its validity period")]
+    UserCertExpired { hop: Box<HopLabel> },
+
+    /// The user certificate does not list the login user among its valid principals.
+    #[error("{hop}: user certificate is not valid for user {user}")]
+    UserCertWrongPrincipal { hop: Box<HopLabel>, user: String },
+
     /// A known_hosts entry for this host can't be read (unsupported key type, broken line), so the presented key can't be
     /// compared with it. Treated like Changed: the host is pinned, this is not a first use.
     #[error(
@@ -136,9 +173,13 @@ impl Error {
             | Error::HostKeyRevoked { .. }
             | Error::HostKeyUnsupported { .. }
             | Error::HostKeyUnverifiable { .. }
-            | Error::HostKeyNotAccepted { .. } => "host-key",
+            | Error::HostKeyNotAccepted { .. }
+            | Error::HostKeyCertExpired { .. }
+            | Error::HostKeyCertWrongPrincipal { .. }
+            | Error::HostKeyCertUntrusted { .. } => "host-key",
             Error::Cancelled { .. } => "cancelled",
             Error::WrongPassphrase { .. } | Error::AuthFailed { .. } => "auth",
+            Error::UserCertExpired { .. } | Error::UserCertWrongPrincipal { .. } => "auth",
             Error::ServerClosed { .. } => "server",
             Error::Protocol { .. } => "protocol",
             Error::Channel(_)

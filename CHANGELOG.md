@@ -1,6 +1,7 @@
 ## [Unreleased]
 - VAULT-002: encrypted vault file IO layer (crates/vault/vault_file.rs) with atomic writes, crash-safety, 0600 perms, round-trip/wrong-password/tampering tests. UI wiring deferred (settings toggle/unlock flow to follow).
 - SSH-002: connection diagnostics timeline (DNS→TCP→KEX→host key→auth→PTY→shell→SFTP). Engine records phase spans with durations, `connect_with_timeline`, `Error::ServerClosed` category `server`, and `Timeline::export()` text output; in-process fixtures and tests cover NXDOMAIN, TCP refused, no common KEX (naming missing algorithms), auth denied, server close, and no secrets in diagnostics/export. Desktop timing bars/text list UI follow-up.
+- SSH-006: SSH certificates and @cert-authority (client side). Host certificate validation against @cert-authority: valid cert signed by a trusted CA accepted without a first-use card; untrusted CA, wrong principal, expired and revoked-certified-key refused with specific errors. User certificate auth: valid cert offered via authenticate_openssh_cert; client-side local validation rejects expired/wrong-principal user certs before offering them. Client advertises host_key_certificates in KEXINIT. Covered by in_process.rs and known_hosts unit tests.
 # Changelog
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [SemVer](https://semver.org/).
