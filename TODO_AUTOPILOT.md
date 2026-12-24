@@ -6,7 +6,7 @@
 - [~] SSH-007 | ssh | FIDO/sk hardware keys with "touch your key" state
 - [x] SSH-015 | ssh | Per-host legacy algorithm opt-in (never silent)
 - [~] SFTP-006 | files | External-editor open with safe save (remote-change detection, conflict sheet)
-- [ ] XFER-001 | files | Transfer queue: concurrency, priority, pause/resume, retry, bandwidth limit, history
+- [~] XFER-001 | files | Transfer queue: concurrency, priority, pause/resume, retry, bandwidth limit, history — priority queue (FIFO tiebreak), bounded exponential backoff retry, per-transfer bandwidth throttle, FIFO preserved for equal priority; pause/resume offset and >1 concurrency are gaps
 - [ ] SESS-003 | sessions | Linked TOML folders, local overrides, export to TOML tree
 - [ ] APP-105 | app | Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance
 - [ ] SSH-107 | ssh | PAM-gateway / bastion compatibility: CyberArk PSMP composite usernames, Teleport tsh, BeyondTrust; per-session 'SCP-only' / no-SFTP browser override

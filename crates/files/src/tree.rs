@@ -17,7 +17,35 @@
 //! that failed, was skipped or appeared meanwhile keeps its folder ("moved 41 of 44, 3 left in place").
 
 use super::*;
-use std::collections::VecDeque;
+use std::collections::{BinaryHeap, VecDeque};
+
+/// One queued transfer waiting for the engine, with its priority and a FIFO tiebreaker.
+#[derive(Debug)]
+struct Queued {
+    priority: u8,
+    seq: u64,
+    t: TransferRequest,
+}
+
+impl Ord for Queued {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        // Higher priority first; among equal priorities, earlier submission first.
+        self.priority
+            .cmp(&other.priority)
+            .then_with(|| other.seq.cmp(&self.seq))
+    }
+}
+impl PartialOrd for Queued {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl PartialEq for Queued {
+    fn eq(&self, other: &Self) -> bool {
+        self.priority == other.priority && self.seq == other.seq
+    }
+}
+impl Eq for Queued {}
 
 /// Runs queued transfers until the queue closes (handle dropped or connection ended) and nothing waits for an answer.
 pub(super) async fn run<F: RemoteFs>(
@@ -30,6 +58,9 @@ pub(super) async fn run<F: RemoteFs>(
         ctx: *ctx,
         ended,
         parked: HashMap::new(),
+        // Transfers waiting for the engine, highest priority first (FIFO among equal priorities).
+        pending: BinaryHeap::new(),
+        seq: 0,
         rerun: VecDeque::new(),
         trees: HashMap::new(),
         walking: None,
@@ -45,31 +76,99 @@ pub(super) async fn run<F: RemoteFs>(
                 Err(mpsc::error::TryRecvError::Disconnected) => answers_open = false,
             }
         }
-        let t = if let Some(t) = l.rerun.pop_front() {
-            t
-        } else if let Some(t) = l.walk_next().await {
-            t
-        } else {
+        // Pick the next transfer: an answered one, the next file of the folder being walked, or the
+        // highest-priority queued item (FIFO among equal priorities).
+        let picked = loop {
+            if let Some(t) = l.rerun.pop_front() {
+                break Some(t);
+            }
+            if let Some(t) = l.walk_next().await {
+                break Some(t);
+            }
+            // Refill the priority heap with everything already queued.
+            while let Ok(t) = queue_rx.try_recv() {
+                l.seq += 1;
+                l.pending.push(Queued {
+                    priority: ctx.control.priority(t.id()),
+                    seq: l.seq,
+                    t,
+                });
+            }
+            if let Some(q) = l.pending.pop() {
+                break Some(q.t);
+            }
             if !queue_open && (l.parked.is_empty() || !answers_open) {
-                break;
+                break None;
             }
             tokio::select! {
                 t = queue_rx.recv(), if queue_open => match t {
-                    Some(t) => t,
-                    None => { queue_open = false; continue; }
+                    Some(t) => {
+                        l.seq += 1;
+                        l.pending.push(Queued {
+                            priority: ctx.control.priority(t.id()),
+                            seq: l.seq,
+                            t,
+                        });
+                    }
+                    None => { queue_open = false; }
                 },
                 a = answer_rx.recv(), if answers_open => {
                     match a {
                         None => answers_open = false,
                         Some(a) => l.answer(a).await,
                     }
-                    continue;
                 }
             }
         };
+        let Some(t) = picked else { break };
         l.run_one(t).await;
     }
     l.abandon().await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn queued_orders_by_priority_then_submission() {
+        let mk = |prio: u8, seq: u64, id: u64| Queued {
+            priority: prio,
+            seq,
+            t: TransferRequest::Upload {
+                id,
+                local: PathBuf::from("/x"),
+                remote_dir: "/remote".into(),
+                answer: None,
+                mode: Mode::Copy,
+                folder: None,
+                direct: false,
+            },
+        };
+        let mut heap = BinaryHeap::new();
+        heap.push(mk(0, 1, 1)); // first submitted, low priority
+        heap.push(mk(255, 2, 2)); // high priority, submitted second
+        heap.push(mk(0, 3, 3)); // low priority, submitted third
+        assert_eq!(
+            heap.pop().map(|q| q.t.id()),
+            Some(2),
+            "priority beats order"
+        );
+        assert_eq!(heap.pop().map(|q| q.t.id()), Some(1), "then FIFO among low");
+        assert_eq!(heap.pop().map(|q| q.t.id()), Some(3));
+
+        let mut fifo = BinaryHeap::new();
+        fifo.push(mk(0, 1, 1));
+        fifo.push(mk(0, 2, 2));
+        fifo.push(mk(0, 3, 3));
+        assert_eq!(
+            fifo.pop().map(|q| q.t.id()),
+            Some(1),
+            "equal priority stays FIFO"
+        );
+        assert_eq!(fifo.pop().map(|q| q.t.id()), Some(2));
+        assert_eq!(fifo.pop().map(|q| q.t.id()), Some(3));
+    }
 }
 
 /// One folder of a walk: its path on both sides.
@@ -140,6 +239,9 @@ struct Loop<'c, 'a, F> {
     ended: &'c std::cell::Cell<bool>,
     /// Transfers waiting for an answer (they wait aside, the queue keeps moving), with what the question showed.
     parked: HashMap<u64, (TransferRequest, Shown)>,
+    /// Transfers waiting for the engine, highest priority first (FIFO among equal priorities).
+    pending: BinaryHeap<Queued>,
+    seq: u64,
     /// Answered ones, run before anything new.
     rerun: VecDeque<TransferRequest>,
     trees: HashMap<u64, Tree>,
@@ -251,15 +353,19 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
     async fn run_one(&mut self, t: TransferRequest) {
         let ctx = self.ctx;
         let id = t.id();
-        let result = if self.ended.get() {
-            Err(Stop::Failed("the SSH connection ended".into()))
-        } else if ctx.control.stopped(id) {
-            Err(Stop::Cancelled)
-        } else if t.folder().is_none() {
+        // Folder walks start their background walk and are not retried here (XFER-001).
+        let first = if t.folder().is_none() {
             match self.folder_root(&t).await {
-                Ok(true) if matches!(t, TransferRequest::Upload { direct: true, .. }) => Err(
-                    Stop::Failed("in-place writes are chosen per file, never for a folder".into()),
-                ),
+                Ok(true) if matches!(t, TransferRequest::Upload { direct: true, .. }) => {
+                    self.finished(
+                        t,
+                        Err(Stop::Failed(
+                            "in-place writes are chosen per file, never for a folder".into(),
+                        )),
+                    )
+                    .await;
+                    return;
+                }
                 Ok(true) => {
                     self.start_tree(t).await;
                     return;
@@ -270,6 +376,27 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
         } else {
             self.transfer(&t).await
         };
+        let retryable = t.folder().is_none()
+            && matches!(first, Err(Stop::Failed(_)) | Err(Stop::FailedKeep(_)));
+        // A plain file may be retried a bounded number of times with exponential backoff (XFER-001).
+        // Parked edit questions are never retried.
+        let max_retries = ctx.control.max_retries();
+        let mut attempts = ctx.control.attempts_of(id);
+        let mut result = first;
+        while retryable
+            && matches!(&result, Err(Stop::Failed(_) | Stop::FailedKeep(_)))
+            && ctx.control.should_retry(attempts)
+            && attempts < max_retries as u8
+        {
+            attempts = ctx.control.bump_attempts(id);
+            tokio::time::sleep(ctx.control.backoff(attempts)).await;
+            result = self.transfer(&t).await;
+        }
+        if let Ok(done) = &result
+            && let Some(delay) = ctx.control.bandwidth_delay(done.bytes)
+        {
+            tokio::time::sleep(delay).await;
+        }
         let result = match result {
             Err(Stop::Park(shown)) => {
                 let mut t = t;

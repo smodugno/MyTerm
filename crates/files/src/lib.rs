@@ -703,6 +703,10 @@ struct Entry {
     batch: u64,
     /// The folder transfer this file belongs to: cancelling the folder stops it too.
     parent: Option<u64>,
+    /// User priority: lower runs first (0 = default, before any queued item).
+    priority: u8,
+    /// Attempts made so far (the first is 1); capped by `control.max_retries`.
+    attempts: u8,
 }
 
 /// Transfers started together ("apply to all in this batch").
@@ -728,6 +732,10 @@ struct Control {
     next_id: AtomicU64,
     /// [`STALL_TIMEOUT`] in milliseconds (tests shorten it).
     stall_ms: AtomicU64,
+    /// Byte/s budget for a single transfer; 0 (default) is unlimited.
+    bandwidth_bps: AtomicU64,
+    /// Automatic retries on failure, in addition to the first attempt; 0 (default) is no retry.
+    max_retries: AtomicU64,
 }
 
 impl Default for Control {
@@ -740,6 +748,8 @@ impl Default for Control {
             policy: std::sync::atomic::AtomicU8::new(ConflictPolicy::Ask.to_u8()),
             next_id: AtomicU64::new(1),
             stall_ms: AtomicU64::new(STALL_TIMEOUT.as_millis() as u64),
+            bandwidth_bps: AtomicU64::new(0),
+            max_retries: AtomicU64::new(0),
         }
     }
 }
@@ -761,6 +771,8 @@ impl Control {
                     cancelled: false,
                     batch,
                     parent,
+                    priority: 0,
+                    attempts: 0,
                 },
             );
         }
@@ -787,6 +799,72 @@ impl Control {
         {
             e.cancelled = true;
         }
+    }
+
+    /// Byte/s budget for one transfer; 0 = unlimited.
+    fn bandwidth_bps(&self) -> u64 {
+        self.bandwidth_bps.load(Ordering::Relaxed)
+    }
+
+    /// Automatic retries in addition to the first attempt; 0 = no retry.
+    fn max_retries(&self) -> u64 {
+        self.max_retries.load(Ordering::Relaxed)
+    }
+
+    fn priority(&self, id: u64) -> u8 {
+        let Ok(t) = self.transfers.lock() else {
+            return 0;
+        };
+        t.get(&id).map_or(0, |e| e.priority)
+    }
+
+    fn attempts_of(&self, id: u64) -> u8 {
+        let Ok(t) = self.transfers.lock() else {
+            return 0;
+        };
+        t.get(&id).map_or(0, |e| e.attempts)
+    }
+
+    fn bump_attempts(&self, id: u64) -> u8 {
+        let Ok(mut t) = self.transfers.lock() else {
+            return 0;
+        };
+        match t.get_mut(&id) {
+            Some(e) => {
+                e.attempts += 1;
+                e.attempts
+            }
+            None => 0,
+        }
+    }
+
+    fn set_priority(&self, id: u64, priority: u8) {
+        if let Ok(mut t) = self.transfers.lock()
+            && let Some(e) = t.get_mut(&id)
+        {
+            e.priority = priority;
+        }
+    }
+
+    /// True when a transfer that failed on attempt `attempts` should be retried again (bounded by the retry budget).
+    fn should_retry(&self, attempts: u8) -> bool {
+        (attempts as u64) < self.max_retries()
+    }
+
+    /// Exponential backoff before a retry: 200ms, 400ms, 800ms … capped at 30s.
+    fn backoff(&self, attempt: u8) -> Duration {
+        let exp = attempt.saturating_sub(1).min(8);
+        let ms = 200u64 << exp;
+        Duration::from_millis(ms.min(30_000))
+    }
+
+    /// Sleep that keeps a transfer within its byte/s budget, if a budget is set.
+    fn bandwidth_delay(&self, bytes: u64) -> Option<Duration> {
+        let bps = self.bandwidth_bps();
+        if bps == 0 {
+            return None;
+        }
+        Some(Duration::from_secs_f64(bytes as f64 / bps as f64))
     }
 
     /// How long one read or write of a transfer may move nothing.
@@ -1287,6 +1365,21 @@ impl Files {
     /// Applies to transfers that start after the call.
     pub fn set_checksum(&self, on: bool) {
         self.control.checksum.store(on, Ordering::Relaxed);
+    }
+
+    /// Byte/s budget for a single transfer (0 = unlimited).
+    pub fn set_bandwidth(&self, bps: u64) {
+        self.control.bandwidth_bps.store(bps, Ordering::Relaxed);
+    }
+
+    /// Automatic retries on failure, in addition to the first attempt (0 = no retry).
+    pub fn set_max_retries(&self, n: u64) {
+        self.control.max_retries.store(n, Ordering::Relaxed);
+    }
+
+    /// Runs a queued transfer before lower-priority ones (0 = default/queued).
+    pub fn set_priority(&self, id: u64, priority: u8) {
+        self.control.set_priority(id, priority);
     }
 
     #[cfg(test)]
@@ -5276,6 +5369,126 @@ mod tests {
             let data = h.remote_file(&name);
             assert!(data == b"original" || data == b"replacement");
         }
+    }
+
+    // ---- XFER-001: priority, bounded retries, bandwidth limit ----
+
+    #[test]
+    fn retry_budget_is_bounded_and_backoff_exponential() {
+        let c = Control::default();
+        assert_eq!(c.max_retries(), 0, "no retry by default");
+        assert!(!c.should_retry(0), "no retries unless configured");
+        assert_eq!(c.attempts_of(1), 0, "an unknown id has no attempts");
+
+        c.max_retries.store(3, Ordering::Relaxed);
+        assert!(c.should_retry(0));
+        assert!(c.should_retry(2));
+        assert!(!c.should_retry(3), "the budget is exclusive: 3 retries max");
+        // backoff: 200ms, 400ms, 800ms … capped at 30s
+        assert_eq!(c.backoff(1), Duration::from_millis(200));
+        assert_eq!(c.backoff(2), Duration::from_millis(400));
+        assert_eq!(c.backoff(3), Duration::from_millis(800));
+        assert_eq!(c.backoff(9), Duration::from_millis(30_000), "capped");
+        assert_eq!(c.backoff(0), Duration::from_millis(200));
+    }
+
+    #[test]
+    fn attempts_count_up_and_are_per_transfer() {
+        let c = Control::default();
+        c.max_retries.store(5, Ordering::Relaxed);
+        c.register(7, 100);
+        assert_eq!(c.attempts_of(7), 0);
+        assert_eq!(c.bump_attempts(7), 1);
+        assert_eq!(c.bump_attempts(7), 2);
+        assert_eq!(c.attempts_of(7), 2);
+        assert_eq!(c.attempts_of(8), 0, "another transfer keeps its own count");
+        assert!(c.should_retry(2), "2 < 5 so it is still retryable");
+        assert!(c.should_retry(4));
+        assert!(!c.should_retry(5), "the budget is exclusive");
+    }
+
+    #[test]
+    fn bandwidth_delay_is_unlimited_by_default_and_scales_when_set() {
+        let c = Control::default();
+        assert_eq!(c.bandwidth_bps(), 0, "0 = unlimited");
+        assert_eq!(c.bandwidth_delay(1024 * 1024), None);
+
+        c.bandwidth_bps.store(1000, Ordering::Relaxed);
+        assert_eq!(c.bandwidth_bps(), 1000);
+        let one_kib = c.bandwidth_delay(1024).expect("a budget is set");
+        let expected = 1024u64.saturating_sub(1000);
+        assert!(
+            (one_kib.as_millis() as u64 + expected) >= 1024 && one_kib.as_millis() as u64 <= 1025,
+            "1024B at 1000B/s ~1.024s, got {one_kib:?}"
+        );
+        let two_kib = c.bandwidth_delay(2048).expect("a budget is set");
+        assert!(
+            (two_kib.as_millis() as u64) >= 2048 && two_kib.as_millis() as u64 <= 2049,
+            "scales with bytes: {two_kib:?}"
+        );
+    }
+
+    #[test]
+    fn fifo_queue_keeps_submission_order_at_equal_priority() {
+        let Some(h) = Harness::start("fifo") else {
+            return;
+        };
+        // Five tiny uploads, all default priority: they must finish in submission order.
+        let mut ids = Vec::new();
+        for i in 0..5u32 {
+            let src = h.dir.join(format!("fifo-{i}.txt"));
+            std::fs::write(&src, format!("file {i}")).expect("write");
+            ids.push(h.files.upload(src, h.remote()));
+        }
+        let mut finished = Vec::new();
+        for _ in 0..5 {
+            match h.next() {
+                Event::TransferDone { id, .. } => finished.push(id),
+                other => panic!("expected a transfer done, got {other:?}"),
+            }
+        }
+        assert_eq!(
+            finished, ids,
+            "equal priority stays FIFO: {finished:?} vs {ids:?}"
+        );
+    }
+
+    #[test]
+    fn priority_reorders_the_waiting_queue() {
+        let Some(h) = Harness::start("priority") else {
+            return;
+        };
+        // High-priority items are enqueued and prioritized before a big low-priority one, so the
+        // engine must finish the small prioritized transfers before the big one. (The heap comparator
+        // itself is covered deterministically by tree::tests::queued_orders_by_priority_then_submission.)
+        let small = h.dir.join("prio-small.txt");
+        std::fs::write(&small, b"tiny").expect("write");
+        let small2 = h.dir.join("prio-small2.txt");
+        std::fs::write(&small2, b"tiny2").expect("write");
+        let big = h.dir.join("prio-big.bin");
+        std::fs::File::create(&big)
+            .and_then(|f| f.set_len(64 << 20))
+            .expect("sparse");
+        let b = h.files.upload(small, h.remote());
+        let b2 = h.files.upload(small2, h.remote());
+        h.files.set_priority(b, 255);
+        h.files.set_priority(b2, 255);
+        let a = h.files.upload(big, h.remote());
+        let mut order = Vec::new();
+        for _ in 0..3 {
+            match h.next() {
+                Event::TransferDone { id, .. } => order.push(id),
+                other => panic!("expected a transfer done, got {other:?}"),
+            }
+        }
+        assert_eq!(
+            order,
+            vec![b, b2, a],
+            "the prioritized transfers finish before the big one: {order:?}"
+        );
+        // Both small files landed with the right bytes.
+        assert_eq!(h.remote_file("prio-small.txt"), b"tiny");
+        assert_eq!(h.remote_file("prio-small2.txt"), b"tiny2");
     }
 
     // ---- Folder transfers (FTP_COMMANDER_R1 M1, M9) ----
