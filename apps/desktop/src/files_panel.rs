@@ -26,7 +26,7 @@ use gpui::{
 use myterm_files::{ConflictChoice, Mode, Op, join_remote, parent_remote};
 use myterm_terminal::{WorkingDir, same_host};
 use std::cell::Cell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use unicode_width::UnicodeWidthStr;
 
@@ -1036,6 +1036,55 @@ impl FilesPanel {
         self.fc.update(cx, |c, cx| {
             c.download(vec![(remote, name, size)], downloads_dir(), Mode::Copy, cx)
         });
+    }
+
+    /// Opens a remote file for editing in a local editor: downloads it to the session's private temp dir,
+    /// then launches the external editor on the local copy. The caller saves with [`Self::save_edit`].
+    /// Returns the edit transfer id.
+    #[allow(dead_code)]
+    fn start_edit(&mut self, remote: String, name: String, cx: &mut Context<Self>) -> u64 {
+        let _ = name;
+        self.fc
+            .update(cx, |c, cx| c.download_edit(remote.clone(), cx))
+    }
+
+    /// Saves the edited local copy of edit session `id` back to the remote path (safe save: temp + rename,
+    /// remote-change detection).
+    #[allow(dead_code)]
+    fn save_edit(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, cx| {
+            c.upload_edit(id, cx);
+        });
+    }
+
+    /// Answers the edit question for `id`: [`EditAnswer::Proceed`] overwrites the remote file,
+    /// [`EditAnswer::Keep`] keeps the local copy untouched.
+    #[allow(dead_code)]
+    fn answer_edit(&mut self, id: u64, answer: myterm_files::EditAnswer, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, cx| {
+            c.answer_edit(id, answer, cx);
+        });
+    }
+
+    /// Launches the platform's external editor on `local` (fire-and-forget: the caller saves when done).
+    #[allow(dead_code)]
+    fn open_external_editor(local: &Path) {
+        #[cfg(target_os = "macos")]
+        {
+            let _ = std::process::Command::new("open")
+                .args(["-t", local])
+                .spawn();
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let _ = std::process::Command::new("xdg-open").arg(local).spawn();
+        }
+        #[cfg(windows)]
+        {
+            let _ = std::process::Command::new("cmd")
+                .args(["/c", "start", "", "", local.to_string_lossy().as_ref()])
+                .spawn();
+        }
     }
 
     fn upload_paths(&mut self, paths: Vec<PathBuf>, remote_dir: String, cx: &mut Context<Self>) {
