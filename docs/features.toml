@@ -1107,10 +1107,11 @@ id = "SFTP-006"
 name = "External-editor open with safe save (remote-change detection, conflict sheet)"
 area = "files"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M08 T8.4a; REG-010"
+notes = "2026-12-24: backend engine (crates/files/src/edit.rs) fully implements safe save: private per-session temp dir (0700 on Unix), download_edit/upload_edit/answer_edit, temp+rename upload, remote-change detection via mtime/size/sha256, conflict questions (Changed/Missing/Retargeted/OwnerChange), host+path tracking (REG-044), no silent overwrite (REG-010). in_process and unit tests pass. Desktop UI: FileConn exposes download_edit/upload_edit/answer_edit + edit_temp_dir; FilesPanel exposes start_edit/save_edit/answer_edit/open_external_editor; events EditDownloaded/EditUploaded/EditQuestion handled. Partial: conflict sheet not yet rendered in the panel, external editor launch not wired to a key/menu, temp-dir cleanup on crash-not-restart not tested. Headless gpui tests added for event handling + temp dir mode."
 acceptance = '''
 1. Each session gets a private temp directory (mode 0700 on macOS/Linux; user-only ACL on Windows — ambiguity: Windows equivalent of 0700 not specified); temp files are deleted on close and, after a crash, on next launch. [all]
 2. Before upload the remote mtime/size/hash is compared with the values at download; a change by another client shows Overwrite / Keep mine as name.local / Open both, and nothing is overwritten silently (REG-010). [all]

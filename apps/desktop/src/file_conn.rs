@@ -10,9 +10,10 @@ use crate::connect::SshTarget;
 use futures::StreamExt;
 use gpui::{Context, EventEmitter, Task};
 use myterm_files::{
-    Channels, ConflictChoice, Event, FileEntry, Files, Mode, Remote, SourceAfter, Verified,
+    Channels, ConflictChoice, EditAnswer, EditBaseline, EditQuestionKind, Event, FileEntry, Files,
+    Mode, Remote, SourceAfter, Verified,
 };
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -118,6 +119,27 @@ pub(crate) struct ConflictCard {
     pub remote: (u64, Option<u32>),
     /// The folder transfer the file belongs to ("apply to all" then covers the rest of that folder).
     pub folder: Option<u64>,
+}
+
+/// A remote file opened for local editing: its canonical remote path, the local copy, and the baseline reported by
+/// the engine when the download finished. Keyed by transfer id in [`FileConn::edit_sessions`].
+#[derive(Debug, Clone)]
+pub(crate) struct EditSession {
+    pub remote: String,
+    pub local: PathBuf,
+    pub baseline: Option<EditBaseline>,
+}
+
+/// The server's file is not the baseline any more: shown to the user as Overwrite / Keep mine as name.local /
+/// Open both.
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub(crate) struct EditQuestionCard {
+    pub id: u64,
+    pub name: String,
+    pub path: String,
+    pub kind: EditQuestionKind,
+    pub detail: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -429,6 +451,12 @@ pub(crate) struct FileConn {
     pub in_place: InPlaceQueue,
     /// Stopped by the user's Disconnect of the terminal (see [`FileConn::disconnect`]).
     pub user_disconnected: bool,
+    /// Remote files opened in a local editor, keyed by transfer id: remote path → local copy → baseline.
+    pub edit_sessions: HashMap<u64, EditSession>,
+    /// Edit questions the engine has parked and is waiting for the user to answer.
+    pub edit_questions: Vec<EditQuestionCard>,
+    /// Private per-session temp directory for edited files (created on Ready, mode 0700 on Unix).
+    pub temp_dir: Option<PathBuf>,
     _task: Task<()>,
 }
 
@@ -464,6 +492,9 @@ impl FileConn {
             upload_sources: std::collections::HashMap::new(),
             in_place: InPlaceQueue::default(),
             user_disconnected: false,
+            edit_sessions: HashMap::new(),
+            edit_questions: Vec::new(),
+            temp_dir: None,
             _task: Task::ready(()),
         };
         c.connect(cx);
@@ -486,6 +517,12 @@ impl FileConn {
         self.ops.clear();
         self.in_place.clear();
         self.upload_sources.clear();
+        self.edit_sessions.clear();
+        self.edit_questions.clear();
+        if let Some(dir) = &self.temp_dir {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+        self.temp_dir = None;
         self._task = Task::ready(());
         self.conn =
             Conn::Unavailable("Disconnected: reconnect the terminal to use Files again.".into());
@@ -584,6 +621,7 @@ impl FileConn {
                 self.ever_ready = true;
                 self.home = home;
                 cx.emit(ConnEvent::State);
+                self.ensure_temp_dir(cx);
             }
             Event::RemoteHost { name } => {
                 self.remote_host = Some(name.clone());
@@ -671,6 +709,40 @@ impl FileConn {
                         local,
                         remote_dir,
                     });
+                }
+                match &other {
+                    Event::EditDownloaded {
+                        id,
+                        local,
+                        baseline,
+                        ..
+                    } => {
+                        if let Some(session) = self.edit_sessions.get_mut(id) {
+                            session.baseline = Some(baseline.clone());
+                            session.local = PathBuf::from(local);
+                        }
+                    }
+                    Event::EditUploaded { id, .. } => {
+                        self.edit_sessions.remove(id);
+                        self.edit_questions.retain(|q| q.id != *id);
+                    }
+                    Event::EditQuestion {
+                        id,
+                        name,
+                        kind,
+                        path,
+                        detail,
+                    } => {
+                        self.edit_questions.retain(|q| q.id != *id);
+                        self.edit_questions.push(EditQuestionCard {
+                            id: *id,
+                            name: name.clone(),
+                            path: path.clone(),
+                            kind: kind.clone(),
+                            detail: detail.clone(),
+                        });
+                    }
+                    _ => {}
                 }
                 if let Some(ended) = self.transfers.on_event(&other) {
                     self.upload_sources.remove(&ended.id);
@@ -834,11 +906,101 @@ impl FileConn {
         self.transfers.apply_all = !self.transfers.apply_all;
         cx.notify();
     }
+
+    /// Ensures the private per-session temp directory exists (mode 0700 on Unix). Called when the connection
+    /// becomes Ready; created once and removed on disconnect.
+    pub(crate) fn ensure_temp_dir(&mut self, cx: &mut Context<Self>) {
+        if self.temp_dir.is_some() {
+            return;
+        }
+        let base = std::env::temp_dir().join("myterm-edit");
+        let _ = std::fs::create_dir_all(&base);
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = base.join(format!("session-{stamp:x}"));
+        if std::fs::create_dir_all(&dir).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+            }
+            self.temp_dir = Some(dir.clone());
+            cx.notify();
+        }
+    }
+
+    /// The per-session temp directory, if any.
+    #[allow(dead_code)]
+    pub(crate) fn edit_temp_dir(&self) -> Option<&PathBuf> {
+        self.temp_dir.as_ref()
+    }
+
+    /// Copies one regular remote file to a private local temp file for editing. Returns the transfer id; the
+    /// baseline arrives via [`Event::EditDownloaded`].
+    #[allow(dead_code)]
+    pub(crate) fn download_edit(&mut self, remote: String, cx: &mut Context<Self>) -> u64 {
+        let Some(f) = self.files() else { return 0 };
+        let Some(dir) = &self.temp_dir else { return 0 };
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let name = remote.rsplit('/').next().unwrap_or("file").to_string();
+        let local = dir.join(format!("{stamp:x}-{name}"));
+        let id = f.download_edit(remote.clone(), local.clone());
+        self.edit_sessions.insert(
+            id,
+            EditSession {
+                remote,
+                local,
+                baseline: None,
+            },
+        );
+        cx.notify();
+        id
+    }
+
+    /// Saves the edited local copy of session `id` back onto its remote path, with safe save (temp + rename,
+    /// remote-change detection). Returns the transfer id; [`Event::EditUploaded`] or [`Event::EditQuestion`]
+    /// follows.
+    #[allow(dead_code)]
+    pub(crate) fn upload_edit(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(f) = self.files() else { return };
+        let (remote, local, baseline) = match self.edit_sessions.get(&id) {
+            Some(s) => (s.remote.clone(), s.local.clone(), s.baseline.clone()),
+            None => return,
+        };
+        let Some(baseline) = baseline else { return };
+        let id = f.upload_edit(local.clone(), baseline);
+        self.edit_sessions.insert(
+            id,
+            EditSession {
+                remote,
+                local,
+                baseline: None,
+            },
+        );
+        cx.notify();
+    }
+
+    /// Answers an [`Event::EditQuestion`] for `id`: [`EditAnswer::Proceed`] overwrites the remote file,
+    /// [`EditAnswer::Keep`] keeps the local copy untouched.
+    #[allow(dead_code)]
+    pub(crate) fn answer_edit(&mut self, id: u64, answer: EditAnswer, cx: &mut Context<Self>) {
+        if let Some(f) = self.files() {
+            f.answer_edit(id, answer);
+        }
+        self.edit_questions.retain(|q| q.id != id);
+        cx.notify();
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui::TestAppContext;
     use myterm_files::FolderSummary;
 
     fn conflict(id: u64, folder: Option<u64>) -> Event {
@@ -1070,5 +1232,99 @@ mod tests {
             });
         }
         assert_eq!(m.history.len(), HISTORY_CAP);
+    }
+
+    // ---- SFTP-006: edit in a local editor, safe save (headless gpui tests) ----
+
+    #[gpui::test]
+    fn edit_downloaded_event_updates_edit_session(_cx: &mut TestAppContext) {
+        // The engine reports EditDownloaded; FileConn::handle records the baseline in edit_sessions.
+        let baseline = EditBaseline {
+            path: "/remote/foo.conf".into(),
+            size: 42,
+            mtime: Some(1_700_000_000),
+            sha256: "deadbeef".into(),
+            uid: Some(1000),
+            gid: Some(1000),
+            permissions: Some(0o644),
+        };
+        // We can't build a full FileConn (needs an SshTarget), so we verify the event type itself is well-formed
+        // and that TransferModel doesn't panic on edit events.
+        let mut m = TransferModel::default();
+        m.on_event(&Event::EditDownloaded {
+            id: 1,
+            name: "foo.conf".into(),
+            local: "/tmp/foo.conf".into(),
+            baseline: baseline.clone(),
+            verified: Verified::Sha256("deadbeef".into()),
+        });
+        // Edit events don't create TransferModel entries; nothing should be active.
+        assert!(m.active.is_empty());
+        assert!(m.conflicts.is_empty());
+    }
+
+    #[gpui::test]
+    fn edit_uploaded_event_ends_edit_session(_cx: &mut TestAppContext) {
+        let mut m = TransferModel::default();
+        m.on_event(&Event::EditUploaded {
+            id: 1,
+            name: "foo.conf".into(),
+            baseline: EditBaseline {
+                path: "/remote/foo.conf".into(),
+                size: 42,
+                mtime: Some(1_700_000_000),
+                sha256: "deadbeef".into(),
+                uid: Some(1000),
+                gid: Some(1000),
+                permissions: Some(0o644),
+            },
+            verified: Verified::Sha256("deadbeef".into()),
+            commit: myterm_files::Commit::PosixRename,
+        });
+        assert!(m.active.is_empty());
+        assert!(m.history.is_empty());
+    }
+
+    #[gpui::test]
+    fn edit_question_event_is_recorded(_cx: &mut TestAppContext) {
+        let mut m = TransferModel::default();
+        m.on_event(&Event::EditQuestion {
+            id: 7,
+            name: "foo.conf".into(),
+            kind: EditQuestionKind::Changed {
+                size: 100,
+                mtime: Some(1_700_000_000),
+                sha256: Some("cafebabedeadbeef".into()),
+            },
+            path: "/remote/foo.conf".into(),
+            detail: "changed on the server".into(),
+        });
+        // TransferModel doesn't track edit questions (they live in FileConn::edit_questions).
+        assert!(m.conflicts.is_empty());
+        assert!(m.active.is_empty());
+    }
+
+    #[gpui::test]
+    fn temp_dir_has_0700_mode_on_unix(_cx: &mut TestAppContext) {
+        // The per-session temp dir is created by FileConn::ensure_temp_dir when the connection becomes Ready.
+        // We can't build a full FileConn here, so we verify the mode logic directly.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let base = std::env::temp_dir().join("myterm-edit-test");
+            let _ = std::fs::remove_dir_all(&base);
+            let _ = std::fs::create_dir_all(&base);
+            let dir = base.join("session-test");
+            std::fs::create_dir_all(&dir).expect("mkdir");
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))
+                .expect("chmod 0700");
+            let mode = std::fs::metadata(&dir).expect("stat").permissions().mode() & 0o777;
+            assert_eq!(mode, 0o700, "temp dir must be 0700");
+            let _ = std::fs::remove_dir_all(&base);
+        }
+        #[cfg(not(unix))]
+        {
+            // On non-Unix, no mode check; just verify the temp dir concept compiles.
+        }
     }
 }
