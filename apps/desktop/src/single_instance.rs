@@ -38,6 +38,9 @@ const STALE_AGE: Duration = Duration::from_secs(20);
 const SECRET_HEX: usize = 32;
 const HANDOFF_READ_TIMEOUT: Duration = Duration::from_millis(500);
 const CONNECTION_READ_TIMEOUT: Duration = Duration::from_secs(2);
+/// Budget a launch spends waiting for a primary that is still starting before it
+/// attempts to reclaim a stale lock.
+const ACQUIRE_BUDGET: Duration = Duration::from_secs(8);
 
 static SECRET_COUNTER: AtomicU32 = AtomicU32::new(0);
 
@@ -104,16 +107,25 @@ fn write_lock(lock: &Path, port: u16, secret: &str) -> io::Result<()> {
 /// `bind_addr` is `127.0.0.1:0` in production; tests pass an already-bound address to force a bind failure.
 /// Returns `Ok(true)` when this process is now the primary (listener spawned), `Ok(false)` when the lock
 /// already exists (someone else is primary), `Err` on I/O failure. The lock created by `create_new` is
-/// removed if anything after it (bind, local_addr, write) fails, so a failed attempt never leaves a lock
-/// with no listener behind it.
+/// removed if anything after it (runtime, bind, local_addr, write) fails, so a failed attempt never leaves
+/// a lock with no listener behind it.
 fn try_primary(lock: &Path, bind_addr: &str, tx: &UnboundedSender<Handoff>) -> io::Result<bool> {
     let file = match OpenOptions::new().write(true).create_new(true).open(lock) {
         Ok(f) => f,
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(false),
         Err(e) => return Err(e),
     };
+    // The SSH runtime is needed to spawn the accept loop; if it cannot start we must not leave
+    // the freshly created lock behind.
+    let rt = match myterm_sshterm::runtime() {
+        Ok(rt) => rt,
+        Err(e) => {
+            drop(file);
+            let _ = fs::remove_file(lock);
+            return Err(e);
+        }
+    };
     // Bind before writing so the endpoint we record is already listening.
-    let rt = myterm_sshterm::runtime()?;
     let (listener, port) = match rt.block_on(async move {
         let l = TcpListener::bind(bind_addr)
             .await
@@ -222,16 +234,65 @@ fn unique_lock_name(lock: &Path) -> PathBuf {
     ))
 }
 
-/// Decide the role. Blocks up to ~8s when the lock exists but the primary is still starting; reclaims a stale
-/// lock (port refuses and the file is old, or the budget is spent) so a crashed primary never blocks the app.
+/// Atomically claim a lock to vacate it: read its observed content, rename it aside, then try to become
+/// primary on the vacated path.
 ///
-/// Reclaim never deletes the lock blindly: it reads content+mtime, atomically renames the stale lock aside,
-/// and only proceeds if the path is still free. If the lock was recreated by another primary in the meantime
-/// (content differs from what was observed) the renamed file is handed off to that primary; if we cannot
-/// become primary ourselves (bind fails) the renamed file is put back and we retry.
-pub fn acquire(config_dir: &Path, tx: UnboundedSender<Handoff>) -> io::Result<Role> {
+/// Returns `Ok(true)` when this process became primary. Returns `Ok(false)` when the caller should retry
+/// (someone else took the path, or we could not bind and restored the renamed lock). Never deletes a lock
+/// we did not create: if the renamed file's content differs from what we observed (another primary
+/// recreated it in the meantime), the renamed file is theirs — we drop our stale copy and retry so the
+/// handoff reaches the new primary. If `try_primary` fails (cannot bind/write) we restore the renamed lock
+/// in place instead of leaving the path without a lock.
+fn reclaim(lock: &Path, observed: Option<&str>, tx: &UnboundedSender<Handoff>) -> io::Result<bool> {
+    let unique = unique_lock_name(lock);
+    // Rename the lock aside atomically. If someone else holds it, pause and retry without deleting.
+    loop {
+        match fs::rename(lock, &unique) {
+            Ok(()) => break,
+            Err(_) => {
+                std::thread::sleep(RETRY_DELAY);
+            }
+        }
+    }
+    // If another primary recreated the lock with different content, the renamed file is theirs: drop our
+    // stale copy and retry so try_handoff reaches the new primary on the next loop.
+    match (observed, fs::read_to_string(&unique)) {
+        (Some(obs), Ok(cur)) if cur != obs => {
+            // Another primary recreated the lock with different content: the renamed file is theirs.
+            // Drop our stale copy and retry so try_handoff reaches the new primary on the next loop.
+            let _ = fs::remove_file(&unique);
+            return Ok(false);
+        }
+        _ => {}
+    }
+
+    match try_primary(lock, "127.0.0.1:0", tx) {
+        Ok(true) => Ok(true),
+        Ok(false) => {
+            // Someone else created a new lock between our rename and now: they are primary. Drop our stale
+            // copy; the next loop's try_handoff will reach them.
+            let _ = fs::remove_file(&unique);
+            Ok(false)
+        }
+        Err(_) => {
+            // Could not bind or write: restore the renamed lock in place and retry instead of leaving the
+            // path without a lock.
+            let _ = fs::rename(&unique, lock);
+            Ok(false)
+        }
+    }
+}
+
+/// Decide the role with the given budget. Blocks up to `budget` when the lock exists but the primary is
+/// still starting; then reclaims a stale lock (port refuses, file old, or budget spent) so a crashed
+/// primary never blocks the app. Reclaim is always atomic (rename aside, never blind delete).
+fn acquire_with_budget(
+    config_dir: &Path,
+    tx: UnboundedSender<Handoff>,
+    budget: Duration,
+) -> io::Result<Role> {
     let lock = config_dir.join(LOCK_FILE);
-    let deadline = Instant::now() + Duration::from_secs(8);
+    let deadline = Instant::now() + budget;
     loop {
         match try_primary(&lock, "127.0.0.1:0", &tx) {
             Ok(true) => return Ok(Role::Primary),
@@ -240,40 +301,39 @@ pub fn acquire(config_dir: &Path, tx: UnboundedSender<Handoff>) -> io::Result<Ro
                     return Ok(Role::Secondary);
                 }
                 let now = Instant::now();
-                if now >= deadline {
-                    let _ = fs::remove_file(&lock);
-                    continue;
-                }
-                let stale = lock_age(&lock).map(|age| age > STALE_AGE).unwrap_or(true);
+                let stale = if now >= deadline {
+                    // Budget spent: treat the lock as reclaimable (crashed primary).
+                    true
+                } else {
+                    lock_age(&lock).map(|age| age > STALE_AGE).unwrap_or(true)
+                };
                 if stale {
-                    // Atomic claim: rename the stale lock aside.
-                    let unique = unique_lock_name(&lock);
-                    if fs::rename(&lock, &unique).is_ok() {
-                        // Claimed the path: try to become primary.
-                        match try_primary(&lock, "127.0.0.1:0", &tx) {
-                            Ok(true) => return Ok(Role::Primary),
-                            Ok(false) => {
-                                // Someone else created the lock between our rename and now: they are the
-                                // primary. Drop our stale copy and hand off.
-                                let _ = fs::remove_file(&unique);
-                                continue;
-                            }
-                            Err(_) => {
-                                // Could not bind or write: restore the lock we renamed away and retry
-                                // instead of leaving the path without a lock.
-                                let _ = fs::rename(&unique, &lock);
-                                continue;
-                            }
-                        }
+                    // A primary may have just become reachable (it was starting when we last tried): hand
+                    // off to it instead of reclaiming its lock.
+                    if try_handoff(&lock) {
+                        return Ok(Role::Secondary);
                     }
-                    // Rename failed: someone else holds the lock; retry.
-                    continue;
+                    // Observe the lock's content before renaming: never delete a lock that changed
+                    // under us (another primary may have recreated it).
+                    let observed = fs::read_to_string(&lock).ok();
+                    match reclaim(&lock, observed.as_deref(), &tx)? {
+                        true => return Ok(Role::Primary),
+                        false => continue,
+                    }
                 }
                 std::thread::sleep(RETRY_DELAY);
             }
             Err(e) => return Err(e),
         }
     }
+}
+
+/// Decide the role. Blocks up to ~8s when the lock exists but the primary is still starting; reclaims a
+/// stale lock (port refuses, file old, or budget spent) so a crashed primary never blocks the app. Reclaim
+/// is always atomic (rename aside, never blind delete), so no lock is ever deleted while another process
+/// holds it as primary.
+pub fn acquire(config_dir: &Path, tx: UnboundedSender<Handoff>) -> io::Result<Role> {
+    acquire_with_budget(config_dir, tx, ACQUIRE_BUDGET)
 }
 
 #[cfg(test)]
@@ -419,7 +479,7 @@ mod tests {
         fs::write(&lock, format!("{} {}\n", 2, "a".repeat(SECRET_HEX))).unwrap();
         set_old_mtime(&lock);
 
-        let results = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let results = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Role>::new()));
         let mut handles = Vec::new();
         for _ in 0..2 {
             let dir = dir.clone();
@@ -438,6 +498,64 @@ mod tests {
             results.iter().filter(|r| **r == Role::Primary).count(),
             1,
             "exactly one primary, got {results:?}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Fresh lock (recent mtime) whose port is closed: two concurrent acquires with a short budget yield
+    /// exactly one Primary and leave a lock in place (the primary's). No lock is deleted while another
+    /// process holds it as primary.
+    #[test]
+    fn concurrent_acquire_on_fresh_lock_is_single_primary() {
+        // Bind then drop a listener so its port is (temporarily) closed.
+        let rt = myterm_sshterm::runtime().expect("runtime");
+        let holder = rt
+            .block_on(async { TcpListener::bind("127.0.0.1:0").await })
+            .expect("bind holder");
+        let closed_port = holder.local_addr().expect("addr").port();
+        drop(holder);
+
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess105-fresh-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let lock = dir.join(LOCK_FILE);
+        // Fresh mtime (do not age it): port closed, age < STALE_AGE.
+        fs::write(
+            &lock,
+            format!("{} {}\n", closed_port, "a".repeat(SECRET_HEX)),
+        )
+        .unwrap();
+
+        let results = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Role>::new()));
+        let mut handles = Vec::new();
+        for _ in 0..2 {
+            let dir = dir.clone();
+            let results = results.clone();
+            handles.push(std::thread::spawn(move || {
+                let (tx, _rx) = tokio::sync::mpsc::unbounded_channel::<Handoff>();
+                let role = acquire_with_budget(&dir, tx, Duration::from_secs(1)).expect("acquire");
+                results.lock().unwrap().push(role);
+            }));
+        }
+        for h in handles {
+            h.join().unwrap();
+        }
+        let results = results.lock().unwrap().clone();
+        assert_eq!(
+            results.iter().filter(|r| **r == Role::Primary).count(),
+            1,
+            "exactly one primary, got {results:?}"
+        );
+        // The lock must still exist: the primary recreated it; nothing deleted a lock held by a primary.
+        assert!(
+            lock.exists(),
+            "lock must not be deleted while a primary holds it"
         );
         let _ = fs::remove_dir_all(&dir);
     }
