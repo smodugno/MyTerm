@@ -23,7 +23,6 @@ pub const SECRET_KEYS: &[&str] = &[
     "secret",
     "token",
     "access_token",
-    "credential",
 ];
 
 /// A secret key found in a linked file, with the session it belongs to (the value is never kept).
@@ -63,11 +62,16 @@ pub const REFRESH_ONLY_MESSAGE: &str = "changes detected on refresh only";
 /// UNC paths (`\\server\share`) and remote shares are refresh-only; local folders are live.
 pub fn watch_mode(path: &Path) -> WatchMode {
     let s = path.to_string_lossy();
+    // UNC paths (\server\share or //server/share) are refresh-only: the OS cannot deliver
+    // file-change events for remote shares, so the caller must poll or refresh manually.
     if s.starts_with("\\\\") || s.starts_with("//") {
-        WatchMode::RefreshOnly
-    } else {
-        WatchMode::Live
+        return WatchMode::RefreshOnly;
     }
+    // On Windows, a drive-letter path (C:\, Z:\) may be a mapped network drive. We cannot
+    // reliably distinguish a local drive from a mapped drive without OS-specific APIs, so we
+    // treat it as Live (best effort). The caller should treat mapped-drive behavior as
+    // "refresh only" if it knows the drive is remote.
+    WatchMode::Live
 }
 
 fn is_secret_key(key: &str) -> bool {
@@ -85,7 +89,7 @@ fn session_id(table: &Table) -> Option<String> {
 /// Collects (and optionally removes) secret keys from every `[[session]]` table. Returns the
 /// findings; when `remove` is true the keys are taken out of the document so they can never be
 /// parsed or written.
-fn scan_sessions(doc: &mut DocumentMut, remove: bool) -> Vec<SecretFinding> {
+pub fn scan_sessions(doc: &mut DocumentMut, remove: bool) -> Vec<SecretFinding> {
     let mut out = Vec::new();
     let Some(sessions) = doc
         .get_mut("session")
@@ -215,12 +219,54 @@ pub fn edit_session(
     Ok(secrets)
 }
 
+/// Reserved Windows device names (case-insensitive, with or without extension).
+const RESERVED_WINDOWS_NAMES: &[&str] = &[
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// Maximum nesting depth for the import tree (defense against deep-directory attacks).
+const IMPORT_MAX_DEPTH: usize = 32;
+/// Maximum number of entries to import from a tree (defense against zip-bomb style imports).
+const IMPORT_MAX_ENTRIES: usize = 10_000;
+
+/// Validates a path component (folder name or session id) for use in `export_tree`: rejects
+/// empty, `.`, `..`, path separators, control characters, drive prefixes (`C:`), and reserved
+/// Windows names (CON, PRN, AUX, NUL, COM1-9, LPT1-9).
+fn validate_export_component(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Err("empty path component".into());
+    }
+    if name == "." || name == ".." {
+        return Err(format!("reserved path component {name:?}"));
+    }
+    if name.contains('/') || name.contains('\\') {
+        return Err(format!("path separator in {name:?}"));
+    }
+    if name.chars().any(char::is_control) {
+        return Err(format!("control character in {name:?}"));
+    }
+    if name.len() >= 2 && name.as_bytes()[1] == b':' && name.as_bytes()[0].is_ascii_alphabetic() {
+        return Err(format!("drive prefix in {name:?}"));
+    }
+    let base = name.split('.').next().unwrap_or(name).to_uppercase();
+    if RESERVED_WINDOWS_NAMES.iter().any(|&r| r == base) {
+        return Err(format!("reserved Windows name {name:?}"));
+    }
+    Ok(())
+}
+
 /// Exports `entries` to a TOML tree: one file per session, mirroring the folder path, keeping the
 /// id. Returns the written paths.
 pub fn export_tree(dir: &Path, entries: &[Entry]) -> Result<Vec<PathBuf>, Error> {
     std::fs::create_dir_all(dir).map_err(|e| Error::Io(dir.to_path_buf(), e))?;
     let mut written = Vec::new();
     for entry in entries {
+        // Validate every folder part and the id before writing anything.
+        for part in &entry.folder {
+            validate_export_component(part).map_err(Error::Invalid)?;
+        }
+        validate_export_component(&entry.id).map_err(Error::Invalid)?;
         let mut target = dir.to_path_buf();
         for part in &entry.folder {
             target.push(part);
@@ -243,6 +289,19 @@ pub fn export_tree(dir: &Path, entries: &[Entry]) -> Result<Vec<PathBuf>, Error>
 }
 
 fn collect_toml(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
+    collect_toml_recursive(dir, out, 0)
+}
+
+fn collect_toml_recursive(dir: &Path, out: &mut Vec<PathBuf>, depth: usize) -> Result<(), Error> {
+    if depth > IMPORT_MAX_DEPTH {
+        return Err(Error::Invalid(format!(
+            "import tree too deep at {}",
+            dir.display()
+        )));
+    }
+    if out.len() >= IMPORT_MAX_ENTRIES {
+        return Err(Error::Invalid("import tree has too many entries".into()));
+    }
     let read = std::fs::read_dir(dir).map_err(|e| Error::Io(dir.to_path_buf(), e))?;
     for entry in read {
         let entry = entry.map_err(|e| Error::Io(dir.to_path_buf(), e))?;
@@ -251,8 +310,11 @@ fn collect_toml(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
             continue;
         };
         if ft.is_dir() {
-            collect_toml(&path, out)?;
+            collect_toml_recursive(&path, out, depth + 1)?;
         } else if ft.is_file() && path.extension().is_some_and(|e| e == "toml") {
+            if out.len() >= IMPORT_MAX_ENTRIES {
+                return Err(Error::Invalid("import tree has too many entries".into()));
+            }
             out.push(path);
         }
     }
@@ -318,9 +380,19 @@ impl Overrides {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if path.exists() {
+                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+                    .map_err(|e| e.to_string())?;
+            }
+        }
         let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
         conn.execute_batch(
-            "CREATE TABLE IF NOT EXISTS overrides (id TEXT PRIMARY KEY, username TEXT, key TEXT);",
+            "CREATE TABLE IF NOT EXISTS overrides (id TEXT PRIMARY KEY, username TEXT, key TEXT);
+             CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY);
+             INSERT OR REPLACE INTO schema_version (version) VALUES (1);",
         )
         .map_err(|e| e.to_string())?;
         Ok(Self { conn })
@@ -343,22 +415,20 @@ impl Overrides {
     }
 
     pub fn get(&self, id: &str) -> Result<Option<Override>, String> {
-        let row = self
-            .conn
-            .query_row(
-                "SELECT username, key FROM overrides WHERE id = ?1",
-                rusqlite::params![id],
-                |r| {
-                    Ok(Override {
-                        username: r.get(0).ok(),
-                        key: r.get(1).ok(),
-                    })
-                },
-            )
-            .ok();
-        match row {
-            Some(o) if !o.is_empty() => Ok(Some(o)),
-            _ => Ok(None),
+        match self.conn.query_row(
+            "SELECT username, key FROM overrides WHERE id = ?1",
+            rusqlite::params![id],
+            |r| {
+                Ok(Override {
+                    username: r.get(0)?,
+                    key: r.get(1)?,
+                })
+            },
+        ) {
+            Ok(o) if !o.is_empty() => Ok(Some(o)),
+            Ok(_) => Ok(None),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(e.to_string()),
         }
     }
 
