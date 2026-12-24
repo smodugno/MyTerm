@@ -1660,9 +1660,11 @@ impl Store {
     }
 
     /// Replaces the entry with the same id and saves. Returns false (nothing written) if the id is unknown
-    /// or the entry is equal to the stored one (no-op, file bytes untouched). Returns an error if the update
-    /// touches a field that cannot be written losslessly (nested structs: ssh, serial, desktop, legacy,
-    /// log, paste, highlight, term_settings); the caller decides what to do, nothing is written.
+    /// or the entry is equal to the stored one (no-op, file bytes untouched). A purely scalar change is
+    /// applied losslessly (temp + rename, comments/key order/unknown keys preserved). If a complex field
+    /// (ssh, serial, desktop, legacy, log, paste, highlight, term_settings) changed, falls back to a full
+    /// re-serialization: the entry is updated but this file's comments are not preserved. Nothing is
+    /// written only when the entry is unknown.
     pub fn update(&mut self, entry: Entry) -> Result<bool, Error> {
         if let Some(ok) = self.try_update_lossless(&entry)? {
             return Ok(ok);
@@ -1671,8 +1673,9 @@ impl Store {
     }
 
     /// Returns Some(ok) when applied losslessly (false = unknown id or no changes), None when a full
-    /// re-serialization is needed (file changed on disk). Returns an error if a complex (non-scalar)
-    /// field changed — the caller decides, nothing is written.
+    /// re-serialization is needed (file changed on disk, or a complex field changed). A complex-field
+    /// change is not an error here: update() falls back to update_reserialize, which updates the entry
+    /// but does not preserve this file's comments.
     fn try_update_lossless(&mut self, entry: &Entry) -> Result<Option<bool>, Error> {
         self.writable()?;
         let Some(old) = self.entries.iter().find(|e| e.id == entry.id).cloned() else {
@@ -1689,9 +1692,9 @@ impl Store {
         if myterm_paths::store::Fingerprint::of(Some(&disk_bytes)) != self.disk {
             return Ok(None);
         }
-        match scalar_changes(&old, entry)? {
-            None => Ok(Some(false)),
-            Some(changes) => {
+        match scalar_changes(&old, entry) {
+            Ok(None) => Ok(Some(false)),
+            Ok(Some(changes)) => {
                 let found = linked::edit_session(&self.path, &entry.id, |table| {
                     for (key, diff) in &changes {
                         match diff {
@@ -1712,6 +1715,9 @@ impl Store {
                 self.reload_from_disk()?;
                 Ok(Some(true))
             }
+            // Complex (non-scalar) field changed: cannot edit losslessly. Return None so
+            // update() falls back to update_reserialize (full re-serialization).
+            Err(_) => Ok(None),
         }
     }
 
@@ -4782,7 +4788,7 @@ port = 22
     }
 
     #[test]
-    fn sess003_update_ssh_options_and_combined_name_persisted() {
+    fn sess003_update_complex_field_persists_via_full_reserialize() {
         let dir = std::env::temp_dir().join(format!(
             "MyTerm-sess003-ssh-{}-{}",
             std::process::id(),
@@ -4802,21 +4808,21 @@ host = "192.0.2.1"
         std::fs::write(&path, text).unwrap();
         let mut s = Store::load(&path).expect("load");
         let mut e = s.get("s1").expect("s1").clone();
-        // ssh.compression is a complex field (nested SshOptions): lossless path must refuse.
+        // ssh.compression is a complex field (nested SshOptions): lossless edit cannot touch it,
+        // so update() falls back to a full re-serialization and persists it anyway.
         e.ssh.compression = true;
-        let err = s.update(e.clone()).unwrap_err();
-        assert!(err.to_string().contains("not lossless"), "{err}");
-        // Nothing was written.
-        let text_after = std::fs::read_to_string(&path).unwrap();
-        assert!(!text_after.contains("compression"));
-        // Now a scalar-only change works.
-        e.ssh.compression = false;
         e.name = "Alpha-2".to_string();
         assert!(s.update(e.clone()).expect("update"));
         let again = Store::load(&path).expect("reload");
         let e2 = again.get("s1").expect("s1");
         assert_eq!(e2.name, "Alpha-2");
         assert_eq!(e2.host, "192.0.2.1");
+        assert!(e2.ssh.compression, "compression should be true");
+        // A second identical update is a no-op: file bytes untouched.
+        let before = std::fs::read_to_string(&path).unwrap();
+        assert!(!s.update(e2.clone()).expect("no-op"));
+        let after = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(before, after);
     }
 
     #[test]
