@@ -26,6 +26,7 @@ use std::io;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -1532,6 +1533,11 @@ struct AgentSigner<'a> {
     gate: &'a PromptGate,
     asker: &'a Asker,
     limit: Duration,
+    /// True when the key being signed is a FIDO/security key (sk-*). The broker is told to show the explicit
+    /// "touch your key" state instead of the generic "agent signing" state.
+    is_sk: bool,
+    /// Set to `true` when the signature timeout expires on an sk-* key, so the caller can emit [`Error::SkTouchTimeout`].
+    sk_timed_out: Option<Arc<AtomicBool>>,
 }
 
 impl Signer for AgentSigner<'_> {
@@ -1545,8 +1551,13 @@ impl Signer for AgentSigner<'_> {
         to_sign: Vec<u8>,
     ) -> impl Future<Output = std::result::Result<Vec<u8>, Self::Error>> + Send {
         let fingerprint = key.public_key().fingerprint(HashAlg::Sha256).to_string();
+        let is_sk = self.is_sk;
         async move {
-            self.asker.notice(Notice::AgentSigning { fingerprint });
+            if is_sk {
+                self.asker.notice(Notice::TouchKey { fingerprint });
+            } else {
+                self.asker.notice(Notice::AgentSigning { fingerprint });
+            }
             let out = {
                 let _paused = self.gate.pause();
                 tokio::time::timeout(self.limit, self.agent.auth_sign(key, hash_alg, to_sign)).await
@@ -1554,7 +1565,12 @@ impl Signer for AgentSigner<'_> {
             self.asker.notice(Notice::AgentDone);
             match out {
                 Ok(r) => r,
-                Err(_) => Err(AgentAuthError::Key(russh::keys::Error::AgentFailure)),
+                Err(_) => {
+                    if is_sk && let Some(flag) = &self.sk_timed_out {
+                        flag.store(true, Ordering::Relaxed);
+                    }
+                    Err(AgentAuthError::Key(russh::keys::Error::AgentFailure))
+                }
             }
         }
     }
@@ -1620,11 +1636,18 @@ async fn auth_agent(
             }
         };
         st.take_key_offer();
+        let fingerprint = fp(&id);
+        let hop_label = asker.label.clone();
+        let is_sk = matches!(alg, Algorithm::SkEd25519 | Algorithm::SkEcdsaSha2NistP256);
+        let sk_timed_out = Arc::new(AtomicBool::new(false));
+        let sk_timed_out_clone = sk_timed_out.clone();
         let mut signer = AgentSigner {
             agent: &mut agent,
             gate: &asker.gate,
             asker,
             limit: cfg.agent_sign_timeout,
+            is_sk,
+            sk_timed_out: Some(sk_timed_out_clone),
         };
         let res = match id {
             AgentIdentity::PublicKey { key, .. } => {
@@ -1638,6 +1661,14 @@ async fn auth_agent(
                     .await
             }
         };
+        // A FIDO/security-key signature that times out while waiting for user presence is a specific error,
+        // not a silent fall-through to the next identity (REG-028).
+        if sk_timed_out.load(Ordering::Relaxed) {
+            return Err(Error::SkTouchTimeout {
+                hop: hop_label.into(),
+                fingerprint,
+            });
+        }
         match res {
             Ok(AuthResult::Success) => return Ok(Step::Done),
             Ok(AuthResult::Failure {

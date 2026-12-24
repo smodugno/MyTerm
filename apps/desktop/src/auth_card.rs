@@ -808,6 +808,9 @@ fn step_text(hop: &HopLabel, step: &Step) -> String {
         Step::AgentSigning { fingerprint } => format!(
             "Waiting for the SSH agent to sign with {fingerprint} (touch or confirm your key if it asks)…"
         ),
+        Step::TouchKey { fingerprint } => {
+            format!("Touch your security key {fingerprint} now, then confirm on the device…")
+        }
         Step::Authenticated => format!("Signed in to {who}."),
         Step::OpeningShell => "Opening a shell…".into(),
     }
@@ -2055,12 +2058,46 @@ mod ui_tests {
             other => panic!("{other:?}"),
         }
     }
+
+    /// SSH-007: the progress banner shows the explicit "touch your security key" state for an sk-* key.
+    #[gpui::test]
+    fn touch_key_step_shows_explicit_state(cx: &mut TestAppContext) {
+        let (tx, rx) = mpsc::channel(8);
+        let (term, cx) = cx.add_window_view(|window, cx| {
+            let focus = cx.focus_handle();
+            let pane = cx.new(|cx| AuthPane::new(rx, false, false, focus.clone(), cx));
+            window.focus(&focus, cx);
+            Term { pane, focus }
+        });
+        cx.run_until_parked();
+        let pane = term.read_with(cx, |t, _| t.pane.clone());
+        let hop = hop();
+        let step = Step::TouchKey {
+            fingerprint: "SHA256:test-fp".into(),
+        };
+        tx.try_send(Request::Progress {
+            hop: hop.clone(),
+            step: step.clone(),
+        })
+        .expect("queue progress");
+        cx.run_until_parked();
+        let got = pane.read_with(cx, |p, _| p.progress_step().cloned());
+        assert_eq!(got, Some(step.clone()));
+        let text = step_text(&hop, &step);
+        assert!(text.contains("Touch your security key"));
+        assert!(text.contains("SHA256:test-fp"));
+    }
 }
 
 /// For the terminal view's type-ahead tests (BUG-083). Kept after the test modules: their source checks read the code
 /// before the first `#[cfg(test)]`.
 #[cfg(test)]
 impl AuthPane {
+    /// The current progress step, if any (test-only).
+    pub(crate) fn progress_step(&self) -> Option<&Step> {
+        self.step.as_ref().map(|(_, s)| s)
+    }
+
     /// Whether anything was typed into the visible card's fields (`None`: no card).
     pub(crate) fn card_has_text(&self, cx: &App) -> Option<bool> {
         self.active

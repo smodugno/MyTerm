@@ -112,6 +112,13 @@ pub enum Error {
     #[error("{hop}: cancelled")]
     Cancelled { hop: Box<HopLabel> },
 
+    /// Waiting for user presence on a FIDO/security key (sk-*) timed out before the signature completed.
+    #[error("{hop}: waiting for touch on security key {fingerprint} timed out")]
+    SkTouchTimeout {
+        hop: Box<HopLabel>,
+        fingerprint: String,
+    },
+
     #[error("{hop}: wrong passphrase for {path}")]
     WrongPassphrase { hop: Box<HopLabel>, path: String },
 
@@ -178,6 +185,7 @@ impl Error {
             | Error::HostKeyCertWrongPrincipal { .. }
             | Error::HostKeyCertUntrusted { .. } => "host-key",
             Error::Cancelled { .. } => "cancelled",
+            Error::SkTouchTimeout { .. } => "auth",
             Error::WrongPassphrase { .. } | Error::AuthFailed { .. } => "auth",
             Error::UserCertExpired { .. } | Error::UserCertWrongPrincipal { .. } => "auth",
             Error::ServerClosed { .. } => "server",
