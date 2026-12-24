@@ -3,7 +3,7 @@
 - [x] TERM-018 | terminal | Escape-sequence hardening + parser fuzzing
 - [ ] SSH-002 | ssh | Connection diagnostics timeline (DNS→TCP→KEX→host key→auth→PTY→shell→SFTP)
 - [ ] SSH-006 | ssh | SSH certificates and @cert-authority
-- [ ] SSH-007 | ssh | FIDO/sk hardware keys with \
+- [ ] SSH-007 | ssh | FIDO/sk hardware keys with "touch your key" state
 - [x] SSH-015 | ssh | Per-host legacy algorithm opt-in (never silent)
 - [ ] SFTP-006 | files | External-editor open with safe save (remote-change detection, conflict sheet)
 - [ ] XFER-001 | files | Transfer queue: concurrency, priority, pause/resume, retry, bandwidth limit, history
@@ -13,4 +13,4 @@
 - [ ] TERM-117 | terminal | Keyboard copy mode (vi-style selection) and on-screen hints to pick IPs, URLs, hashes, paths (entered via Leader)
 - [ ] REL-001 | release | Reproducible builds, CycloneDX SBOM, signed artifacts and build provenance attestations
 - [ ] TERM-120 | terminal | Tile view: show N tabs/sessions as an auto grid in one tab (2 and 4 pane presets, up to 16), entry point for broadcast
-- [ ] AUTO-108 | automation | Broadcast membership: per-pane include/exclude toggle, broadcast across tabs or a selected set of sessions, \
+- [ ] AUTO-108 | automation | Broadcast membership: per-pane include/exclude toggle, broadcast across tabs or a selected set of sessions, "paste to focused only" override
