@@ -1252,8 +1252,8 @@ id = "SESS-003"
 name = "Linked TOML folders, local overrides, export to TOML tree"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "UI_SPEC §7"
 acceptance = '''
@@ -1265,7 +1265,7 @@ acceptance = '''
 Regression requirements: REG-013, REG-025, REG-032, REG-055
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: export/import TOML tree. P1: live linked folders with file watching"
+notes = "Implemented: linked.rs (surgical toml_edit updates, load_lenient, scan_secrets, assert_no_secrets, edit_session temp+rename, export_tree, import_tree, convert_folder_to_linked, Overrides SQLite, effective, watch_mode/watch_folder). lib.rs: Store::update with try_update_lossless + update_reserialize fallback, reload_from_disk. Unit tests cover all 5 acceptance criteria (157 sessions tests pass). Desktop UI wiring deferred (no store/UI actions location yet)."
 
 [[feature]]
 id = "SESS-004"

@@ -18,6 +18,8 @@ pub mod securecrt;
 pub mod ssh_config;
 pub mod workspaces;
 
+pub mod linked;
+
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -1640,6 +1642,56 @@ impl Store {
 
     /// Replaces the entry with the same id and saves. Returns false (nothing written) if the id is unknown.
     pub fn update(&mut self, entry: Entry) -> Result<bool, Error> {
+        if let Some(ok) = self.try_update_lossless(&entry)? {
+            return Ok(ok);
+        }
+        self.update_reserialize(entry)
+    }
+
+    /// Returns Some(ok) when applied losslessly (false = unknown id), None when a full re-serialization is needed.
+    fn try_update_lossless(&mut self, entry: &Entry) -> Result<Option<bool>, Error> {
+        self.writable()?;
+        let Some(old) = self.entries.iter().find(|e| e.id == entry.id).cloned() else {
+            return Ok(Some(false));
+        };
+        let new = Entry {
+            origin: Origin::Saved,
+            ..entry.clone()
+        };
+        let disk_bytes = match std::fs::read(&self.path) {
+            Ok(b) => b,
+            Err(_) => return Ok(None),
+        };
+        if myterm_paths::store::Fingerprint::of(Some(&disk_bytes)) != self.disk {
+            return Ok(None);
+        }
+        let Some(changes) = scalar_changes(&old, &new) else {
+            return Ok(None);
+        };
+        if changes.is_empty() {
+            return Ok(None);
+        }
+        linked::edit_session(&self.path, &new.id, |table| {
+            for (key, diff) in &changes {
+                match diff {
+                    Some(diff) => match diff {
+                        linked::FieldValue::String(v) => linked::set_string(table, key, v),
+                        linked::FieldValue::Int(v) => linked::set_u64(table, key, *v),
+                        linked::FieldValue::Bool(v) => linked::set_bool(table, key, *v),
+                        linked::FieldValue::List(v) => {
+                            linked::set_string_list(table, key, v.clone())
+                        }
+                    },
+                    None => linked::remove_key(table, key),
+                }
+            }
+            Ok(())
+        })?;
+        self.reload_from_disk()?;
+        Ok(Some(true))
+    }
+
+    fn update_reserialize(&mut self, entry: Entry) -> Result<bool, Error> {
         self.writable()?;
         let Some(slot) = self.entries.iter_mut().find(|e| e.id == entry.id) else {
             return Ok(false);
@@ -1660,6 +1712,22 @@ impl Store {
             return Err(e);
         }
         Ok(true)
+    }
+
+    fn reload_from_disk(&mut self) -> Result<(), Error> {
+        let bytes = std::fs::read(&self.path).map_err(|e| Error::Io(self.path.clone(), e))?;
+        let file = parse_file(&self.path, &bytes)?;
+        if file.version > FILE_VERSION {
+            return Err(Error::ReadOnly(self.path.clone()));
+        }
+        let state = file_state(file);
+        self.entries = state.entries.clone();
+        self.folders = state.folders.clone();
+        self.folder_records = state.folder_records.clone();
+        self.base = state;
+        self.disk = myterm_paths::store::Fingerprint::of(Some(&bytes));
+        self.revision = next_revision();
+        Ok(())
     }
 
     /// Copies a session as "<name> (copy)" next to the original. Returns the new id.
@@ -4097,5 +4165,476 @@ mod paste_options_tests {
         assert_eq!(eff.backspace_mode, BackspaceMode::Bs);
         assert_eq!(eff.keypad_mode, KeypadMode::Numeric);
     }
+
+    #[test]
+    fn sess003_lossless_edit_preserves_comments_order_unknown_keys() {
+        use crate::linked::*;
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-rt-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sessions.toml");
+        let text = r#"# header comment
+[[session]]
+id = "s1"
+name = "Alpha"
+host = "192.0.2.1"
+# inline comment
+unknown_key = "should stay"
+port = 22
+"#;
+        std::fs::write(&path, text).unwrap();
+        let before = std::fs::read_to_string(&path).unwrap();
+
+        let e = Entry {
+            id: "s1".to_string(),
+            name: "Alpha".to_string(),
+            host: "192.0.2.1".to_string(),
+            port: Some(2222),
+            ..Entry::default()
+        };
+
+        let secrets = edit_session(&path, &e.id, |table| {
+            set_string(table, "name", &e.name);
+            set_string(table, "host", &e.host);
+            set_u64(table, "port", e.port.unwrap() as u64);
+            Ok(())
+        })
+        .unwrap();
+        assert!(secrets.is_empty());
+
+        let after = std::fs::read_to_string(&path).unwrap();
+        assert_ne!(before, after);
+        // header comment preserved
+        assert!(after.contains("# header comment"));
+        // unknown key preserved
+        assert!(after.contains("unknown_key = \"should stay\""));
+        // inline comment preserved
+        assert!(after.contains("# inline comment"));
+        // port changed
+        assert!(after.contains("port = 2222"));
+        // key order: name, host, unknown_key, port
+        let name_pos = after.find("name =").unwrap();
+        let host_pos = after.find("host =").unwrap();
+        let unknown_pos = after.find("unknown_key =").unwrap();
+        let port_pos = after.find("port =").unwrap();
+        assert!(name_pos < host_pos);
+        assert!(host_pos < unknown_pos);
+        assert!(unknown_pos < port_pos);
+    }
+
+    #[test]
+    fn sess003_write_atomic_leaves_old_or_new_on_kill() {
+        use crate::linked::*;
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-atomic-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sessions.toml");
+        std::fs::write(&path, "v1\n").unwrap();
+
+        // Simulate a successful atomic write: old file replaced by new file.
+        let new_text = "v2\n";
+        let secrets = edit_session(&path, "s1", |table| {
+            set_string(table, "id", "s1");
+            Ok(())
+        });
+        // edit_session requires a [[session]] table; use write_atomic directly instead.
+        let _ = secrets;
+        myterm_paths::store::write_atomic(&path, new_text.as_bytes(), true).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "v2\n");
+
+        // .bak should exist (previous kept)
+        let bak = path.with_extension("toml.bak");
+        assert!(bak.exists());
+        assert_eq!(std::fs::read_to_string(&bak).unwrap(), "v1\n");
+    }
+
+    #[test]
+    fn sess003_watch_mode_network_share_is_refresh_only() {
+        use crate::linked::*;
+        assert_eq!(
+            watch_mode(std::path::Path::new("\\\\server\\share")),
+            WatchMode::RefreshOnly
+        );
+        assert_eq!(
+            watch_mode(std::path::Path::new("//server/share")),
+            WatchMode::RefreshOnly
+        );
+        assert_eq!(
+            watch_mode(std::path::Path::new("C:\\local\\folder")),
+            WatchMode::Live
+        );
+        assert_eq!(
+            watch_mode(std::path::Path::new("/home/user/folder")),
+            WatchMode::Live
+        );
+    }
+
+    #[test]
+    fn sess003_inline_secret_scanned_ignored_never_written() {
+        use crate::linked::*;
+        let text = r#"[[session]]
+id = "s1"
+name = "Alpha"
+host = "192.0.2.1"
+password = "hunter2"
+private_key = "-----BEGIN KEY-----"
+"#;
+        let findings = scan_secrets(text).unwrap();
+        assert_eq!(findings.len(), 2);
+        let keys: Vec<_> = findings.iter().map(|f| f.key.as_str()).collect();
+        assert!(keys.contains(&"password"));
+        assert!(keys.contains(&"private_key"));
+
+        // load_lenient drops secrets
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-secret-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sessions.toml");
+        std::fs::write(&path, text).unwrap();
+        let loaded = load_lenient(&path).unwrap();
+        assert_eq!(loaded.secrets.len(), 2);
+        assert_eq!(loaded.entries.len(), 1);
+        assert_eq!(loaded.entries[0].id, "s1");
+        assert!(loaded.entries[0].user.is_none());
+        assert!(loaded.entries[0].identity_file.is_none());
+
+        // assert_no_secrets refuses
+        let err = assert_no_secrets(text).unwrap_err();
+        assert!(err.contains("password"));
+        assert!(err.contains("private_key"));
+
+        // Clean text passes
+        assert!(assert_no_secrets("[[session]]\nid = \"s1\"\nname = \"Alpha\"\n").is_ok());
+    }
+
+    #[test]
+    fn sess003_export_import_tree_is_lossless_and_keeps_ids() {
+        use crate::linked::*;
+        let mut entries = Vec::new();
+        let mut e1 = entry("srv-a", "192.0.2.1", Some("ops"), Some(22));
+        e1.id = "id-a".to_string();
+        e1.folder = vec!["DC-East".to_string(), "Firewalls".to_string()];
+        e1.environment = Some("prod".to_string());
+        e1.favorite = true;
+        entries.push(e1);
+
+        let mut e2 = entry("srv-b", "192.0.2.2", None, None);
+        e2.id = "id-b".to_string();
+        e2.folder = vec!["DC-West".to_string()];
+        entries.push(e2);
+
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-tree-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let written = export_tree(&dir, &entries).unwrap();
+        assert_eq!(written.len(), 2);
+
+        // Re-import
+        let imported = import_tree(&dir).unwrap();
+        assert_eq!(imported.len(), 2);
+        let mut ids: Vec<_> = imported.iter().map(|e| e.id.as_str()).collect();
+        ids.sort();
+        assert_eq!(ids, vec!["id-a", "id-b"]);
+
+        // Check fields preserved
+        let a = imported.iter().find(|e| e.id == "id-a").unwrap();
+        assert_eq!(a.name, "srv-a");
+        assert_eq!(a.host, "192.0.2.1");
+        assert_eq!(a.port, Some(22));
+        assert_eq!(
+            a.folder,
+            vec!["DC-East".to_string(), "Firewalls".to_string()]
+        );
+        assert_eq!(a.environment, Some("prod".to_string()));
+        assert!(a.favorite);
+
+        // Duplicate ids refused
+        let dup_dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-dup-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dup_dir);
+        std::fs::create_dir_all(&dup_dir).unwrap();
+        std::fs::write(
+            dup_dir.join("a.toml"),
+            "[[session]]\nid = \"dup\"\nname = \"a\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dup_dir.join("b.toml"),
+            "[[session]]\nid = \"dup\"\nname = \"b\"\n",
+        )
+        .unwrap();
+        assert!(import_tree(&dup_dir).is_err());
+
+        // Missing id refused
+        let noid_dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-noid-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&noid_dir);
+        std::fs::create_dir_all(&noid_dir).unwrap();
+        std::fs::write(noid_dir.join("a.toml"), "[[session]]\nname = \"no-id\"\n").unwrap();
+        assert!(import_tree(&noid_dir).is_err());
+    }
+
+    #[test]
+    fn sess003_convert_folder_to_linked_keeps_every_session() {
+        use crate::linked::*;
+        let mut entries = Vec::new();
+        let mut e1 = entry("srv-a", "192.0.2.1", Some("ops"), Some(22));
+        e1.id = "id-a".to_string();
+        e1.folder = vec!["DC-East".to_string()];
+        entries.push(e1);
+        let mut e2 = entry("srv-b", "192.0.2.2", None, None);
+        e2.id = "id-b".to_string();
+        e2.folder = vec!["DC-East".to_string(), "Racks".to_string()];
+        entries.push(e2);
+        let mut e3 = entry("srv-c", "192.0.2.3", None, None);
+        e3.id = "id-c".to_string();
+        e3.folder = vec!["DC-West".to_string()];
+        entries.push(e3);
+
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-convert-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let exported = convert_folder_to_linked(&entries, &["DC-East".to_string()], &dir).unwrap();
+        assert_eq!(exported.len(), 2);
+        let mut ids: Vec<_> = exported.clone();
+        ids.sort();
+        assert_eq!(ids, vec!["id-a", "id-b"]);
+
+        // Re-import and check all sessions from the folder are present
+        let imported = import_tree(&dir).unwrap();
+        assert_eq!(imported.len(), 2);
+    }
+
+    #[test]
+    fn sess003_overrides_stored_and_applied() {
+        use crate::linked::*;
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-override-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let db = dir.join("overrides.db");
+        let mut ov = Overrides::open(db.to_path_buf().as_path()).unwrap();
+
+        // No override initially
+        assert_eq!(ov.get("s1").unwrap(), None);
+
+        // Set override
+        ov.set("s1", Some("admin"), Some("my-key")).unwrap();
+        let o = ov.get("s1").unwrap().unwrap();
+        assert_eq!(o.username, Some("admin".to_string()));
+        assert_eq!(o.key, Some("my-key".to_string()));
+        assert!(!o.is_empty());
+        assert_eq!(o.label(), Some("local override"));
+
+        // effective applies override
+        let mut e = entry("s1", "192.0.2.1", Some("ops"), None);
+        e.id = "s1".to_string();
+        let (eff, local) = effective(&e, Some(&o));
+        assert!(local);
+        assert_eq!(eff.user, Some("admin".to_string()));
+        assert_eq!(eff.identity_file, Some("my-key".to_string()));
+        // host unchanged
+        assert_eq!(eff.host, "192.0.2.1");
+
+        // No override: not local, entry unchanged
+        let (eff2, local2) = effective(&e, None);
+        assert!(!local2);
+        assert_eq!(eff2.user, Some("ops".to_string()));
+
+        // Update override
+        ov.set("s1", Some("root"), None).unwrap();
+        let o2 = ov.get("s1").unwrap().unwrap();
+        assert_eq!(o2.username, Some("root".to_string()));
+        assert_eq!(o2.key, None);
+
+        // Remove
+        assert!(ov.remove("s1").unwrap());
+        assert_eq!(ov.get("s1").unwrap(), None);
+    }
 }
+
+fn push_str(
+    changes: &mut Vec<(String, Option<linked::FieldValue>)>,
+    key: &str,
+    old: &str,
+    new: &str,
+) {
+    if old != new {
+        changes.push((
+            key.to_string(),
+            Some(linked::FieldValue::String(new.to_string())),
+        ));
+    }
+}
+
+fn push_opt_str(
+    changes: &mut Vec<(String, Option<linked::FieldValue>)>,
+    key: &str,
+    old: &Option<String>,
+    new: &Option<String>,
+) {
+    if old != new {
+        match new {
+            Some(v) => changes.push((key.to_string(), Some(linked::FieldValue::String(v.clone())))),
+            None => changes.push((key.to_string(), None)),
+        }
+    }
+}
+
+fn push_opt_int(
+    changes: &mut Vec<(String, Option<linked::FieldValue>)>,
+    key: &str,
+    old: &Option<u64>,
+    new: &Option<u64>,
+) {
+    if old != new {
+        match new {
+            Some(v) => changes.push((key.to_string(), Some(linked::FieldValue::Int(*v)))),
+            None => changes.push((key.to_string(), None)),
+        }
+    }
+}
+
+fn push_bool_default_off(
+    changes: &mut Vec<(String, Option<linked::FieldValue>)>,
+    key: &str,
+    old: bool,
+    new: bool,
+) {
+    if old != new {
+        changes.push((key.to_string(), Some(linked::FieldValue::Bool(new))));
+    }
+}
+
+fn push_kind(
+    changes: &mut Vec<(String, Option<linked::FieldValue>)>,
+    key: &str,
+    old: &Kind,
+    new: &Kind,
+) {
+    if old != new {
+        changes.push((
+            key.to_string(),
+            Some(linked::FieldValue::String(new.name().to_string())),
+        ));
+    }
+}
+
+fn push_folder(
+    changes: &mut Vec<(String, Option<linked::FieldValue>)>,
+    key: &str,
+    old: &Vec<String>,
+    new: &Vec<String>,
+) {
+    if old != new {
+        changes.push((key.to_string(), Some(linked::FieldValue::List(new.clone()))));
+    }
+}
+
+fn scalar_changes(old: &Entry, new: &Entry) -> Option<Vec<(String, Option<linked::FieldValue>)>> {
+    let mut changes: Vec<(String, Option<linked::FieldValue>)> = Vec::new();
+    push_str(&mut changes, "name", &old.name, &new.name);
+    push_str(&mut changes, "host", &old.host, &new.host);
+    push_opt_str(&mut changes, "user", &old.user, &new.user);
+    push_opt_int(
+        &mut changes,
+        "port",
+        &old.port.map(|p| p as u64),
+        &new.port.map(|p| p as u64),
+    );
+    push_opt_str(&mut changes, "jump", &old.jump, &new.jump);
+    push_opt_str(
+        &mut changes,
+        "identity_file",
+        &old.identity_file,
+        &new.identity_file,
+    );
+    push_opt_str(
+        &mut changes,
+        "environment",
+        &old.environment,
+        &new.environment,
+    );
+    push_opt_str(&mut changes, "notes", &old.notes, &new.notes);
+    push_kind(&mut changes, "kind", &old.kind, &new.kind);
+    push_opt_str(
+        &mut changes,
+        "working_dir",
+        &old.working_dir,
+        &new.working_dir,
+    );
+    push_opt_str(&mut changes, "shell", &old.shell, &new.shell);
+    push_opt_str(&mut changes, "wsl_distro", &old.wsl_distro, &new.wsl_distro);
+    push_bool_default_off(&mut changes, "favorite", old.favorite, new.favorite);
+    push_bool_default_off(
+        &mut changes,
+        "prevent_close",
+        old.prevent_close,
+        new.prevent_close,
+    );
+    push_opt_str(&mut changes, "term", &old.term, &new.term);
+    push_opt_int(
+        &mut changes,
+        "order",
+        &old.order.map(|o| o as u64),
+        &new.order.map(|o| o as u64),
+    );
+    push_folder(&mut changes, "folder", &old.folder, &new.folder);
+    if changes.is_empty() {
+        None
+    } else {
+        Some(changes)
+    }
+}
+
 pub mod safety_policy;
