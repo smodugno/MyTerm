@@ -84,6 +84,15 @@ impl EngineLink {
         matches!(&*self.state.borrow(), State::Up { conn, .. } if conn.strong_count() > 0)
     }
 
+    /// The connection's SSH-002 diagnostics timeline (DNS/TCP/KEX/host key/auth/PTY/shell/SFTP) as text, or `None`
+    /// while the connection is not up. Safe to render; it never contains secrets.
+    pub fn timeline(&self) -> Option<String> {
+        match &*self.state.borrow() {
+            State::Up { conn, .. } => conn.upgrade().map(|c| c.timeline().export()),
+            _ => None,
+        }
+    }
+
     /// Resolves `true` once up, `false` if the link ended first. Runtime-agnostic (the UI awaits it on its executor).
     pub fn up(&self) -> impl std::future::Future<Output = bool> + Send + 'static {
         let mut rx = self.state.subscribe();

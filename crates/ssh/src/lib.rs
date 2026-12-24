@@ -38,6 +38,7 @@ pub mod keys;
 mod known_hosts;
 mod paths;
 pub mod proxy;
+mod timeline;
 pub mod x11;
 
 pub use broker::{
@@ -52,7 +53,7 @@ pub use channel::{
 };
 pub use client::{AgentKey, AgentListing, HopInfo, IMPLICIT_MAC, Negotiated, agent_identities};
 pub use config::{AgentSource, AuthMethods, ConnectConfig, HopConfig, Keepalive, LegacyAlgorithms};
-pub use connection::{Connection, ExecFailure, SftpStream, connect};
+pub use connection::{Connection, ExecFailure, SftpStream, connect, connect_with_timeline};
 pub use error::{Error, Result};
 pub use forward::{ForwardHandle, LocalForward};
 pub use known_hosts::{
@@ -64,4 +65,5 @@ pub use proxy::{Proxy, ProxyAuth, ProxyKind, ProxyServer};
 /// Re-exported so callers of [`Connection::open_sftp`] need no direct russh-sftp dependency (the one russh-family type in
 /// the API until our own SFTP engine lands).
 pub use russh_sftp::client::SftpSession;
+pub use timeline::{Phase, Span, Status, Timeline};
 pub use x11::{X11Forwarding, X11Mode, X11Outcome, X11Status, XDisplay};

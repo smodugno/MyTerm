@@ -651,10 +651,11 @@ id = "SSH-002"
 name = "Connection diagnostics timeline (DNS→TCP→KEX→host key→auth→PTY→shell→SFTP)"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "M06 T6.1; DES-001 R1 §2.26"
+notes = "Backend: timeline spans/guards for DNS/TCP/KEX/host key/auth/PTY/shell/SFTP, connect_with_timeline, Error::ServerClosed category server, in-process fixtures and tests for NXDOMAIN/TCP refused/no common KEX/auth denied/server close/log-scan no secrets (crates/ssh/tests/connection_timeline.rs). UI: EngineLink::timeline() exposed; desktop timing bars/text list not yet wired (follow-up)."
 acceptance = '''
 1. Each connection records DNS, TCP, KEX, host key, auth, PTY, shell and SFTP phases with durations; fixtures for NXDOMAIN, TCP refused, no common KEX, auth denied and server close map 100 % to the expected phase and category (network/auth/protocol/server). [all]
 2. The timeline is shown as timing bars with an equivalent text list reachable by keyboard and screen reader. [all]

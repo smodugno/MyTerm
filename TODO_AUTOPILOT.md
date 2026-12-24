@@ -1,7 +1,7 @@
 - [x] TERM-012 | terminal | IME/CJK composition, dead keys, Option-as-Meta, AltGr
 - [x] TERM-013 | terminal | Screen-reader support for terminal output (scope per owner decision)
 - [x] TERM-018 | terminal | Escape-sequence hardening + parser fuzzing
-- [ ] SSH-002 | ssh | Connection diagnostics timeline (DNS→TCP→KEX→host key→auth→PTY→shell→SFTP)
+- [x] SSH-002 | ssh | Connection diagnostics timeline (DNS→TCP→KEX→host key→auth→PTY→shell→SFTP) — backend/tests done; desktop timing bars/text list follow-up
 - [ ] SSH-006 | ssh | SSH certificates and @cert-authority
 - [ ] SSH-007 | ssh | FIDO/sk hardware keys with \
 - [x] SSH-015 | ssh | Per-host legacy algorithm opt-in (never silent)

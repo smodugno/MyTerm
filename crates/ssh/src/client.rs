@@ -10,6 +10,7 @@ use crate::config::{AgentSource, ConnectConfig, HopConfig, LegacyAlgorithms};
 use crate::error::{Error, Result};
 use crate::known_hosts::{HostKey, HostKeyCheck, KnownHosts};
 use crate::proxy::{self, Proxy};
+use crate::timeline::{Phase, PhaseGuard, Status, Timeline};
 use crate::x11::InboundGate;
 use russh::client::{self, AuthResult, DisconnectReason, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::AgentIdentity;
@@ -20,9 +21,15 @@ use russh::{AgentAuthError, MethodKind, MethodSet, Preferred, Signer};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::future::Future;
+use std::io;
+use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::net::TcpStream;
 use tokio::runtime::Handle as Runtime;
 use tokio::sync::watch;
 use tokio::time::Instant;
@@ -185,12 +192,114 @@ pub(crate) struct ClientHandler {
     ended: watch::Sender<bool>,
     /// The target hop's inbound-channel gate (X11 grants). Jump hops have none and refuse every server-opened channel.
     inbound: Option<Arc<InboundGate>>,
+    /// Records the connection timeline on this hop's behalf.
+    timeline: Timeline,
+    /// The key-exchange span, finished by `kex_done`.
+    kex: PhaseGuard,
 }
 
 impl ClientHandler {
     fn refuse(&self, e: Error) {
         if let Ok(mut s) = self.shared.lock() {
             s.refusal = Some(e);
+        }
+    }
+
+    async fn check_server_key_inner(
+        &mut self,
+        presented: &PublicKeyOrCertificate,
+    ) -> std::result::Result<bool, russh::Error> {
+        let key = match presented {
+            PublicKeyOrCertificate::PublicKey { key, .. } => HostKey::new(key.clone()),
+            PublicKeyOrCertificate::Certificate(cert) => {
+                // We never advertise certificate host-key algorithms, so this is unexpected; refuse rather than guess.
+                let fp = HostKey::new(russh::keys::PublicKey::new(cert.public_key().clone(), ""))
+                    .fingerprint();
+                self.refuse(Error::HostKeyUnsupported {
+                    hop: self.label.clone().into(),
+                    fingerprint: fp,
+                    reason: "the server presented a host certificate, which is not supported yet",
+                });
+                return Ok(false);
+            }
+        };
+        let hop: Box<HopLabel> = Box::new(self.label.clone());
+        match self.known.check(&hop.host, hop.port, &key) {
+            HostKeyCheck::Known => {
+                if let Ok(mut s) = self.shared.lock() {
+                    s.host_key = Some((key, HostKeyStatus::Known));
+                }
+                Ok(true)
+            }
+            HostKeyCheck::Unknown(fingerprint) => {
+                let prompt = Prompt {
+                    hop: (*hop).clone(),
+                    kind: PromptKind::HostKey {
+                        algorithm: key.algorithm(),
+                        fingerprint: fingerprint.clone(),
+                    },
+                    attempt: 1,
+                    host_key: key.clone(),
+                    host_key_status: None,
+                    host_key_first_use: false,
+                    after_partial_success: false,
+                };
+                let mut cancelled = self.cancelled.clone();
+                let answer = tokio::select! {
+                    a = self.gate.ask(&*self.broker, prompt) => a,
+                    _ = cancelled.wait_for(|c| *c) => Answer::Cancel,
+                };
+                match answer {
+                    Answer::AcceptHostKey => {
+                        if let Ok(mut s) = self.shared.lock() {
+                            s.host_key = Some((key, HostKeyStatus::AcceptedFirstUse));
+                        }
+                        Ok(true)
+                    }
+                    Answer::Cancel => {
+                        self.refuse(Error::Cancelled { hop });
+                        Ok(false)
+                    }
+                    _ => {
+                        self.refuse(Error::HostKeyNotAccepted { hop, fingerprint });
+                        Ok(false)
+                    }
+                }
+            }
+            HostKeyCheck::Changed {
+                expected,
+                got,
+                line,
+            } => {
+                self.refuse(Error::HostKeyChanged {
+                    hop,
+                    expected,
+                    got,
+                    line,
+                });
+                Ok(false)
+            }
+            HostKeyCheck::Revoked(fingerprint) => {
+                self.refuse(Error::HostKeyRevoked { hop, fingerprint });
+                Ok(false)
+            }
+            HostKeyCheck::CertAuthorityUnsupported(fingerprint) => {
+                self.refuse(Error::HostKeyUnsupported {
+                    hop,
+                    fingerprint,
+                    reason: "known_hosts trusts a @cert-authority for this host, and host certificates are not supported yet",
+                });
+                Ok(false)
+            }
+            HostKeyCheck::Unverifiable { got, line, reason } => {
+                self.refuse(Error::HostKeyUnverifiable {
+                    hop,
+                    got,
+                    line,
+                    reason,
+                });
+                Ok(false)
+            }
         }
     }
 }
@@ -362,6 +471,15 @@ impl client::Handler for ClientHandler {
                 mac: mac_in_use(&names.cipher, names.client_mac.as_ref()),
             });
         }
+        self.kex.finish(
+            format!(
+                "kex {} / host key {} / cipher {}",
+                names.kex.as_ref(),
+                names.key.as_str(),
+                names.cipher.as_ref()
+            ),
+            Status::Ok,
+        );
         Ok(())
     }
 
@@ -392,98 +510,15 @@ impl client::Handler for ClientHandler {
         &mut self,
         presented: &PublicKeyOrCertificate,
     ) -> std::result::Result<bool, Self::Error> {
-        let key = match presented {
-            PublicKeyOrCertificate::PublicKey { key, .. } => HostKey::new(key.clone()),
-            PublicKeyOrCertificate::Certificate(cert) => {
-                // We never advertise certificate host-key algorithms, so this is unexpected; refuse rather than guess.
-                let fp = HostKey::new(russh::keys::PublicKey::new(cert.public_key().clone(), ""))
-                    .fingerprint();
-                self.refuse(Error::HostKeyUnsupported {
-                    hop: self.label.clone().into(),
-                    fingerprint: fp,
-                    reason: "the server presented a host certificate, which is not supported yet",
-                });
-                return Ok(false);
-            }
+        let mut guard = PhaseGuard::new(&self.timeline, self.label.index, Phase::HostKey);
+        let result = self.check_server_key_inner(presented).await;
+        let (detail, status) = match &result {
+            Ok(true) => ("host key verified".to_string(), Status::Ok),
+            Ok(false) => ("host key refused".to_string(), Status::Failed),
+            Err(error) => (error.to_string(), Status::Failed),
         };
-        let hop: Box<HopLabel> = Box::new(self.label.clone());
-        match self.known.check(&hop.host, hop.port, &key) {
-            HostKeyCheck::Known => {
-                if let Ok(mut s) = self.shared.lock() {
-                    s.host_key = Some((key, HostKeyStatus::Known));
-                }
-                Ok(true)
-            }
-            HostKeyCheck::Unknown(fingerprint) => {
-                let prompt = Prompt {
-                    hop: (*hop).clone(),
-                    kind: PromptKind::HostKey {
-                        algorithm: key.algorithm(),
-                        fingerprint: fingerprint.clone(),
-                    },
-                    attempt: 1,
-                    host_key: key.clone(),
-                    host_key_status: None,
-                    host_key_first_use: false,
-                    after_partial_success: false,
-                };
-                let mut cancelled = self.cancelled.clone();
-                let answer = tokio::select! {
-                    a = self.gate.ask(&*self.broker, prompt) => a,
-                    _ = cancelled.wait_for(|c| *c) => Answer::Cancel,
-                };
-                match answer {
-                    Answer::AcceptHostKey => {
-                        if let Ok(mut s) = self.shared.lock() {
-                            s.host_key = Some((key, HostKeyStatus::AcceptedFirstUse));
-                        }
-                        Ok(true)
-                    }
-                    Answer::Cancel => {
-                        self.refuse(Error::Cancelled { hop });
-                        Ok(false)
-                    }
-                    _ => {
-                        self.refuse(Error::HostKeyNotAccepted { hop, fingerprint });
-                        Ok(false)
-                    }
-                }
-            }
-            HostKeyCheck::Changed {
-                expected,
-                got,
-                line,
-            } => {
-                self.refuse(Error::HostKeyChanged {
-                    hop,
-                    expected,
-                    got,
-                    line,
-                });
-                Ok(false)
-            }
-            HostKeyCheck::Revoked(fingerprint) => {
-                self.refuse(Error::HostKeyRevoked { hop, fingerprint });
-                Ok(false)
-            }
-            HostKeyCheck::CertAuthorityUnsupported(fingerprint) => {
-                self.refuse(Error::HostKeyUnsupported {
-                    hop,
-                    fingerprint,
-                    reason: "known_hosts trusts a @cert-authority for this host, and host certificates are not supported yet",
-                });
-                Ok(false)
-            }
-            HostKeyCheck::Unverifiable { got, line, reason } => {
-                self.refuse(Error::HostKeyUnverifiable {
-                    hop,
-                    got,
-                    line,
-                    reason,
-                });
-                Ok(false)
-            }
-        }
+        guard.finish(detail, status);
+        result
     }
 }
 
@@ -707,6 +742,7 @@ pub(crate) async fn connect_chain(
     rt: &Runtime,
     closed: ClosedTx,
     gate: Arc<InboundGate>,
+    timeline: Timeline,
 ) -> Result<Vec<ConnectedHop>> {
     cfg.validate().map_err(Error::Config)?;
     let hops: Vec<&HopConfig> = cfg.hops().collect();
@@ -747,6 +783,7 @@ pub(crate) async fn connect_chain(
             cancelled: cancel_rx.clone(),
             closed: closed.clone(),
             gate: (i + 1 == count).then(|| gate.clone()),
+            timeline: timeline.clone(),
         };
         let prev = done.last().map(|c| &c.handle);
         match connect_hop(ctx, prev).await {
@@ -778,6 +815,108 @@ struct HopCtx<'a> {
     cancelled: watch::Receiver<bool>,
     closed: ClosedTx,
     gate: Option<Arc<InboundGate>>,
+    timeline: Timeline,
+}
+
+enum Transport {
+    Tcp(TcpStream),
+    Child(Box<proxy::ChildStream>),
+    Channel(Box<ChannelStream>),
+}
+
+impl AsyncRead for Transport {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Tcp(stream) => Pin::new(stream).poll_read(cx, buf),
+            Self::Child(stream) => Pin::new(&mut **stream).poll_read(cx, buf),
+            Self::Channel(stream) => Pin::new(&mut **stream).poll_read(cx, buf),
+        }
+    }
+}
+
+impl AsyncWrite for Transport {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        match self.get_mut() {
+            Self::Tcp(stream) => Pin::new(stream).poll_write(cx, buf),
+            Self::Child(stream) => Pin::new(&mut **stream).poll_write(cx, buf),
+            Self::Channel(stream) => Pin::new(&mut **stream).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Tcp(stream) => Pin::new(stream).poll_flush(cx),
+            Self::Child(stream) => Pin::new(&mut **stream).poll_flush(cx),
+            Self::Channel(stream) => Pin::new(&mut **stream).poll_flush(cx),
+        }
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Tcp(stream) => Pin::new(stream).poll_shutdown(cx),
+            Self::Child(stream) => Pin::new(&mut **stream).poll_shutdown(cx),
+            Self::Channel(stream) => Pin::new(&mut **stream).poll_shutdown(cx),
+        }
+    }
+}
+
+async fn connect_addrs(addrs: &[SocketAddr], timeout: Duration) -> io::Result<TcpStream> {
+    let mut last = None;
+    for addr in addrs {
+        match tokio::time::timeout(timeout, TcpStream::connect(addr)).await {
+            Ok(Ok(stream)) => return Ok(stream),
+            Ok(Err(error)) => last = Some(error),
+            Err(_) => {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "TCP connect timed out",
+                ));
+            }
+        }
+    }
+    Err(last.unwrap_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no addresses")))
+}
+
+async fn start_handshake(
+    rcfg: Arc<client::Config>,
+    transport: Transport,
+    handler: ClientHandler,
+    cfg: &ConnectConfig,
+    hop: HopLabel,
+) -> Result<SshHandle, Error> {
+    match tokio::time::timeout(
+        cfg.timeout,
+        client::connect_stream(rcfg, transport, handler),
+    )
+    .await
+    {
+        Ok(Ok(handle)) => Ok(handle),
+        Ok(Err(error)) => match error {
+            russh::Error::Disconnect | russh::Error::HUP | russh::Error::IO(_) => {
+                Err(Error::ServerClosed {
+                    hop: Box::new(hop.clone()),
+                    message: error.to_string(),
+                })
+            }
+            _ => Err(Error::Protocol {
+                hop: Box::new(hop.clone()),
+                message: error.to_string(),
+            }),
+        },
+        Err(_) => Err(Error::Timeout {
+            hop: Box::new(hop),
+            phase: "key exchange",
+            timeout: cfg.timeout,
+        }),
+    }
 }
 
 async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<ConnectedHop> {
@@ -791,21 +930,11 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         cancelled,
         closed,
         gate: inbound,
+        timeline,
     } = ctx;
     let gate = PromptGate::new();
     let shared = Arc::new(Mutex::new(HopShared::default()));
     let (ended_tx, ended) = watch::channel(false);
-    let handler = ClientHandler {
-        label: label.clone(),
-        broker: broker.clone(),
-        known: known.clone(),
-        gate: gate.clone(),
-        shared: shared.clone(),
-        cancelled,
-        closed,
-        ended: ended_tx,
-        inbound,
-    };
     let rcfg = russh_config(
         cfg,
         hop_cfg,
@@ -816,7 +945,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
 
     // Only a direct TCP connection has a meaningful peer address; via a proxy it stays None.
     let mut peer_addr = None;
-    let handshake = match (prev, &cfg.proxy) {
+    let transport = match (prev, &cfg.proxy) {
         (None, Some(Proxy::Server(p))) => {
             let what = format!("{} {}:{}", p.kind.name(), p.host, p.port);
             let tcp = proxy::connect_via(p, &hop_cfg.host, hop_cfg.port, cfg.timeout)
@@ -826,9 +955,7 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
                     proxy: what,
                     message: e.to_string(),
                 })?;
-            phase(ConnectPhase::KeyExchange);
-            gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
-                .await
+            Transport::Tcp(tcp)
         }
         (None, Some(Proxy::Command(argv))) => {
             let proxy_err = |message: String| Error::Proxy {
@@ -840,32 +967,41 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
                 .map_err(proxy_err)?;
             let child = proxy::ChildStream::spawn(&argv)
                 .map_err(|e| proxy_err(format!("can't start {:?}: {e}", argv[0])))?;
-            phase(ConnectPhase::KeyExchange);
-            // The child lives inside russh's session task: when the transport ends, the stream is dropped and the
-            // child killed (REG-057).
-            gate.timeout(cfg.timeout, client::connect_stream(rcfg, child, handler))
-                .await
+            Transport::Child(Box::new(child))
         }
         (None, None) => {
-            let tcp = tokio::time::timeout(
-                cfg.timeout,
-                tokio::net::TcpStream::connect((hop_cfg.host.as_str(), hop_cfg.port)),
-            )
-            .await
-            .map_err(|_| Error::Timeout {
-                hop: label.clone().into(),
-                phase: "TCP connect",
-                timeout: cfg.timeout,
-            })?
-            .map_err(|source| Error::Network {
-                hop: label.clone().into(),
-                source,
-            })?;
-            let _ = tcp.set_nodelay(true);
-            peer_addr = tcp.peer_addr().ok();
-            phase(ConnectPhase::KeyExchange);
-            gate.timeout(cfg.timeout, client::connect_stream(rcfg, tcp, handler))
-                .await
+            let mut dns = PhaseGuard::new(&timeline, label.index, Phase::Dns);
+            let addrs = match tokio::net::lookup_host((hop_cfg.host.as_str(), hop_cfg.port)).await {
+                Ok(addrs) => addrs.collect::<Vec<_>>(),
+                Err(error) => {
+                    let net_error = Error::Network {
+                        hop: Box::new(label.clone()),
+                        source: error,
+                    };
+                    dns.fail(&net_error);
+                    return Err(net_error);
+                }
+            };
+            dns.finish(format!("resolved {} address(es)", addrs.len()), Status::Ok);
+
+            let mut tcp = PhaseGuard::new(&timeline, label.index, Phase::Tcp);
+            let stream = connect_addrs(&addrs, cfg.timeout).await;
+            match stream {
+                Ok(stream) => {
+                    let _ = stream.set_nodelay(true);
+                    peer_addr = stream.peer_addr().ok();
+                    tcp.finish("connected", Status::Ok);
+                    Transport::Tcp(stream)
+                }
+                Err(error) => {
+                    let net_error = Error::Network {
+                        hop: Box::new(label.clone()),
+                        source: error,
+                    };
+                    tcp.fail(&net_error);
+                    return Err(net_error);
+                }
+            }
         }
         (Some(outer), _) => {
             let ch = tokio::time::timeout(
@@ -891,28 +1027,38 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
             // Pumped, so a slow inner hop can never stall the outer transport (B1).
             let stream = ChannelStream::new(ch, crate::channel::Limits::of(cfg), rt);
             phase(ConnectPhase::KeyExchange);
-            gate.timeout(cfg.timeout, client::connect_stream(rcfg, stream, handler))
-                .await
+            Transport::Channel(Box::new(stream))
         }
     };
 
-    let take_refusal = || shared.lock().ok().and_then(|mut s| s.refusal.take());
-    let mut handle = match handshake {
-        None => {
-            return Err(Error::Timeout {
-                hop: label.into(),
-                phase: "key exchange",
-                timeout: cfg.timeout,
-            });
-        }
-        Some(Err(source)) => {
-            return Err(take_refusal().unwrap_or(Error::Protocol {
-                hop: label.into(),
-                message: source.to_string(),
-            }));
-        }
-        Some(Ok(h)) => h,
+    let kex = PhaseGuard::new(&timeline, label.index, Phase::Kex);
+    let handler = ClientHandler {
+        label: label.clone(),
+        broker: broker.clone(),
+        known: known.clone(),
+        gate: gate.clone(),
+        shared: shared.clone(),
+        cancelled,
+        closed,
+        ended: ended_tx,
+        inbound,
+        timeline: timeline.clone(),
+        kex,
     };
+    let handle = match start_handshake(rcfg, transport, handler, cfg, label.clone()).await {
+        Ok(h) => h,
+        Err(e) => {
+            // A refused host key makes russh disconnect; return the stored refusal (e.g. Cancelled, HostKeyChanged)
+            // instead of a generic ServerClosed/Protocol error.
+            if let Some(refusal) = shared.lock().ok().and_then(|mut s| s.refusal.take()) {
+                return Err(refusal);
+            }
+            return Err(e);
+        }
+    };
+    phase(ConnectPhase::KeyExchange);
+
+    let mut handle = handle;
 
     let (host_key, host_key_status) = shared
         .lock()
@@ -924,6 +1070,15 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         })?;
 
     phase(ConnectPhase::Authenticating);
+    let fail = |handle: SshHandle, error: Error| async move {
+        let _ = tokio::time::timeout(
+            Duration::from_secs(2),
+            handle.disconnect(russh::Disconnect::ByApplication, "", "en"),
+        )
+        .await;
+        Err(error)
+    };
+    let mut auth = PhaseGuard::new(&timeline, label.index, Phase::Auth);
     let mut asker = Asker {
         label: label.clone(),
         broker: broker.clone(),
@@ -933,32 +1088,29 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         counts: HashMap::new(),
         after_partial_success: false,
     };
-    let auth = gate
+    let auth_result = gate
         .timeout(
             cfg.timeout,
             authenticate(&mut handle, cfg, hop_cfg, &mut asker),
         )
         .await;
-    let fail = |e: Error| async {
-        let _ = tokio::time::timeout(
-            Duration::from_secs(2),
-            handle.disconnect(russh::Disconnect::ByApplication, "", "en"),
-        )
-        .await;
-        Err(e)
-    };
-    let done = match auth {
+    let done = match auth_result {
         None => {
-            return fail(Error::Timeout {
+            let error = Error::Timeout {
                 hop: label.into(),
                 phase: "authentication",
                 timeout: cfg.timeout,
-            })
-            .await;
+            };
+            auth.fail(&error);
+            return fail(handle, error).await;
         }
-        Some(Err(e)) => return fail(e).await,
-        Some(Ok(d)) => d,
+        Some(Err(error)) => {
+            auth.fail(&error);
+            return fail(handle, error).await;
+        }
+        Some(Ok(done)) => done,
     };
+    auth.finish("authentication succeeded", Status::Ok);
     broker.notice_dyn(&label, Notice::Phase(ConnectPhase::Authenticated));
 
     let (banner, negotiated, kex_legacy_used) = shared

@@ -100,6 +100,9 @@ pub enum Error {
         message: String,
     },
 
+    #[error("{hop}: the server closed the connection: {message}")]
+    ServerClosed { hop: Box<HopLabel>, message: String },
+
     /// russh's error, as text (its types are not part of this crate's API: F21).
     #[error("{hop}: ssh protocol: {message}")]
     Protocol { hop: Box<HopLabel>, message: String },
@@ -121,7 +124,7 @@ pub enum Error {
 }
 
 impl Error {
-    /// A coarse category for diagnostics (SSH-002): network, host-key, auth, protocol, cancelled, config, channel.
+    /// A coarse category for diagnostics (SSH-002): network, host-key, auth, protocol, server, cancelled, config, channel.
     pub fn category(&self) -> &'static str {
         match self {
             Error::Config(_) | Error::KnownHosts { .. } => "config",
@@ -136,6 +139,7 @@ impl Error {
             | Error::HostKeyNotAccepted { .. } => "host-key",
             Error::Cancelled { .. } => "cancelled",
             Error::WrongPassphrase { .. } | Error::AuthFailed { .. } => "auth",
+            Error::ServerClosed { .. } => "server",
             Error::Protocol { .. } => "protocol",
             Error::Channel(_)
             | Error::RequestRefused(_)

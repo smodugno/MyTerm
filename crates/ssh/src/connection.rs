@@ -4,6 +4,7 @@ use crate::client::{self, ClosedTx, HopInfo, SshHandle};
 use crate::config::ConnectConfig;
 use crate::error::{Error, Result};
 use crate::forward::{self, ForwardHandle, LocalForward};
+use crate::timeline::{Phase, PhaseGuard, Status, Timeline};
 use crate::x11::{self, InboundGate, X11Forwarding, X11Mode, X11Outcome};
 use std::sync::Arc;
 use std::time::Duration;
@@ -40,11 +41,29 @@ const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// cleans up from any thread, including one without a runtime. Dropping the returned future mid-connect cancels a pending
 /// host-key prompt and closes the sockets.
 pub async fn connect<B: Broker>(config: ConnectConfig, broker: Arc<B>) -> Result<Connection> {
+    connect_with_timeline(config, broker, Timeline::new()).await
+}
+
+/// Connects with a timeline owned by the caller (the UI/engine link). Every transport, authentication and
+/// channel phase is recorded on it.
+pub async fn connect_with_timeline<B: Broker>(
+    config: ConnectConfig,
+    broker: Arc<B>,
+    timeline: Timeline,
+) -> Result<Connection> {
     let broker: Arc<dyn DynBroker> = broker;
     let rt = Runtime::current();
     let closed: ClosedTx = Arc::new(watch::channel(None).0);
     let gate = Arc::new(InboundGate::default());
-    let hops = client::connect_chain(&config, broker, &rt, closed.clone(), gate.clone()).await?;
+    let hops = client::connect_chain(
+        &config,
+        broker,
+        &rt,
+        closed.clone(),
+        gate.clone(),
+        timeline.clone(),
+    )
+    .await?;
     let mut handles = Vec::with_capacity(hops.len());
     let mut infos = Vec::with_capacity(hops.len());
     let mut ended = Vec::with_capacity(hops.len());
@@ -63,6 +82,7 @@ pub async fn connect<B: Broker>(config: ConnectConfig, broker: Arc<B>) -> Result
         request_timeout: config.timeout,
         limits: channel::Limits::of(&config),
         gate,
+        timeline,
     })
 }
 
@@ -85,12 +105,23 @@ pub struct Connection {
     limits: channel::Limits,
     /// Which server-opened channels are accepted (X11 grants).
     gate: Arc<InboundGate>,
+    /// The connection's phase timeline (DNS/TCP/KEX/host key/auth/PTY/shell/SFTP).
+    timeline: Timeline,
 }
 
 impl Connection {
     fn target(&self) -> &Arc<SshHandle> {
         // `connect` never builds a Connection without at least the target.
         &self.handles[self.handles.len() - 1]
+    }
+
+    fn target_hop(&self) -> usize {
+        self.hops.len() - 1
+    }
+
+    /// The timeline of this connection, including phases after the handshake (PTY/shell/SFTP).
+    pub fn timeline(&self) -> &Timeline {
+        &self.timeline
     }
 
     /// Every hop, nearest first, with its verified host key.
@@ -174,13 +205,18 @@ impl Connection {
     }
 
     async fn open_pty(&self, pty: Pty, command: Option<&str>) -> Result<Shell> {
+        let hop = self.target_hop();
+        let mut pty_phase = PhaseGuard::new(&self.timeline, hop, Phase::Pty);
         let mut ch = self.session_channel().await?;
         let mut pending = channel::Pending::default();
         ch.request_pty(true, &pty.term, pty.cols, pty.rows, 0, 0, &[])
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "pty", self.request_timeout).await?;
+        pty_phase.finish("PTY request accepted", Status::Ok);
+        let mut shell_phase = PhaseGuard::new(&self.timeline, hop, Phase::Shell);
         self.start(&mut ch, &mut pending, command).await?;
+        shell_phase.finish("shell started", Status::Ok);
         let (reader, writer) =
             channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         Ok(Shell { reader, writer })
@@ -226,6 +262,8 @@ impl Connection {
         fwd: &X11Forwarding,
         command: Option<&str>,
     ) -> Result<(Shell, X11Outcome)> {
+        let hop = self.target_hop();
+        let mut pty_phase = PhaseGuard::new(&self.timeline, hop, Phase::Pty);
         // The xauth run may wait for a socket-activated X server; it needs nothing from the server, so start it now.
         let mut prepared = {
             let f = fwd.clone();
@@ -278,7 +316,10 @@ impl Connection {
                 }
             }
         };
+        let mut shell_phase = PhaseGuard::new(&self.timeline, hop, Phase::Shell);
         self.start(&mut ch, &mut pending, command).await?;
+        shell_phase.finish("shell started", Status::Ok);
+        pty_phase.finish("PTY and forwarding ready", Status::Ok);
         let end = guard.map(|g| {
             let hook = g.end_hook();
             (hook, Box::new(g) as Box<dyn Send + Sync>)
@@ -291,12 +332,15 @@ impl Connection {
     /// Runs a command given as argv (quoted for a POSIX remote shell, see [`crate::shell_quote`]). No PTY.
     pub async fn exec<S: AsRef<str>>(&self, argv: &[S]) -> Result<Exec> {
         let command = channel::shell_quote(argv)?;
+        let hop = self.target_hop();
+        let mut phase = PhaseGuard::new(&self.timeline, hop, Phase::Shell);
         let mut ch = self.session_channel().await?;
         let mut pending = channel::Pending::default();
         ch.exec(true, command)
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
+        phase.finish("exec started", Status::Ok);
         let (reader, writer) =
             channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         Ok(Exec { reader, writer })
@@ -309,12 +353,15 @@ impl Connection {
         if command.is_empty() || command.contains('\0') {
             return Err(Error::Config("empty command or NUL in it".into()));
         }
+        let hop = self.target_hop();
+        let mut phase = PhaseGuard::new(&self.timeline, hop, Phase::Shell);
         let mut ch = self.session_channel().await?;
         let mut pending = channel::Pending::default();
         ch.exec(true, command)
             .await
             .map_err(|e| Error::Channel(e.to_string()))?;
         channel::wait_reply(&mut ch, &mut pending, "exec", self.request_timeout).await?;
+        phase.finish("exec started", Status::Ok);
         Ok(ChannelStream::with_pending(
             ch.into_inner(),
             pending,
@@ -337,6 +384,8 @@ impl Connection {
                 error: Error::Config("empty command or NUL byte".into()),
             });
         }
+        let hop = self.target_hop();
+        let mut phase = PhaseGuard::new(&self.timeline, hop, Phase::Shell);
         let mut ch = self
             .session_channel()
             .await
@@ -358,6 +407,7 @@ impl Connection {
         let (reader, writer) =
             channel::open_halves(ch.into_inner(), pending, self.limits, &self.rt);
         let _ = writer.eof().await;
+        phase.finish("exec started", Status::Ok);
         Ok(Exec { reader, writer })
     }
 
@@ -373,6 +423,8 @@ impl Connection {
 
     /// Opens the `sftp` subsystem and returns its byte stream. A server without SFTP fails here (no hang).
     pub async fn open_sftp_stream(&self) -> Result<SftpStream> {
+        let hop = self.target_hop();
+        let mut phase = PhaseGuard::new(&self.timeline, hop, Phase::Sftp);
         let mut ch = self.session_channel().await?;
         ch.request_subsystem(true, "sftp")
             .await
@@ -399,19 +451,24 @@ impl Connection {
                 "the server sent data before the SFTP handshake".into(),
             ));
         }
+        phase.finish("SFTP subsystem opened", Status::Ok);
         Ok(ChannelStream::new(ch.into_inner(), self.limits, &self.rt))
     }
 
     /// Opens SFTP and runs the protocol handshake with `russh_sftp`, bounded by the connection timeout.
     pub async fn open_sftp(&self) -> Result<russh_sftp::client::SftpSession> {
         let stream = self.open_sftp_stream().await?;
-        tokio::time::timeout(
+        let hop = self.target_hop();
+        let mut handshake = PhaseGuard::new(&self.timeline, hop, Phase::Sftp);
+        let session = tokio::time::timeout(
             self.request_timeout,
             russh_sftp::client::SftpSession::new(stream),
         )
         .await
         .map_err(|_| Error::SftpUnavailable("no SFTP handshake reply".into()))?
-        .map_err(|e| Error::SftpUnavailable(e.to_string()))
+        .map_err(|e| Error::SftpUnavailable(e.to_string()))?;
+        handshake.finish("SFTP handshake complete", Status::Ok);
+        Ok(session)
     }
 
     /// Starts a local port forward. Loopback-only unless `spec.allow_non_loopback`. It stops when its handle is dropped,
