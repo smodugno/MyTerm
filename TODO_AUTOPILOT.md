@@ -8,7 +8,7 @@
 - [~] SFTP-006 | files | External-editor open with safe save (remote-change detection, conflict sheet)
 - [~] XFER-001 | files | Transfer queue: concurrency, priority, pause/resume, retry, bandwidth limit, history — priority queue (FIFO tiebreak), bounded exponential backoff retry, per-transfer bandwidth throttle, FIFO preserved for equal priority; pause/resume offset and >1 concurrency are gaps
 - [~] SESS-003 | sessions | Linked TOML folders, local overrides, export to TOML tree — partial: desktop UI wiring deferred; criterion 4 (workspaces/tunnels/known-host link attachment) not tested in this crate; convert_folder_to_linked exports only (does not remove source sessions)
-- [ ] APP-105 | app | Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance
+- [x] APP-105 | app | Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance
 - [ ] SSH-107 | ssh | PAM-gateway / bastion compatibility: CyberArk PSMP composite usernames, Teleport tsh, BeyondTrust; per-session 'SCP-only' / no-SFTP browser override
 - [ ] TERM-117 | terminal | Keyboard copy mode (vi-style selection) and on-screen hints to pick IPs, URLs, hashes, paths (entered via Leader)
 - [ ] REL-001 | release | Reproducible builds, CycloneDX SBOM, signed artifacts and build provenance attestations

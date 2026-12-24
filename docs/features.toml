@@ -1835,12 +1835,17 @@ id = "APP-105"
 name = "Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance"
 area = "app"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 wave = 2
-notes = "Changelog 10.0 / 9.4; also -newtab. On macOS the OS enforces single instance per app bundle. | ARCH-001 (2026-11-27): promoted to P0, minimal: one instance per profile, second launch hands off (session-store safety)"
+acceptance = '''
+1. One instance per profile: only the first launch for a config folder opens a window; a second launch opens a new tab in the running instance instead of a second window. [APP-105]
+2. Second launch hands off (session-store safety): the secondary never touches the session store; it connects to the primary's loopback port, sends a per-launch secret, and exits after the primary answers OK. [APP-105]
+3. The primary raises a new tab (open_local) on the handoff channel and raises the window. [APP-105]
+'''
+notes = "Changelog 10.0 / 9.4; also -newtab. On macOS the OS enforces single instance per app bundle. | ARCH-001 (2026-11-27): promoted to P0, minimal: one instance per profile, second launch hands off (session-store safety). Implemented: per-profile lock file + loopback TCP handoff with secret; secondary exits after OK; primary opens a new tab. Covered by unit tests (secret parsing, endpoint parsing, acquire primary then secondary)."
 
 [[feature]]
 id = "APP-106"

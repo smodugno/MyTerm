@@ -862,7 +862,14 @@ pub(crate) fn target_from_entry(e: &Entry) -> Result<SshTarget, String> {
 }
 
 impl Workspace {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>, detached: Option<Pane>) -> Workspace {
+    pub fn new(
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        detached: Option<Pane>,
+        // APP-105: the primary listens for a second launch and opens a new tab for it; `None` for secondary
+        // windows that were detached/duplicated and must not react to a handoff.
+        handoff: Option<tokio::sync::mpsc::UnboundedReceiver<crate::single_instance::Handoff>>,
+    ) -> Workspace {
         let side_filter = cx.new(|cx| {
             TextInput::new("Filter this tree", "", cx)
                 .bare()
@@ -1248,6 +1255,18 @@ impl Workspace {
         if let Some(pane) = detached {
             ws.tabs.push(Tab::Terminal(TermTab::single(pane, cx)));
             ws.activate(0, window, cx);
+        }
+        // APP-105: a handoff from a second launch opens a new tab in this (primary) window and raises it.
+        if let Some(mut rx) = handoff {
+            cx.spawn_in(window, async move |this, cx| {
+                while let Some(crate::single_instance::Handoff::NewTab) = rx.recv().await {
+                    let _ = this.update_in(cx, |ws, window, cx| {
+                        ws.open_local(window, cx);
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
         }
         ws
     }
@@ -2102,7 +2121,7 @@ impl Workspace {
             return;
         };
         cx.open_window(gpui::WindowOptions::default(), move |window, cx| {
-            cx.new(|cx| Workspace::new(window, cx, Some(pane)))
+            cx.new(|cx| Workspace::new(window, cx, Some(pane), None))
         })
         .expect("new window for detached pane");
         cx.notify();
@@ -10489,7 +10508,7 @@ mod hosts_ui_tests {
         sessions: usize,
     ) -> (Entity<Workspace>, &mut VisualTestContext) {
         profile(sessions);
-        let (ws, cx) = cx.add_window_view(|window, cx| Workspace::new(window, cx, None));
+        let (ws, cx) = cx.add_window_view(|window, cx| Workspace::new(window, cx, None, None));
         cx.simulate_resize(gpui::size(px(1024.0), px(700.0)));
         cx.run_until_parked();
         (ws, cx)
@@ -10555,7 +10574,7 @@ mod hosts_ui_tests {
         // The next start (a new workspace on the same profile) opens without the sidebar.
         let next = cx.update(|_, app| {
             app.open_window(gpui::WindowOptions::default(), |window, cx| {
-                cx.new(|cx| Workspace::new(window, cx, None))
+                cx.new(|cx| Workspace::new(window, cx, None, None))
             })
             .expect("second window")
         });
@@ -13334,7 +13353,7 @@ mod detach_ui_tests {
         // Adopt the pane into a second window's workspace.
         let second = cx.update(|_, app| {
             app.open_window(gpui::WindowOptions::default(), |window, cx| {
-                cx.new(|cx| Workspace::new(window, cx, Some(detached)))
+                cx.new(|cx| Workspace::new(window, cx, Some(detached), None))
             })
             .expect("second window")
         });

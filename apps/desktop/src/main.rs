@@ -48,6 +48,7 @@ mod session_log;
 mod session_tree;
 mod shell_idle;
 mod shells;
+mod single_instance;
 mod special_keys;
 mod splits;
 mod ssh_tab;
@@ -599,6 +600,22 @@ fn main() {
             }
         }
     }
+    // APP-105: one instance per profile. A second launch hands off a new tab to the running primary and exits;
+    // the primary's listener (spawned here) raises the new tab on the workspace channel. Helpers (--version,
+    // --paths, --self-check, update helpers) returned above and never take part in single-instance.
+    let (handoff_tx, handoff_rx) =
+        tokio::sync::mpsc::unbounded_channel::<single_instance::Handoff>();
+    let handoff_rx = match myterm_paths::layout().config_dir() {
+        Some(dir) => match single_instance::acquire(dir, handoff_tx) {
+            Ok(single_instance::Role::Secondary) => std::process::exit(0),
+            Ok(single_instance::Role::Primary) => Some(handoff_rx),
+            Err(e) => {
+                eprintln!("MyTerm: single-instance check unavailable ({e}); running without it");
+                None
+            }
+        },
+        None => None,
+    };
     application()
         .with_assets(assets::Assets)
         .run(|cx: &mut App| {
@@ -642,7 +659,7 @@ fn main() {
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| {
-                cx.new(|cx| Workspace::new(window, cx, None))
+                cx.new(|cx| Workspace::new(window, cx, None, handoff_rx))
             })
             .expect("open the main window");
             cx.activate(true);
