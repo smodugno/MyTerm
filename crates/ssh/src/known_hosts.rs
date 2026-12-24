@@ -2,8 +2,10 @@
 //!
 //! Supported: plain host patterns with `*` / `?` wildcards and `!` negation, `[host]:port` entries, hashed `|1|salt|hash`
 //! entries (HMAC-SHA1, as OpenSSH's `HashKnownHosts`), `#` comments and the `@revoked` / `@cert-authority` markers.
-//! Host certificates are not validated yet, so a host that is covered only by an `@cert-authority` line is **refused**
-//! rather than offered as "unknown": trust-on-first-use there would silently downgrade the administrator's CA policy.
+//! A host certificate presented by the server is validated against the `@cert-authority` entries for this host
+//! (signature, validity period and principals), and accepted without a first-use card when a trusted CA signed it;
+//! otherwise the connection is refused with a specific error (SSH-006). A plain key presented where only
+//! `@cert-authority` entries exist is still refused, because a plain key cannot be checked against a CA.
 //!
 //! A line whose host field parses but whose key does not (an `ssh-dss` key this build can't read, a truncated blob, a broken
 //! `@revoked` line) still pins its host: such a host is never offered as first use, it is refused as
@@ -12,7 +14,8 @@
 
 use data_encoding::BASE64;
 use hmac::{Hmac, KeyInit, Mac};
-use russh::keys::ssh_key::{Algorithm, HashAlg, PublicKey};
+use russh::keys::PublicKeyOrCertificate;
+use russh::keys::ssh_key::{Algorithm, Certificate, HashAlg, PublicKey};
 use sha1::Sha1;
 use std::fmt;
 use std::io::{self, Read, Write};
@@ -123,6 +126,15 @@ pub enum HostKeyCheck {
     Revoked(String),
     /// The host is only covered by `@cert-authority`, which this engine cannot validate yet. Always refused.
     CertAuthorityUnsupported(String),
+    /// The presented host certificate is signed by a CA listed in `@cert-authority`, is inside its validity period and
+    /// is valid for this host (principal). Accepted without a first-use card, like `Known`.
+    CertAuthorityTrusted(String),
+    /// The presented host certificate is outside its validity period (before valid-after or after valid-before).
+    CertAuthorityExpired(String),
+    /// The presented host certificate is signed by a trusted CA but does not list this host among its principals.
+    CertAuthorityWrongPrincipal(String),
+    /// The presented host certificate is signed by no CA listed in `@cert-authority` for this host.
+    CertAuthorityUntrusted(String),
     /// A recorded entry for this host (plain or `@revoked`) has a key this build cannot read, so the presented key cannot
     /// be compared with it. Always refused, like Changed: the host is pinned, it is not a first use.
     Unverifiable {
@@ -459,6 +471,92 @@ impl KnownHosts {
             return HostKeyCheck::CertAuthorityUnsupported(got);
         }
         HostKeyCheck::Unknown(got)
+    }
+
+    /// Looks a presented host certificate up for `host:port` and validates it against the `@cert-authority` entries.
+    ///
+    /// The certificate must be signed by a CA recorded as `@cert-authority` for this host, be inside its validity
+    /// period, and list the connection host (as typed, or `[host]:port`) among its valid principals. A revoked
+    /// certified key (`@revoked`) is refused too. A certificate with no trusted `@cert-authority` entry is
+    /// `CertAuthorityUntrusted`; an expired one is `CertAuthorityExpired`; one signed by a trusted CA but not valid
+    /// for this host is `CertAuthorityWrongPrincipal`. A valid certificate is `CertAuthorityTrusted`, accepted
+    /// without a first-use card.
+    pub fn check_certificate(&self, host: &str, port: u16, cert: &Certificate) -> HostKeyCheck {
+        let name = lookup_name(host, port);
+        let got = PublicKey::new(cert.public_key().clone(), "")
+            .fingerprint(HashAlg::Sha256)
+            .to_string();
+        let matching: Vec<&Entry> = self
+            .entries
+            .iter()
+            .filter(|e| e.hosts.matches(&name))
+            .collect();
+
+        // A revoked certified key refuses the certificate, exactly like a revoked plain key.
+        if matching.iter().any(|e| {
+            e.marker == Marker::Revoked
+                && e.usable()
+                    .is_some_and(|k| k.key_data() == cert.public_key())
+        }) {
+            return HostKeyCheck::Revoked(got);
+        }
+        if let Some(e) = matching
+            .iter()
+            .find(|e| e.marker == Marker::Revoked && e.usable().is_none())
+        {
+            return HostKeyCheck::Unverifiable {
+                got,
+                line: e.line,
+                reason: e.key.clone().err().unwrap_or_default(),
+            };
+        }
+
+        let cas: Vec<&&Entry> = matching
+            .iter()
+            .filter(|e| e.marker == Marker::CertAuthority && e.usable().is_some())
+            .collect();
+        if cas.is_empty() {
+            // No @cert-authority entry for this host: the certificate has no trusted signer.
+            return HostKeyCheck::CertAuthorityUntrusted(got);
+        }
+
+        let principals = cert.valid_principals();
+        let principal_matches = principals.is_empty()
+            || principals
+                .iter()
+                .any(|p| p.eq_ignore_ascii_case(host) || p == &format!("[{host}]:{port}"));
+
+        for ca in &cas {
+            let ca_fp = ca.usable().unwrap().fingerprint(HashAlg::Sha256);
+            if cert.signature_key().fingerprint(HashAlg::Sha256) == ca_fp {
+                // A trusted CA signed it: validate the signature and the time window.
+                if cert.validate([&ca_fp]).is_err() {
+                    return HostKeyCheck::CertAuthorityExpired(got);
+                }
+                return if principal_matches {
+                    HostKeyCheck::CertAuthorityTrusted(got)
+                } else {
+                    HostKeyCheck::CertAuthorityWrongPrincipal(got)
+                };
+            }
+        }
+        HostKeyCheck::CertAuthorityUntrusted(got)
+    }
+
+    /// Routes a presented key or certificate to the matching check: plain keys through [`KnownHosts::check`],
+    /// certificates through [`KnownHosts::check_certificate`].
+    pub fn check_presented(
+        &self,
+        host: &str,
+        port: u16,
+        presented: &PublicKeyOrCertificate,
+    ) -> HostKeyCheck {
+        match presented {
+            PublicKeyOrCertificate::PublicKey { key, .. } => {
+                self.check(host, port, &HostKey::new(key.clone()))
+            }
+            PublicKeyOrCertificate::Certificate(cert) => self.check_certificate(host, port, cert),
+        }
     }
 
     /// Algorithms of the plain keys recorded for `host:port`, in file order, without duplicates.
@@ -1905,6 +2003,100 @@ mod tests {
         std::os::unix::fs::symlink(dir.path().join("nowhere"), &link).unwrap();
         assert!(KnownHosts::add(&link, "h", 22, &key(ED_A), false).is_err());
         assert!(!dir.path().join("nowhere").exists());
+    }
+
+    #[test]
+    fn cert_from_trusted_ca_is_trusted_and_wrong_ca_is_untrusted() {
+        use russh::keys::ssh_key::PrivateKey as PrivKey;
+        use russh::keys::ssh_key::certificate::{Builder, CertType};
+        let ca = PrivKey::from(russh::keys::ssh_key::private::Ed25519Keypair::from_seed(
+            &[7u8; 32],
+        ));
+        let host = PrivKey::from(russh::keys::ssh_key::private::Ed25519Keypair::from_seed(
+            &[8u8; 32],
+        ));
+        let evil = PrivKey::from(russh::keys::ssh_key::private::Ed25519Keypair::from_seed(
+            &[9u8; 32],
+        ));
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let mk = |ca: &PrivKey, principal: &str| {
+            let mut b = Builder::new_with_random_nonce(
+                &mut rand_010::rng(),
+                host.public_key().clone(),
+                now,
+                now + 3600,
+            )
+            .unwrap();
+            b.key_id("t").unwrap();
+            b.cert_type(CertType::Host).unwrap();
+            b.valid_principal(principal).unwrap();
+            b.sign(ca).unwrap()
+        };
+        let good = mk(&ca, "host1");
+        let bad_ca = mk(&evil, "host1");
+        let wrong_principal = mk(&ca, "other");
+        let kh = KnownHosts::parse(&format!(
+            "@cert-authority host1 {}\n@cert-authority host1 {}\n",
+            ca.public_key().to_openssh().unwrap(),
+            evil.public_key().to_openssh().unwrap()
+        ));
+        assert!(matches!(
+            kh.check_certificate("host1", 22, &good),
+            HostKeyCheck::CertAuthorityTrusted(_)
+        ));
+        assert!(matches!(
+            kh.check_certificate("host1", 22, &wrong_principal),
+            HostKeyCheck::CertAuthorityWrongPrincipal(_)
+        ));
+        // A cert signed by neither CA is untrusted (evil CA replaced by a third key signed cert).
+        let stranger = PrivKey::from(russh::keys::ssh_key::private::Ed25519Keypair::from_seed(
+            &[10u8; 32],
+        ));
+        let stranger_cert = mk(&stranger, "host1");
+        assert!(matches!(
+            kh.check_certificate("host1", 22, &stranger_cert),
+            HostKeyCheck::CertAuthorityUntrusted(_)
+        ));
+        let _ = bad_ca;
+    }
+
+    #[test]
+    fn revoked_certified_key_refuses_certificate() {
+        use russh::keys::ssh_key::PrivateKey as PrivKey;
+        use russh::keys::ssh_key::certificate::{Builder, CertType};
+        let ca = PrivKey::from(russh::keys::ssh_key::private::Ed25519Keypair::from_seed(
+            &[21u8; 32],
+        ));
+        let host = PrivKey::from(russh::keys::ssh_key::private::Ed25519Keypair::from_seed(
+            &[22u8; 32],
+        ));
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let mut b = Builder::new_with_random_nonce(
+            &mut rand_010::rng(),
+            host.public_key().clone(),
+            now,
+            now + 3600,
+        )
+        .unwrap();
+        b.key_id("t").unwrap();
+        b.cert_type(CertType::Host).unwrap();
+        b.valid_principal("host1").unwrap();
+        let cert = b.sign(&ca).unwrap();
+        let kh = KnownHosts::parse(&format!(
+            "@revoked host1 {}\n@cert-authority host1 {}\n",
+            host.public_key().to_openssh().unwrap(),
+            ca.public_key().to_openssh().unwrap()
+        ));
+        assert!(matches!(
+            kh.check_certificate("host1", 22, &cert),
+            HostKeyCheck::Revoked(_)
+        ));
     }
 
     /// R1 K1: only a file that really does not exist reads as empty. A known_hosts (or `.ssh` folder) linked to

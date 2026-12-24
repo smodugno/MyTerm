@@ -20,6 +20,7 @@ use russh::keys::{PrivateKeyWithHashAlg, PublicKeyOrCertificate};
 use russh::{AgentAuthError, MethodKind, MethodSet, Preferred, Signer};
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::fmt;
 use std::future::Future;
 use std::io;
 use std::net::SocketAddr;
@@ -209,37 +210,45 @@ impl ClientHandler {
         &mut self,
         presented: &PublicKeyOrCertificate,
     ) -> std::result::Result<bool, russh::Error> {
-        let key = match presented {
-            PublicKeyOrCertificate::PublicKey { key, .. } => HostKey::new(key.clone()),
-            PublicKeyOrCertificate::Certificate(cert) => {
-                // We never advertise certificate host-key algorithms, so this is unexpected; refuse rather than guess.
-                let fp = HostKey::new(russh::keys::PublicKey::new(cert.public_key().clone(), ""))
-                    .fingerprint();
-                self.refuse(Error::HostKeyUnsupported {
-                    hop: self.label.clone().into(),
-                    fingerprint: fp,
-                    reason: "the server presented a host certificate, which is not supported yet",
-                });
-                return Ok(false);
-            }
-        };
         let hop: Box<HopLabel> = Box::new(self.label.clone());
-        match self.known.check(&hop.host, hop.port, &key) {
+        match self.known.check_presented(&hop.host, hop.port, presented) {
             HostKeyCheck::Known => {
+                let recorded = match presented {
+                    PublicKeyOrCertificate::PublicKey { key, .. } => HostKey::new(key.clone()),
+                    PublicKeyOrCertificate::Certificate(cert) => {
+                        HostKey::new(russh::keys::PublicKey::new(cert.public_key().clone(), ""))
+                    }
+                };
                 if let Ok(mut s) = self.shared.lock() {
-                    s.host_key = Some((key, HostKeyStatus::Known));
+                    s.host_key = Some((recorded, HostKeyStatus::Known));
+                }
+                Ok(true)
+            }
+            HostKeyCheck::CertAuthorityTrusted(_) => {
+                // A trusted CA signed the host certificate: accepted without a first-use card, like Known.
+                if let PublicKeyOrCertificate::Certificate(cert) = presented {
+                    let recorded =
+                        HostKey::new(russh::keys::PublicKey::new(cert.public_key().clone(), ""));
+                    if let Ok(mut s) = self.shared.lock() {
+                        s.host_key = Some((recorded, HostKeyStatus::Known));
+                    }
                 }
                 Ok(true)
             }
             HostKeyCheck::Unknown(fingerprint) => {
+                // Plain key, first use: ask the broker.
+                let key = match presented {
+                    PublicKeyOrCertificate::PublicKey { key, .. } => key.clone(),
+                    _ => unreachable!("a certificate never checks as Unknown"),
+                };
                 let prompt = Prompt {
                     hop: (*hop).clone(),
                     kind: PromptKind::HostKey {
-                        algorithm: key.algorithm(),
+                        algorithm: key.algorithm().to_string(),
                         fingerprint: fingerprint.clone(),
                     },
                     attempt: 1,
-                    host_key: key.clone(),
+                    host_key: HostKey::new(key.clone()),
                     host_key_status: None,
                     host_key_first_use: false,
                     after_partial_success: false,
@@ -252,7 +261,7 @@ impl ClientHandler {
                 match answer {
                     Answer::AcceptHostKey => {
                         if let Ok(mut s) = self.shared.lock() {
-                            s.host_key = Some((key, HostKeyStatus::AcceptedFirstUse));
+                            s.host_key = Some((HostKey::new(key), HostKeyStatus::AcceptedFirstUse));
                         }
                         Ok(true)
                     }
@@ -287,8 +296,20 @@ impl ClientHandler {
                 self.refuse(Error::HostKeyUnsupported {
                     hop,
                     fingerprint,
-                    reason: "known_hosts trusts a @cert-authority for this host, and host certificates are not supported yet",
+                    reason: "known_hosts trusts a @cert-authority for this host, but the server presented a plain key that cannot be checked against a CA",
                 });
+                Ok(false)
+            }
+            HostKeyCheck::CertAuthorityExpired(fingerprint) => {
+                self.refuse(Error::HostKeyCertExpired { hop, fingerprint });
+                Ok(false)
+            }
+            HostKeyCheck::CertAuthorityWrongPrincipal(fingerprint) => {
+                self.refuse(Error::HostKeyCertWrongPrincipal { hop, fingerprint });
+                Ok(false)
+            }
+            HostKeyCheck::CertAuthorityUntrusted(fingerprint) => {
+                self.refuse(Error::HostKeyCertUntrusted { hop, fingerprint });
                 Ok(false)
             }
             HostKeyCheck::Unverifiable { got, line, reason } => {
@@ -707,10 +728,12 @@ fn russh_config(
     let preferred = Preferred {
         kex: Cow::Owned(kex_preference_with(&hop.legacy)),
         key: Cow::Owned(host_key_preference_with(known_algs, &hop.legacy)),
+        // SSH-006: advertise the certificate versions of our host-key algorithms so a server can present a host
+        // certificate signed by a @cert-authority. Plain algorithms are converted to their cert type during KEXINIT.
+        host_key_certificates: Cow::Owned(host_key_preference_with(known_algs, &hop.legacy)),
         cipher: Cow::Owned(cipher_preference(&hop.legacy)),
         mac: Cow::Owned(mac_preference(&hop.legacy)),
         compression,
-        ..Preferred::DEFAULT
     };
     Arc::new(client::Config {
         client_id: russh::SshId::Standard(Cow::Borrowed("SSH-2.0-MyTerm")),
@@ -1702,6 +1725,50 @@ fn key_file_problem(e: &std::io::Error) -> KeyFileProblem {
     }
 }
 
+/// Why a user certificate could not be used for the given login, without touching the network.
+#[derive(Debug)]
+enum UserCertProblem {
+    Expired,
+    WrongPrincipal { user: String },
+}
+
+impl fmt::Display for UserCertProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Expired => write!(f, "expired"),
+            Self::WrongPrincipal { user } => write!(f, "not valid for user `{user}`"),
+        }
+    }
+}
+
+/// SSH-006: check a user certificate locally before offering it — inside its validity window and valid for the
+/// login user among its principals. CA trust itself is checked by the server (TrustedUserCAKeys). Always-valid
+/// sentinels (`0` / `u64::MAX`) are treated as unbounded, matching the server and OpenSSH.
+fn validate_user_cert(cert: &russh::keys::Certificate, user: &str) -> Result<(), UserCertProblem> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let valid = match (cert.valid_after(), cert.valid_before()) {
+        (0, u64::MAX) => true, // always-valid sentinels
+        (after, before) => now >= after && now <= before,
+    };
+    if !valid {
+        return Err(UserCertProblem::Expired);
+    }
+    let principals = cert.valid_principals();
+    let ok = principals.is_empty()
+        || principals
+            .iter()
+            .any(|p| p == user || p.eq_ignore_ascii_case(user));
+    if !ok {
+        return Err(UserCertProblem::WrongPrincipal {
+            user: user.to_string(),
+        });
+    }
+    Ok(())
+}
+
 /// `explicit`: the user configured this file (reported when it can't be read); otherwise it is one of OpenSSH's
 /// default identities, skipped silently when missing or unreadable, as OpenSSH does.
 async fn auth_key_file(
@@ -1821,6 +1888,21 @@ async fn auth_key_file(
     let mut cert_path = path.as_os_str().to_owned();
     cert_path.push("-cert.pub");
     if let Ok(cert) = russh::keys::load_openssh_certificate(&cert_path) {
+        // SSH-006: reject an expired or wrong-principal user certificate with a specific error before offering it,
+        // instead of silently falling back to the plain key. CA trust itself is checked by the server.
+        if let Err(reason) = validate_user_cert(&cert, &hop.user) {
+            st.tried
+                .push(format!("certificate for {} ({reason})", display_name(path)));
+            return Err(match reason {
+                UserCertProblem::Expired => Error::UserCertExpired {
+                    hop: asker.label.clone().into(),
+                },
+                UserCertProblem::WrongPrincipal { user } => Error::UserCertWrongPrincipal {
+                    hop: asker.label.clone().into(),
+                    user,
+                },
+            });
+        }
         st.take_key_offer();
         match handle
             .authenticate_openssh_cert(hop.user.clone(), key.clone(), cert)

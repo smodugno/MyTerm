@@ -35,6 +35,37 @@ pub fn write_key(dir: &Path, name: &str, key: &PrivateKey) -> PathBuf {
     path
 }
 
+/// Writes an OpenSSH certificate file for `cert` (SSH-006 user certificate tests).
+pub fn write_cert(dir: &Path, name: &str, cert: &russh::keys::Certificate) -> PathBuf {
+    let path = dir.join(name);
+    std::fs::write(&path, cert.to_openssh().unwrap().as_bytes()).unwrap();
+    path
+}
+
+/// Builds a user certificate for `user_key`, signed by `ca`, valid for `principal` and always-valid.
+pub fn make_user_cert(
+    user_key: &PrivateKey,
+    ca: &PrivateKey,
+    principal: &str,
+) -> russh::keys::Certificate {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let mut b = russh::keys::ssh_key::certificate::Builder::new_with_random_nonce(
+        &mut rand_010::rng(),
+        user_key.public_key().clone(),
+        now,
+        now + 3600,
+    )
+    .unwrap();
+    b.key_id("myterm-test-user").unwrap();
+    b.cert_type(russh::keys::ssh_key::certificate::CertType::User)
+        .unwrap();
+    b.valid_principal(principal).unwrap();
+    b.sign(ca).unwrap()
+}
+
 #[derive(Clone, Default)]
 pub struct ServerOpts {
     pub methods: Vec<MethodKind>,
@@ -73,6 +104,11 @@ pub struct ServerOpts {
     pub pattern: bool,
     /// Re-key after this many bytes in either direction (server side), to test rekeys during a flood.
     pub rekey_bytes: Option<usize>,
+    /// SSH-006: a host certificate to present alongside the host key, signed by this CA for these principals.
+    /// The server builds the certificate for its own host key.
+    pub host_cert_ca: Option<(PrivateKey, Vec<String>)>,
+    /// SSH-006: build the host certificate with an expired validity window instead of the default (always-valid).
+    pub host_cert_expired: bool,
 }
 
 /// Byte `i` of the `pattern` stream: varied enough that a lost, repeated or reordered chunk shows.
@@ -139,12 +175,44 @@ impl TestServer {
             rt.block_on(async move {
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
                 addr_tx.send(listener.local_addr().unwrap()).unwrap();
+                // SSH-006: build a host certificate for the server's host key, signed by the configured CA.
+                let host_cert: Option<russh::keys::Certificate> = match &opts.host_cert_ca {
+                    Some((ca, principals)) => {
+                        let (valid_after, valid_before) = if opts.host_cert_expired {
+                            let past = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap()
+                                .as_secs()
+                                - 3600;
+                            (past.saturating_sub(3600), past)
+                        } else {
+                            (0, u64::MAX)
+                        };
+                        let mut builder = russh::keys::ssh_key::certificate::Builder::new_with_random_nonce(
+                            &mut rand_010::rng(),
+                            key.public_key().clone(),
+                            valid_after,
+                            valid_before,
+                        )
+                        .unwrap();
+                        builder
+                            .key_id("myterm-test-host")
+                            .unwrap();
+                        builder.cert_type(russh::keys::ssh_key::certificate::CertType::Host).unwrap();
+                        for p in principals {
+                            builder.valid_principal(p).unwrap();
+                        }
+                        Some(builder.sign(ca).unwrap())
+                    }
+                    None => None,
+                };
                 let mut config = server::Config {
                     methods: MethodSet::from(&opts.methods[..]),
                     auth_rejection_time: Duration::from_millis(1),
                     auth_rejection_time_initial: Some(Duration::ZERO),
                     max_auth_attempts: 20,
                     keys: vec![key],
+                    certificates: host_cert.into_iter().collect(),
                     ..Default::default()
                 };
                 if opts.sha1_rsa_only {
