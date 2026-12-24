@@ -725,8 +725,8 @@ id = "SSH-006"
 name = "SSH certificates and @cert-authority"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2"
 acceptance = '''
@@ -736,6 +736,7 @@ acceptance = '''
 Regression requirements: REG-027
 '''
 wave = 2
+notes = "crates/ssh engine: client-side cert validation and user cert auth done; host certs from @cert-authority accepted without the first-use card, untrusted CA/wrong principal/expired blocked; @revoked refused. in_process tests pass (accepted without card, untrusted CA, expired, wrong principal, plain key with only cert-authority refused, revoked certified key). Partial: the per-path @revoked matrix (SFTP/tunnel/jump/reconnect) is not individually enumerated yet."
 
 [[feature]]
 id = "SSH-007"

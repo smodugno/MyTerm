@@ -8,7 +8,6 @@ use myterm_ssh::{
     KeyFileProblem, KnownHosts, LocalForward, Notice, PromptKind, PromptKindTag, Pty, Secret,
     connect,
 };
-use rand_010;
 use russh::MethodKind;
 use russh::keys::ssh_key::PrivateKey;
 use std::path::{Path, PathBuf};
@@ -388,7 +387,7 @@ async fn user_certificate_signed_by_ca_authenticates() {
     connect(c, broker.clone())
         .await
         .expect("trusted user certificate authenticates");
-    assert_eq!(broker.seen().is_empty(), true, "no password prompt asked");
+    assert!(broker.seen().is_empty(), "no password prompt asked");
     assert_eq!(
         server.count("auth:publickey:tester:ok"),
         1,

@@ -734,7 +734,6 @@ fn russh_config(
         cipher: Cow::Owned(cipher_preference(&hop.legacy)),
         mac: Cow::Owned(mac_preference(&hop.legacy)),
         compression,
-        ..Preferred::DEFAULT
     };
     Arc::new(client::Config {
         client_id: russh::SshId::Standard(Cow::Borrowed("SSH-2.0-MyTerm")),
