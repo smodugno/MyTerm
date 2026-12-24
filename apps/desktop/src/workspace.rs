@@ -1262,6 +1262,7 @@ impl Workspace {
                 while let Some(crate::single_instance::Handoff::NewTab) = rx.recv().await {
                     let _ = this.update_in(cx, |ws, window, cx| {
                         ws.open_local(window, cx);
+                        window.activate_window();
                         cx.notify();
                     });
                 }
