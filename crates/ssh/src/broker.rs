@@ -311,6 +311,8 @@ pub enum Notice {
     Banner(Unverified),
     /// The agent is signing with this key and may be waiting for the user (touch a security key, confirm a dialog).
     AgentSigning { fingerprint: String },
+    /// The agent is signing with a FIDO/security key and is explicitly waiting for the user to touch it.
+    TouchKey { fingerprint: String },
     /// The agent signature finished (signed or declined).
     AgentDone,
     /// The hop reached a new phase of connecting (for the progress line of a sign-in card).

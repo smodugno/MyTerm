@@ -381,6 +381,10 @@ pub enum Step {
     AgentSigning {
         fingerprint: String,
     },
+    /// The agent is signing with a FIDO/security key and is explicitly waiting for the user to touch it.
+    TouchKey {
+        fingerprint: String,
+    },
     Authenticated,
     OpeningShell,
 }
@@ -1554,6 +1558,9 @@ impl Broker for UiBroker {
             }),
             Notice::AgentSigning { fingerprint } => {
                 self.progress(hop.clone(), Step::AgentSigning { fingerprint })
+            }
+            Notice::TouchKey { fingerprint } => {
+                self.progress(hop.clone(), Step::TouchKey { fingerprint })
             }
             Notice::AgentDone => self.progress(hop.clone(), Step::Authenticating),
             Notice::KeyFileUnavailable { name, problem } => self

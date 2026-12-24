@@ -743,8 +743,8 @@ id = "SSH-007"
 name = "FIDO/sk hardware keys with \"touch your key\" state"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "M06 T6.2; DES-001 R2 §2b"
 acceptance = '''
@@ -754,7 +754,7 @@ acceptance = '''
 Regression requirements: REG-028, REG-038
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: FIDO via agent with honest 'waiting for agent, touch your key if it blinks' state. P1: direct device access"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: FIDO via agent with honest 'waiting for agent, touch your key if it blinks' state. P1: direct device access. Implemented 2026-12-24 on feature/ssh-007-fido-keys: agent signing emits Notice::TouchKey for sk-* and aborts with Error::SkTouchTimeout instead of falling through; sshterm Step::TouchKey; desktop auth-card banner. Partial: no manual FIDO hardware run per OS (acceptance 1) and no idle-CPU measurement (acceptance 3); SkTouchTimeout is implemented and mapped but has no dedicated end-to-end test."
 
 [[feature]]
 id = "SSH-008"
