@@ -605,16 +605,22 @@ fn main() {
     // --paths, --self-check, update helpers) returned above and never take part in single-instance.
     let (handoff_tx, handoff_rx) =
         tokio::sync::mpsc::unbounded_channel::<single_instance::Handoff>();
-    let handoff_rx = match myterm_paths::layout().config_dir() {
+    let (handoff_rx, _single_instance_lock) = match myterm_paths::layout().config_dir() {
         Some(dir) => match single_instance::acquire(dir, handoff_tx) {
-            Ok(single_instance::Role::Secondary) => std::process::exit(0),
-            Ok(single_instance::Role::Primary) => Some(handoff_rx),
+            Ok(single_instance::Acquired {
+                role: single_instance::Role::Secondary,
+                ..
+            }) => std::process::exit(0),
+            Ok(single_instance::Acquired {
+                role: single_instance::Role::Primary,
+                lock,
+            }) => (Some(handoff_rx), lock),
             Err(e) => {
                 eprintln!("MyTerm: single-instance check unavailable ({e}); running without it");
-                None
+                (None, None)
             }
         },
-        None => None,
+        None => (None, None),
     };
     application()
         .with_assets(assets::Assets)
