@@ -13210,7 +13210,7 @@ mod detach_ui_tests {
     /// A pane whose stream never opens: only the seeded output is shown, so no reader thread wakes a task on the test
     /// scheduler from its own thread (see `mouse_focus_ui_tests`). A real shell panics GPUI's test scheduler with
     /// "Detected activity on thread …" when its reader reports output during the test.
-    fn pane(out: &[u8], cx: &mut Context<Workspace>) -> Pane {
+    fn seeded_pane(out: &[u8], cx: &mut Context<Workspace>) -> Pane {
         let spec = StreamSpec {
             connecting: None,
             connect: Box::new(|| loop {
@@ -13247,7 +13247,7 @@ mod detach_ui_tests {
         // Add a terminal pane with a known prelude (simulates output already streamed) as a second tab, and
         // activate it.
         ws.update_in(cx, |ws, _window, cx| {
-            let pane = pane(b"detached-test-shell\r\n", cx);
+            let pane = seeded_pane(b"detached-test-shell\r\n", cx);
             ws.tabs.push(Tab::Terminal(TermTab::single(pane, cx)));
             ws.active = 1;
         });
@@ -13312,7 +13312,7 @@ mod detach_ui_tests {
 
         // Detach a terminal pane from the first workspace.
         let detached = ws.update_in(cx, |ws, window, cx| {
-            let pane = pane(b"adopt-test-shell\r\n", cx);
+            let pane = seeded_pane(b"adopt-test-shell\r\n", cx);
             ws.tabs.push(Tab::Terminal(TermTab::single(pane, cx)));
             ws.active = 1;
             ws.detach_active_pane(window, cx)
