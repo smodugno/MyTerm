@@ -964,9 +964,10 @@ pub fn display_command(t: &SshTarget) -> String {
     let mut out = String::from("ssh");
     for a in words {
         out.push(' ');
+        // `[` and `]` are quoted (SSH-107): a POSIX shell would read them as a glob pattern.
         if a.is_empty()
             || a.chars()
-                .any(|c| c.is_whitespace() || "'\"$`\\;&|<>()*?!#~".contains(c))
+                .any(|c| c.is_whitespace() || "'\"$`\\;&|<>()*?!#~[]".contains(c))
         {
             out.push('\'');
             out.push_str(&a.replace('\'', r"'\''"));
@@ -1484,6 +1485,12 @@ mod tests {
             assert_eq!(c.args[n - 2], "--", "{input}");
             assert_eq!(c.args[n - 1], format!("{user}@{host}"), "{input}");
         }
+        let t = parse("[alice@corp]@10.0.0.5").expect("brackets");
+        let shown = display_command(&t);
+        assert!(
+            shown.contains("'[alice@corp]@10.0.0.5'"),
+            "a bracketed user name must be quoted for the shell: {shown}"
+        );
         let mut e = myterm_sessions::entry("psmp", "10.0.0.5", Some("[alice@corp]"), None);
         let t = from_entry(&e).expect("a saved session with a bracketed user name");
         assert_eq!(t.user.as_deref(), Some("[alice@corp]"));
