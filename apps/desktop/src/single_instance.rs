@@ -13,7 +13,8 @@
 //!
 //! Minimal scope (ARCH-001): one instance per profile, second launch opens a new tab. No CLI session passing.
 //!
-//! On Unix the lock file is created with 0600 permissions and an advisory `try_lock` guard (see `try_primary`).
+//! On Unix the lock file is created with 0600 permissions and held with an advisory `try_lock` while the
+//! primary's handle is open (see `try_primary`).
 
 use std::any::Any;
 use std::fs::{self, File, OpenOptions};
@@ -49,6 +50,12 @@ const CONNECTION_READ_TIMEOUT: Duration = Duration::from_secs(2);
 const ACQUIRE_BUDGET: Duration = Duration::from_secs(8);
 
 static SECRET_COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Test-only switch: the next bind on this thread fails, to check that the lock is released.
+#[cfg(test)]
+thread_local! {
+    static FAIL_BIND: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// Outcome of the single-instance decision for this process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -144,6 +151,22 @@ fn read_only_open(lock: &Path) -> io::Result<File> {
     options.open(lock)
 }
 
+/// Bind the loopback listener before the endpoint is written, so the recorded endpoint is already
+/// listening. Tests can force a failure to check that the lock is released on error.
+fn bind_endpoint(rt: &tokio::runtime::Runtime) -> io::Result<(TcpListener, u16)> {
+    #[cfg(test)]
+    if FAIL_BIND.with(|f| f.replace(false)) {
+        return Err(io::Error::other("injected bind failure"));
+    }
+    rt.block_on(async {
+        let l = TcpListener::bind("127.0.0.1:0")
+            .await
+            .map_err(io::Error::other)?;
+        let port = l.local_addr().map_err(io::Error::other)?.port();
+        Ok((l, port))
+    })
+}
+
 /// Try to become the primary: open/create the lock file, take an exclusive OS lock, bind a loopback port,
 /// write the endpoint, and spawn the accept loop.
 ///
@@ -174,13 +197,7 @@ fn try_primary(lock: &Path, tx: &UnboundedSender<Handoff>) -> io::Result<Option<
         Ok(guard) => {
             // Bind before writing so the endpoint we record is already listening.
             let rt = myterm_sshterm::runtime()?;
-            let (listener, port) = rt.block_on(async move {
-                let l = TcpListener::bind("127.0.0.1:0")
-                    .await
-                    .map_err(io::Error::other)?;
-                let port = l.local_addr().map_err(io::Error::other)?.port();
-                Ok::<_, io::Error>((l, port))
-            })?;
+            let (listener, port) = bind_endpoint(&rt)?;
             let secret = new_secret();
             file.set_len(0)?;
             file.write_all(format!("{port} {secret}\n").as_bytes())?;
@@ -195,13 +212,7 @@ fn try_primary(lock: &Path, tx: &UnboundedSender<Handoff>) -> io::Result<Option<
     {
         // Bind before writing so the endpoint we record is already listening.
         let rt = myterm_sshterm::runtime()?;
-        let (listener, port) = rt.block_on(async move {
-            let l = TcpListener::bind("127.0.0.1:0")
-                .await
-                .map_err(io::Error::other)?;
-            let port = l.local_addr().map_err(io::Error::other)?.port();
-            Ok::<_, io::Error>((l, port))
-        })?;
+        let (listener, port) = bind_endpoint(&rt)?;
         let secret = new_secret();
         file.set_len(0)?;
         file.write_all(format!("{port} {secret}\n").as_bytes())?;
@@ -374,7 +385,7 @@ mod tests {
         assert!(!parse_new("NEW\n", &secret));
     }
 
-/// The primary's read-only share blocks a secondary write-open but allows read-only (endpoint) reads.
+    /// The primary's read-only share blocks a secondary write-open but allows read-only (endpoint) reads.
     #[cfg(windows)]
     #[test]
     fn primary_blocks_secondary_write_but_allows_read() {
@@ -403,7 +414,26 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// Primary then secondary: the second acquire hands off and exits; the primary receives NewTab.
+    /// On Unix the advisory lock is held by the open handle: a second handle cannot take it, and it is
+    /// free again once the holder closes the handle.
+    #[cfg(unix)]
+    #[test]
+    fn unix_second_handle_cannot_take_lock() {
+        let dir = test_dir("unixlock");
+        fs::create_dir_all(&dir).unwrap();
+        let lock = dir.join(LOCK_FILE);
+        let first = primary_open(&lock).expect("first opens");
+        first.try_lock().expect("first locks");
+        let second = primary_open(&lock).expect("second opens");
+        assert!(matches!(
+            second.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        drop(first);
+        let third = primary_open(&lock).expect("third opens");
+        third.try_lock().expect("lock is free after the holder closes");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     /// Primary then secondary: the second acquire hands off and exits; the primary receives NewTab.
     #[test]
@@ -429,7 +459,6 @@ mod tests {
                 Err(_) => std::thread::sleep(Duration::from_millis(20)),
             }
         }
-        assert!(got_msg.is_some(), "primary got NewTab");
         assert!(got_msg.is_some(), "primary got NewTab");
 
         // Dropping the primary's guard releases the lock; the file remains on disk.
@@ -483,6 +512,9 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let lock = dir.join(LOCK_FILE);
         let mut holder = primary_open(&lock).expect("holder opens");
+        // On Unix the lock is advisory: take it like `try_primary` does. The handle stays alive below.
+        #[cfg(unix)]
+        holder.try_lock().expect("holder locks");
         holder.set_len(0).expect("truncate");
         holder
             .write_all(format!("9 {}\n", "a".repeat(SECRET_HEX)).as_bytes())
@@ -494,6 +526,25 @@ mod tests {
         assert!(result.is_err(), "expected timeout error, got {result:?}");
         // The lock file must still exist: we never delete it.
         assert!(lock.exists(), "lock file must not be deleted");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A failure after the lock is taken (here: bind fails) must release the lock, so the next launch
+    /// becomes Primary.
+    #[test]
+    fn bind_failure_releases_lock() {
+        let dir = test_dir("bindfail");
+        fs::create_dir_all(&dir).unwrap();
+        FAIL_BIND.with(|f| f.set(true));
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel::<Handoff>();
+        let result = acquire_with_budget(&dir, tx.clone(), Duration::from_secs(1));
+        assert!(
+            result.is_err(),
+            "bind failure must fail the acquire, got {result:?}"
+        );
+        let second = acquire_with_budget(&dir, tx, Duration::from_secs(1)).expect("second acquire");
+        assert_eq!(second.role, Role::Primary);
+        drop(second);
         let _ = fs::remove_dir_all(&dir);
     }
 
