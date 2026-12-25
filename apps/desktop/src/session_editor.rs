@@ -1706,11 +1706,7 @@ impl SessionEditor {
         e.credential = self.credential.clone();
         e.favorite = self.favorite;
         e.prevent_close = self.prevent_close;
-        e.scp_only = if self.kind == Kind::Ssh {
-            self.scp_only
-        } else {
-            self.base.scp_only
-        };
+        e.scp_only = self.kind == Kind::Ssh && self.scp_only;
         // A type without the Terminal page keeps nothing (a Windows local shell keeps what another computer set).
         e.term = if has_terminal_page(self.kind) {
             term_of_pick(self.term_pick, &self.text(&self.term_text, cx))?

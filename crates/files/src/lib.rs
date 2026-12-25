@@ -1702,6 +1702,58 @@ enum Unopened {
     NoSftp(String),
 }
 
+/// Waits for the terminal's SSH connection (system OpenSSH) to be signed in through the control master, reporting
+/// [`Event::Waiting`] once. Returns `false` when the wait timed out or the caller gave up; the reason is already
+/// reported.
+async fn wait_for_master(
+    remote: &Remote,
+    rx: &mpsc::UnboundedReceiver<Request>,
+    notify: &(dyn Fn(Event) + Send + Sync),
+) -> bool {
+    let started = std::time::Instant::now();
+    let mut announced = false;
+    let socket = control_socket(remote).await;
+    // 250 ms doubling to 2 s: quick right after the terminal signs in, a few checks a minute later (F-PERF-7).
+    let mut delay = Duration::from_millis(250);
+    while !master_ready(remote, socket.as_deref()).await {
+        if !announced {
+            notify(Event::Waiting);
+            announced = true;
+        }
+        if started.elapsed() > MASTER_WAIT {
+            notify(Event::Unavailable {
+                reason: "the terminal's SSH connection isn't signed in (or has ended)"
+                    .into(),
+            });
+            return false;
+        }
+        if rx.is_closed() {
+            return false;
+        }
+        tokio::time::sleep(delay).await;
+        delay = (delay * 2).min(MASTER_CHECK_MAX);
+    }
+    true
+}
+
+/// Waits for the built-in engine's connection to be signed in, reporting [`Event::Waiting`] once. Returns `false`
+/// when the tab closed or the sign-in failed; the reason is already reported.
+async fn wait_for_channels(
+    ch: &Arc<dyn Channels>,
+    notify: &(dyn Fn(Event) + Send + Sync),
+) -> bool {
+    if !ch.is_ready() {
+        notify(Event::Waiting);
+    }
+    match ch.ready().await {
+        Ok(()) => true,
+        Err(reason) => {
+            notify(Event::Unavailable { reason });
+            false
+        }
+    }
+}
+
 /// Waits until the terminal's connection is signed in, then opens the SFTP byte stream on it: the `ssh -s sftp` child
 /// through the master, or a new subsystem channel on the built-in engine's connection.
 async fn open_transport(
@@ -1712,28 +1764,8 @@ async fn open_transport(
     let mut cmd = match transport {
         Transport::Ssh(remote) => {
             // 1. Wait for the terminal's connection to be signed in (the user may be typing a password or OTP now).
-            let started = std::time::Instant::now();
-            let mut announced = false;
-            let socket = control_socket(remote).await;
-            // 250 ms doubling to 2 s: quick right after the terminal signs in, a few checks a minute later (F-PERF-7).
-            let mut delay = Duration::from_millis(250);
-            while !master_ready(remote, socket.as_deref()).await {
-                if !announced {
-                    notify(Event::Waiting);
-                    announced = true;
-                }
-                if started.elapsed() > MASTER_WAIT {
-                    notify(Event::Unavailable {
-                        reason: "the terminal's SSH connection isn't signed in (or has ended)"
-                            .into(),
-                    });
-                    return Err(Unopened::Reported);
-                }
-                if rx.is_closed() {
-                    return Err(Unopened::Reported);
-                }
-                tokio::time::sleep(delay).await;
-                delay = (delay * 2).min(MASTER_CHECK_MAX);
+            if !wait_for_master(remote, rx, notify).await {
+                return Err(Unopened::Reported);
             }
             // 2. Open the SFTP subsystem through the master connection.
             let mut c = ssh(remote, &["-T", "-s"]);
@@ -1742,11 +1774,7 @@ async fn open_transport(
         }
         Transport::Channels(ch) => {
             // The tab's own connection: wait for its sign-in and shell (no polling: the provider wakes us).
-            if !ch.is_ready() {
-                notify(Event::Waiting);
-            }
-            if let Err(reason) = ch.ready().await {
-                notify(Event::Unavailable { reason });
+            if !wait_for_channels(ch, notify).await {
                 return Err(Unopened::Reported);
             }
             return match ch.open_sftp().await {
@@ -1883,35 +1911,12 @@ async fn scp_only_worker(
 ) {
     match &transport {
         Transport::Ssh(remote) => {
-            let started = std::time::Instant::now();
-            let mut announced = false;
-            let socket = control_socket(remote).await;
-            let mut delay = Duration::from_millis(250);
-            while !master_ready(remote, socket.as_deref()).await {
-                if !announced {
-                    notify(Event::Waiting);
-                    announced = true;
-                }
-                if started.elapsed() > MASTER_WAIT {
-                    notify(Event::Unavailable {
-                        reason: "the terminal's SSH connection isn't signed in (or has ended)"
-                            .into(),
-                    });
-                    return;
-                }
-                if rx.is_closed() {
-                    return;
-                }
-                tokio::time::sleep(delay).await;
-                delay = (delay * 2).min(MASTER_CHECK_MAX);
+            if !wait_for_master(remote, &rx, notify).await {
+                return;
             }
         }
         Transport::Channels(ch) => {
-            if !ch.is_ready() {
-                notify(Event::Waiting);
-            }
-            if let Err(reason) = ch.ready().await {
-                notify(Event::Unavailable { reason });
+            if !wait_for_channels(ch, notify).await {
                 return;
             }
         }
@@ -6106,16 +6111,11 @@ mod tests {
         );
     }
 
-    /// SSH-107: a "SCP only" session never opens SFTP, even when the server offers it.
+    /// SSH-107: a "SCP only" session never opens SFTP, even when the server offers it. The fake server path is
+    /// unused: if SFTP were opened, the spawn would fail and the test would see `Unavailable` instead of SCP mode.
     #[test]
     fn scp_only_skips_sftp_and_serves_scp() {
-        let Some(server) = sftp_server() else {
-            return;
-        };
-        if !local_scp() {
-            return;
-        }
-        let ch = FakeChannels::new(server, true, true);
+        let ch = FakeChannels::new(PathBuf::from("unused-sftp-server"), true, true);
         let h = Harness::over(
             "ch-scp-only",
             Transport::Channels(ch.clone()),
