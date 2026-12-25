@@ -16,7 +16,7 @@
 //! On Unix the lock file is created with 0600 permissions and an advisory `try_lock` guard (see `try_primary`).
 
 use std::any::Any;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
@@ -150,18 +150,16 @@ fn read_only_open(lock: &Path) -> io::Result<File> {
 /// Returns `Ok(Some(guard))` when this process is now the primary (guard holds the OS lock), `Ok(None)` when
 /// the lock is already held by another process, `Err` on I/O failure. The lock file is never deleted: a
 /// failed attempt simply drops its handles and leaves the file for the next launch.
-fn try_primary(lock: &Path, tx: &UnboundedSender<Handoff>) -> io::Result<Option<Box<dyn Any + Send>>> {
+fn try_primary(
+    lock: &Path,
+    tx: &UnboundedSender<Handoff>,
+) -> io::Result<Option<Box<dyn Any + Send>>> {
     let mut file = match primary_open(lock) {
         Ok(f) => f,
         // On Windows, opening for write while the primary holds the handle (read-only share or a write
         // handle) fails with ERROR_SHARING_VIOLATION (32) or ERROR_LOCK_VIOLATION (33): another process
         // is the primary. On Unix, see try_lock.
-        Err(e)
-            if e.raw_os_error() == Some(33)
-                || e.raw_os_error() == Some(32) =>
-        {
-            return Ok(None)
-        }
+        Err(e) if e.raw_os_error() == Some(33) || e.raw_os_error() == Some(32) => return Ok(None),
         Err(e) => return Err(e),
     };
     #[cfg(unix)]
@@ -295,11 +293,19 @@ fn acquire_with_budget(
     let deadline = Instant::now() + budget;
     loop {
         match try_primary(&lock, &tx)? {
-            Some(guard) => return Ok(Acquired { role: Role::Primary, lock: Some(guard) }),
+            Some(guard) => {
+                return Ok(Acquired {
+                    role: Role::Primary,
+                    lock: Some(guard),
+                });
+            }
             None => {
                 // Lock is held by another process: try to hand off to it.
                 if try_handoff(&lock) {
-                    return Ok(Acquired { role: Role::Secondary, lock: None });
+                    return Ok(Acquired {
+                        role: Role::Secondary,
+                        lock: None,
+                    });
                 }
                 if Instant::now() >= deadline {
                     return Err(io::Error::new(
@@ -323,6 +329,7 @@ pub fn acquire(config_dir: &Path, tx: UnboundedSender<Handoff>) -> io::Result<Ac
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use std::path::PathBuf;
 
     static DIR_COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -331,6 +338,28 @@ mod tests {
     fn test_dir(prefix: &str) -> PathBuf {
         let n = DIR_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         std::env::temp_dir().join(format!("MyTerm-sess105-{prefix}-{n}"))
+    }
+
+    /// Tieni un lock sul file per simulare un primary che non risponde: apre il lock file, scrive l'endpoint
+    /// dato, (su Unix) prende un `try_lock` advisory, restituisce il guard tenuto vivo.
+    fn hold_lock_with_endpoint(
+        lock: &Path,
+        endpoint: &str,
+    ) -> io::Result<Option<Box<dyn Any + Send>>> {
+        let mut file = primary_open(lock)?;
+        file.set_len(0)?;
+        file.write_all(endpoint.as_bytes())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+            let guard = file.try_lock().map_err(io::Error::from)?;
+            return Ok(Some(Box::new((file, guard))));
+        }
+        #[cfg(windows)]
+        {
+            Ok(Some(Box::new(file)))
+        }
     }
 
     #[test]
@@ -374,7 +403,7 @@ mod tests {
         assert!(!parse_new("NEW\n", &secret));
     }
 
-/// The primary's read-only share blocks a secondary write-open but allows read-only (endpoint) reads.
+    /// The primary's read-only share blocks a secondary write-open but allows read-only (endpoint) reads.
     #[cfg(windows)]
     #[test]
     fn primary_blocks_secondary_write_but_allows_read() {
@@ -394,7 +423,8 @@ mod tests {
             secondary_write.is_err(),
             "secondary write-open should be rejected while primary holds share READ"
         );
-        read_only_open(&lock).expect("secondary read-only should open while primary holds share READ");
+        read_only_open(&lock)
+            .expect("secondary read-only should open while primary holds share READ");
         drop(primary);
         assert!(
             primary_open(&lock).is_ok(),
@@ -402,8 +432,6 @@ mod tests {
         );
         let _ = fs::remove_dir_all(&dir);
     }
-
-    /// Primary then secondary: the second acquire hands off and exits; the primary receives NewTab.
 
     /// Primary then secondary: the second acquire hands off and exits; the primary receives NewTab.
     #[test]
@@ -429,7 +457,6 @@ mod tests {
                 Err(_) => std::thread::sleep(Duration::from_millis(20)),
             }
         }
-        assert!(got_msg.is_some(), "primary got NewTab");
         assert!(got_msg.is_some(), "primary got NewTab");
 
         // Dropping the primary's guard releases the lock; the file remains on disk.
@@ -477,23 +504,67 @@ mod tests {
     /// touch the lock (it times out with an error after the budget).
     #[test]
     fn primary_not_answering_secondary_times_out() {
-        // Hold the primary lock (read+write, share READ) with an endpoint on a closed port that
-        // never answers: handoff will connect and stall, and the secondary must not steal the role.
+        // Hold the primary lock (read+write, share READ on Windows / try_lock advisory on Unix) with an
+        // endpoint on a closed port that never answers: handoff will connect and stall, and the secondary
+        // must not steal the role. Keep file and guard alive for the whole acquire.
         let dir = test_dir("timeout");
         fs::create_dir_all(&dir).unwrap();
         let lock = dir.join(LOCK_FILE);
-        let mut holder = primary_open(&lock).expect("holder opens");
-        holder.set_len(0).expect("truncate");
-        holder
-            .write_all(format!("9 {}\n", "a".repeat(SECRET_HEX)).as_bytes())
-            .expect("write endpoint");
-        // Keep the holder alive for the whole acquire.
+        let _guard = hold_lock_with_endpoint(&lock, &format!("9 {}\n", "a".repeat(SECRET_HEX)))
+            .expect("holder holds the lock");
 
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel::<Handoff>();
         let result = acquire_with_budget(&dir, tx, Duration::from_secs(1));
         assert!(result.is_err(), "expected timeout error, got {result:?}");
         // The lock file must still exist: we never delete it.
         assert!(lock.exists(), "lock file must not be deleted");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Unix: a second handle on the same locked file must not take `try_lock` while the first holds it.
+    #[cfg(unix)]
+    #[test]
+    fn unix_second_handle_cannot_take_try_lock() {
+        let dir = test_dir("unixlock");
+        fs::create_dir_all(&dir).unwrap();
+        let lock = dir.join(LOCK_FILE);
+        let mut file = primary_open(&lock).expect("first open");
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))
+            .expect("perms");
+        let g1 = file.try_lock().expect("first try_lock");
+        let f2 = primary_open(&lock).expect("second open");
+        let r2 = f2.try_lock();
+        assert!(
+            matches!(r2, Err(std::fs::TryLockError::WouldBlock)),
+            "second handle must not take try_lock, got {r2:?}"
+        );
+        // After the first guard is released, the second handle can take the lock.
+        drop(g1);
+        let r3 = f2.try_lock();
+        assert!(r3.is_ok(), "should take try_lock after first released");
+        drop(r3);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Lock released by a previous primary (file kept): a new acquire becomes Primary.
+    #[test]
+    fn released_lock_second_acquire_becomes_primary() {
+        let dir = test_dir("release");
+        fs::create_dir_all(&dir).unwrap();
+        let lock = dir.join(LOCK_FILE);
+        let first = acquire(&dir, tokio::sync::mpsc::unbounded_channel::<Handoff>().0)
+            .expect("first primary");
+        assert_eq!(first.role, Role::Primary);
+        assert!(first.lock.is_some());
+        // Releasing the guard frees the lock but keeps the file on disk.
+        drop(first.lock);
+        assert!(lock.exists(), "lock file still exists after release");
+
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel::<Handoff>();
+        let second = acquire(&dir, tx).expect("second primary");
+        assert_eq!(second.role, Role::Primary);
+        assert!(second.lock.is_some(), "second takes the released lock");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -512,7 +583,10 @@ mod tests {
         // We now hold the lock; the file still exists with our endpoint.
         assert!(lock.exists(), "lock file still exists");
         let content = fs::read_to_string(&lock).expect("lock readable");
-        assert!(content.split_whitespace().next().is_some(), "endpoint written");
+        assert!(
+            content.split_whitespace().next().is_some(),
+            "endpoint written"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -532,11 +606,7 @@ mod tests {
 
     /// Does not bind; returns `Ok(())` when the lock file is absent, false when present.
     fn lock_is_free(lock: &Path) -> io::Result<bool> {
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(lock)
-        {
+        match OpenOptions::new().write(true).create_new(true).open(lock) {
             Ok(f) => {
                 drop(f);
                 let _ = fs::remove_file(lock);
