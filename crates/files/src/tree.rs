@@ -380,13 +380,11 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
             && matches!(first, Err(Stop::Failed(_)) | Err(Stop::FailedKeep(_)));
         // A plain file may be retried a bounded number of times with exponential backoff (XFER-001).
         // Parked edit questions are never retried.
-        let max_retries = ctx.control.max_retries();
         let mut attempts = ctx.control.attempts_of(id);
         let mut result = first;
         while retryable
             && matches!(&result, Err(Stop::Failed(_) | Stop::FailedKeep(_)))
             && ctx.control.should_retry(attempts)
-            && attempts < max_retries as u8
         {
             attempts = ctx.control.bump_attempts(id);
             tokio::time::sleep(ctx.control.backoff(attempts)).await;
@@ -395,7 +393,16 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
         if let Ok(done) = &result
             && let Some(delay) = ctx.control.bandwidth_delay(done.bytes)
         {
-            tokio::time::sleep(delay).await;
+            // Sleep in short slices and stop as soon as the user cancels or drops the handle, so the
+            // paced wait never keeps the cancel (or the tab close, REG-057) waiting for the budget.
+            let until = std::time::Instant::now() + delay;
+            while !ctx.control.stopped(id) {
+                let now = std::time::Instant::now();
+                if now >= until {
+                    break;
+                }
+                tokio::time::sleep((until - now).min(std::time::Duration::from_millis(50))).await;
+            }
         }
         let result = match result {
             Err(Stop::Park(shown)) => {
