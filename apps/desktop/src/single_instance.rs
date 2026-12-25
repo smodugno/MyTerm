@@ -13,7 +13,8 @@
 //!
 //! Minimal scope (ARCH-001): one instance per profile, second launch opens a new tab. No CLI session passing.
 //!
-//! On Unix the lock file is created with 0600 permissions and an advisory `try_lock` guard (see `try_primary`).
+//! On Unix the lock file is created with 0600 permissions and locked with an advisory `try_lock` that lives
+//! while the primary's handle is open (see `try_primary`).
 
 use std::any::Any;
 use std::fs::{File, OpenOptions};
@@ -528,22 +529,21 @@ mod tests {
         let dir = test_dir("unixlock");
         fs::create_dir_all(&dir).unwrap();
         let lock = dir.join(LOCK_FILE);
-        let mut file = primary_open(&lock).expect("first open");
+        let file = primary_open(&lock).expect("first open");
         use std::os::unix::fs::PermissionsExt;
         file.set_permissions(std::fs::Permissions::from_mode(0o600))
             .expect("perms");
-        let g1 = file.try_lock().expect("first try_lock");
+        file.try_lock().expect("first try_lock");
         let f2 = primary_open(&lock).expect("second open");
         let r2 = f2.try_lock();
         assert!(
-            matches!(r2, Err(std::fs::TryLockError::WouldBlock)),
+            matches!(&r2, Err(std::fs::TryLockError::WouldBlock)),
             "second handle must not take try_lock, got {r2:?}"
         );
-        // After the first guard is released, the second handle can take the lock.
-        drop(g1);
+        // `try_lock` returns no guard: the lock lives on the open handle. Closing it frees the lock.
+        drop(file);
         let r3 = f2.try_lock();
-        assert!(r3.is_ok(), "should take try_lock after first released");
-        drop(r3);
+        assert!(r3.is_ok(), "should take try_lock after first closed");
         let _ = fs::remove_dir_all(&dir);
     }
 
