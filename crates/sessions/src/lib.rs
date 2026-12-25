@@ -783,6 +783,10 @@ pub struct Entry {
     /// until this flag is cleared in the session editor.
     #[serde(default, skip_serializing_if = "is_false")]
     pub prevent_close: bool,
+    /// "SCP only" (SSH-107): Files on this session never open SFTP and use single-file SCP transfers instead.
+    /// Off by default; serialized only when true.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub scp_only: bool,
     /// Per-host opt-in for legacy/deprecated SSH algorithms (SSH-015). All false by default; serialized only
     /// when at least one is true. Legacy algorithms are never enabled implicitly and their use is reported.
     #[serde(default, skip_serializing_if = "LegacyOptions::is_all_false")]
@@ -2892,6 +2896,23 @@ mod tests {
         let old: Entry =
             toml::from_str("id = \"x\"\nname = \"x\"\nhost = \"h\"\n").expect("older file");
         assert!(!old.prevent_close);
+    }
+
+    /// SSH-107: "SCP only" is stored only when on and defaults to off in older files.
+    #[test]
+    fn scp_only_round_trips_and_is_omitted_when_off() {
+        let mut e = entry("psmp", "10.0.0.5", Some("[alice@corp]"), None);
+        assert!(!e.scp_only);
+        let text = toml::to_string(&e).expect("write");
+        assert!(!text.contains("scp_only"), "{text}");
+        e.scp_only = true;
+        let text = toml::to_string(&e).expect("write");
+        assert!(text.contains("scp_only = true"), "{text}");
+        let back: Entry = toml::from_str(&text).expect("read");
+        assert!(back.scp_only);
+        let old: Entry =
+            toml::from_str("id = \"x\"\nname = \"x\"\nhost = \"h\"\n").expect("older file");
+        assert!(!old.scp_only);
     }
 
     #[test]
@@ -5216,6 +5237,7 @@ fn scalar_changes(
         old.prevent_close,
         new.prevent_close,
     );
+    push_bool_default_off(&mut changes, "scp_only", old.scp_only, new.scp_only);
     push_opt_str(&mut changes, "term", &old.term, &new.term);
     push_opt_int(
         &mut changes,

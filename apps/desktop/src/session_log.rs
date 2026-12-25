@@ -221,6 +221,7 @@ mod tests {
             options: Default::default(),
             legacy: Default::default(),
             term: None,
+            scp_only: false,
         })
     }
 

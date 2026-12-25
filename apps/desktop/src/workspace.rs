@@ -857,6 +857,7 @@ pub(crate) fn target_from_entry(e: &Entry) -> Result<SshTarget, String> {
             options: Default::default(),
             legacy: e.legacy,
             term: None,
+            scp_only: e.scp_only,
         })
     })
 }

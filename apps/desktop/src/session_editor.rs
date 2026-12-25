@@ -279,6 +279,7 @@ enum Check {
     LegacyHmacSha1,
     Favorite,
     PreventClose,
+    ScpOnly,
 }
 
 impl Check {
@@ -302,6 +303,7 @@ impl Check {
             Check::LegacyHmacSha1 => "o-legacy-hmac-sha1",
             Check::Favorite => "o-favorite",
             Check::PreventClose => "o-prevent-close",
+            Check::ScpOnly => "o-scp-only",
         }
     }
 }
@@ -575,6 +577,9 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
                 C::Favorite.into(),
                 C::PreventClose.into(),
             ]);
+            if s.kind == Kind::Ssh {
+                o.push(C::ScpOnly.into());
+            }
         }
     }
     if s.copy_cmd {
@@ -874,6 +879,8 @@ pub struct SessionEditor {
     engine: Engine,
     favorite: bool,
     prevent_close: bool,
+    /// SSH-107: files on this session use SCP only (never SFTP).
+    scp_only: bool,
     env: Option<String>,
     /// "Custom…" is picked: `env` is what `env_text` holds.
     env_custom: bool,
@@ -1420,6 +1427,7 @@ impl SessionEditor {
             engine: base.ssh.engine,
             favorite: base.favorite,
             prevent_close: base.prevent_close,
+            scp_only: base.scp_only,
             env: base.environment.clone(),
             env_custom,
             env_text,
@@ -1698,6 +1706,11 @@ impl SessionEditor {
         e.credential = self.credential.clone();
         e.favorite = self.favorite;
         e.prevent_close = self.prevent_close;
+        e.scp_only = if self.kind == Kind::Ssh {
+            self.scp_only
+        } else {
+            self.base.scp_only
+        };
         // A type without the Terminal page keeps nothing (a Windows local shell keeps what another computer set).
         e.term = if has_terminal_page(self.kind) {
             term_of_pick(self.term_pick, &self.text(&self.term_text, cx))?
@@ -3189,7 +3202,17 @@ impl SessionEditor {
                                 None,
                                 |t| t.prevent_close = !t.prevent_close,
                                 cx,
-                            )),
+                            ))
+                            .when(self.kind == Kind::Ssh, |d| {
+                                d.child(self.checkbox(
+                                    Check::ScpOnly,
+                                    self.scp_only,
+                                    "Use SCP only for files (never SFTP)",
+                                    None,
+                                    |t| t.scp_only = !t.scp_only,
+                                    cx,
+                                ))
+                            }),
                     )
                     .into_any_element()
             }
@@ -6141,6 +6164,7 @@ mod tests {
                 C::LegacyHmacSha1,
                 C::Favorite,
                 C::PreventClose,
+                C::ScpOnly,
             ]
             .map(Stop::Check),
         )
@@ -6910,6 +6934,22 @@ mod prevent_close_ui_tests {
         // A saved session with the flag opens with it set and keeps it on Save.
         let (ed, cx) = open(cx, true);
         assert!(saved(&ed, cx));
+    }
+
+    /// SSH-107: the "SCP only" checkbox (SSH sessions only) saves the session's flag.
+    #[gpui::test]
+    fn the_scp_only_checkbox_saves_the_flag(cx: &mut TestAppContext) {
+        let (ed, cx) = open(cx, false);
+        let scp_only = |ed: &Entity<SessionEditor>, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| ed.read(cx).build(cx))
+                .expect("the form is valid")
+                .scp_only
+        };
+        assert!(!scp_only(&ed, cx), "off by default");
+        click(cx, Check::ScpOnly.id());
+        assert!(scp_only(&ed, cx), "clicked on");
+        click(cx, Check::ScpOnly.id());
+        assert!(!scp_only(&ed, cx), "clicked off");
     }
 
     /// SSH-015: each built-in SSH toggle maps to its own per-host opt-in, and switching to the system engine
