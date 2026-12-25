@@ -427,6 +427,8 @@ pub(crate) enum ConnEvent {
 
 pub(crate) struct FileConn {
     source: Option<Source>,
+    /// SSH-107: the session asks for SCP only (never SFTP).
+    scp_only: bool,
     /// `user@host:port` as the session names it.
     pub label: String,
     /// The bound session's environment (`prod`, `staging` …).
@@ -478,6 +480,7 @@ impl FileConn {
         };
         let mut c = FileConn {
             source,
+            scp_only: target.scp_only,
             label: target.label(),
             environment,
             client: None,
@@ -592,6 +595,10 @@ impl FileConn {
             let _ = tx.unbounded_send(e);
         };
         let client = match source {
+            Source::System(remote) if self.scp_only => Files::start_scp_only(remote, notify),
+            Source::Engine(channels) if self.scp_only => {
+                Files::start_scp_only_on(channels, self.label.clone(), notify)
+            }
             Source::System(remote) => Files::start(remote, notify),
             Source::Engine(channels) => Files::start_on(channels, self.label.clone(), notify),
         };

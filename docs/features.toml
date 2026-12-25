@@ -1252,8 +1252,8 @@ id = "SESS-003"
 name = "Linked TOML folders, local overrides, export to TOML tree"
 area = "sessions"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "passing"
 mobaxterm = "both"
 source = "UI_SPEC §7"
 acceptance = '''
@@ -1265,7 +1265,7 @@ acceptance = '''
 Regression requirements: REG-013, REG-025, REG-032, REG-055
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: export/import TOML tree. P1: live linked folders with file watching"
+notes = "Partial: linked.rs (surgical toml_edit updates, load_lenient, scan_secrets, assert_no_secrets, edit_session temp+rename, export_tree, import_tree, convert_folder_to_linked, Overrides SQLite, effective, watch_mode/watch_folder). lib.rs: Store::update applies scalar changes losslessly (temp+rename, comments/key order/unknown keys preserved) and, when a complex field (ssh, serial, desktop, legacy, log, paste, highlight, term_settings) changed, falls back to full re-serialization so the editor's save keeps working (this file's comments are not preserved). Unit tests cover: (1) sess003_lossless_edit_preserves_comments_order_unknown_keys, sess003_update_no_changes_writes_nothing, sess003_update_scalar_every_other_byte_identical, sess003_update_complex_field_persists_via_full_reserialize (kill mid-write not simulated, relies on temp+rename); (2) sess003_watch_mode_network_share_is_refresh_only, sess003_watch_folder_receives_os_events, sess003_refresh_only_watcher_no_events; (3) sess003_inline_secret_scanned_ignored_never_written, sess003_store_load_reports_secret_warning, sess003_save_writes_no_secrets (warning logged, not surfaced in the UI); (4) sess003_uuid_survives_rename_and_move (workspaces/tunnels/known-host link attachment not tested - those live in other crates); (5) sess003_overrides_stored_and_applied, sess003_override_hash_unchanged, sess003_export_import_all_fields, sess003_export_import_tree_is_lossless_and_keeps_ids, sess003_convert_folder_keeps_all_no_duplicates. Path traversal: sess003_export_tree_rejects_path_traversal. Desktop UI wiring deferred (no store/UI actions location yet). Override hash unchanged verified. convert_folder_to_linked exports only (does not remove source sessions)."
 
 [[feature]]
 id = "SESS-004"
@@ -1835,12 +1835,17 @@ id = "APP-105"
 name = "Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance"
 area = "app"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 wave = 2
-notes = "Changelog 10.0 / 9.4; also -newtab. On macOS the OS enforces single instance per app bundle. | ARCH-001 (2026-11-27): promoted to P0, minimal: one instance per profile, second launch hands off (session-store safety)"
+acceptance = '''
+1. One instance per profile: only the first launch for a config folder opens a window; a second launch opens a new tab in the running instance instead of a second window. [APP-105]
+2. Second launch hands off (session-store safety): the secondary never touches the session store; it connects to the primary's loopback port, sends a per-launch secret, and exits after the primary answers OK. [APP-105]
+3. The primary raises a new tab (open_local) on the handoff channel and raises the window. [APP-105]
+'''
+notes = "Changelog 10.0 / 9.4; also -newtab. On macOS the OS enforces single instance per app bundle. | ARCH-001 (2026-11-27): promoted to P0, minimal: one instance per profile, second launch hands off (session-store safety). Implemented: per-profile lock file `<config>/single-instance.lock`; on Windows the primary opens it read+write with `FILE_SHARE_READ` only, on Unix it creates the file 0600 and locks it with an advisory `try_lock` while the handle is open. While it holds the handle it binds a loopback TCP port and writes `<port> <secret>\n` into the same lock file. A second launch tries to open the lock file for write; on Windows that is refused (sharing violation / lock violation), on Unix `try_lock` fails, so it detects the primary, reads the endpoint from the lock file, connects and sends `NEW <secret>\n`. The primary answers `OK`, raises the window (`activate_window`) and opens a new tab via `open_local`, then the second process exits. The lock file is never deleted or renamed: it is held by an open handle and the OS releases it when the primary crashes. If no primary answers within the budget (~8 s) the second launch errors out instead of becoming a second primary. Covered by unit tests (secret/endpoint parsing, primary blocks secondary write but allows read on Windows, Unix second handle cannot take try_lock, primary then secondary handoff, primary not answering times out, released lock lets a second acquire become Primary, concurrent single primary, empty lock becomes Primary immediately). Optional multi-instance is NOT implemented: only single-instance per profile. No CLI session passing."
 
 [[feature]]
 id = "APP-106"
@@ -2182,12 +2187,16 @@ id = "SSH-107"
 name = "PAM-gateway / bastion compatibility: CyberArk PSMP composite usernames, Teleport tsh, BeyondTrust; per-session 'SCP-only' / no-SFTP browser override"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 wave = 2
-notes = "MobaXterm: logins with square-bracket parts (24.2, 26.1), SCP forced for CyberArk (25.1), Teleport import and tsh compatibility (23.2, 25.1). | ARCH-001 (2026-11-27): promoted to P0, minimal slice: usernames passed verbatim + per-session 'no file channel'; product integrations stay P1"
+acceptance = '''
+1. Composite user names (PAM gateways): a user name with `[`, `]` and `@` (for example `[alice@corp]@10.0.0.5` or `alice@acct@target`) is accepted in quick connect, `-l`, `ssh://` and saved sessions, and reaches `ssh` verbatim as one `user@host` argument. [SSH-107]
+2. Per-session "SCP only" (SSH sessions): when set, Files never opens SFTP even if the server offers it, and serves single-file download and upload over SCP; the flag is off by default and saved in sessions.toml only when on. [SSH-107]
+'''
+notes = "MobaXterm: logins with square-bracket parts (24.2, 26.1), SCP forced for CyberArk (25.1), Teleport import and tsh compatibility (23.2, 25.1). | ARCH-001 (2026-11-27): promoted to P0, minimal slice: usernames passed verbatim + per-session 'no file channel'; product integrations stay P1 | SSH-107 minimal slice (2026-12-25): `valid_user` accepts `[` and `]` (plus the existing `@` and `\\`), so CyberArk PSMP style names reach ssh unchanged; Edit session > Bookmark has 'Use SCP only for files (never SFTP)' on SSH sessions; the engine then skips SFTP (Files::start_scp_only / start_scp_only_on) and serves SCP transfers. Covered by unit tests (quick connect / -l / ssh:// / saved-session user names, entry round-trip, editor checkbox, engine skips SFTP on a Channels connection); not run by hand. Teleport tsh and BeyondTrust integrations stay P1."
 
 [[feature]]
 id = "SESS-101"
