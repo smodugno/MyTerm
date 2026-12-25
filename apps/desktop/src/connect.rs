@@ -29,6 +29,8 @@ pub struct SshTarget {
     pub legacy: LegacyOptions,
     /// The terminal type of a saved session (TERM-126), already checked; `None` = xterm-256color. Terminal only.
     pub term: Option<String>,
+    /// SSH-107: files on this session use SCP only (never SFTP). Off by default.
+    pub scp_only: bool,
 }
 
 impl SshTarget {
@@ -587,13 +589,15 @@ pub(crate) fn valid_host(h: &str) -> bool {
 pub(crate) fn valid_user(u: &str) -> bool {
     // `@` is allowed (issue #261, BUG-132): e-mail-style names (`a@b.com`) and bastion/PAM gateways that carry the
     // target in the user name (`admin@target`). `user@host` is split at the last `@`, here and by OpenSSH (`ssh`,
-    // `-J`, `sftp`), so such a name still reaches the server whole. Never whitespace, a control or shell character,
-    // or a leading `-`.
+    // `-J`, `sftp`), so such a name still reaches the server whole. `[` and `]` are allowed (SSH-107): CyberArk
+    // PSMP and similar gateways use square-bracket parts (`[alice@corp]@target`). Never whitespace, a control or
+    // shell character, or a leading `-`.
     !u.is_empty()
         && u.len() <= 255
         && !u.starts_with('-')
-        && u.chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '\\' | '@'))
+        && u.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '\\' | '@' | '[' | ']')
+        })
 }
 
 /// `[user@]host[:port]` or `[user@][ipv6]:port`.
@@ -778,6 +782,7 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
         term: e
             .term_type()
             .map(|t| (t != myterm_sessions::DEFAULT_TERM).then(|| t.to_string()))?,
+        scp_only: e.scp_only,
     };
     if !t.is_builtin() {
         if t.has_proxy() && t.jump.is_some() {
@@ -1453,6 +1458,38 @@ mod tests {
         }
         assert!(valid_user(&"a".repeat(255)));
         assert!(!valid_user(&"a".repeat(256)));
+    }
+
+    /// SSH-107: PAM gateways (CyberArk PSMP) use square brackets in the user name; the name is passed verbatim,
+    /// and a saved session carries its "SCP only" flag into the target.
+    #[test]
+    fn composite_user_names_with_brackets_are_accepted() {
+        for (input, user, host, port) in [
+            ("[alice@corp]@10.0.0.5", "[alice@corp]", "10.0.0.5", None),
+            ("ssh -l [alice] gate.example", "[alice]", "gate.example", None),
+            (
+                "alice@acct@target.example:2222",
+                "alice@acct",
+                "target.example",
+                Some(2222),
+            ),
+            ("ssh://[a]@[2001:db8::1]:22/", "[a]", "2001:db8::1", Some(22)),
+        ] {
+            let t = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
+            assert_eq!(t.user.as_deref(), Some(user), "{input}");
+            assert_eq!(t.host, host, "{input}");
+            assert_eq!(t.port, port, "{input}");
+            let c = t.command();
+            let n = c.args.len();
+            assert_eq!(c.args[n - 2], "--", "{input}");
+            assert_eq!(c.args[n - 1], format!("{user}@{host}"), "{input}");
+        }
+        let mut e = myterm_sessions::entry("psmp", "10.0.0.5", Some("[alice@corp]"), None);
+        let t = from_entry(&e).expect("a saved session with a bracketed user name");
+        assert_eq!(t.user.as_deref(), Some("[alice@corp]"));
+        assert!(!t.scp_only, "off by default");
+        e.scp_only = true;
+        assert!(from_entry(&e).expect("valid").scp_only);
     }
 
     #[test]

@@ -961,6 +961,8 @@ struct Options {
     posix_rename: bool,
     /// Use `hardlink@openssh.com` for no-clobber commits when the server offers it.
     hardlink: bool,
+    /// SSH-107: never open SFTP; serve SCP only (per-session "SCP only" flag).
+    scp_only: bool,
     #[cfg(test)]
     fail: Fail,
 }
@@ -980,6 +982,7 @@ impl Default for Options {
         Options {
             posix_rename: true,
             hardlink: true,
+            scp_only: false,
             #[cfg(test)]
             fail: Fail::default(),
         }
@@ -1095,6 +1098,20 @@ impl Files {
         Files::spawn(Transport::Ssh(remote), label, Options::default(), notify)
     }
 
+    /// Runs the engine over SCP only (SSH-107): never opens SFTP, for gateways that restrict the file channel.
+    pub fn start_scp_only(remote: Remote, notify: impl Fn(Event) + Send + Sync + 'static) -> Files {
+        let label = remote.label.clone();
+        Files::spawn(
+            Transport::Ssh(remote),
+            label,
+            Options {
+                scp_only: true,
+                ..Options::default()
+            },
+            notify,
+        )
+    }
+
     /// Runs the engine over channels of a connection the caller already signed in (the built-in SSH engine). `label`
     /// names the bound host in messages, e.g. `alice@db01:22`.
     pub fn start_on(
@@ -1106,6 +1123,23 @@ impl Files {
             Transport::Channels(channels),
             label.into(),
             Options::default(),
+            notify,
+        )
+    }
+
+    /// Like [`Files::start_scp_only`], on a connection the caller already signed in.
+    pub fn start_scp_only_on(
+        channels: Arc<dyn Channels>,
+        label: impl Into<String>,
+        notify: impl Fn(Event) + Send + Sync + 'static,
+    ) -> Files {
+        Files::spawn(
+            Transport::Channels(channels),
+            label.into(),
+            Options {
+                scp_only: true,
+                ..Options::default()
+            },
             notify,
         )
     }
@@ -1789,6 +1823,9 @@ async fn worker(
         Transport::Ftp(source) => return ftp_worker(*source, options, rx, notify, control).await,
         t => t,
     };
+    if options.scp_only {
+        return scp_only_worker(transport, options, rx, notify, control).await;
+    }
     let (mut link, stream) = match open_transport(&transport, &rx, notify).await {
         Ok(opened) => opened,
         Err(Unopened::Reported) => return,
@@ -1833,6 +1870,62 @@ async fn worker(
     .await;
     fs.close().await;
     link.shutdown().await;
+}
+
+/// SSH-107: a "SCP only" session never opens SFTP, even when the server offers it. Waits for the terminal's
+/// sign-in (like [`open_transport`] does), then serves single-file transfers over SCP on the same connection.
+async fn scp_only_worker(
+    transport: Transport,
+    options: Options,
+    mut rx: mpsc::UnboundedReceiver<Request>,
+    notify: &(dyn Fn(Event) + Send + Sync),
+    control: &Control,
+) {
+    match &transport {
+        Transport::Ssh(remote) => {
+            let started = std::time::Instant::now();
+            let mut announced = false;
+            let socket = control_socket(remote).await;
+            let mut delay = Duration::from_millis(250);
+            while !master_ready(remote, socket.as_deref()).await {
+                if !announced {
+                    notify(Event::Waiting);
+                    announced = true;
+                }
+                if started.elapsed() > MASTER_WAIT {
+                    notify(Event::Unavailable {
+                        reason: "the terminal's SSH connection isn't signed in (or has ended)"
+                            .into(),
+                    });
+                    return;
+                }
+                if rx.is_closed() {
+                    return;
+                }
+                tokio::time::sleep(delay).await;
+                delay = (delay * 2).min(MASTER_CHECK_MAX);
+            }
+        }
+        Transport::Channels(ch) => {
+            if !ch.is_ready() {
+                notify(Event::Waiting);
+            }
+            if let Err(reason) = ch.ready().await {
+                notify(Event::Unavailable { reason });
+                return;
+            }
+        }
+        _ => {}
+    }
+    scp_worker(
+        &transport,
+        options,
+        rx,
+        notify,
+        control,
+        "SCP only is set for this session: SFTP is not used".into(),
+    )
+    .await;
 }
 
 /// SCP mode (SFTP-002): the server refused SFTP (not the sign-in: that never gets here). Says so ([`Event::NoSftp`],
@@ -6010,6 +6103,38 @@ mod tests {
         assert!(
             ch.execs.load(Ordering::Relaxed) >= 2,
             "checksums ran as exec channels"
+        );
+    }
+
+    /// SSH-107: a "SCP only" session never opens SFTP, even when the server offers it.
+    #[test]
+    fn scp_only_skips_sftp_and_serves_scp() {
+        let Some(server) = sftp_server() else {
+            return;
+        };
+        if !local_scp() {
+            return;
+        }
+        let ch = FakeChannels::new(server, true, true);
+        let h = Harness::over(
+            "ch-scp-only",
+            Transport::Channels(ch.clone()),
+            Options {
+                scp_only: true,
+                ..Options::default()
+            },
+        );
+        match h.next() {
+            Event::NoSftp { reason } => assert!(reason.contains("SCP only"), "{reason}"),
+            other => panic!("expected NoSftp, got {other:?}"),
+        }
+        match h.next() {
+            Event::ScpMode { reason } => assert!(reason.contains("SCP only"), "{reason}"),
+            other => panic!("expected ScpMode, got {other:?}"),
+        }
+        assert!(
+            ch.pids.lock().unwrap().is_empty(),
+            "SCP-only must not open an SFTP channel"
         );
     }
 

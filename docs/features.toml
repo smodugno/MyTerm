@@ -2187,12 +2187,16 @@ id = "SSH-107"
 name = "PAM-gateway / bastion compatibility: CyberArk PSMP composite usernames, Teleport tsh, BeyondTrust; per-session 'SCP-only' / no-SFTP browser override"
 area = "ssh"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
 wave = 2
-notes = "MobaXterm: logins with square-bracket parts (24.2, 26.1), SCP forced for CyberArk (25.1), Teleport import and tsh compatibility (23.2, 25.1). | ARCH-001 (2026-11-27): promoted to P0, minimal slice: usernames passed verbatim + per-session 'no file channel'; product integrations stay P1"
+acceptance = '''
+1. Composite user names (PAM gateways): a user name with `[`, `]` and `@` (for example `[alice@corp]@10.0.0.5` or `alice@acct@target`) is accepted in quick connect, `-l`, `ssh://` and saved sessions, and reaches `ssh` verbatim as one `user@host` argument. [SSH-107]
+2. Per-session "SCP only" (SSH sessions): when set, Files never opens SFTP even if the server offers it, and serves single-file download and upload over SCP; the flag is off by default and saved in sessions.toml only when on. [SSH-107]
+'''
+notes = "MobaXterm: logins with square-bracket parts (24.2, 26.1), SCP forced for CyberArk (25.1), Teleport import and tsh compatibility (23.2, 25.1). | ARCH-001 (2026-11-27): promoted to P0, minimal slice: usernames passed verbatim + per-session 'no file channel'; product integrations stay P1 | SSH-107 minimal slice (2026-12-25): `valid_user` accepts `[` and `]` (plus the existing `@` and `\\`), so CyberArk PSMP style names reach ssh unchanged; Edit session > Bookmark has 'Use SCP only for files (never SFTP)' on SSH sessions; the engine then skips SFTP (Files::start_scp_only / start_scp_only_on) and serves SCP transfers. Covered by unit tests (quick connect / -l / ssh:// / saved-session user names, entry round-trip, editor checkbox, engine skips SFTP on a Channels connection); not run by hand. Teleport tsh and BeyondTrust integrations stay P1."
 
 [[feature]]
 id = "SESS-101"
