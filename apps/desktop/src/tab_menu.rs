@@ -488,10 +488,10 @@ pub(crate) fn custom_title(raw: &str) -> Option<String> {
 
 /// A word for a POSIX shell: as is when it holds only safe characters, else single-quoted.
 fn sh_word(w: &str) -> String {
+    // `[` and `]` are left out on purpose: a POSIX shell would read them as a glob pattern (SSH-107).
     if !w.is_empty()
         && w.chars().all(|c| {
-            c.is_ascii_alphanumeric()
-                || matches!(c, '.' | '-' | '_' | '@' | ':' | '%' | ',' | '/' | '[' | ']')
+            c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '@' | ':' | '%' | ',' | '/')
         })
     {
         w.to_string()
@@ -1080,6 +1080,11 @@ mod tests {
         assert_eq!(
             ssh_command(Some("CORP\\ann"), "h", None, None).unwrap(),
             "ssh 'CORP\\ann@h'"
+        );
+        // SSH-107: square brackets in a user name are quoted, never left as a shell glob.
+        assert_eq!(
+            ssh_command(Some("[alice@corp]"), "10.0.0.5", None, None).unwrap(),
+            "ssh '[alice@corp]@10.0.0.5'"
         );
         // Hostile fields never reach the clipboard.
         for (u, h, j) in [
