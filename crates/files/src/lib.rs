@@ -705,7 +705,7 @@ struct Entry {
     parent: Option<u64>,
     /// User priority: lower runs first (0 = default, before any queued item).
     priority: u8,
-    /// Attempts made so far (the first is 1); capped by `control.max_retries`.
+    /// Retries made so far (0 = only the first attempt); capped by `Control::max_retries`.
     attempts: u8,
 }
 
