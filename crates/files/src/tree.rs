@@ -95,6 +95,7 @@ pub(super) async fn run<'a, F: RemoteFs>(
         ctx: *ctx,
         ended,
         parked: HashMap::new(),
+        early: HashMap::new(),
         // Transfers waiting for the engine, highest priority first (FIFO among equal priorities).
         pending: BinaryHeap::new(),
         seq: 0,
@@ -489,6 +490,8 @@ struct Loop<'c, 'a, F> {
     ended: &'c std::cell::Cell<bool>,
     /// Transfers waiting for an answer (they wait aside, the queue keeps moving), with what the question showed.
     parked: HashMap<u64, (TransferRequest, Shown)>,
+    /// Answers that arrived while the transfer was still cleaning up before it parked.
+    early: HashMap<u64, Answer>,
     /// Transfers waiting for the engine, highest priority first (FIFO among equal priorities).
     pending: BinaryHeap<Queued>,
     seq: u64,
@@ -506,6 +509,64 @@ struct Loop<'c, 'a, F> {
 }
 
 impl<F: RemoteFs> Loop<'_, '_, F> {
+    async fn resolve_conflict(&mut self, id: u64, choice: ConflictChoice, apply_all: bool) {
+        let control = self.ctx.control;
+        if !matches!(self.parked.get(&id), Some((_, Shown::Conflict(_)))) {
+            return;
+        }
+        let Some((mut t, Shown::Conflict(shown))) = self.parked.remove(&id) else {
+            return;
+        };
+        if apply_all {
+            control.remember(id, choice);
+            // The rest of the batch that is already waiting takes the same answer.
+            let batch = control.batch_of(id);
+            let same: Vec<u64> = self
+                .parked
+                .iter()
+                .filter(|(other, (o, _))| !o.is_edit() && control.batch_of(**other) == batch)
+                .map(|(other, _)| *other)
+                .collect();
+            for other in same {
+                if let Some((o, _)) = self.parked.remove(&other) {
+                    self.rerun.push_back(o);
+                }
+            }
+        }
+        t.set_answer(Some((choice, shown)));
+        self.rerun.push_front(t);
+    }
+
+    async fn answer_edit(&mut self, id: u64, answer: EditAnswer) {
+        match self.parked.remove(&id) {
+            Some((t, Shown::Edit(_))) if answer == EditAnswer::Keep => {
+                self.finished(
+                    t,
+                    Err(Stop::Skipped(
+                        "kept your copy; nothing was written on the server".into(),
+                    )),
+                )
+                .await;
+            }
+            Some((mut t, Shown::Edit(shown))) => {
+                let approved = match &mut t {
+                    TransferRequest::EditUpload { approvals, .. } => approvals.approve(&shown),
+                    _ => false,
+                };
+                if approved {
+                    self.rerun.push_front(t);
+                } else {
+                    // Retargeted: only "keep" ends it.
+                    self.parked.insert(id, (t, Shown::Edit(shown)));
+                }
+            }
+            Some(other) => {
+                self.parked.insert(id, other);
+            }
+            None => {}
+        }
+    }
+
     async fn answer(&mut self, a: Answer) {
         let control = self.ctx.control;
         match a {
@@ -568,57 +629,26 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                 apply_all,
             } => {
                 // Only conflict questions take conflict answers: an edit question never does (R1 M1).
-                let conflict = matches!(self.parked.get(&id), Some((_, Shown::Conflict(_))));
-                if conflict && let Some((mut t, Shown::Conflict(shown))) = self.parked.remove(&id) {
-                    if apply_all {
-                        control.remember(id, choice);
-                        // The rest of the batch that is already waiting takes the same answer.
-                        let batch = control.batch_of(id);
-                        let same: Vec<u64> = self
-                            .parked
-                            .iter()
-                            .filter(|(other, (o, _))| {
-                                !o.is_edit() && control.batch_of(**other) == batch
-                            })
-                            .map(|(other, _)| *other)
-                            .collect();
-                        for other in same {
-                            if let Some((o, _)) = self.parked.remove(&other) {
-                                self.rerun.push_back(o);
-                            }
-                        }
-                    }
-                    t.set_answer(Some((choice, shown)));
-                    self.rerun.push_front(t);
+                if matches!(self.parked.get(&id), Some((_, Shown::Conflict(_)))) {
+                    self.resolve_conflict(id, choice, apply_all).await;
+                } else if self.active.contains(&id) {
+                    self.early.insert(
+                        id,
+                        Answer::Resolve {
+                            id,
+                            choice,
+                            apply_all,
+                        },
+                    );
                 }
             }
-            Answer::Edit { id, answer } => match self.parked.remove(&id) {
-                Some((t, Shown::Edit(_))) if answer == EditAnswer::Keep => {
-                    self.finished(
-                        t,
-                        Err(Stop::Skipped(
-                            "kept your copy; nothing was written on the server".into(),
-                        )),
-                    )
-                    .await;
+            Answer::Edit { id, answer } => {
+                if self.parked.contains_key(&id) {
+                    self.answer_edit(id, answer).await;
+                } else if self.active.contains(&id) {
+                    self.early.insert(id, Answer::Edit { id, answer });
                 }
-                Some((mut t, Shown::Edit(shown))) => {
-                    let approved = match &mut t {
-                        TransferRequest::EditUpload { approvals, .. } => approvals.approve(&shown),
-                        _ => false,
-                    };
-                    if approved {
-                        self.rerun.push_front(t);
-                    } else {
-                        // Retargeted: only "keep" ends it.
-                        self.parked.insert(id, (t, Shown::Edit(shown)));
-                    }
-                }
-                Some(other) => {
-                    self.parked.insert(id, other);
-                }
-                None => {}
-            },
+            }
             Answer::Pause(id) => {
                 let tree = self
                     .trees
@@ -718,11 +748,18 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                 let mut t = t;
                 t.set_answer(None);
                 self.parked.insert(id, (t, Shown::Conflict(shown)));
+                if let Some(a) = self.early.remove(&id) {
+                    self.answer(a).await;
+                }
             }
             Err(Stop::Ask(shown)) => {
                 self.parked.insert(id, (t, Shown::Edit(*shown)));
+                if let Some(a) = self.early.remove(&id) {
+                    self.answer(a).await;
+                }
             }
             Err(Stop::Paused(p)) => {
+                self.early.remove(&id);
                 if t.folder().is_none() {
                     (self.ctx.notify)(Event::TransferPaused {
                         id,
@@ -739,7 +776,10 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                     },
                 );
             }
-            other => self.finished(t, other).await,
+            other => {
+                self.early.remove(&id);
+                self.finished(t, other).await
+            }
         }
     }
 
@@ -1203,6 +1243,7 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
 
     /// The handle or the connection is gone: nobody can answer the questions still waiting.
     async fn abandon(&mut self) {
+        self.early.clear();
         let parked: Vec<TransferRequest> = self.parked.drain().map(|(_, (t, _))| t).collect();
         for t in parked {
             self.finished(
