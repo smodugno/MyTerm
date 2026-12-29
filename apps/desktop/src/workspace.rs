@@ -13207,33 +13207,26 @@ mod detach_ui_tests {
         in_profile("workspace::detach_ui_tests::detach_pane_child");
     }
 
-    /// Detaching the focused pane of an active terminal tab removes it from this window and returns
-    /// the Pane with the same TerminalView entity, ready to be adopted by a new window.
-    #[gpui::test]
-    #[ignore = "runs in a throw-away profile, started by detach_pane_moves_terminal_view_to_new_window"]
-    fn detach_pane_child(cx: &mut TestAppContext) {
-        let (ws, cx) = open(cx, 0);
-
-        // Create a terminal view with a known prelude (simulates output already streamed).
-        let view = cx
-            .update(|_, app| {
-                let (program, args, _shell_name) = crate::platform::local_shell();
-                let identity = Identity::Local {
-                    shell: "detached-test-shell".into(),
-                };
-                TerminalView::open(
-                    Command {
-                        program: Some(program),
-                        args,
-                        ..Default::default()
-                    },
-                    identity,
-                    app,
-                )
-            })
-            .expect("create terminal view");
-
-        let pane = Pane {
+    /// A pane whose stream never opens: only the seeded output is shown, so no reader thread wakes a task on the test
+    /// scheduler from its own thread (see `mouse_focus_ui_tests`). A real shell panics GPUI's test scheduler with
+    /// "Detected activity on thread …" when its reader reports output during the test.
+    fn seeded_pane(out: &[u8], cx: &mut Context<Workspace>) -> Pane {
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(|| loop {
+                std::thread::park();
+            }),
+        };
+        let view = TerminalView::open_stream_seeded(
+            spec,
+            Identity::Local {
+                shell: "detached-test-shell".into(),
+            },
+            out,
+            cx,
+        )
+        .expect("create terminal view");
+        Pane {
             view,
             session: None,
             files: None,
@@ -13241,10 +13234,20 @@ mod detach_ui_tests {
             link: None,
             dock: None,
             auto_dock: false,
-        };
+        }
+    }
 
-        // Add the pane as a second tab and activate it.
+    /// Detaching the focused pane of an active terminal tab removes it from this window and returns
+    /// the Pane with the same TerminalView entity, ready to be adopted by a new window.
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by detach_pane_moves_terminal_view_to_new_window"]
+    fn detach_pane_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+
+        // Add a terminal pane with a known prelude (simulates output already streamed) as a second tab, and
+        // activate it.
         ws.update_in(cx, |ws, _window, cx| {
+            let pane = seeded_pane(b"detached-test-shell\r\n", cx);
             ws.tabs.push(Tab::Terminal(TermTab::single(pane, cx)));
             ws.active = 1;
         });
@@ -13307,37 +13310,9 @@ mod detach_ui_tests {
     fn adopt_detached_pane_in_new_window(cx: &mut TestAppContext) {
         let (ws, cx) = open(cx, 0);
 
-        // Create a terminal view.
-        let view = cx
-            .update(|_, app| {
-                let (program, args, _shell_name) = crate::platform::local_shell();
-                let identity = Identity::Local {
-                    shell: "adopt-test-shell".into(),
-                };
-                TerminalView::open(
-                    Command {
-                        program: Some(program),
-                        args,
-                        ..Default::default()
-                    },
-                    identity,
-                    app,
-                )
-            })
-            .expect("create terminal view");
-
-        let pane = Pane {
-            view,
-            session: None,
-            files: None,
-            conn: None,
-            link: None,
-            dock: None,
-            auto_dock: false,
-        };
-
-        // Detach from the first workspace.
+        // Detach a terminal pane from the first workspace.
         let detached = ws.update_in(cx, |ws, window, cx| {
+            let pane = seeded_pane(b"adopt-test-shell\r\n", cx);
             ws.tabs.push(Tab::Terminal(TermTab::single(pane, cx)));
             ws.active = 1;
             ws.detach_active_pane(window, cx)

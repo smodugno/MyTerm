@@ -5148,3 +5148,25 @@ title = "Opening an RDP tab on Windows shows no console window and the session s
 expected = "Windows 11 lab VM, the app started from Explorer (no console of its own): opening an RDP tab to a test server shows the remote desktop, no window titled myterm-rdp-engine exists, the helper process runs. Not testable from cargo test: a test run inherits cargo's console, so the helper never gets a window of its own either way."
 status = "implemented"
 test = "by hand on the Windows 11 lab VM with the preview build (no automated test)"
+
+[[bug]]
+id = "BUG-139"
+title = "adopt_detached_pane_in_new_window failed at random with GPUI's test scheduler thread check"
+source = "Gate of feature/app-105-single-instance on Windows (2026-12-24): cargo test -p myterm-desktop, child process ExitStatus 101, panic scheduler::test_scheduler::assert_correct_thread"
+report_date = "2026-12-24"
+verification = "confirmed"
+severity = "low"
+status = "fixed"
+regression = "REG-198"
+# Root cause: both detach UI tests called TerminalView::open, which starts a real shell on a PTY. The session's
+# reader thread posted a notice and woke the view's pump task (cx.spawn on NoticeInbox::recv) from its own thread,
+# so Scheduler::schedule_local ran off the test scheduler's thread. Timing decided whether a test failed, hence the
+# random failure. Fix: the tests build the pane with open_stream_seeded and a stream that never opens, as
+# mouse_focus_ui_tests and scrollbar_ui_tests do; no reader thread touches the scheduler.
+
+[[regression]]
+id = "REG-198"
+title = "Detach UI tests never start a real shell"
+expected = "The detach and adopt headless GPUI tests show seeded output from a stream that never opens. No reader thread wakes a task on the test scheduler, so cargo test -p myterm-desktop detach passes on every run and every OS."
+status = "implemented"
+test = "myterm-desktop: workspace::detach_ui_tests::detach_pane_child, workspace::detach_ui_tests::adopt_detached_pane_in_new_window"
