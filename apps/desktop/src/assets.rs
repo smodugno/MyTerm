@@ -60,6 +60,8 @@ icons!(
     "moon",
     "multi-input",
     "panel-right",
+    "pause",
+    "play",
     "pin",
     "plug",
     "plus",

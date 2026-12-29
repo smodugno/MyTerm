@@ -2385,6 +2385,16 @@ impl CommanderView {
                 None if t.total == 0 && t.done == 0 => "queued".into(),
                 None => format!("{} / {}", human_size(t.done), human_size(t.total)),
             };
+            let what = if t.paused {
+                if what == "queued" {
+                    "paused".to_string()
+                } else {
+                    format!("{what} · paused")
+                }
+            } else {
+                what
+            };
+            let paused = t.paused;
             rows =
                 rows.child(
                     div()
@@ -2430,6 +2440,39 @@ impl CommanderView {
                                 .text_size(px(size::TAG))
                                 .text_color(c(color::TEXT_SECONDARY))
                                 .child(what),
+                        )
+                        .child(
+                            div()
+                                .id(("cmd-pause", id as usize))
+                                .size(px(20.0))
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(size::R_SM))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(c(color::HOVER)))
+                                .tooltip(tip(
+                                    if paused {
+                                        "Resume transfer"
+                                    } else {
+                                        "Pause transfer"
+                                    },
+                                    &[],
+                                ))
+                                .on_click(cx.listener(move |v, _, _, cx| {
+                                    v.fc.update(
+                                        cx,
+                                        |c, _| {
+                                            if paused { c.resume(id) } else { c.pause(id) }
+                                        },
+                                    )
+                                }))
+                                .child(icon(
+                                    if paused { "play" } else { "pause" },
+                                    12.0,
+                                    color::TEXT_SECONDARY,
+                                )),
                         )
                         .child(
                             div()

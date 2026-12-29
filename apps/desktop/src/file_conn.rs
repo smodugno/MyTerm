@@ -106,6 +106,8 @@ pub(crate) struct Transfer {
     pub batch: u64,
     /// A folder transfer: (files done, files seen so far).
     pub folder: Option<(u64, u64)>,
+    /// Paused by the user (XFER-001); the row stays active and offers Resume.
+    pub paused: bool,
 }
 
 /// A transfer waiting for the user's answer: its target already exists (XFER-102).
@@ -224,6 +226,7 @@ impl TransferModel {
                 total,
                 batch: self.next_batch,
                 folder: None,
+                paused: false,
             });
         }
     }
@@ -251,6 +254,25 @@ impl TransferModel {
                 }
                 None
             }
+            Event::TransferPaused {
+                id, done, total, ..
+            } => {
+                if let Some(t) = self.active.iter_mut().find(|t| t.id == *id) {
+                    t.paused = true;
+                    if *total > 0 {
+                        t.done = *done;
+                        t.total = *total;
+                    }
+                }
+                None
+            }
+            Event::TransferResumed { id, .. } => {
+                if let Some(t) = self.active.iter_mut().find(|t| t.id == *id) {
+                    t.paused = false;
+                }
+                None
+            }
+            Event::TransferNotice { .. } => None,
             Event::TransferDone {
                 id,
                 local_or_remote,
@@ -896,6 +918,18 @@ impl FileConn {
         }
     }
 
+    pub(crate) fn pause(&mut self, id: u64) {
+        if let Some(f) = &self.client {
+            f.pause(id);
+        }
+    }
+
+    pub(crate) fn resume(&mut self, id: u64) {
+        if let Some(f) = &self.client {
+            f.resume(id);
+        }
+    }
+
     pub(crate) fn toggle_checksum(&mut self, cx: &mut Context<Self>) {
         self.checksum = !self.checksum;
         if let Some(f) = &self.client {
@@ -1065,6 +1099,77 @@ mod tests {
             })
             .is_none()
         );
+    }
+
+    #[test]
+    fn pause_resume_and_notice_update_the_row() {
+        let mut m = TransferModel::default();
+        m.started(
+            vec![(1, "a".into(), 10), (2, "b".into(), 20)],
+            false,
+            Mode::Copy,
+            "/tmp".into(),
+        );
+        assert!(m.active.iter().all(|t| !t.paused));
+        assert!(
+            m.on_event(&Event::TransferPaused {
+                id: 1,
+                name: "a".into(),
+                done: 5,
+                total: 10,
+            })
+            .is_none()
+        );
+        assert!(m.active[0].paused);
+        assert_eq!((m.active[0].done, m.active[0].total), (5, 10));
+        // A folder's pause carries 0/0: the row keeps the bytes it already showed.
+        assert!(
+            m.on_event(&Event::TransferPaused {
+                id: 1,
+                name: "a".into(),
+                done: 0,
+                total: 0,
+            })
+            .is_none()
+        );
+        assert!(m.active[0].paused);
+        assert_eq!((m.active[0].done, m.active[0].total), (5, 10));
+        assert!(!m.active[1].paused, "the other row is untouched");
+        assert!(
+            m.on_event(&Event::TransferResumed {
+                id: 1,
+                name: "a".into(),
+                note: None,
+            })
+            .is_none()
+        );
+        assert!(!m.active[0].paused);
+        assert!(
+            m.on_event(&Event::TransferNotice {
+                id: 1,
+                name: "a".into(),
+                message: "restarted from the beginning".into(),
+            })
+            .is_none()
+        );
+        assert_eq!(m.active.len(), 2);
+        let ended = m
+            .on_event(&Event::TransferDone {
+                id: 1,
+                name: "a".into(),
+                local_or_remote: "/tmp/a".into(),
+                bytes: 10,
+                verified: Verified::Sha256("ab".into()),
+                commit: myterm_files::Commit::Local,
+                source: SourceAfter::Kept,
+            })
+            .expect("ended");
+        assert_eq!(ended.id, 1);
+        assert_eq!(m.active.len(), 1);
+        assert_eq!(m.active[0].id, 2);
+        assert_eq!(m.history.len(), 1);
+        assert_eq!(m.history[0].name, "a");
+        assert!(matches!(m.history[0].outcome, Outcome::Done(..)));
     }
 
     #[test]
