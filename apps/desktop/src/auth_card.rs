@@ -29,6 +29,7 @@
 //!   typing was paused.
 
 use crate::assets::icon;
+use crate::legacy_hint::legacy_refusal_hint;
 use crate::secure_input::SecureInput;
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
@@ -1306,6 +1307,10 @@ impl AuthPane {
                         .text_color(c(color::TEXT_SECONDARY))
                         .child(message.clone()),
                 )
+                // SSH-015: a legacy-algorithm refusal says why and which per-host switches allow it.
+                .when_some(legacy_refusal_hint(category, message), |d, guided| {
+                    d.child(div().text_color(c(color::TEXT)).child(guided))
+                })
                 .child(hint("Enter: close this tab".into())),
         )
     }
@@ -1551,6 +1556,15 @@ impl Render for AuthPane {
 
 #[cfg(test)]
 mod tests {
+    /// SSH-015: the "Couldn't connect" card adds the guided text when the refusal names legacy algorithms.
+    #[test]
+    fn a_legacy_algorithm_refusal_shows_the_guided_text() {
+        let src = include_str!("auth_card.rs");
+        let code = src.split("#[cfg(test)]\nmod tests").next().unwrap_or(src);
+        assert!(code.contains(".when_some(legacy_refusal_hint(category, message), |d, guided| {"));
+        assert!(code.contains("use crate::legacy_hint::legacy_refusal_hint;"));
+    }
+
     /// RC1 S7.04: every button of every card is a Tab stop, and Enter / Space on a focused button are left to that
     /// button (nothing else acts on them). `button_count` must match what `buttons` draws.
     #[test]
