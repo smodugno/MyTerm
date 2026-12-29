@@ -26,6 +26,7 @@ mod host_index;
 mod host_index_reference;
 mod keys;
 mod keys_view;
+mod legacy_hint;
 mod list_picker;
 mod nettools_view;
 mod page_scroll;
