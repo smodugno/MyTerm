@@ -361,6 +361,8 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                 }
                 None => {}
             },
+            // The pause flag lives in Control; the scheduler handles pausing/resuming transfers in a later step.
+            Answer::Pause(_) | Answer::Resume(_) => {}
         }
     }
 
@@ -425,6 +427,15 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                 self.parked.insert(id, (t, Shown::Edit(*shown)));
                 return;
             }
+            Err(Stop::Paused(p)) => {
+                (self.ctx.notify)(Event::TransferPaused {
+                    id: t.folder().unwrap_or(id),
+                    name: t.name(),
+                    done: p.offset,
+                    total: p.total,
+                });
+                return;
+            }
             r => r,
         };
         self.finished(t, result).await;
@@ -434,23 +445,8 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
     async fn transfer(&self, t: &TransferRequest) -> Result<Done, Stop> {
         let name = t.name();
         let folder = t.folder();
-        let notify = self.ctx.notify;
-        let remap = move |e: Event| match (e, folder) {
-            (
-                Event::TransferProgress {
-                    name, done, total, ..
-                },
-                Some(parent),
-            ) => notify(Event::TransferProgress {
-                id: parent,
-                name,
-                done,
-                total,
-            }),
-            (e, _) => notify(e),
-        };
         let ctx = Ctx {
-            notify: &remap,
+            report_to: folder,
             ..self.ctx
         };
         let strict = folder.is_some();
@@ -461,7 +457,7 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                 local_dir,
                 answer,
                 ..
-            } => download(&ctx, remote, local_dir, *id, &name, *answer, strict).await,
+            } => download(&ctx, remote, local_dir, *id, &name, *answer, strict, None).await,
             TransferRequest::Upload {
                 id,
                 local,
@@ -475,7 +471,7 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                     (false, true) => UploadKind::InPlace,
                     (false, false) => UploadKind::File,
                 };
-                upload(&ctx, local, remote_dir, *id, &name, *answer, kind).await
+                upload(&ctx, local, remote_dir, *id, &name, *answer, kind, None).await
             }
             TransferRequest::EditDownload {
                 id,
@@ -822,6 +818,9 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                     target,
                     reason,
                 },
+                Err(Stop::Paused(_)) => {
+                    unreachable!("paused transfers are reported by run_one")
+                }
                 Err(Stop::Park(_) | Stop::Ask(_)) => {
                     unreachable!("parked transfers are not finished")
                 }
@@ -864,6 +863,9 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                         "{name}: {reason}; nothing was written (in-place writes are chosen per file)"
                     )),
 
+                    Stop::Paused(_) => {
+                        unreachable!("paused transfers are reported by run_one")
+                    }
                     Stop::Park(_) | Stop::Ask(_) => {
                         unreachable!("parked transfers are not finished")
                     }

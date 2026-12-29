@@ -215,6 +215,7 @@ pub(crate) async fn download_edit<F: RemoteFs>(
                 total,
                 Some(&mut hasher),
                 false,
+                0,
             )
             .await?
         };
@@ -610,7 +611,8 @@ async fn upload_snapshot<F: RemoteFs>(
     let (part, mut dst) = create_remote_part(fs, &dir, &basename(target)).await?;
     let result: Result<(Verified, Commit, EditBaseline), Stop> = async {
         let mut hasher = sha2::Sha256::new();
-        let done = pump(ctx, &mut src, &mut dst, id, name, total, Some(&mut hasher), true).await?;
+        let done =
+            pump(ctx, &mut src, &mut dst, id, name, total, Some(&mut hasher), true, 0).await?;
         drain(ctx, &mut dst, id).await?;
         if done != total {
             return Err("the local copy changed during the upload; nothing was replaced".into());

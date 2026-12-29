@@ -188,12 +188,32 @@ pub(crate) trait RemoteFs {
     async fn exists(&self, path: &str) -> Result<bool, FsError>;
 
     async fn open_read(&self, path: &str) -> Result<Self::Reader, FsError>;
+    /// Opens `path` for reading starting at byte `offset` (pause/resume). Back ends that can't resume from an offset
+    /// return [`ErrorKind::Unsupported`] and the caller restarts from zero with a message.
+    async fn open_read_at(&self, _path: &str, _offset: u64) -> Result<Self::Reader, FsError> {
+        Err(FsError::new(
+            ErrorKind::Unsupported,
+            "resuming a download from an offset is not supported by this connection",
+        ))
+    }
     /// After the reader returned end of file: the server's final word on the download (FTP: the 226 reply). The reader
     /// is kept by the caller and dropped where it always was.
     async fn finish_read(&self, reader: &mut Self::Reader) -> Result<(), FsError>;
 
     /// Creates `path` for writing, exclusively where [`Caps::exclusive_create`] (an existing file is never opened).
     async fn create_temp(&self, path: &str) -> Result<Self::Handle, FsError>;
+    /// Reopens an existing temporary file for writing at byte `offset` (pause/resume). Back ends that can't resume from
+    /// an offset return [`ErrorKind::Unsupported`] and the caller restarts from zero with a message.
+    async fn open_write_at(&self, _path: &str, _offset: u64) -> Result<Self::Handle, FsError> {
+        Err(FsError::new(
+            ErrorKind::Unsupported,
+            "resuming an upload from an offset is not supported by this connection",
+        ))
+    }
+    /// Whether this connection can continue a paused transfer from a byte offset (SFTP); FTP and SCP restart at zero.
+    fn can_resume(&self) -> bool {
+        false
+    }
     /// Opens the **final** name for writing, replacing what is there: only for an in-place write the user chose
     /// explicitly (R1 B6). Back ends that can always write a temporary file first refuse it.
     /// `size` and `mode` are what will be written (SCP announces both before the data; others ignore them).
