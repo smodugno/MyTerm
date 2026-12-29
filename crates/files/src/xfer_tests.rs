@@ -9,7 +9,7 @@ use std::future::Future;
 use std::io::{Seek as _, SeekFrom};
 use std::path::Path;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -92,6 +92,8 @@ pub(super) struct TestFs {
     bytes: Arc<AtomicU64>,
     resumable: bool,
     concurrent_ops: bool,
+    plant_on_create_temp: Mutex<Option<(String, Vec<u8>)>>,
+    yield_on_remove: AtomicBool,
 }
 
 impl TestFs {
@@ -107,6 +109,8 @@ impl TestFs {
             bytes: Arc::new(AtomicU64::new(0)),
             resumable,
             concurrent_ops: true,
+            plant_on_create_temp: Mutex::new(None),
+            yield_on_remove: AtomicBool::new(false),
         }
     }
 
@@ -341,6 +345,10 @@ impl RemoteFs for TestFs {
             .write(true)
             .open(self.local(path))
             .map_err(io_err)?;
+        let planted = self.plant_on_create_temp.lock().unwrap().take();
+        if let Some((p, data)) = planted {
+            std::fs::write(self.local(&p), data).map_err(io_err)?;
+        }
         self.record_write(0);
         Ok(self.handle(file, slot))
     }
@@ -418,6 +426,9 @@ impl RemoteFs for TestFs {
     }
 
     async fn remove(&self, path: &str) -> Result<(), FsError> {
+        if self.yield_on_remove.load(Ordering::SeqCst) {
+            tokio::task::yield_now().await;
+        }
         std::fs::remove_file(self.local(path)).map_err(io_err)
     }
 
@@ -1387,6 +1398,68 @@ async fn bandwidth_is_shared_with_concurrency() {
         assert_eq!(std::fs::read(local.join("b2.bin")).unwrap(), d2);
         drop(req_tx);
         drop(ans_tx);
+    };
+    tokio::join!(engine, script);
+}
+
+#[tokio::test]
+async fn conflict_answer_before_parking_is_not_lost() {
+    let (fs, control, req_tx, req_rx, ans_tx, ans_rx, mut ev_rx, notify, ended) =
+        setup("parkrace", 10, true, 1);
+    let local = scratch("parkrace-local");
+    let _cleanup = Cleanup(local.clone());
+    let local_file = local.join("late.txt");
+    std::fs::write(&local_file, b"mine").unwrap();
+    fs.yield_on_remove.store(true, Ordering::SeqCst);
+    let ctx = Ctx {
+        fs: &fs,
+        options: Options::default(),
+        notify: &*notify,
+        control: &control,
+        report_to: None,
+    };
+    let engine = tree::run(&ctx, req_rx, ans_rx, &ended);
+    let script = {
+        let fs = &fs;
+        let control = &control;
+        async move {
+            for id in 1..=30u64 {
+                let _ = std::fs::remove_file(fs.local("/late.txt"));
+                *fs.plant_on_create_temp.lock().unwrap() =
+                    Some(("/late.txt".into(), b"someone else's".to_vec()));
+                control.register(id, 0);
+                req_tx.send(upload_req(id, &local_file, "/")).await.unwrap();
+                match next_event(&mut ev_rx).await {
+                    Event::Conflict {
+                        id: cid, target, ..
+                    } => {
+                        assert_eq!(cid, id);
+                        assert_eq!(target, "/late.txt");
+                    }
+                    other => panic!("iteration {id}: expected Conflict, got {other:?}"),
+                }
+                // Sent while the failed attempt is still cleaning up its temporary file, before it parks.
+                ans_tx
+                    .send(Answer::Resolve {
+                        id,
+                        choice: ConflictChoice::Skip,
+                        apply_all: false,
+                    })
+                    .await
+                    .unwrap();
+                match next_event(&mut ev_rx).await {
+                    Event::TransferSkipped { id: eid, .. } => assert_eq!(eid, id),
+                    other => panic!("iteration {id}: expected TransferSkipped, got {other:?}"),
+                }
+                assert_eq!(
+                    std::fs::read(fs.local("/late.txt")).unwrap(),
+                    b"someone else's"
+                );
+                assert_eq!(entries(fs.root()), vec!["late.txt".to_string()]);
+            }
+            drop(req_tx);
+            drop(ans_tx);
+        }
     };
     tokio::join!(engine, script);
 }
