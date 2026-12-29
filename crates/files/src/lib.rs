@@ -26,6 +26,9 @@ mod scp;
 mod sftp;
 mod tree;
 
+#[cfg(test)]
+mod xfer_tests;
+
 pub use edit::{EditAnswer, EditBaseline, EditQuestionKind, MAX_EDIT_BYTES};
 use edit::{EditApprovals, EditShown};
 pub use remote::{Caps, HashCap, NoclobberCommit};

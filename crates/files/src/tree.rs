@@ -1087,7 +1087,7 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                     reason,
                 },
                 Err(Stop::Paused(_)) => {
-                    unreachable!("paused transfers are reported by run_one")
+                    unreachable!("paused transfers are handled by completed")
                 }
                 Err(Stop::Park(_) | Stop::Ask(_)) => {
                     unreachable!("parked transfers are not finished")
@@ -1132,7 +1132,7 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
                     )),
 
                     Stop::Paused(_) => {
-                        unreachable!("paused transfers are reported by run_one")
+                        unreachable!("paused transfers are handled by completed")
                     }
                     Stop::Park(_) | Stop::Ask(_) => {
                         unreachable!("parked transfers are not finished")
