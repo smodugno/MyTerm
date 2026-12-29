@@ -705,7 +705,7 @@ struct Entry {
     parent: Option<u64>,
     /// User priority: lower runs first (0 = default, before any queued item).
     priority: u8,
-    /// Attempts made so far (the first is 1); capped by `control.max_retries`.
+    /// Retries made so far (0 = only the first attempt); capped by `Control::max_retries`.
     attempts: u8,
 }
 
@@ -806,9 +806,10 @@ impl Control {
         self.bandwidth_bps.load(Ordering::Relaxed)
     }
 
-    /// Automatic retries in addition to the first attempt; 0 = no retry.
+    /// Automatic retries in addition to the first attempt; 0 = no retry. The count of attempts is a `u8`, so
+    /// a larger budget stops at 255 rather than looping forever.
     fn max_retries(&self) -> u64 {
-        self.max_retries.load(Ordering::Relaxed)
+        self.max_retries.load(Ordering::Relaxed).min(u8::MAX as u64)
     }
 
     fn priority(&self, id: u64) -> u8 {
@@ -831,7 +832,7 @@ impl Control {
         };
         match t.get_mut(&id) {
             Some(e) => {
-                e.attempts += 1;
+                e.attempts = e.attempts.saturating_add(1);
                 e.attempts
             }
             None => 0,
@@ -5488,6 +5489,13 @@ mod tests {
         assert_eq!(c.backoff(3), Duration::from_millis(800));
         assert_eq!(c.backoff(9), Duration::from_millis(30_000), "capped");
         assert_eq!(c.backoff(0), Duration::from_millis(200));
+
+        c.max_retries.store(1000, Ordering::Relaxed);
+        assert_eq!(
+            c.max_retries(),
+            255,
+            "attempts are a u8: a larger budget stops at 255 and never loops forever"
+        );
     }
 
     #[test]

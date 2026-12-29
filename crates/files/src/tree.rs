@@ -171,6 +171,20 @@ mod tests {
     }
 }
 
+/// One slice of a paced wait: short enough that a cancel or a closed tab (REG-057) ends the wait at once.
+const PACE_SLICE: Duration = Duration::from_millis(50);
+
+/// Sleeps `delay` in slices and stops early when `id` is cancelled, its folder is cancelled, or the handle is gone.
+/// A budget larger than the file needs still waits the full time; only a cancel shortens it.
+async fn pace(control: &Control, id: u64, delay: Duration) {
+    let mut left = delay;
+    while !left.is_zero() && !control.stopped(id) {
+        let step = left.min(PACE_SLICE);
+        tokio::time::sleep(step).await;
+        left -= step;
+    }
+}
+
 /// One folder of a walk: its path on both sides.
 #[derive(Debug, Clone)]
 struct DirPair {
@@ -380,22 +394,25 @@ impl<F: RemoteFs> Loop<'_, '_, F> {
             && matches!(first, Err(Stop::Failed(_)) | Err(Stop::FailedKeep(_)));
         // A plain file may be retried a bounded number of times with exponential backoff (XFER-001).
         // Parked edit questions are never retried.
-        let max_retries = ctx.control.max_retries();
         let mut attempts = ctx.control.attempts_of(id);
         let mut result = first;
         while retryable
             && matches!(&result, Err(Stop::Failed(_) | Stop::FailedKeep(_)))
             && ctx.control.should_retry(attempts)
-            && attempts < max_retries as u8
         {
             attempts = ctx.control.bump_attempts(id);
-            tokio::time::sleep(ctx.control.backoff(attempts)).await;
+            pace(ctx.control, id, ctx.control.backoff(attempts)).await;
+            if ctx.control.stopped(id) {
+                result = Err(Stop::Cancelled);
+                break;
+            }
             result = self.transfer(&t).await;
         }
+        // The byte/s budget is a wait after the file: keep it interruptible like the backoff.
         if let Ok(done) = &result
             && let Some(delay) = ctx.control.bandwidth_delay(done.bytes)
         {
-            tokio::time::sleep(delay).await;
+            pace(ctx.control, id, delay).await;
         }
         let result = match result {
             Err(Stop::Park(shown)) => {
