@@ -4,7 +4,7 @@
 - [x] SSH-002 | ssh | Connection diagnostics timeline (DNS→TCP→KEX→host key→auth→PTY→shell→SFTP) — backend/tests done; desktop timing bars/text list follow-up
 - [~] SSH-006 | ssh | SSH certificates and @cert-authority — client-side cert validation and user cert auth done; per-path @revoked testing remaining
 - [~] SSH-007 | ssh | FIDO/sk hardware keys with "touch your key" state
-- [x] SSH-015 | ssh | Per-host legacy algorithm opt-in (never silent)
+- [~] SSH-015 | ssh | Per-host legacy algorithm opt-in (never silent)
 - [~] SFTP-006 | files | External-editor open with safe save (remote-change detection, conflict sheet)
 - [~] XFER-001 | files | Transfer queue: concurrency, priority, pause/resume, retry, bandwidth limit, history — priority queue (FIFO tiebreak), bounded exponential backoff retry, per-transfer bandwidth throttle, FIFO preserved for equal priority; pause/resume offset and >1 concurrency are gaps
 - [~] SESS-003 | sessions | Linked TOML folders, local overrides, export to TOML tree — partial: desktop UI wiring deferred; criterion 4 (workspaces/tunnels/known-host link attachment) not tested in this crate; convert_folder_to_linked exports only (does not remove source sessions)
