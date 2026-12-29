@@ -760,7 +760,7 @@ struct Control {
     /// all running transfers.
     bandwidth_bps: AtomicU64,
     /// Next free slot of the shared byte budget (concurrency > 1).
-    bandwidth_next: Mutex<std::time::Instant>,
+    bandwidth_next: Mutex<tokio::time::Instant>,
     /// How many file transfers may run at once (default 1; 0 is treated as 1).
     concurrency: std::sync::atomic::AtomicUsize,
     /// Automatic retries on failure, in addition to the first attempt; 0 (default) is no retry.
@@ -778,7 +778,7 @@ impl Default for Control {
             next_id: AtomicU64::new(1),
             stall_ms: AtomicU64::new(STALL_TIMEOUT.as_millis() as u64),
             bandwidth_bps: AtomicU64::new(0),
-            bandwidth_next: Mutex::new(std::time::Instant::now()),
+            bandwidth_next: Mutex::new(tokio::time::Instant::now()),
             concurrency: std::sync::atomic::AtomicUsize::new(1),
             max_retries: AtomicU64::new(0),
         }
@@ -882,7 +882,7 @@ impl Control {
         }
         let dur = Duration::from_secs_f64(bytes as f64 / bps as f64);
         let mut next = self.bandwidth_next.lock().ok()?;
-        let now = std::time::Instant::now();
+        let now = tokio::time::Instant::now();
         let start = (*next).max(now);
         let end = start + dur;
         *next = end;
@@ -942,10 +942,11 @@ impl Control {
         Duration::from_millis(ms.min(30_000))
     }
 
-    /// Sleep that keeps a transfer within its byte/s budget, if a budget is set.
+    /// Sleep that keeps a transfer within its byte/s budget, if a budget is set. With concurrency > 1 the budget is
+    /// already applied per chunk by [`Control::reserve_bandwidth`], so no extra wait is added after the file.
     fn bandwidth_delay(&self, bytes: u64) -> Option<Duration> {
         let bps = self.bandwidth_bps();
-        if bps == 0 {
+        if bps == 0 || self.concurrency() > 1 {
             return None;
         }
         Some(Duration::from_secs_f64(bytes as f64 / bps as f64))
@@ -3012,7 +3013,7 @@ where
         while at < n {
             let w = match watched(ctx, id, stall, dst.write(&buf[at..n]), writing).await {
                 Ok(w) => w,
-                Err(Stop::Paused(_)) => return Err(paused(done)),
+                Err(Stop::Paused(_)) => return Err(paused(done + at as u64)),
                 Err(e) => return Err(e),
             };
             if w == 0 {
@@ -3125,13 +3126,6 @@ impl<'a, F: RemoteFs> Transferring<'a, F> {
 impl<F: RemoteFs> Drop for Transferring<'_, F> {
     fn drop(&mut self) {
         self.0.transferring(false);
-    }
-}
-
-/// Resolves once transfer `id` is cancelled (checked every 200 ms, like the checksum wait).
-async fn until_stopped(control: &Control, id: u64) {
-    while !control.stopped(id) {
-        tokio::time::sleep(Duration::from_millis(200)).await;
     }
 }
 
@@ -3950,11 +3944,9 @@ async fn download<F: RemoteFs>(
         Some(id) if offset > 0 => Ok(id),
         _ => created,
     };
-    let _ = restart_reason;
-    let did_resume = offset > 0;
     download_body(
         ctx, remote, &local, id, name, meta, total, final_path, dir, replace, approved, part,
-        ident, offset, did_resume, &mut src, &mut dst,
+        ident, offset, &mut src, &mut dst,
     )
     .await
 }
@@ -3975,12 +3967,10 @@ async fn download_body<F: RemoteFs>(
     part: PathBuf,
     ident: Result<FileId, String>,
     offset: u64,
-    did_resume: bool,
     src: &mut F::Reader,
     dst: &mut tokio::fs::File,
 ) -> Result<Done, Stop> {
     let fs = ctx.fs;
-    let _ = did_resume;
     let result: Result<Verified, Stop> = async {
         let ident = ident.clone()?;
         // Never more than one byte past the reported size reaches the disk (a server, or an SCP device whose second
@@ -4226,7 +4216,9 @@ async fn upload<F: RemoteFs>(
     let resumed = match resume {
         Some(w) => match *w {
             Work::Upload(u) => Some(*u),
-            Work::Download(_) => None,
+            Work::Download(_) => {
+                return Err("a paused download cannot be resumed as an upload".into());
+            }
         },
         None => None,
     };
@@ -4439,7 +4431,17 @@ async fn upload<F: RemoteFs>(
             offset,
         )
         .await?;
-        drain(ctx, &mut dst, id).await?;
+        match drain(ctx, &mut dst, id).await {
+            Ok(()) => {}
+            Err(Stop::Paused(_)) => {
+                return Err(Stop::Paused(Box::new(Paused {
+                    offset: done,
+                    total,
+                    work: None,
+                })));
+            }
+            Err(e) => return Err(e),
+        }
         // Minor 9: a local file changed in place while it was read is not "verified".
         let after = tokio::fs::metadata(local)
             .await
