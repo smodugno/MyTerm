@@ -10278,8 +10278,15 @@ mod a11y_tests {
 
     /// A pane with no window behind it: notifications from the announcement timer are recorded but no
     /// frame is drawn (the headless test window has no accessibility bridge and would reset the state).
+    /// The stream never opens: no reader thread can wake a task on the test scheduler from its own thread
+    /// (BUG-140, same cause as BUG-139).
     fn headless_pane(cx: &mut TestAppContext) -> Entity<super::TerminalView> {
-        let (spec, _wire, _feed) = super::scrollbar_tests::test_stream();
+        let spec = super::StreamSpec {
+            connecting: None,
+            connect: Box::new(|| loop {
+                std::thread::park();
+            }),
+        };
         cx.update(|cx| {
             super::TerminalView::open_stream_seeded(
                 spec,
