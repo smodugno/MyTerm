@@ -1578,6 +1578,14 @@ impl FilesPanel {
         self.fc.update(cx, |c, _| c.cancel(id));
     }
 
+    fn pause_transfer(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, _| c.pause(id));
+    }
+
+    fn resume_transfer(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.fc.update(cx, |c, _| c.resume(id));
+    }
+
     fn begin_path_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.conn != Conn::Ready {
             return;
@@ -3455,9 +3463,16 @@ impl FilesPanel {
             };
             let bytes = match t.folder {
                 Some((done, seen)) => format!("{done} / {seen}+ files"),
+                None if t.paused => "paused".to_string(),
                 None if t.done == 0 && t.total == 0 => "queued".to_string(),
                 None => format!("{} / {}", human_size(t.done), human_size(t.total)),
             };
+            let bytes = if t.paused && bytes != "paused" {
+                format!("{bytes} · paused")
+            } else {
+                bytes
+            };
+            let paused = t.paused;
             list = list.child(
                 div()
                     .px(px(10.0))
@@ -3493,6 +3508,39 @@ impl FilesPanel {
                                     .text_size(px(11.0))
                                     .text_color(c(color::TEXT_SECONDARY))
                                     .child(bytes),
+                            )
+                            .child(
+                                div()
+                                    .id(("pause-transfer", id as usize))
+                                    .size(px(20.0))
+                                    .flex_none()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(size::R_SM))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(c(color::HOVER)))
+                                    .tooltip(tip(
+                                        if paused {
+                                            "Resume transfer"
+                                        } else {
+                                            "Pause transfer"
+                                        },
+                                        &[],
+                                    ))
+                                    .on_click(cx.listener(move |p, _, _, cx| {
+                                        if paused {
+                                            p.resume_transfer(id, cx);
+                                        } else {
+                                            p.pause_transfer(id, cx);
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .child(icon(
+                                        if paused { "play" } else { "pause" },
+                                        12.0,
+                                        color::TEXT_SECONDARY,
+                                    )),
                             )
                             .child(
                                 div()

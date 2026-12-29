@@ -133,6 +133,15 @@ impl RemoteFs for SftpFs<'_> {
         self.sftp.open(path).await.map_err(err)
     }
 
+    async fn open_read_at(&self, path: &str, offset: u64) -> Result<File, FsError> {
+        use tokio::io::AsyncSeekExt;
+        let mut f = self.sftp.open(path).await.map_err(err)?;
+        f.seek(std::io::SeekFrom::Start(offset))
+            .await
+            .map_err(err)?;
+        Ok(f)
+    }
+
     async fn finish_read(&self, _reader: &mut File) -> Result<(), FsError> {
         // SFTP reports errors on each read; end of file is the end.
         Ok(())
@@ -143,6 +152,24 @@ impl RemoteFs for SftpFs<'_> {
         // No TRUNCATE: on a server that ignored EXCLUDE a planted file must not be emptied.
         let flags = OpenFlags::WRITE | OpenFlags::CREATE | OpenFlags::EXCLUDE;
         self.sftp.open_with_flags(path, flags).await.map_err(err)
+    }
+
+    async fn open_write_at(&self, path: &str, offset: u64) -> Result<File, FsError> {
+        use russh_sftp::protocol::OpenFlags;
+        use tokio::io::AsyncSeekExt;
+        let mut f = self
+            .sftp
+            .open_with_flags(path, OpenFlags::WRITE)
+            .await
+            .map_err(err)?;
+        f.seek(std::io::SeekFrom::Start(offset))
+            .await
+            .map_err(err)?;
+        Ok(f)
+    }
+
+    fn can_resume(&self) -> bool {
+        true
     }
 
     async fn create_direct(
