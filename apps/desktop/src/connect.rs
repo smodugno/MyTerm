@@ -1467,14 +1467,24 @@ mod tests {
     fn composite_user_names_with_brackets_are_accepted() {
         for (input, user, host, port) in [
             ("[alice@corp]@10.0.0.5", "[alice@corp]", "10.0.0.5", None),
-            ("ssh -l [alice] gate.example", "[alice]", "gate.example", None),
+            (
+                "ssh -l [alice] gate.example",
+                "[alice]",
+                "gate.example",
+                None,
+            ),
             (
                 "alice@acct@target.example:2222",
                 "alice@acct",
                 "target.example",
                 Some(2222),
             ),
-            ("ssh://[a]@[2001:db8::1]:22/", "[a]", "2001:db8::1", Some(22)),
+            (
+                "ssh://[a]@[2001:db8::1]:22/",
+                "[a]",
+                "2001:db8::1",
+                Some(22),
+            ),
         ] {
             let t = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
             assert_eq!(t.user.as_deref(), Some(user), "{input}");

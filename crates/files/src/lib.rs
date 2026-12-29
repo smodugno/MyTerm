@@ -1723,8 +1723,7 @@ async fn wait_for_master(
         }
         if started.elapsed() > MASTER_WAIT {
             notify(Event::Unavailable {
-                reason: "the terminal's SSH connection isn't signed in (or has ended)"
-                    .into(),
+                reason: "the terminal's SSH connection isn't signed in (or has ended)".into(),
             });
             return false;
         }
@@ -1739,10 +1738,7 @@ async fn wait_for_master(
 
 /// Waits for the built-in engine's connection to be signed in, reporting [`Event::Waiting`] once. Returns `false`
 /// when the tab closed or the sign-in failed; the reason is already reported.
-async fn wait_for_channels(
-    ch: &Arc<dyn Channels>,
-    notify: &(dyn Fn(Event) + Send + Sync),
-) -> bool {
+async fn wait_for_channels(ch: &Arc<dyn Channels>, notify: &(dyn Fn(Event) + Send + Sync)) -> bool {
     if !ch.is_ready() {
         notify(Event::Waiting);
     }
@@ -1906,21 +1902,13 @@ async fn worker(
 async fn scp_only_worker(
     transport: Transport,
     options: Options,
-    mut rx: mpsc::UnboundedReceiver<Request>,
+    rx: mpsc::UnboundedReceiver<Request>,
     notify: &(dyn Fn(Event) + Send + Sync),
     control: &Control,
 ) {
     match &transport {
-        Transport::Ssh(remote) => {
-            if !wait_for_master(remote, &rx, notify).await {
-                return;
-            }
-        }
-        Transport::Channels(ch) => {
-            if !wait_for_channels(ch, notify).await {
-                return;
-            }
-        }
+        Transport::Ssh(remote) if !wait_for_master(remote, &rx, notify).await => return,
+        Transport::Channels(ch) if !wait_for_channels(ch, notify).await => return,
         _ => {}
     }
     scp_worker(

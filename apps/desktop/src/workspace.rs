@@ -13213,8 +13213,10 @@ mod detach_ui_tests {
     fn seeded_pane(out: &[u8], cx: &mut Context<Workspace>) -> Pane {
         let spec = StreamSpec {
             connecting: None,
-            connect: Box::new(|| loop {
-                std::thread::park();
+            connect: Box::new(|| {
+                loop {
+                    std::thread::park();
+                }
             }),
         };
         let view = TerminalView::open_stream_seeded(
