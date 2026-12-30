@@ -115,11 +115,29 @@ fn conpty_osc7_is_detected_on_real_shell() {
     ).expect("conpty spawn");
 
     let _output = read_all(&mut session);
-    std::thread::sleep(Duration::from_millis(200));
 
-    let latest = slot.latest();
-    assert!(latest.is_some(), "OSC 7 report should be detected");
-    let wd = latest.unwrap();
+    // Under load the report can arrive after read_all's quiet window: keep draining the session and polling the
+    // slot until the report arrives or the deadline expires.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut buf = [0u8; 65536];
+    let latest = loop {
+        if let Some(wd) = slot.latest() {
+            break Some(wd);
+        }
+        if Instant::now() >= deadline {
+            break None;
+        }
+        match session.read_output(&mut buf) {
+            Ok(0) => break slot.latest(), // EOF
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(_) => break slot.latest(),
+        }
+    };
+
+    let wd = latest.expect("OSC 7 report should be detected");
     assert_eq!(wd.host, "localhost");
     assert!(
         wd.path.contains("Users"),
