@@ -179,7 +179,30 @@ fn conpty_cold_tier_captures_lines() {
     .expect("conpty spawn");
 
     let _output = read_all(&mut session);
-    std::thread::sleep(Duration::from_millis(200));
+
+    // Under load the lines can arrive after read_all's quiet window: keep draining the session and polling the
+    // cold tier until it has the 20 lines or the deadline expires.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut buf = [0u8; 65536];
+    loop {
+        {
+            let inner = chain.0.lock().unwrap();
+            if inner.cold.lock().unwrap().stats().lines >= 20 {
+                break;
+            }
+        }
+        if Instant::now() >= deadline {
+            break;
+        }
+        match session.read_output(&mut buf) {
+            Ok(0) => break, // EOF
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(_) => break,
+        }
+    }
 
     let stats = {
         let inner = chain.0.lock().unwrap();
