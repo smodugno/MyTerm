@@ -7,9 +7,9 @@ param(
     [int]$Skip = 20
 )
 
-$lines = @(Get-Content -Path $Log -Encoding UTF8 | Where-Object { $_ -match '^frame duration: ' })
+$lines = @(Get-Content -Path $Log -Encoding UTF8 | Where-Object { $_ -match 'frame duration: ' })
 if ($lines.Count -le $Skip) {
-    Write-Error "not enough frame duration lines ($($lines.Count))"
+    Write-Error "not enough frame duration lines ($($lines.Count)); file lines=[$(@(Get-Content -Path $Log -ErrorAction SilentlyContinue).Count)]; check that ZED_MEASUREMENTS=1 reached MyTerm and stderr was redirected"
     exit 1
 }
 
@@ -17,7 +17,7 @@ $micro = [string][char]0x00B5
 $samples = @()
 foreach ($line in $lines) {
     $line = $line.Replace($micro + 's', 'us')
-    if ($line -match '^frame duration: ([0-9.]+)\s*(ns|us|ms|s)') {
+    if ($line -match 'frame duration: ([0-9.]+)\s*(ns|us|ms|s)') {
         $v = [double]$matches[1]
         $ms = switch ($matches[2]) {
             'ns' { $v / 1e6 }
