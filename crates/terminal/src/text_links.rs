@@ -81,6 +81,12 @@ fn classify(token: &str) -> Option<(usize, usize, LinkKind)> {
     if let Some(rest) = token.strip_prefix('[')
         && let Some(close) = rest.find(']')
         && is_ipv6(&rest[..close])
+        && rest.get(close + 1..).is_some_and(|after| {
+            after.is_empty()
+                || after.strip_prefix(':').is_some_and(|p| {
+                    !p.is_empty() && p.len() <= 5 && p.bytes().all(|b| b.is_ascii_digit())
+                })
+        })
     {
         return Some((1, 1 + close, LinkKind::Ipv6));
     }
@@ -409,6 +415,10 @@ mod tests {
             "C:relative",
             "example.com",
             "100%",
+            "[2001:db8::1]text",
+            "[2001:db8::1]:",
+            "[2001:db8::1]:abc",
+            "[2001:db8::1]:123456",
         ] {
             assert_eq!(kinds(bad), vec![], "{bad}");
         }
