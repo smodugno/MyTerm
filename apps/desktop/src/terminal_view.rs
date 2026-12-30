@@ -10392,8 +10392,10 @@ mod a11y_tests {
     fn headless_pane(cx: &mut TestAppContext) -> Entity<super::TerminalView> {
         let spec = super::StreamSpec {
             connecting: None,
-            connect: Box::new(|| loop {
-                std::thread::park();
+            connect: Box::new(|| {
+                loop {
+                    std::thread::park();
+                }
             }),
         };
         cx.update(|cx| {
