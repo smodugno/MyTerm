@@ -25,7 +25,7 @@ Limits: an address longer than 2083 characters, with spaces or non-ASCII charact
 treated as a link (the text still shows). A session keeps at most 4096 link addresses (1 MB); the oldest are forgotten
 first and their text stops being a link.
 
-Plain web addresses without OSC 8 still open with ⌘/Ctrl-click as before.
+Plain output without OSC 8 is scanned too: `http://` and `https://` addresses, absolute file paths (`/var/log/syslog`, `C:\Users\you\notes.txt`) and IPv4/IPv6 addresses, also when they wrap onto the next row. Pointing at one underlines it and shows the full target at the bottom of the pane. ⌘/Ctrl-click opens a card with the full target first: Enter opens a web address in your browser; a local file path is shown in the file manager (never opened or run); a path printed by a remote session is never opened on your computer; an IP address is shown with Copy first and never opened by the click. A plain click never opens anything.
 
 ## Prompt marks
 

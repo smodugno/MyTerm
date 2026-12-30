@@ -148,6 +148,55 @@ pub fn decide_plain(url: &str, local: bool, hostname: &str) -> LinkAction {
     }
 }
 
+/// The action for an item found in plain output (TERM-107): a URL keeps [`decide_plain`]; a file path is revealed
+/// only from a local session, for a path of this OS, and never from a remote session or another machine; an IP
+/// address has no scheme, so it is shown with Copy first and the click never opens it.
+pub fn decide_detected(
+    kind: crate::text_links::LinkKind,
+    text: &str,
+    local: bool,
+    hostname: &str,
+) -> LinkAction {
+    use crate::text_links::LinkKind;
+    match kind {
+        LinkKind::Url => decide_plain(text, local, hostname),
+        LinkKind::FilePath => decide_plain_path(text, local),
+        LinkKind::Ipv4 | LinkKind::Ipv6 => LinkAction::CopyFirst,
+    }
+}
+
+fn decide_plain_path(path: &str, local: bool) -> LinkAction {
+    if path.len() > 2048 || path.chars().any(char::is_control) {
+        return LinkAction::Refuse("the file path isn't valid");
+    }
+    if !local {
+        // A path printed by a remote program names a file on that server, never one on this computer.
+        return LinkAction::Refuse(
+            "a link from a remote session never opens a file on this computer",
+        );
+    }
+    #[cfg(windows)]
+    {
+        let b = path.as_bytes();
+        if b.len() < 4
+            || !b[0].is_ascii_alphabetic()
+            || b[1] != b':'
+            || !matches!(b[2], b'\\' | b'/')
+        {
+            return LinkAction::Refuse("this path is not on this computer");
+        }
+        let native = path.replace('/', "\\");
+        LinkAction::Reveal(std::path::PathBuf::from(native))
+    }
+    #[cfg(not(windows))]
+    {
+        if !path.starts_with('/') || path.starts_with("//") {
+            return LinkAction::Refuse("this path is not on this computer");
+        }
+        LinkAction::Reveal(std::path::PathBuf::from(path))
+    }
+}
+
 /// Longest authority opened without a confirmation: it always fits the link plate whole.
 const MAX_SHOWN_AUTHORITY: usize = 100;
 
@@ -587,6 +636,72 @@ mod tests {
         assert_eq!(
             decide_plain("https://good.example@evil.example/", false, "box"),
             LinkAction::Confirm(Why::OddAuthority)
+        );
+    }
+
+    /// TERM-107 acceptance 3: a path from a remote pane never reveals a local file, also when a local file has the
+    /// same name; from a local pane it is revealed only for a path of this OS, after the confirmation card.
+    #[test]
+    fn a_plain_path_never_opens_a_remote_file_or_another_machine() {
+        use crate::text_links::LinkKind;
+        for path in ["/etc/passwd", "/tmp/report.txt", "C:\\Users\\me\\a.txt"] {
+            assert!(
+                matches!(
+                    decide_detected(LinkKind::FilePath, path, false, "box"),
+                    LinkAction::Refuse(_)
+                ),
+                "remote: {path}"
+            );
+        }
+        #[cfg(not(windows))]
+        assert_eq!(
+            decide_detected(LinkKind::FilePath, "/tmp/a b.txt", true, "box"),
+            LinkAction::Reveal("/tmp/a b.txt".into())
+        );
+        #[cfg(windows)]
+        assert_eq!(
+            decide_detected(LinkKind::FilePath, "C:\\Users\\me\\a b.txt", true, "box"),
+            LinkAction::Reveal("C:\\Users\\me\\a b.txt".into())
+        );
+        // The other OS's path syntax, a UNC share and a control character are refused even locally.
+        assert!(matches!(
+            decide_detected(LinkKind::FilePath, "//server/share/x", true, "box"),
+            LinkAction::Refuse(_)
+        ));
+        assert!(matches!(
+            decide_detected(LinkKind::FilePath, "/tmp/x\n", true, "box"),
+            LinkAction::Refuse(_)
+        ));
+        #[cfg(windows)]
+        assert!(matches!(
+            decide_detected(LinkKind::FilePath, "/tmp/x", true, "box"),
+            LinkAction::Refuse(_)
+        ));
+        #[cfg(not(windows))]
+        assert!(matches!(
+            decide_detected(LinkKind::FilePath, "C:\\x", true, "box"),
+            LinkAction::Refuse(_)
+        ));
+    }
+
+    /// TERM-107 acceptance 2: plain IP addresses are shown with Copy first and never opened by the click; plain URLs
+    /// keep the plain-text confirmation.
+    #[test]
+    fn a_plain_ip_is_copy_first_and_a_plain_url_confirms() {
+        use crate::text_links::LinkKind;
+        for (kind, s) in [
+            (LinkKind::Ipv4, "192.168.1.1"),
+            (LinkKind::Ipv6, "2001:db8::1"),
+        ] {
+            assert_eq!(decide_detected(kind, s, true, "box"), LinkAction::CopyFirst);
+            assert_eq!(
+                decide_detected(kind, s, false, "box"),
+                LinkAction::CopyFirst
+            );
+        }
+        assert_eq!(
+            decide_detected(LinkKind::Url, "https://example.com/docs", false, "box"),
+            LinkAction::Confirm(Why::PlainText)
         );
     }
 }

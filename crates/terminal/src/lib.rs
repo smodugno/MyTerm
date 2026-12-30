@@ -25,6 +25,7 @@ mod palette;
 mod search;
 mod stream;
 mod tee;
+pub mod text_links;
 
 pub use cold_tier::ColdTier;
 pub use feed::{Answerback, Charset, CharsetSlot, Feeder};
@@ -45,6 +46,7 @@ pub use search::{
 };
 pub use stream::{INPUT_QUEUE, NoControl, READ_BUFFER, Signal, Stream, StreamControl, StreamSpec};
 pub use tee::{InputLock, OutputSink};
+pub use text_links::LinkKind;
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
@@ -265,6 +267,21 @@ pub struct SnapshotLine {
 /// Identifies one OSC 8 link (same `id` + target = same link) for hover highlighting.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkKey(Hyperlink);
+
+/// A plain-text link under a viewport cell (TERM-107): a URL, absolute file path or IPv4/IPv6 address found in the
+/// row's text, joined across a soft wrap when it continues on the next row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlainLink {
+    pub kind: text_links::LinkKind,
+    /// The whole detected item (trailing punctuation and surrounding brackets excluded).
+    pub text: String,
+    /// First cell of the item (viewport row and column).
+    pub row: u16,
+    pub start_col: u16,
+    /// Last cell of the item; on the next row when the item soft-wraps.
+    pub end_row: u16,
+    pub end_col: u16,
+}
 
 /// The OSC 8 link under a cell.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1400,6 +1417,91 @@ impl Session {
             row,
             start_col: u16::try_from(start).unwrap_or(u16::MAX),
             end_col: u16::try_from(end).unwrap_or(u16::MAX),
+        })
+    }
+
+    /// The plain-text link (URL, absolute file path, IPv4/IPv6) under a viewport cell (TERM-107). Reads only the
+    /// soft-wrapped logical line that holds `row` (at most 8 rows, so work is bounded by the visible screen and never
+    /// touches scrollback beyond the wrapped rows around the pointer). `None` when the cell is not on a detected item.
+    pub fn plain_link_at(&self, col: u16, row: u16) -> Option<PlainLink> {
+        let t = self.term.lock();
+        let columns = t.columns();
+        let screen_rows = t.screen_lines();
+        if columns == 0 || screen_rows == 0 {
+            return None;
+        }
+        let last_col = Column(columns - 1);
+        let max_row = u16::try_from(screen_rows - 1).unwrap_or(u16::MAX);
+        let row = row.min(max_row);
+        let wrapped_after = |r: u16| {
+            let p = viewport_point(&t, 0, r);
+            t.grid()[Point::new(p.line, last_col)]
+                .flags
+                .contains(Flags::WRAPLINE)
+        };
+        // The logical line: the soft-wrapped rows joined around the pointer.
+        let mut first = row;
+        let mut steps = 0;
+        while first > 0 && steps < 8 && wrapped_after(first - 1) {
+            first -= 1;
+            steps += 1;
+        }
+        let mut last = row;
+        steps = 0;
+        while last < max_row && steps < 8 && wrapped_after(last) {
+            last += 1;
+            steps += 1;
+        }
+        let mut text = String::new();
+        // (byte offset of the cell's first char, viewport row, column)
+        let mut cells: Vec<(usize, u16, u16)> = Vec::new();
+        for r in first..=last {
+            let line = viewport_point(&t, 0, r).line;
+            for c in 0..columns {
+                let cell = &t.grid()[Point::new(line, Column(c))];
+                if cell
+                    .flags
+                    .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+                {
+                    continue;
+                }
+                let ch = if cell.c == '\0' { ' ' } else { cell.c };
+                let at = text.len();
+                cells.push((at, r, u16::try_from(c).unwrap_or(u16::MAX)));
+                text.push(ch);
+                if let Some(extra) = cell.zerowidth() {
+                    for z in extra.iter().filter(|z| !marks::is_sentinel(**z)) {
+                        text.push(*z);
+                    }
+                }
+            }
+        }
+        // The clicked cell: itself, or the leading cell of a wide character when the pointer is on its right half.
+        let target_col = col.min(u16::try_from(columns - 1).unwrap_or(u16::MAX));
+        let target_byte = cells
+            .iter()
+            .find(|(_, r, c)| *r == row && *c == target_col)
+            .or_else(|| {
+                cells
+                    .iter()
+                    .rev()
+                    .find(|(_, r, c)| *r == row && *c <= target_col)
+            })
+            .map(|(at, _, _)| *at)?;
+        let spans = text_links::scan(&text);
+        let span = spans
+            .into_iter()
+            .find(|s| s.start <= target_byte && target_byte < s.end)?;
+        let link_text = text.get(span.start..span.end)?.to_string();
+        let first_cell = cells.iter().rev().find(|(at, _, _)| *at <= span.start)?;
+        let last_cell = cells.iter().rev().find(|(at, _, _)| *at < span.end)?;
+        Some(PlainLink {
+            kind: span.kind,
+            text: link_text,
+            row: first_cell.1,
+            start_col: first_cell.2,
+            end_row: last_cell.1,
+            end_col: last_cell.2,
         })
     }
 
@@ -2618,6 +2720,57 @@ mod stream_search_tests {
     use super::*;
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
+
+    /// TERM-107: a plain link that soft-wraps across two rows is found whole from either row, with its span on both
+    /// rows; a cell outside it finds nothing.
+    #[test]
+    fn a_wrapped_plain_link_is_found_from_both_rows() {
+        let narrow = Size {
+            cols: 24,
+            rows: 6,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let (s, tx) = stream_session(narrow);
+        let url = "https://example.test/very-long-path/segment";
+        feed(&s, &tx, format!("see {url} end").as_bytes());
+        assert!(wait_for_text(&s, "segment"));
+        let snap = s.snapshot(&Palette::default());
+        let (r0, c0) = snap
+            .lines
+            .iter()
+            .enumerate()
+            .find_map(|(r, l)| l.text.find("https://").map(|c| (r, c)))
+            .expect("a row with the address");
+        let hit = s
+            .plain_link_at(c0 as u16, r0 as u16)
+            .expect("link from its first row");
+        assert_eq!(hit.kind, LinkKind::Url);
+        assert_eq!(hit.text, url);
+        assert_eq!((hit.row, hit.start_col), (r0 as u16, c0 as u16));
+        assert_eq!(
+            hit.end_row,
+            r0 as u16 + 1,
+            "the address wraps to the next row"
+        );
+        let hit2 = s
+            .plain_link_at(0, r0 as u16 + 1)
+            .expect("link from its second row");
+        assert_eq!(hit2.text, url);
+        assert_eq!(hit2.row, r0 as u16);
+        assert_eq!(hit2.start_col, c0 as u16);
+        let (re, ce) = snap
+            .lines
+            .iter()
+            .enumerate()
+            .find_map(|(r, l)| l.text.find("end").map(|c| (r, c)))
+            .expect("the word after the address");
+        assert_eq!(
+            s.plain_link_at(ce as u16, re as u16),
+            None,
+            "not on the link"
+        );
+    }
 
     struct Chan(mpsc::Receiver<Vec<u8>>, Vec<u8>);
     impl std::io::Read for Chan {
