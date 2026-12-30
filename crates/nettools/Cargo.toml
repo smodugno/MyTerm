@@ -2,10 +2,17 @@
 name = "myterm-nettools"
 version = "0.1.0"
 publish = false
-description = "MyTerm network tools: ping, TCP port check, DNS lookup, traceroute, Wake-on-LAN (cancellable, time-boxed, off the UI thread)"
+description = "MyTerm network tools: ping, TCP port check, DNS lookup, traceroute, TLS inspection, Wake-on-LAN (cancellable, time-boxed, off the UI thread)"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
 tokio = { version = "1", features = ["rt", "net", "time", "process", "io-util", "sync", "macros"] }
+# TLS inspection (TOOL-001): the shared OS-trust verifier and certificate details (already in the app's graph).
+myterm-tlstrust = { path = "../tlstrust" }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+
+[dev-dependencies]
+# A local TLS server for the inspection tests (test certificates are made at run time, never shipped).
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "crypto"] }
