@@ -21,8 +21,8 @@ use gpui::{
 use myterm_sshterm::{Note, NoteAction, NoteLevel};
 use myterm_terminal::mouse::{self, MouseMode};
 use myterm_terminal::{
-    Command, LinkAction, LinkHit, LinkKind, LinkSource, Notice, NoticeInbox, NoticeSet,
-    Palette, PlainLink, ScreenLink, SelectKind, Session, Size, Snapshot, StreamSpec, Why,
+    Command, LinkAction, LinkHit, LinkKind, LinkSource, Notice, NoticeInbox, NoticeSet, Palette,
+    PlainLink, ScreenLink, SelectKind, Session, Size, Snapshot, StreamSpec, Why,
 };
 use unicode_width::UnicodeWidthChar;
 
@@ -2149,10 +2149,8 @@ impl TerminalView {
                 })
                 .unwrap_or(0);
             // Hover only makes sense for OSC 8 (plain links are surfaced via hover_plain, not set_link_hover).
-            if let Some(h) = fresh.get(i) {
-                if h.source == LinkSource::Osc8 {
-                    self.session.set_link_hover(h.key.clone());
-                }
+            if let Some(h) = fresh.get(i).filter(|h| h.source == LinkSource::Osc8) {
+                self.session.set_link_hover(h.key.clone());
             }
             self.link_focus = Some((fresh, i));
         }
@@ -2566,16 +2564,19 @@ impl TerminalView {
                     .as_ref()
                     .is_some_and(|h| h.key == hit.key && h.uri == hit.uri);
                 if shown {
-                    self.activate_link(ScreenLink {
-                        source: LinkSource::Osc8,
-                        uri: hit.uri.clone(),
-                        text: hit.text.clone(),
-                        kind: None,
-                        key: Some(hit.key.clone()),
-                        row: hit.row,
-                        start_col: hit.start_col,
-                        end_col: hit.end_col,
-                    }, cx);
+                    self.activate_link(
+                        ScreenLink {
+                            source: LinkSource::Osc8,
+                            uri: hit.uri.clone(),
+                            text: hit.text.clone(),
+                            kind: None,
+                            key: Some(hit.key.clone()),
+                            row: hit.row,
+                            start_col: hit.start_col,
+                            end_col: hit.end_col,
+                        },
+                        cx,
+                    );
                 } else {
                     self.hover_cell = Some(self.cell_at(ev.position));
                     self.set_hover(Some(hit), cx);
@@ -3130,10 +3131,8 @@ impl TerminalView {
             }
             _ => return,
         }
-        if let Some(link) = links.get(*idx) {
-            if link.source == LinkSource::Osc8 {
-                self.session.set_link_hover(link.key.clone());
-            }
+        if let Some(link) = links.get(*idx).filter(|l| l.source == LinkSource::Osc8) {
+            self.session.set_link_hover(link.key.clone());
         }
     }
 
@@ -3146,10 +3145,8 @@ impl TerminalView {
             // Only OSC 8 links carry a LinkKey we can pass to set_link_hover; plain links are surfaced via
             // hover_plain under the pointer, and are surfaced here for keyboard access through the same activation
             // pipeline (no LinkKey to pass to set_link_hover).
-            if links.len() == 1 {
-                if links[0].source == LinkSource::Osc8 {
-                    self.session.set_link_hover(links[0].key.clone());
-                }
+            if links.len() == 1 && links[0].source == LinkSource::Osc8 {
+                self.session.set_link_hover(links[0].key.clone());
             }
             self.link_focus = Some((links, 0));
             self.link_armed_at = Some(std::time::Instant::now());
@@ -4739,6 +4736,7 @@ impl Render for TerminalView {
         let palette = self.palette.clone();
         let focused = self.focus.is_focused(window);
         let entity = cx.entity();
+        let paint_entity = entity.clone();
         let input_entity = cx.entity();
         #[cfg(test)]
         let entity_for_tests = cx.entity();
@@ -4853,10 +4851,10 @@ impl Render for TerminalView {
                                 })
                             },
                             move |bounds, (resized, pad), window, cx| {
-                                let snapshot = resized.as_ref().unwrap_or(&snapshot);
+                                let painted: &Snapshot = resized.as_ref().unwrap_or(&snapshot);
                                 #[cfg(test)]
                                 {
-                                    let drawn = (snapshot.cols, snapshot.rows);
+                                    let drawn = (painted.cols, painted.rows);
                                     entity_for_tests.update(cx, |v, _| {
                                         let grid = v.grid_size();
                                         v.drawn_frames.push((drawn, grid));
@@ -4868,7 +4866,7 @@ impl Render for TerminalView {
                                     cx,
                                 );
                                 paint_grid(
-                                    snapshot,
+                                    painted,
                                     &palette,
                                     bounds,
                                     pad,
@@ -4885,12 +4883,12 @@ impl Render for TerminalView {
                                 );
                                 if let Some(text) = marked.filter(|t| !t.is_empty()) {
                                     paint_marked(
-                                        snapshot, &palette, bounds, pad, mono, font_size, cell_w,
+                                        painted, &palette, bounds, pad, mono, font_size, cell_w,
                                         line_h, &text, window, cx,
                                     );
                                 }
                                 if sb_on {
-                                    paint_scrollbar(snapshot, &palette, bounds, sb_wide, window);
+                                    paint_scrollbar(painted, &palette, bounds, sb_wide, window);
                                 }
                                 if sel_dragging {
                                     // Only while a selection is dragged: it follows the pointer outside the pane
@@ -4935,6 +4933,16 @@ impl Render for TerminalView {
                                         if phase == gpui::DispatchPhase::Bubble {
                                             e.update(cx, |v, cx| v.sb_release(cx));
                                         }
+                                    });
+                                }
+                                // TERM-002: return the buffers to the pool so the next frame reuses them
+                                // instead of allocating a fresh `Vec<SnapshotLine>` and per-line `String`/`Vec<Run>`.
+                                paint_entity.update(cx, |view, _cx| {
+                                    view.session.recycle_snapshot(snapshot)
+                                });
+                                if let Some(resized) = resized {
+                                    paint_entity.update(cx, |view, _cx| {
+                                        view.session.recycle_snapshot(resized)
                                     });
                                 }
                             },
@@ -5532,6 +5540,8 @@ fn paint_grid(
     let mut spans = Vec::new();
     let default_fg = lit(palette.foreground);
     let link_colour = lit(palette.link);
+    // Reused across rows: the per-row scratch keeps its heap capacity after the first frame.
+    let mut runs: Vec<TextRun> = Vec::new();
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
@@ -5554,7 +5564,8 @@ fn paint_grid(
         // Backgrounds and selection: walk runs in cell units (wide characters take two cells).
         let mut col = 0usize;
         let mut byte = 0usize;
-        let mut runs = Vec::with_capacity(line.runs.len());
+        runs.clear();
+        runs.reserve(line.runs.len());
         for run in &line.runs {
             let text = &line.text[byte..byte + run.len];
             let cells: usize = text

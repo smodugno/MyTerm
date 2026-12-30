@@ -528,6 +528,10 @@ pub struct Session {
     hover: Mutex<Option<LinkKey>>,
     /// Compressed cold tier for scrollback (TERM-005). `None` when no byte cap is configured.
     cold_tier: Arc<Mutex<Option<ColdTier>>>,
+    /// Recycled line buffers for [`Session::snapshot`] (Acceptance 4). A frame takes its `Vec<SnapshotLine>` from
+    /// here and [`Session::recycle_snapshot`] puts it back, so steady-state frames reuse the heap capacity of
+    /// every `String` and `Vec<Run>` instead of allocating it again.
+    snapshot_pool: Mutex<Vec<Vec<SnapshotLine>>>,
     /// Max uncompressed lines the cold tier will hold before the oldest are evicted.
     #[allow(dead_code)]
     cold_tier_max_lines: usize,
@@ -536,6 +540,10 @@ pub struct Session {
 /// Lines of scrollback per session for the interim engine. `alacritty_terminal` stores ~24 bytes × columns per line,
 /// so 10k lines ≈ 28 MiB at 120 columns: over the 25 MB per-100k-line budget by design; ADR-0001's grid fixes it.
 pub const SCROLLBACK_LINES: usize = 10_000;
+
+/// Maximum recycled snapshot buffers kept in [`Session::snapshot_pool`]. One is enough for a single in-flight
+/// frame; the extra ones cover concurrent snapshots and keep the pool from growing after repeated resizes.
+const SNAPSHOT_POOL_MAX: usize = 4;
 
 impl Session {
     /// Starts `cmd` on a new PTY. `notify` is called from the I/O thread.
@@ -669,6 +677,7 @@ impl Session {
             size,
             pending,
             find: Mutex::new(None),
+            snapshot_pool: Mutex::new(Vec::new()),
             output_since_find,
             output_seq,
             cwd,
@@ -776,6 +785,7 @@ impl Session {
             size,
             pending,
             find: Mutex::new(None),
+            snapshot_pool: Mutex::new(Vec::new()),
             output_since_find,
             output_seq,
             cwd: CwdSlot::new(),
@@ -1213,7 +1223,18 @@ impl Session {
         let rows = t.screen_lines();
         let display_offset = content.display_offset;
         let selection = content.selection;
-        let mut lines: Vec<SnapshotLine> = (0..rows).map(|_| SnapshotLine::default()).collect();
+        // Take the row buffer from the pool (or build the first one) and resize it in place: the `String` and
+        // `Vec<Run>` capacities of the recycled rows are kept, so the steady-state frame allocates no heap.
+        let mut lines = {
+            let mut pool = self.snapshot_pool.lock().unwrap_or_else(|e| e.into_inner());
+            pool.pop().unwrap_or_default()
+        };
+        lines.resize(rows, SnapshotLine::default());
+        for line in lines.iter_mut() {
+            line.text.clear();
+            line.runs.clear();
+            line.mark = RowMark::default();
+        }
         for indexed in content.display_iter {
             let Some(vp) =
                 alacritty_terminal::term::point_to_viewport(display_offset, indexed.point)
@@ -1324,6 +1345,24 @@ impl Session {
             app_cursor: mode.contains(TermMode::APP_CURSOR),
             bracketed_paste: mode.contains(TermMode::BRACKETED_PASTE),
             alt_screen: mode.contains(TermMode::ALT_SCREEN),
+        }
+    }
+
+    /// Returns `snapshot` to the pool used by [`Session::snapshot`] and empties it, keeping the heap capacity of
+    /// every line for the next frame (Acceptance 4). Call it once the view has finished drawing the snapshot;
+    /// a snapshot dropped without it costs one allocation per frame until the pool has a buffer again. At most
+    /// [`SNAPSHOT_POOL_MAX`] buffers are kept, so repeated resizes cannot grow it without bound.
+    pub fn recycle_snapshot(&self, snapshot: Snapshot) {
+        let Snapshot { mut lines, .. } = snapshot;
+        for line in lines.iter_mut() {
+            line.text.clear();
+            line.runs.clear();
+            line.mark = RowMark::default();
+        }
+        let mut pool = self.snapshot_pool.lock().unwrap_or_else(|e| e.into_inner());
+        pool.push(lines);
+        while pool.len() > SNAPSHOT_POOL_MAX {
+            pool.pop();
         }
     }
 
@@ -1545,7 +1584,6 @@ impl Session {
 
     /// Every resolvable OSC 8 link on the visible screen, in reading order, one entry per run of cells (keyboard
     /// access to links, TERM-008 acceptance 1). One pass under one lock; bounded by the screen size.
-
     pub fn visible_links(&self) -> Vec<ScreenLink> {
         let mut runs = Vec::new();
         // OSC 8 runs first (one pass under one lock; bounded by the screen size).
@@ -1595,10 +1633,13 @@ impl Session {
             let mut plain: Vec<ScreenLink> = Vec::new();
             let (rows, cols) = (t.screen_lines(), t.columns());
             // Cells owned by an OSC 8 link are taken by OSC 8, so plain detection only fills the rest.
-            let mut osc8_cells: Vec<Vec<bool>> = Vec::with_capacity(rows as usize);
+            let mut osc8_cells: Vec<Vec<bool>> = Vec::with_capacity(rows);
             for row in 0..rows {
-                let mut covered = vec![false; cols as usize];
-                if let Some(hit) = osc8.iter().find(|h| h.row == u16::try_from(row).unwrap_or(u16::MAX)) {
+                let mut covered = vec![false; cols];
+                if let Some(hit) = osc8
+                    .iter()
+                    .find(|h| h.row == u16::try_from(row).unwrap_or(u16::MAX))
+                {
                     for c in hit.start_col..=hit.end_col {
                         let idx = c as usize;
                         if idx < covered.len() {
@@ -1608,12 +1649,10 @@ impl Session {
                 }
                 osc8_cells.push(covered);
             }
-            for r in 0..rows {
+            for (r, covered) in osc8_cells.iter().enumerate() {
                 let p = viewport_point(&t, 0, u16::try_from(r).unwrap_or(u16::MAX));
                 let line = &t.grid()[p.line];
-                let row_text: String = (0..cols)
-                    .map(|c| line[Column(c)].c)
-                    .collect();
+                let row_text: String = (0..cols).map(|c| line[Column(c)].c).collect();
                 let cell_mark = marks::cell_mark(&line[Column(0)]);
                 // Skip prompt / exit-status rows: they are markup, not user links.
                 if cell_mark.prompt || cell_mark.exit.is_some() {
@@ -1621,10 +1660,10 @@ impl Session {
                 }
                 let spans = text_links::scan(&row_text);
                 // Cumulative byte offsets per visible column so each span byte range can be mapped back to columns.
-                let mut col_offsets: Vec<usize> = Vec::with_capacity(cols as usize + 1);
+                let mut col_offsets: Vec<usize> = Vec::with_capacity(cols + 1);
                 col_offsets.push(0);
                 for c in 0..cols {
-                    col_offsets.push(col_offsets[c as usize] + line[Column(c)].c.len_utf8());
+                    col_offsets.push(col_offsets[c] + line[Column(c)].c.len_utf8());
                 }
                 let mut last_end = 0usize;
                 for span in spans {
@@ -1634,10 +1673,10 @@ impl Session {
                         continue;
                     }
                     let start_col = col_to_column(&col_offsets, start).unwrap_or(0) as u16;
-                    let end_col = col_to_column(&col_offsets, end.saturating_sub(1))
-                        .unwrap_or(0) as u16;
+                    let end_col =
+                        col_to_column(&col_offsets, end.saturating_sub(1)).unwrap_or(0) as u16;
                     // OSC 8 wins for any overlapped cell.
-                    if osc8_cells[r as usize][start_col as usize..=end_col as usize]
+                    if covered[start_col as usize..=end_col as usize]
                         .iter()
                         .any(|&c| c)
                     {
@@ -3458,7 +3497,17 @@ mod cold_tier_search_tests {
                 })
             }),
         };
-        let s = Session::spawn_stream(spec, Size { cols: 120, rows: 40, cell_width: 8, cell_height: 16 }, |_| {}).expect("stream session");
+        let s = Session::spawn_stream(
+            spec,
+            Size {
+                cols: 120,
+                rows: 40,
+                cell_width: 8,
+                cell_height: 16,
+            },
+            |_| {},
+        )
+        .expect("stream session");
         tx.send(output.to_vec()).unwrap();
         std::thread::sleep(std::time::Duration::from_millis(60));
         s
@@ -3466,7 +3515,8 @@ mod cold_tier_search_tests {
 
     #[test]
     fn visible_links_includes_plain_links_from_visible_text() {
-        let s = stream_session_with_output(b"go https://a.test/docs now\r\nopen /tmp/report.txt\r\n");
+        let s =
+            stream_session_with_output(b"go https://a.test/docs now\r\nopen /tmp/report.txt\r\n");
         let links = s.visible_links();
         assert_eq!(links.len(), 2, "{links:#?}");
         let url = &links[0];
@@ -3498,7 +3548,9 @@ mod cold_tier_search_tests {
 
     #[test]
     fn visible_links_skips_prompt_and_exit_rows() {
-        let s = stream_session_with_output(b"\x1b]133;A\x07prompt\r\n\x1b]133;D;0\x07\r\nsee https://a.test/x\r\n");
+        let s = stream_session_with_output(
+            b"\x1b]133;A\x07prompt\r\n\x1b]133;D;0\x07\r\nsee https://a.test/x\r\n",
+        );
         let links = s.visible_links();
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].text, "https://a.test/x");
