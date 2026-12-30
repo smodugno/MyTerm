@@ -77,18 +77,28 @@ fn classify(token: &str) -> Option<(usize, usize, LinkKind)> {
         return None;
     }
     // A bracketed IPv6 address, optionally followed by `:port`: [2001:db8::1]:443. The brackets are not part of the
-    // address; the port is left outside the detected span.
+    // address; the port is left outside the detected span. Sentence punctuation and unmatched closing wrappers after
+    // the address are outside the span too; any other trailing text makes the token not a link.
     if let Some(rest) = token.strip_prefix('[')
         && let Some(close) = rest.find(']')
         && is_ipv6(&rest[..close])
-        && rest.get(close + 1..).is_some_and(|after| {
-            after.is_empty()
-                || after.strip_prefix(':').is_some_and(|p| {
-                    !p.is_empty() && p.len() <= 5 && p.bytes().all(|b| b.is_ascii_digit())
-                })
-        })
     {
-        return Some((1, 1 + close, LinkKind::Ipv6));
+        let mut after = &rest[close + 1..];
+        loop {
+            let trimmed = after.trim_end_matches(['.', ',', ';', '!', '?', ')', '}']);
+            if trimmed.len() == after.len() {
+                break;
+            }
+            after = trimmed;
+        }
+        if after.is_empty()
+            || after.strip_prefix(':').is_some_and(|p| {
+                !p.is_empty() && p.len() <= 5 && p.bytes().all(|b| b.is_ascii_digit())
+            })
+        {
+            return Some((1, 1 + close, LinkKind::Ipv6));
+        }
+        return None;
     }
 
     let (s, e) = trim_token(token);
