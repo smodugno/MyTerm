@@ -704,4 +704,56 @@ mod tests {
             LinkAction::Confirm(Why::PlainText)
         );
     }
+
+    /// TERM-107 acceptance 1 (extra): a single non-link token is not detected as a link, also when it looks like a
+    /// host or a path in prose and has nothing after the scheme-like prefix.
+    #[test]
+    fn a_bare_non_link_word_is_not_detected_as_a_link() {
+        use crate::text_links;
+        for s in [
+            "example.com",
+            "ftp.example.com",
+            "localhost",
+            "server.local",
+            "readme.md",
+            "package.json",
+            "makefile",
+            "http",
+            "https",
+            "10.0.0",
+            "1.2.3.4.5",
+            "192.168.1",
+        ] {
+            assert_eq!(
+                crate::text_links::scan(s),
+                Vec::<crate::text_links::Span>::new(),
+                "{s}"
+            );
+        }
+    }
+
+    /// TERM-107 acceptance 1 (extra): non-ASCII characters in the surrounding text do not spoil a detectable link,
+    /// and a non-ASCII token that lacks a valid scheme or schema is not detected.
+    #[test]
+    fn non_ascii_text_keeps_valid_links_and_does_not_invent_links() {
+        use crate::text_links;
+        use crate::text_links::LinkKind;
+
+        let text = "see https://a.test/ö and café";
+        let url = text_links::scan(text);
+        assert_eq!(url.len(), 1);
+        assert_eq!(url[0].kind, LinkKind::Url);
+        assert_eq!(&text[url[0].start..url[0].end], "https://a.test/ö");
+
+        // A non-ASCII bare token is not a link.
+        assert_eq!(text_links::scan("café"), Vec::<text_links::Span>::new());
+        assert_eq!(text_links::scan("папка"), Vec::<text_links::Span>::new());
+
+        // Non-ASCII adjacent to a path does not create a path link for the non-ASCII part.
+        let path_text = "-open ñ /tmp/report.txt";
+        let spans = text_links::scan(path_text);
+        assert_eq!(spans.len(), 1);
+        assert_eq!(spans[0].kind, LinkKind::FilePath);
+        assert_eq!(&path_text[spans[0].start..spans[0].end], "/tmp/report.txt");
+    }
 }

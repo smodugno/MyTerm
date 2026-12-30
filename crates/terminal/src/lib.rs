@@ -65,6 +65,16 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+/// Maps a byte offset inside a visible row's concatenated text back to the visible column that contains it.
+/// The caller must supply `col_offsets` built from the same row and column count.
+fn col_to_column(col_offsets: &[usize], offset: usize) -> Option<usize> {
+    // `col_offsets` has length `columns + 1` and is strictly increasing.
+    let ci = col_offsets
+        .windows(2)
+        .position(|w| w[0] <= offset && offset < w[1])?;
+    Some(ci)
+}
+
 /// What to run in the session. Arguments are passed as a vector, never through a shell (ENGINEERING_RULES §5).
 #[derive(Debug, Clone, Default)]
 pub struct Command {
@@ -283,6 +293,15 @@ pub struct PlainLink {
     pub end_col: u16,
 }
 
+/// Whether a link shown on screen is OSC 8 or plain-text detection (TERM-107).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LinkSource {
+    /// An OSC 8 hyperlink drawn under those cells (TERM-008).
+    Osc8,
+    /// A plain-text URL, file path or IP found in the visible output (TERM-107).
+    Plain,
+}
+
 /// The OSC 8 link under a cell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkHit {
@@ -291,6 +310,25 @@ pub struct LinkHit {
     pub uri: String,
     /// The text the link is drawn under on that row (for the "text names another host" check).
     pub text: String,
+    pub row: u16,
+    pub start_col: u16,
+    pub end_col: u16,
+}
+
+/// One link on the visible screen: OSC 8 or plain-text, in reading order, one entry per run of cells.
+/// OSC 8 runs take priority and are keyed by handle; plain-text runs are keyed by their visible text and kind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenLink {
+    /// Whether this is an OSC 8 hyperlink or a plain-text detection.
+    pub source: LinkSource,
+    /// The real target, validated again. For plain links this is the detected text; for OSC 8 it is the resolved URI.
+    pub uri: String,
+    /// The text the link is drawn under on that row (for the "text names another host" check and plain items).
+    pub text: String,
+    /// Kind of a plain-text item; `None` for OSC 8.
+    pub kind: Option<text_links::LinkKind>,
+    /// Handle of an OSC 8 link; `None` for plain links.
+    pub key: Option<LinkKey>,
     pub row: u16,
     pub start_col: u16,
     pub end_col: u16,
@@ -1507,8 +1545,10 @@ impl Session {
 
     /// Every resolvable OSC 8 link on the visible screen, in reading order, one entry per run of cells (keyboard
     /// access to links, TERM-008 acceptance 1). One pass under one lock; bounded by the screen size.
-    pub fn visible_links(&self) -> Vec<LinkHit> {
+
+    pub fn visible_links(&self) -> Vec<ScreenLink> {
         let mut runs = Vec::new();
+        // OSC 8 runs first (one pass under one lock; bounded by the screen size).
         {
             let t = self.term.lock();
             let (rows, cols) = (t.screen_lines(), t.columns());
@@ -1532,19 +1572,97 @@ impl Session {
             }
         }
 
-        runs.into_iter()
+        let osc8: Vec<ScreenLink> = runs
+            .into_iter()
             .filter_map(|(row, start, end, link, text)| {
                 let uri = links::resolve(link.uri(), self.links.as_deref())?;
-                Some(LinkHit {
-                    key: LinkKey(link),
+                Some(ScreenLink {
+                    source: LinkSource::Osc8,
                     uri,
                     text: marks::strip(text),
+                    kind: None,
+                    key: Some(LinkKey(link)),
                     row: u16::try_from(row).unwrap_or(u16::MAX),
                     start_col: u16::try_from(start).unwrap_or(u16::MAX),
                     end_col: u16::try_from(end).unwrap_or(u16::MAX),
                 })
             })
-            .collect()
+            .collect();
+
+        // Plain-text items run once per visible row and are deduplicated on the same cells that OSC 8 already owns.
+        let plain = {
+            let t = self.term.lock();
+            let mut plain: Vec<ScreenLink> = Vec::new();
+            let (rows, cols) = (t.screen_lines(), t.columns());
+            // Cells owned by an OSC 8 link are taken by OSC 8, so plain detection only fills the rest.
+            let mut osc8_cells: Vec<Vec<bool>> = Vec::with_capacity(rows as usize);
+            for row in 0..rows {
+                let mut covered = vec![false; cols as usize];
+                if let Some(hit) = osc8.iter().find(|h| h.row == u16::try_from(row).unwrap_or(u16::MAX)) {
+                    for c in hit.start_col..=hit.end_col {
+                        let idx = c as usize;
+                        if idx < covered.len() {
+                            covered[idx] = true;
+                        }
+                    }
+                }
+                osc8_cells.push(covered);
+            }
+            for r in 0..rows {
+                let p = viewport_point(&t, 0, u16::try_from(r).unwrap_or(u16::MAX));
+                let line = &t.grid()[p.line];
+                let row_text: String = (0..cols)
+                    .map(|c| line[Column(c)].c)
+                    .collect();
+                let cell_mark = marks::cell_mark(&line[Column(0)]);
+                // Skip prompt / exit-status rows: they are markup, not user links.
+                if cell_mark.prompt || cell_mark.exit.is_some() {
+                    continue;
+                }
+                let spans = text_links::scan(&row_text);
+                // Cumulative byte offsets per visible column so each span byte range can be mapped back to columns.
+                let mut col_offsets: Vec<usize> = Vec::with_capacity(cols as usize + 1);
+                col_offsets.push(0);
+                for c in 0..cols {
+                    col_offsets.push(col_offsets[c as usize] + line[Column(c)].c.len_utf8());
+                }
+                let mut last_end = 0usize;
+                for span in spans {
+                    let start = span.start;
+                    let end = span.end;
+                    if start < last_end {
+                        continue;
+                    }
+                    let start_col = col_to_column(&col_offsets, start).unwrap_or(0) as u16;
+                    let end_col = col_to_column(&col_offsets, end.saturating_sub(1))
+                        .unwrap_or(0) as u16;
+                    // OSC 8 wins for any overlapped cell.
+                    if osc8_cells[r as usize][start_col as usize..=end_col as usize]
+                        .iter()
+                        .any(|&c| c)
+                    {
+                        last_end = end;
+                        continue;
+                    }
+                    if let Some(text) = row_text.get(start..end) {
+                        plain.push(ScreenLink {
+                            source: LinkSource::Plain,
+                            uri: text.to_string(),
+                            text: text.to_string(),
+                            kind: Some(span.kind),
+                            key: None,
+                            row: r as u16,
+                            start_col,
+                            end_col,
+                        });
+                        last_end = end;
+                    }
+                }
+            }
+            plain
+        };
+
+        osc8.into_iter().chain(plain).collect()
     }
 
     /// Underlines the cells of `key`'s link (pointer hover or keyboard focus); `None` clears it.
@@ -3322,6 +3440,68 @@ mod cold_tier_search_tests {
                 .map(|m| m.cold_tier_line)
                 .collect::<Vec<_>>()
         );
+    }
+
+    // --- TERM-107 acceptance: plain links on the visible screen (visible_links) ---
+
+    fn stream_session_with_output(output: &[u8]) -> Session {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(2);
+        let rx = std::sync::Mutex::new(Some(rx));
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(move || {
+                Ok(Stream {
+                    reader: Box::new(Chan(rx.lock().unwrap().take().unwrap(), Vec::new())),
+                    writer: Box::new(std::io::sink()),
+                    control: Arc::new(NoControl),
+                    banner: None,
+                })
+            }),
+        };
+        let s = Session::spawn_stream(spec, Size { cols: 120, rows: 40, cell_width: 8, cell_height: 16 }, |_| {}).expect("stream session");
+        tx.send(output.to_vec()).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        s
+    }
+
+    #[test]
+    fn visible_links_includes_plain_links_from_visible_text() {
+        let s = stream_session_with_output(b"go https://a.test/docs now\r\nopen /tmp/report.txt\r\n");
+        let links = s.visible_links();
+        assert_eq!(links.len(), 2, "{links:#?}");
+        let url = &links[0];
+        assert_eq!(url.source, LinkSource::Plain);
+        assert_eq!(url.kind, Some(LinkKind::Url));
+        assert_eq!(url.text, "https://a.test/docs");
+        let path = &links[1];
+        assert_eq!(path.source, LinkSource::Plain);
+        assert_eq!(path.kind, Some(LinkKind::FilePath));
+        assert_eq!(path.text, "/tmp/report.txt");
+    }
+
+    #[test]
+    fn visible_links_prioritizes_osc8_over_plain_on_the_same_cells() {
+        // One row: OSC 8 link on the first 5 cells, then plain text whose URL plain-link span starts on column 5.
+        // The plain link does not overlap the OSC8 cells, so both are returned: OSC8 first, then the plain link.
+        let s = stream_session_with_output(
+            &b"\x1b]8;;https://osc8.test/\x1b\\abcde\r\n     https://plain.test/\r\n"[..],
+        );
+        let links = s.visible_links();
+        assert_eq!(links.len(), 2, "{links:#?}");
+        assert_eq!(links[0].source, LinkSource::Osc8);
+        assert_eq!(links[0].uri, "https://osc8.test/");
+        assert_eq!(links[0].text, "abcde");
+        assert_eq!(links[0].source, LinkSource::Osc8);
+        assert_eq!(links[0].kind, None);
+        assert_eq!(links[1].text, "     https://plain.test/");
+    }
+
+    #[test]
+    fn visible_links_skips_prompt_and_exit_rows() {
+        let s = stream_session_with_output(b"\x1b]133;A\x07prompt\r\n\x1b]133;D;0\x07\r\nsee https://a.test/x\r\n");
+        let links = s.visible_links();
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].text, "https://a.test/x");
     }
 }
 

@@ -21,8 +21,8 @@ use gpui::{
 use myterm_sshterm::{Note, NoteAction, NoteLevel};
 use myterm_terminal::mouse::{self, MouseMode};
 use myterm_terminal::{
-    Command, LinkAction, LinkHit, LinkKind, Notice, NoticeInbox, NoticeSet, Palette, PlainLink,
-    SelectKind, Session, Size, Snapshot, StreamSpec, Why,
+    Command, LinkAction, LinkHit, LinkKind, LinkSource, Notice, NoticeInbox, NoticeSet,
+    Palette, PlainLink, ScreenLink, SelectKind, Session, Size, Snapshot, StreamSpec, Why,
 };
 use unicode_width::UnicodeWidthChar;
 
@@ -498,7 +498,7 @@ pub struct TerminalView {
     /// A link waiting for the user's decision (confirm / copy first / refused), shown as a card.
     link_card: Option<LinkCard>,
     /// Keyboard access to the links on screen: the list and the focused one (TERM-008 acceptance 1).
-    link_focus: Option<(Vec<LinkHit>, usize)>,
+    link_focus: Option<(Vec<ScreenLink>, usize)>,
     /// The cell the pointer is on, so the hovered link is re-read when output changes it (R2 N2).
     hover_cell: Option<(u16, u16)>,
     /// When a link card or link focus appeared: Enter does nothing for a moment, so a key press meant for something
@@ -2128,7 +2128,10 @@ impl TerminalView {
             self.apply_hover_any(fresh, plain);
         }
         if let Some((links, idx)) = &self.link_focus {
-            let focused = links.get(*idx).map(|h| (h.key.clone(), h.uri.clone()));
+            let focused = links.get(*idx).map(|h| {
+                // OSC 8 links can be tracked by key; plain links by source+text+kind.
+                (h.source, h.key.clone(), h.uri.clone(), h.kind)
+            });
             let fresh = self.session.visible_links();
             if fresh.is_empty() {
                 self.link_focus = None;
@@ -2137,9 +2140,20 @@ impl TerminalView {
                 return;
             }
             let i = focused
-                .and_then(|(k, u)| fresh.iter().position(|h| h.key == k && h.uri == u))
+                .and_then(|(source, k, u, kind)| {
+                    fresh.iter().position(|h| {
+                        h.source == source
+                            && (source == LinkSource::Osc8 && h.key == k)
+                            && (source == LinkSource::Plain && h.uri == u && h.kind == kind)
+                    })
+                })
                 .unwrap_or(0);
-            self.session.set_link_hover(Some(fresh[i].key.clone()));
+            // Hover only makes sense for OSC 8 (plain links are surfaced via hover_plain, not set_link_hover).
+            if let Some(h) = fresh.get(i) {
+                if h.source == LinkSource::Osc8 {
+                    self.session.set_link_hover(h.key.clone());
+                }
+            }
             self.link_focus = Some((fresh, i));
         }
     }
@@ -2552,7 +2566,16 @@ impl TerminalView {
                     .as_ref()
                     .is_some_and(|h| h.key == hit.key && h.uri == hit.uri);
                 if shown {
-                    self.activate_link(hit, cx);
+                    self.activate_link(ScreenLink {
+                        source: LinkSource::Osc8,
+                        uri: hit.uri.clone(),
+                        text: hit.text.clone(),
+                        kind: None,
+                        key: Some(hit.key.clone()),
+                        row: hit.row,
+                        start_col: hit.start_col,
+                        end_col: hit.end_col,
+                    }, cx);
                 } else {
                     self.hover_cell = Some(self.cell_at(ev.position));
                     self.set_hover(Some(hit), cx);
@@ -3010,17 +3033,29 @@ impl TerminalView {
     }
 
     /// A deliberate activation (⌘/Ctrl-click, or Enter on a focused link). Remote output alone never gets here.
-    fn activate_link(&mut self, hit: LinkHit, cx: &mut Context<Self>) {
+    /// Plain-text links (TERM-107) use the same decision pipeline as the pointer path, without inventing a new one.
+    fn activate_link(&mut self, link: ScreenLink, cx: &mut Context<Self>) {
         let local = matches!(self.identity, Identity::Local { .. });
         let host = gethostname::gethostname().to_string_lossy().into_owned();
-        match myterm_terminal::links::decide(&hit.uri, &hit.text, local, &host) {
-            LinkAction::Open => cx.open_url(&hit.uri),
+        let (uri, text, action, kind) = match link.source {
+            LinkSource::Osc8 => {
+                let action = myterm_terminal::links::decide(&link.uri, &link.text, local, &host);
+                (link.uri.clone(), link.text.clone(), action, None)
+            }
+            LinkSource::Plain => {
+                let kind = link.kind.expect("plain link has a kind");
+                let action = myterm_terminal::links::decide_detected(kind, &link.uri, local, &host);
+                (link.uri.clone(), link.uri.clone(), action, Some(kind))
+            }
+        };
+        match action {
+            LinkAction::Open => cx.open_url(&uri),
             action => {
                 self.link_card = Some(LinkCard {
-                    uri: hit.uri,
-                    text: hit.text,
+                    uri,
+                    text,
                     action,
-                    kind: None,
+                    kind,
                 });
                 self.link_armed_at = Some(std::time::Instant::now());
             }
@@ -3087,15 +3122,19 @@ impl TerminalView {
                 return;
             }
             "enter" if plain => {
-                let hit = links[*idx].clone();
+                let link = links[*idx].clone();
                 self.link_focus = None;
                 self.session.set_link_hover(None);
-                self.activate_link(hit, cx);
+                self.activate_link(link, cx);
                 return;
             }
             _ => return,
         }
-        self.session.set_link_hover(Some(links[*idx].key.clone()));
+        if let Some(link) = links.get(*idx) {
+            if link.source == LinkSource::Osc8 {
+                self.session.set_link_hover(link.key.clone());
+            }
+        }
     }
 
     /// Links on screen… (palette): keyboard focus on the first link; Tab / arrows move, Enter activates.
@@ -3104,7 +3143,14 @@ impl TerminalView {
         if links.is_empty() {
             self.break_note = Some(StripNote::new("No links on screen", false));
         } else {
-            self.session.set_link_hover(Some(links[0].key.clone()));
+            // Only OSC 8 links carry a LinkKey we can pass to set_link_hover; plain links are surfaced via
+            // hover_plain under the pointer, and are surfaced here for keyboard access through the same activation
+            // pipeline (no LinkKey to pass to set_link_hover).
+            if links.len() == 1 {
+                if links[0].source == LinkSource::Osc8 {
+                    self.session.set_link_hover(links[0].key.clone());
+                }
+            }
             self.link_focus = Some((links, 0));
             self.link_armed_at = Some(std::time::Instant::now());
         }

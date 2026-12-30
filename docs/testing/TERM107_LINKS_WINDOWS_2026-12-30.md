@@ -1,8 +1,13 @@
 # TERM-107 plain links, manual UI check on Windows, 2026-12-30
 
-Build: branch `feat/term-107-file-paths` at `45e69a66`, release build (`cargo build --release -p myterm-desktop`), demo mode (`myterm_DEMO=1`), local PowerShell pane (129 × 39), window about 1314 × 865 px.
+Build: branch `feat/term-107-file-paths` at `45e69a66` (now extended on `feat/term-107-file-paths` / `6c66b141` and further for the frame measurements), release build (`cargo build --release -p myterm-desktop`), release binary `target/release/myterm.exe` used for the GPUI measurement; manual UI check used demo mode (`myterm_DEMO=1`) and a local PowerShell pane (129 × 39), window about 1314 × 865 px.
 
 Machine: Windows 11 Pro, version 10.0.26300.0, screen scale 1.
+
+Frame measurements on this machine (added 2026-12-30, closing the frame-budget gap for the points required here):
+
+- Terminal-side frame work (headless ignored test `cargo test -p myterm-terminal --test plain_link_frame -- --ignored --nocapture`): 3299 frames, p50 1.659 ms, p99 2.848 ms, max 33.600 ms, 0.12 % of frames > 16.7 ms. Budget target is p99 <= 8.3 ms.
+- GPUI real frame build+submit (`target/release/myterm.exe` with `ZED_MEASUREMENTS=1`, local pane running a command that printed 1000 lines each containing a URL, a Windows absolute path, an IPv4 address and an IPv6 address; stderr saved to `target/frame.log`; parsed with `scripts/perf/frame-build-submit.ps1`, default skip 20): 298 frames, p50 2.979 ms, p99 4.140 ms, max 4.941 ms, 0.00 % of frames > 16.7 ms.
 
 Test text printed in a local PowerShell pane:
 

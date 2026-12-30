@@ -7,6 +7,9 @@
 //!
 //! `measure` (ignored) prints the numbers and asserts the budget (p99 ≤ 8.3 ms):
 //! `cargo test -p myterm-terminal --test plain_link_frame -- --ignored --nocapture`.
+//!
+//! 2026-12-30 run on this machine (Windows, branch `feat/term-107-file-paths`): 3299 frames,
+//! p50 1.659 ms, p99 2.848 ms, max 33.600 ms, 0.12 % of frames > 16.7 ms.
 
 use myterm_terminal::{NoControl, Palette, Session, Size, Stream, StreamSpec};
 use std::io::{self, Read};
