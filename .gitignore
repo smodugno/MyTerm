@@ -10,6 +10,8 @@ dist/
 Thumbs.db
 .idea/
 .vscode/
+# Local perf measurement log (scripts/perf/frame-build-submit.ps1)
+frame.log
 # Secrets / local
 .env
 .env.*

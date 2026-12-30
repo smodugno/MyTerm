@@ -21,8 +21,8 @@ use gpui::{
 use myterm_sshterm::{Note, NoteAction, NoteLevel};
 use myterm_terminal::mouse::{self, MouseMode};
 use myterm_terminal::{
-    Command, LinkAction, LinkHit, Notice, NoticeInbox, NoticeSet, Palette, SelectKind, Session,
-    Size, Snapshot, StreamSpec, Why,
+    Command, LinkAction, LinkHit, LinkKind, LinkSource, Notice, NoticeInbox, NoticeSet,
+    Palette, PlainLink, ScreenLink, SelectKind, Session, Size, Snapshot, StreamSpec, Why,
 };
 use unicode_width::UnicodeWidthChar;
 
@@ -493,10 +493,12 @@ pub struct TerminalView {
     break_note: Option<StripNote>,
     /// The OSC 8 link under the pointer (TERM-008): underlined; its real target is shown in the link status line.
     hover_link: Option<LinkHit>,
+    /// The plain-text link (URL, path, IP) under the pointer (TERM-107): underlined while hovered.
+    hover_plain: Option<PlainLink>,
     /// A link waiting for the user's decision (confirm / copy first / refused), shown as a card.
     link_card: Option<LinkCard>,
     /// Keyboard access to the links on screen: the list and the focused one (TERM-008 acceptance 1).
-    link_focus: Option<(Vec<LinkHit>, usize)>,
+    link_focus: Option<(Vec<ScreenLink>, usize)>,
     /// The cell the pointer is on, so the hovered link is re-read when output changes it (R2 N2).
     hover_cell: Option<(u16, u16)>,
     /// When a link card or link focus appeared: Enter does nothing for a moment, so a key press meant for something
@@ -897,6 +899,8 @@ struct LinkCard {
     /// The text it was drawn under.
     text: String,
     action: LinkAction,
+    /// The kind of plain-text item (TERM-107); `None` for an OSC 8 link.
+    kind: Option<LinkKind>,
 }
 
 impl EventEmitter<TerminalEvent> for TerminalView {}
@@ -1026,6 +1030,7 @@ impl TerminalView {
             pending_paste: None,
             break_note: None,
             hover_link: None,
+            hover_plain: None,
             link_card: None,
             link_focus: None,
             hover_cell: None,
@@ -2115,10 +2120,18 @@ impl TerminalView {
         if let Some((col, row)) = self.hover_cell {
             // A new target is a new handle, so a changed link is a changed key.
             let fresh = self.session.link_at(col, row);
-            self.apply_hover(fresh);
+            let plain = if fresh.is_some() {
+                None
+            } else {
+                self.session.plain_link_at(col, row)
+            };
+            self.apply_hover_any(fresh, plain);
         }
         if let Some((links, idx)) = &self.link_focus {
-            let focused = links.get(*idx).map(|h| (h.key.clone(), h.uri.clone()));
+            let focused = links.get(*idx).map(|h| {
+                // OSC 8 links can be tracked by key; plain links by source+text+kind.
+                (h.source, h.key.clone(), h.uri.clone(), h.kind)
+            });
             let fresh = self.session.visible_links();
             if fresh.is_empty() {
                 self.link_focus = None;
@@ -2127,9 +2140,20 @@ impl TerminalView {
                 return;
             }
             let i = focused
-                .and_then(|(k, u)| fresh.iter().position(|h| h.key == k && h.uri == u))
+                .and_then(|(source, k, u, kind)| {
+                    fresh.iter().position(|h| {
+                        h.source == source
+                            && (source == LinkSource::Osc8 && h.key == k)
+                            && (source == LinkSource::Plain && h.uri == u && h.kind == kind)
+                    })
+                })
                 .unwrap_or(0);
-            self.session.set_link_hover(Some(fresh[i].key.clone()));
+            // Hover only makes sense for OSC 8 (plain links are surfaced via hover_plain, not set_link_hover).
+            if let Some(h) = fresh.get(i) {
+                if h.source == LinkSource::Osc8 {
+                    self.session.set_link_hover(h.key.clone());
+                }
+            }
             self.link_focus = Some((fresh, i));
         }
     }
@@ -2542,7 +2566,16 @@ impl TerminalView {
                     .as_ref()
                     .is_some_and(|h| h.key == hit.key && h.uri == hit.uri);
                 if shown {
-                    self.activate_link(hit, cx);
+                    self.activate_link(ScreenLink {
+                        source: LinkSource::Osc8,
+                        uri: hit.uri.clone(),
+                        text: hit.text.clone(),
+                        kind: None,
+                        key: Some(hit.key.clone()),
+                        row: hit.row,
+                        start_col: hit.start_col,
+                        end_col: hit.end_col,
+                    }, cx);
                 } else {
                     self.hover_cell = Some(self.cell_at(ev.position));
                     self.set_hover(Some(hit), cx);
@@ -2553,19 +2586,19 @@ impl TerminalView {
                 }
                 return;
             }
-            let snap = self.session.snapshot(&self.palette);
-            if let Some(url) = snap
-                .lines
-                .get(usize::from(row))
-                .and_then(|l| url_at(&l.text, usize::from(col)))
-            {
-                // The usual link card first (S3.08): Enter opens, C copies, Esc cancels. Never opened by the click.
+            // Plain-text URL, absolute path or IP address (TERM-107): the link card shows the full target first
+            // (a URL opens in the browser on Enter, a local path is revealed, a remote path is refused, an IP is
+            // copy-first). Never opened by the click alone.
+            if let Some(link) = self.session.plain_link_at(col, row) {
                 let local = matches!(self.identity, Identity::Local { .. });
                 let host = gethostname::gethostname().to_string_lossy().into_owned();
                 self.link_card = Some(LinkCard {
-                    action: myterm_terminal::links::decide_plain(&url, local, &host),
-                    text: url.clone(),
-                    uri: url,
+                    action: myterm_terminal::links::decide_detected(
+                        link.kind, &link.text, local, &host,
+                    ),
+                    text: link.text.clone(),
+                    uri: link.text,
+                    kind: Some(link.kind),
                 });
                 self.link_armed_at = Some(std::time::Instant::now());
                 cx.notify();
@@ -2678,8 +2711,14 @@ impl TerminalView {
             self.drag_selection(ev.position, window, cx);
         } else if ev.pressed_button.is_none() {
             let hit = self.link_under(ev.position);
-            self.hover_cell = hit.as_ref().map(|_| self.cell_at(ev.position));
-            self.set_hover(hit, cx);
+            let plain = if hit.is_none() {
+                self.grid_cell(ev.position)
+                    .and_then(|(col, row)| self.session.plain_link_at(col, row))
+            } else {
+                None
+            };
+            self.hover_cell = (hit.is_some() || plain.is_some()).then(|| self.cell_at(ev.position));
+            self.set_hover_any(hit, plain, cx);
         }
     }
 
@@ -2959,35 +2998,64 @@ impl TerminalView {
     }
 
     fn set_hover(&mut self, hit: Option<LinkHit>, cx: &mut Context<Self>) {
-        if self.apply_hover(hit) {
+        if self.apply_hover_any(hit, None) {
             cx.notify();
         }
     }
 
-    /// Makes `hit` the hovered link; whether it changed.
-    fn apply_hover(&mut self, hit: Option<LinkHit>) -> bool {
-        if hit.as_ref().map(|h| &h.key) == self.hover_link.as_ref().map(|h| &h.key) {
-            return false;
+    fn set_hover_any(
+        &mut self,
+        hit: Option<LinkHit>,
+        plain: Option<PlainLink>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.apply_hover_any(hit, plain) {
+            cx.notify();
         }
-        if self.link_focus.is_none() {
-            self.session
-                .set_link_hover(hit.as_ref().map(|h| h.key.clone()));
+    }
+
+    /// Makes `hit` (OSC 8) and `plain` (TERM-107) the hovered links; whether anything changed.
+    fn apply_hover_any(&mut self, hit: Option<LinkHit>, plain: Option<PlainLink>) -> bool {
+        let mut changed = false;
+        if hit.as_ref().map(|h| &h.key) != self.hover_link.as_ref().map(|h| &h.key) {
+            if self.link_focus.is_none() {
+                self.session
+                    .set_link_hover(hit.as_ref().map(|h| h.key.clone()));
+            }
+            self.hover_link = hit;
+            changed = true;
         }
-        self.hover_link = hit;
-        true
+        if plain != self.hover_plain {
+            self.hover_plain = plain;
+            changed = true;
+        }
+        changed
     }
 
     /// A deliberate activation (⌘/Ctrl-click, or Enter on a focused link). Remote output alone never gets here.
-    fn activate_link(&mut self, hit: LinkHit, cx: &mut Context<Self>) {
+    /// Plain-text links (TERM-107) use the same decision pipeline as the pointer path, without inventing a new one.
+    fn activate_link(&mut self, link: ScreenLink, cx: &mut Context<Self>) {
         let local = matches!(self.identity, Identity::Local { .. });
         let host = gethostname::gethostname().to_string_lossy().into_owned();
-        match myterm_terminal::links::decide(&hit.uri, &hit.text, local, &host) {
-            LinkAction::Open => cx.open_url(&hit.uri),
+        let (uri, text, action, kind) = match link.source {
+            LinkSource::Osc8 => {
+                let action = myterm_terminal::links::decide(&link.uri, &link.text, local, &host);
+                (link.uri.clone(), link.text.clone(), action, None)
+            }
+            LinkSource::Plain => {
+                let kind = link.kind.expect("plain link has a kind");
+                let action = myterm_terminal::links::decide_detected(kind, &link.uri, local, &host);
+                (link.uri.clone(), link.uri.clone(), action, Some(kind))
+            }
+        };
+        match action {
+            LinkAction::Open => cx.open_url(&uri),
             action => {
                 self.link_card = Some(LinkCard {
-                    uri: hit.uri,
-                    text: hit.text,
+                    uri,
+                    text,
                     action,
+                    kind,
                 });
                 self.link_armed_at = Some(std::time::Instant::now());
             }
@@ -3054,15 +3122,19 @@ impl TerminalView {
                 return;
             }
             "enter" if plain => {
-                let hit = links[*idx].clone();
+                let link = links[*idx].clone();
                 self.link_focus = None;
                 self.session.set_link_hover(None);
-                self.activate_link(hit, cx);
+                self.activate_link(link, cx);
                 return;
             }
             _ => return,
         }
-        self.session.set_link_hover(Some(links[*idx].key.clone()));
+        if let Some(link) = links.get(*idx) {
+            if link.source == LinkSource::Osc8 {
+                self.session.set_link_hover(link.key.clone());
+            }
+        }
     }
 
     /// Links on screen… (palette): keyboard focus on the first link; Tab / arrows move, Enter activates.
@@ -3071,7 +3143,14 @@ impl TerminalView {
         if links.is_empty() {
             self.break_note = Some(StripNote::new("No links on screen", false));
         } else {
-            self.session.set_link_hover(Some(links[0].key.clone()));
+            // Only OSC 8 links carry a LinkKey we can pass to set_link_hover; plain links are surfaced via
+            // hover_plain under the pointer, and are surfaced here for keyboard access through the same activation
+            // pipeline (no LinkKey to pass to set_link_hover).
+            if links.len() == 1 {
+                if links[0].source == LinkSource::Osc8 {
+                    self.session.set_link_hover(links[0].key.clone());
+                }
+            }
             self.link_focus = Some((links, 0));
             self.link_armed_at = Some(std::time::Instant::now());
         }
@@ -4364,6 +4443,15 @@ impl TerminalView {
                         Some(card.uri.clone()),
                         format!("Enter: open   ·   {copy}   ·   Esc: cancel"),
                     ),
+                    LinkAction::CopyFirst
+                        if matches!(card.kind, Some(LinkKind::Ipv4 | LinkKind::Ipv6)) =>
+                    (
+                        "Copy this address".into(),
+                        "It was found in the text. MyTerm doesn't open addresses like this: copy it, or open it with your system's handler:"
+                            .into(),
+                        Some(card.uri.clone()),
+                        format!("{copy}   ·   O: open with the system handler   ·   Esc: close"),
+                    ),
                     LinkAction::CopyFirst => (
                         format!("Unknown kind of link ({scheme}:)"),
                         "MyTerm doesn't know what opens this. Copy it, or open it with your system's handler:"
@@ -4493,7 +4581,11 @@ impl TerminalView {
                     links.len()
                 )),
             ),
-            None => (self.hover_link.as_ref()?.uri.as_str(), None),
+            None => match (&self.hover_link, &self.hover_plain) {
+                (Some(h), _) => (h.uri.as_str(), None),
+                (None, Some(p)) => (p.text.as_str(), None),
+                _ => return None,
+            },
         };
         let shown = myterm_terminal::links::display(uri, 140);
         let (head, host, tail) = split_host(&shown);
@@ -4666,6 +4758,10 @@ impl Render for TerminalView {
         let marked = self.marked.clone();
         let highlight_override = self.highlight_override;
         let rules_spec = self.rules_spec.clone();
+        let plain_hover = self
+            .hover_plain
+            .as_ref()
+            .map(|p| (p.row, p.start_col, p.end_row, p.end_col));
         // A sign-in card takes focus only from this pane's own terminal, never from another tab or pane: the card is
         // this pane's own connection asking, and a keyboard user must be able to answer it. Typing that was meant
         // for the terminal then lands on the card, so the card's guard (auth_card.rs, BUG-066) lets no such key
@@ -4783,6 +4879,7 @@ impl Render for TerminalView {
                                     focused,
                                     highlight_override,
                                     rules_spec.as_deref(),
+                                    plain_hover,
                                     window,
                                     cx,
                                 );
@@ -5420,6 +5517,7 @@ fn paint_grid(
     focused: bool,
     highlight_override: Option<bool>,
     rules_spec: Option<&str>,
+    plain_hover: Option<(u16, u16, u16, u16)>,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -5516,6 +5614,32 @@ fn paint_grid(
         paint_text(
             &line.text, &runs, origin.x, y, cell_w, line_h, font_size, window, cx,
         );
+        // TERM-107: the plain-text link under the pointer is underlined in the link colour while hovered. A thin
+        // quad over the cells: no allocation, no change to the text runs, and it follows a soft wrap.
+        if let Some((sr, sc, er, ec)) = plain_hover
+            && row >= usize::from(sr)
+            && row <= usize::from(er)
+        {
+            let start = if row == usize::from(sr) {
+                usize::from(sc)
+            } else {
+                0
+            };
+            let last = if row == usize::from(er) {
+                usize::from(ec)
+            } else {
+                usize::from(snap.cols.saturating_sub(1))
+            };
+            if start <= last {
+                let x = origin.x + cell_w * start as f32;
+                let w = cell_w * (last - start + 1) as f32;
+                let uy = y + line_h - px(1.5);
+                window.paint_quad(fill(
+                    Bounds::new(point(x, uy), gsize(w, px(1.0))),
+                    link_colour,
+                ));
+            }
+        }
     }
 
     // Cursor: filled block when focused (character redrawn in the "on fill" colour), hollow when not.
@@ -5991,55 +6115,6 @@ impl StripBand {
     }
 }
 
-/// The web address under display column `col` of a terminal line, if any: `http://` or `https://` only (never
-/// `file:`, `javascript:` or custom schemes), surrounding brackets, quotes and trailing punctuation trimmed, no
-/// control characters, at most 2048 characters (TERM-107).
-fn url_at(text: &str, col: usize) -> Option<String> {
-    // Display column → byte offset (wide characters take two columns).
-    let mut c = 0usize;
-    let mut at = None;
-    for (i, ch) in text.char_indices() {
-        let w = UnicodeWidthChar::width(ch).unwrap_or(0);
-        if col >= c && col < c + w.max(1) {
-            at = Some(i);
-            break;
-        }
-        c += w;
-    }
-    let at = at?;
-    let is_sep = |ch: char| ch.is_whitespace() || matches!(ch, '"' | '\'' | '<' | '>' | '`' | '|');
-    let start = text[..at].rfind(is_sep).map_or(0, |i| {
-        i + text[i..].chars().next().map_or(1, char::len_utf8)
-    });
-    let end = text[at..].find(is_sep).map_or(text.len(), |i| at + i);
-    let mut word = &text[start..end];
-    word = word.trim_start_matches(['(', '[', '{']);
-    // Trailing punctuation, and a closing bracket that has no opening one inside the address.
-    loop {
-        let trimmed = word.trim_end_matches(['.', ',', ';', ':', '!', '?']);
-        let unbalanced = |open: char, close: char| {
-            trimmed.ends_with(close)
-                && trimmed.matches(open).count() < trimmed.matches(close).count()
-        };
-        let next = if unbalanced('(', ')') || unbalanced('[', ']') || unbalanced('{', '}') {
-            &trimmed[..trimmed.len() - 1]
-        } else {
-            trimmed
-        };
-        if next.len() == word.len() {
-            break;
-        }
-        word = next;
-    }
-    let lower = word.to_ascii_lowercase();
-    let scheme_ok = lower.starts_with("https://") || lower.starts_with("http://");
-    let rest = word.split_once("://").map_or("", |(_, r)| r);
-    if !scheme_ok || rest.is_empty() || word.len() > 2048 || word.chars().any(char::is_control) {
-        return None;
-    }
-    Some(word.to_string())
-}
-
 /// Whether a remote program's clipboard write (OSC 52) may reach the OS clipboard: only when it arrived within 3 s
 /// after your own typing in that pane (not before it), and at most 1 MB.
 fn osc52_allowed(
@@ -6258,37 +6333,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn web_addresses_under_the_pointer_are_found_and_nothing_else_opens() {
-        use super::url_at;
-        let line = "see https://MyTerm.org/news/rdp-in-a-tab. and (http://example.test/a_(b)) done";
-        assert_eq!(
-            url_at(line, 6).as_deref(),
-            Some("https://MyTerm.org/news/rdp-in-a-tab")
-        );
-        assert_eq!(
-            url_at(line, 50).as_deref(),
-            Some("http://example.test/a_(b)")
-        );
-        assert_eq!(url_at(line, 1), None, "plain word");
-        for bad in [
-            "javascript:alert(1)",
-            "file:///etc/passwd",
-            "ssh://host",
-            "https://",
-            "ftp://x.test",
-        ] {
-            assert_eq!(url_at(bad, 2), None, "{bad}");
-        }
-        // Wide characters before the address shift columns by two each.
-        let wide = "日本 https://a.test/x";
-        assert_eq!(url_at(wide, 6).as_deref(), Some("https://a.test/x"));
-        assert_eq!(
-            url_at("<https://a.test/q?x=1&y=2>", 3).as_deref(),
-            Some("https://a.test/q?x=1&y=2")
-        );
     }
 
     #[test]
@@ -10030,6 +10074,7 @@ mod ctrl_clip_tests {
                 uri: "mailto:test@example.com".to_string(),
                 text: "test@example.com".to_string(),
                 action: LinkAction::Confirm(Why::Scheme),
+                kind: None,
             });
             cx.notify();
         });
@@ -10529,5 +10574,106 @@ mod a11y_tests {
                 "idle pane with no output draws no frame"
             );
         });
+    }
+}
+
+/// TERM-107: plain-text URL, path and IP detection in a real pane: hover underline and plate, the confirmation card
+/// on Cmd/Ctrl+click, and a remote path that is refused instead of revealing a local file.
+#[cfg(test)]
+mod plain_link_tests {
+    use super::scrollbar_tests::{pane, settle};
+    use super::*;
+    use gpui::{Modifiers, TestAppContext, VisualTestContext};
+
+    fn at(
+        term: &Entity<TerminalView>,
+        cx: &mut VisualTestContext,
+        col: f32,
+        row: f32,
+    ) -> Point<Pixels> {
+        term.read_with(cx, |t, _| {
+            let b = t.bounds.expect("laid out");
+            point(
+                b.origin.x + t.pad.0 + t.cell.0 * (col + 0.5),
+                b.origin.y + t.pad.1 + t.cell.1 * (row + 0.5),
+            )
+        })
+    }
+
+    fn secondary() -> Modifiers {
+        if cfg!(target_os = "macos") {
+            Modifiers {
+                platform: true,
+                ..Default::default()
+            }
+        } else {
+            Modifiers {
+                control: true,
+                ..Default::default()
+            }
+        }
+    }
+
+    #[gpui::test]
+    fn a_plain_url_is_hovered_and_confirmed_before_it_opens(cx: &mut TestAppContext) {
+        let (term, _wire, cx) = pane(cx, b"go https://a.test/docs now\r\n");
+        settle(cx);
+        let p = at(&term, cx, 5.0, 0.0);
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        settle(cx);
+        let hovered = term.read_with(cx, |t, _| t.hover_plain.clone());
+        assert!(
+            hovered
+                .as_ref()
+                .is_some_and(|h| h.kind == LinkKind::Url && h.text == "https://a.test/docs"),
+            "{hovered:?}"
+        );
+        assert!(
+            cx.debug_bounds("link-plate").is_some(),
+            "the plate shows the full address while hovered"
+        );
+        // A plain click elsewhere never opens anything.
+        let elsewhere = at(&term, cx, 1.0, 0.0);
+        cx.simulate_mouse_down(elsewhere, MouseButton::Left, Modifiers::none());
+        settle(cx);
+        assert!(term.read_with(cx, |t, _| t.link_card.is_none()));
+        // Cmd/Ctrl+click shows the confirmation card with the full address first.
+        cx.simulate_mouse_down(p, MouseButton::Left, secondary());
+        settle(cx);
+        let card = term.read_with(cx, |t, _| {
+            t.link_card
+                .as_ref()
+                .map(|c| (c.uri.clone(), c.action.clone()))
+        });
+        let (uri, action) = card.expect("card");
+        assert_eq!(uri, "https://a.test/docs");
+        assert_eq!(action, LinkAction::Confirm(Why::PlainText));
+    }
+
+    #[gpui::test]
+    fn a_remote_path_is_refused_and_never_revealed(cx: &mut TestAppContext) {
+        let (term, _wire, cx) = pane(cx, b"open /tmp/report.txt for details\r\n");
+        settle(cx);
+        let p = at(&term, cx, 7.0, 0.0);
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        settle(cx);
+        let hovered = term.read_with(cx, |t, _| t.hover_plain.clone());
+        assert!(
+            hovered
+                .as_ref()
+                .is_some_and(|h| h.kind == LinkKind::FilePath && h.text == "/tmp/report.txt"),
+            "{hovered:?}"
+        );
+        cx.simulate_mouse_down(p, MouseButton::Left, secondary());
+        settle(cx);
+        let card = term.read_with(cx, |t, _| {
+            t.link_card
+                .as_ref()
+                .map(|c| (c.uri.clone(), c.text.clone(), c.action.clone()))
+        });
+        let (uri, text, action) = card.expect("card");
+        assert_eq!(uri, "/tmp/report.txt");
+        assert_eq!(text, "/tmp/report.txt");
+        assert!(matches!(action, LinkAction::Refuse(_)), "{action:?}");
     }
 }
