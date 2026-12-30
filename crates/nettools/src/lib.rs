@@ -1,4 +1,5 @@
-//! Network tools for the "Network tools" tab (TOOL-001): ping, TCP port check, DNS lookup, traceroute, Wake-on-LAN.
+//! Network tools for the "Network tools" tab (TOOL-001): ping, TCP port check, DNS lookup, traceroute, TLS
+//! inspection, subnet calculation, Wake-on-LAN.
 //!
 //! Every run gets its own short-lived thread with a current-thread Tokio runtime, so nothing here can block the UI
 //! or another tab, and nothing exists while no tool is running (no timers, no idle threads). Every run:
@@ -18,6 +19,7 @@ pub mod dns;
 pub mod ping;
 pub mod port;
 pub mod subnet;
+pub mod tls;
 pub mod trace;
 pub mod validate;
 pub mod wol;
@@ -25,6 +27,7 @@ pub mod wol;
 pub use dns::DnsAnswer;
 pub use ping::{PingEvent, PingOptions, PingSummary, Reply};
 pub use port::{PortResult, PortState};
+pub use tls::TlsReport;
 pub use trace::Hop;
 
 use std::future::Future;
@@ -94,6 +97,8 @@ pub enum Event {
     },
     Port(PortResult),
     Dns(DnsAnswer),
+    /// The TLS certificate and connection report (one per run).
+    Tls(TlsReport),
     Hop(Hop),
     WolSent {
         mac: String,
@@ -596,6 +601,46 @@ pub fn traceroute(
     )
 }
 
+/// Inspects the TLS certificate and connection of `target:port` (TLS 1.2 or newer), with the operating system's
+/// trust store. An untrusted certificate is still reported, with the reason (`TlsReport::trusted == false`).
+pub fn tls_inspect(
+    target: &str,
+    port: u16,
+    notify: impl Fn(Event) + Send + Sync + 'static,
+) -> Result<Run, String> {
+    let target = validate::target(target)?;
+    if port == 0 {
+        return Err("Enter a port from 1 to 65535 (e.g. 443).".into());
+    }
+    let host = target.as_str().to_string();
+    spawn("tls", TLS_TIME_LIMIT, notify, move |ctx| async move {
+        ctx.emit(Event::Started(format!(
+            "TLS handshake with {host}:{port} \u{00b7} OS trust store"
+        )));
+        let h = host.clone();
+        // The handshake is blocking socket I/O with timeouts; run it on the run's own worker thread.
+        let res = std::thread::Builder::new()
+            .name("nettools tls handshake".into())
+            .spawn(move || tls::inspect(&h, port, TLS_TIMEOUT))
+            .map_err(|e| format!("couldn't start the TLS handshake: {e}"))
+            .and_then(|h| {
+                h.join()
+                    .unwrap_or_else(|_| Err("TLS inspect failed".into()))
+            });
+        match res {
+            Ok(report) => {
+                ctx.emit(Event::Tls(report));
+                Outcome::Done
+            }
+            Err(why) => Outcome::Failed(why),
+        }
+    })
+}
+
+/// Hard time limit for a TLS inspection run, and the connect / read / write timeout of its handshake.
+const TLS_TIME_LIMIT: Duration = Duration::from_secs(15);
+const TLS_TIMEOUT: Duration = Duration::from_secs(8);
+
 /// Sends a Wake-on-LAN magic packet for `mac` to `broadcast` (empty = 255.255.255.255), UDP port 9.
 pub fn wake_on_lan(
     mac: &str,
@@ -665,6 +710,19 @@ mod tests {
         assert!(port_check("127.0.0.1", "1-100", Duration::from_secs(1), |_| {}).is_err());
         assert!(dns_lookup("$(id)", |_| {}).is_err());
         assert!(traceroute("--help", false, |_| {}).is_err());
+        assert!(tls_inspect("-bad", 443, |_| {}).is_err());
+        assert!(tls_inspect("", 443, |_| {}).is_err());
+        assert!(tls_inspect("   ", 443, |_| {}).is_err());
+        assert!(tls_inspect("host:443", 443, |_| {}).is_err());
+        assert!(tls_inspect("example.org", 0, |_| {}).is_err());
+        assert_eq!(
+            tls_inspect("", 443, |_| {}).err().as_deref(),
+            Some("Enter a host name or an IP address.")
+        );
+        assert_eq!(
+            tls_inspect("example.org", 0, |_| {}).err().as_deref(),
+            Some("Enter a port from 1 to 65535 (e.g. 443).")
+        );
         assert!(wake_on_lan("nope", "", |_| {}).is_err());
         assert!(wake_on_lan("00:11:22:33:44:55", "2001:db8::1", |_| {}).is_err());
     }

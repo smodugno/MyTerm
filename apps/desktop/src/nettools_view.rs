@@ -32,15 +32,17 @@ enum Tool {
     Trace,
     Wol,
     Subnet,
+    Tls,
 }
 
-const TOOLS: [(Tool, &str, &str); 6] = [
+const TOOLS: [(Tool, &str, &str); 7] = [
     (Tool::Ping, "Ping", "clock"),
     (Tool::Ports, "Port check", "plug"),
     (Tool::Dns, "DNS", "globe"),
     (Tool::Trace, "Traceroute", "link"),
     (Tool::Wol, "Wake-on-LAN", "bolt"),
     (Tool::Subnet, "Subnet", "globe"),
+    (Tool::Tls, "TLS", "lock"),
 ];
 
 impl Tool {
@@ -74,6 +76,7 @@ enum Row {
     Timing(f64),
     Hop(Hop),
     Wol(String),
+    Tls(nt::TlsReport),
 }
 
 #[derive(Default)]
@@ -113,6 +116,7 @@ pub struct NettoolsView {
     ports: Entity<TextInput>,
     mac: Entity<TextInput>,
     broadcast: Entity<TextInput>,
+    tls_port: Entity<TextInput>,
     resolve_names: bool,
     /// The selected session's host, offered as a one-click target when it isn't the current one.
     suggestion: Option<String>,
@@ -164,6 +168,7 @@ impl NettoolsView {
             ports: field("e.g. 22,80,443,3389,8000-8010", "22,80,443", 200, cx),
             mac: field("e.g. 00:11:22:33:44:55 or 0011.2233.4455", "", 32, cx),
             broadcast: field("255.255.255.255", "", 15, cx),
+            tls_port: field("443", "443", 5, cx),
             resolve_names: false,
             suggestion: None,
             subnet_result: None,
@@ -274,6 +279,10 @@ impl NettoolsView {
                 // handled above; unreachable
                 Err("unused".into())
             }
+            Tool::Tls => match tls_port(&text(&self.tls_port, cx)) {
+                Ok(port) => nt::tls_inspect(&target, port, notify),
+                Err(e) => Err(e),
+            },
         };
         match started {
             Err(e) => self.error = Some(e),
@@ -349,6 +358,7 @@ impl NettoolsView {
                 st.push(Row::Timing(a.elapsed_ms));
             }
             Event::Hop(h) => st.push(Row::Hop(h)),
+            Event::Tls(r) => st.push(Row::Tls(r)),
             Event::WolSent { mac, to, copies } => st.push(Row::Wol(format!(
                 "Sent {copies} magic packets for {mac} to {to}. The computer should wake within a few seconds if Wake-on-LAN is enabled on it."
             ))),
@@ -538,6 +548,24 @@ impl NettoolsView {
                     caption("Enter a CIDR (IPv4 or IPv6), e.g. 192.168.1.0/24 or 2001:db8::/64, then press Run.")
                         .into_any_element(),
                 ));
+            }
+            Tool::Tls => {
+                d = d
+                    .child(row(
+                        "Port",
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(div().w(px(64.0)).child(self.tls_port.clone()))
+                            .child(caption("e.g. 443, 8443, 993"))
+                            .into_any_element(),
+                    ))
+                    .child(row(
+                        "",
+                        caption("TLS 1.2 or newer. Shows the protocol, cipher and the server's certificate (subject, issuer, names, validity, SHA-256 fingerprint). An untrusted certificate is described too, with the reason. No application data is sent.")
+                            .into_any_element(),
+                    ));
             }
         }
         let running = self.state().run.is_some();
@@ -825,6 +853,40 @@ impl NettoolsView {
                 .text_color(c(color::OK))
                 .child(text.clone())
                 .into_any_element(),
+            Row::Tls(r) => {
+                let (col, label) = if r.trusted {
+                    (color::OK, "Certificate trusted".to_string())
+                } else {
+                    (
+                        color::WARN,
+                        format!(
+                            "Certificate not trusted: {}",
+                            r.trust_error.as_deref().unwrap_or("unknown reason")
+                        ),
+                    )
+                };
+                let mut d = div().flex().flex_col().gap(px(2.0)).py_1().child(
+                    div()
+                        .text_color(c(col))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(label),
+                );
+                for (k, v) in tls_lines(r) {
+                    d = d.child(
+                        line()
+                            .items_start()
+                            .child(cell(96.0, k.to_string(), color::TEXT_TERTIARY))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_color(c(color::TEXT))
+                                    .whitespace_normal()
+                                    .child(v),
+                            ),
+                    );
+                }
+                d.into_any_element()
+            }
         }
     }
 }
@@ -926,7 +988,72 @@ fn row_text(row: &Row) -> String {
             hop_rtts(h)
         ),
         Row::Wol(t) => t.clone(),
+        Row::Tls(r) => {
+            let mut out = if r.trusted {
+                "Certificate trusted".to_string()
+            } else {
+                format!(
+                    "Certificate not trusted: {}",
+                    r.trust_error.as_deref().unwrap_or("unknown reason")
+                )
+            };
+            for (k, v) in tls_lines(r) {
+                out.push_str(&format!("\n{k:<12} {v}"));
+            }
+            out
+        }
     }
+}
+
+/// Parses the TLS tool's Port field (1 to 65535).
+fn tls_port(input: &str) -> Result<u16, String> {
+    match input.trim().parse::<u16>() {
+        Ok(p @ 1..=65535) => Ok(p),
+        _ => Err("Port: enter a number from 1 to 65535 (e.g. 443).".into()),
+    }
+}
+
+/// The report lines of a TLS inspection (label, value).
+fn tls_lines(r: &nt::TlsReport) -> Vec<(&'static str, String)> {
+    let when = |ts: Option<i64>| ts.map(myterm_nettools::tls::format_utc).unwrap_or_default();
+    let mut lines = vec![
+        (
+            "Target",
+            format!(
+                "{}:{}{}",
+                r.host,
+                r.port,
+                r.peer.map(|p| format!(" ({p})")).unwrap_or_default()
+            ),
+        ),
+        (
+            "Protocol",
+            r.version
+                .clone()
+                .unwrap_or_else(|| "handshake refused".into()),
+        ),
+        ("Cipher", r.cipher.clone().unwrap_or_else(|| "n/a".into())),
+        ("Subject", r.cert.subject.clone()),
+        ("Issuer", r.cert.issuer.clone()),
+        ("Valid from", when(r.cert.not_before)),
+        ("Valid until", when(r.cert.not_after)),
+        (
+            "Names",
+            if r.cert.sans.is_empty() {
+                "(none)".into()
+            } else {
+                r.cert.sans.join(", ")
+            },
+        ),
+        ("SHA-256", myterm_tlstrust::fingerprint_hex(&r.cert.sha256)),
+    ];
+    if !r.trusted
+        && !r.cert.error.is_empty()
+        && r.trust_error.as_deref() != Some(r.cert.error.as_str())
+    {
+        lines.push(("Detail", r.cert.error.clone()));
+    }
+    lines
 }
 
 impl Render for NettoolsView {
@@ -1098,5 +1225,53 @@ mod tests {
         for (i, (tool, _, _)) in TOOLS.iter().enumerate() {
             assert_eq!(tool.index(), i);
         }
+    }
+
+    #[test]
+    fn tls_port_rejects_empty_and_out_of_range_values() {
+        for bad in ["", "   ", "0", "65536", "abc", "-1", "443 \u{00b7} x"] {
+            assert!(tls_port(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(tls_port("443").unwrap(), 443);
+        assert_eq!(tls_port(" 993 ").unwrap(), 993);
+        assert_eq!(tls_port("65535").unwrap(), 65535);
+    }
+
+    #[test]
+    fn an_untrusted_tls_report_shows_the_reason_and_is_not_called_trusted() {
+        let cert = myterm_tlstrust::CertInfo {
+            subject: "CN=localhost".into(),
+            issuer: "CN=localhost".into(),
+            sans: vec!["localhost".into()],
+            not_before: None,
+            not_after: None,
+            sha256: [0u8; 32],
+            error: "self-signed certificate".into(),
+        };
+        let untrusted = nt::TlsReport {
+            host: "localhost".into(),
+            port: 443,
+            peer: None,
+            version: None,
+            cipher: None,
+            trusted: false,
+            trust_error: Some("self-signed certificate".into()),
+            cert: cert.clone(),
+        };
+        let text = row_text(&Row::Tls(untrusted.clone()));
+        assert!(text.starts_with("Certificate not trusted: self-signed certificate"));
+        assert!(!text.contains("Certificate trusted"));
+        let trusted = nt::TlsReport {
+            trusted: true,
+            trust_error: None,
+            version: Some("TLSv1.3".into()),
+            cipher: Some("TLS13_AES_256_GCM_SHA384".into()),
+            cert,
+            ..untrusted
+        };
+        let text = row_text(&Row::Tls(trusted));
+        assert!(text.starts_with("Certificate trusted"));
+        assert!(text.contains("TLSv1.3"));
+        assert!(text.contains("TLS13_AES_256_GCM_SHA384"));
     }
 }

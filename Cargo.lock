@@ -4192,6 +4192,9 @@ version = "0.1.0"
 name = "myterm-nettools"
 version = "0.1.0"
 dependencies = [
+ "myterm-tlstrust",
+ "rcgen",
+ "rustls",
  "tokio",
 ]
 
