@@ -709,7 +709,6 @@ mod tests {
     /// host or a path in prose and has nothing after the scheme-like prefix.
     #[test]
     fn a_bare_non_link_word_is_not_detected_as_a_link() {
-        use crate::text_links;
         for s in [
             "example.com",
             "ftp.example.com",
