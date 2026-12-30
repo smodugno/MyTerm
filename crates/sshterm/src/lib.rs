@@ -78,14 +78,36 @@ mod tests {
     #[test]
     fn parked_blocking_jobs_leave_room_for_a_healthy_tab() {
         let rt = runtime().unwrap();
+        // Warm the blocking pool first (16 parked jobs + 1 quick job) so thread creation does not land inside the
+        // timed section, which would make a loaded machine look like a queued job.
+        let warm: Vec<_> = (0..=16).map(|_| rt.spawn_blocking(|| ())).collect();
+        rt.block_on(async {
+            for job in warm {
+                job.await.unwrap();
+            }
+        });
+
         let (release, parked) = std::sync::mpsc::channel::<()>();
         let parked = std::sync::Arc::new(std::sync::Mutex::new(parked));
+        let (started_tx, mut started_rx) = tokio::sync::mpsc::channel::<()>(16);
         for _ in 0..16 {
             let p = parked.clone();
+            let started = started_tx.clone();
             drop(rt.spawn_blocking(move || {
+                let _ = started.try_send(());
                 let _ = p.lock().map(|r| r.recv_timeout(Duration::from_secs(10)));
             }));
         }
+        // Do not start the clock until all 16 jobs are parked and holding a pool thread.
+        rt.block_on(async {
+            for _ in 0..16 {
+                tokio::time::timeout(Duration::from_secs(10), started_rx.recv())
+                    .await
+                    .expect("parked jobs should start")
+                    .expect("started channel should stay open");
+            }
+        });
+
         let t = Instant::now();
         rt.block_on(rt.spawn_blocking(|| ())).unwrap();
         let waited = t.elapsed();
