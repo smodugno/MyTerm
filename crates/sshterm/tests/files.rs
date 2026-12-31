@@ -135,6 +135,14 @@ fn files_on(link: &EngineLink) -> (Files, Receiver<Event>) {
     (files, rx)
 }
 
+fn scp_only_files_on(link: &EngineLink) -> (Files, Receiver<Event>) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let files = Files::start_scp_only_on(Arc::new(link.clone()), "alice@127.0.0.1", move |e| {
+        let _ = tx.send(e);
+    });
+    (files, rx)
+}
+
 /// The next event that isn't progress, Waiting or the host name.
 fn next(rx: &Receiver<Event>) -> Event {
     loop {
@@ -423,6 +431,97 @@ fn without_sftp_files_fall_back_to_scp_and_the_shell_never_notices() {
     assert!(tab.link.is_up());
     assert_eq!(server.count("auth:password:alice:ok"), 1);
     assert!(!Path::new("PWNED").exists() && !remote_dir.join("PWNED").exists());
+}
+
+/// SSH-107: a "SCP only" session never opens SFTP even when the server offers it, and serves single-file
+/// upload and download over SCP on the tab's own connection (one sign-in, shell untouched).
+#[test]
+fn scp_only_skips_the_offered_sftp_subsystem_and_transfers_over_scp() {
+    let Some(sftp) = sftp_server() else {
+        eprintln!("no sftp-server on this machine; skipped");
+        return;
+    };
+    if !Path::new("/usr/bin/scp").exists() {
+        eprintln!("no scp on this machine; skipped");
+        return;
+    }
+    let server = server(Some(sftp));
+    let tab = open_tab(&server);
+    wait_for("shell", || server.count("shell") == 1);
+    let (files, rx) = scp_only_files_on(&tab.link);
+    match next(&rx) {
+        Event::NoSftp { reason } => assert!(reason.contains("SCP only"), "{reason}"),
+        other => panic!("expected NoSftp, got {other:?}"),
+    }
+    match next(&rx) {
+        Event::ScpMode { reason } => assert!(reason.contains("SCP only"), "{reason}"),
+        other => panic!("expected ScpMode, got {other:?}"),
+    }
+    assert_eq!(
+        server.count("subsystem:sftp"),
+        0,
+        "SCP only must never open SFTP even when the server offers it: {:?}",
+        server.events()
+    );
+    shell_echoes(&tab, "shell-in-scp-only-mode");
+
+    let work = tempfile::tempdir().unwrap();
+    let remote_dir = work.path().join("remote");
+    let local_dir = work.path().join("local");
+    std::fs::create_dir_all(&remote_dir).unwrap();
+    std::fs::create_dir_all(&local_dir).unwrap();
+    let remote = remote_dir.canonicalize().unwrap().display().to_string();
+
+    let data: Vec<u8> = (0..400_003u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 11) as u8)
+        .collect();
+    let src = work.path().join("bundle.bin");
+    std::fs::write(&src, &data).unwrap();
+    files.upload(src, remote.clone());
+    let at = match next(&rx) {
+        Event::TransferDone {
+            local_or_remote,
+            verified,
+            commit,
+            ..
+        } => {
+            assert_eq!(commit, myterm_files::Commit::Direct);
+            assert_eq!(
+                verified,
+                Verified::ByName {
+                    sha256: Some(sha256(&data)),
+                    checksum_unavailable: None
+                },
+                "read back over SCP"
+            );
+            local_or_remote
+        }
+        other => panic!("expected the upload, got {other:?}"),
+    };
+    assert_eq!(std::fs::read(remote_dir.join("bundle.bin")).unwrap(), data);
+    files.download(at, local_dir.clone());
+    match next(&rx) {
+        Event::TransferDone {
+            local_or_remote,
+            verified,
+            ..
+        } => {
+            assert_eq!(std::fs::read(&local_or_remote).unwrap(), data);
+            assert_eq!(verified, Verified::Sha256(sha256(&data)));
+        }
+        other => panic!("expected the download, got {other:?}"),
+    }
+    assert!(server.count("exec:scp -t '") >= 1, "{:?}", server.events());
+    assert!(server.count("exec:scp -f '") >= 1, "{:?}", server.events());
+    assert_eq!(server.count("subsystem:sftp"), 0);
+    shell_echoes(&tab, "shell-after-scp-only");
+    assert_eq!(
+        server.count("auth:password:alice:ok"),
+        1,
+        "{:?}",
+        server.events()
+    );
+    assert!(tab.link.is_up());
 }
 
 /// SFTP path on the built-in engine (SSH-006, REG-027): a @revoked host key refuses the tab's connection, so Files
