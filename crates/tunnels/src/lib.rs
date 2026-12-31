@@ -552,13 +552,15 @@ pub(crate) fn valid_host(h: &str) -> bool {
 fn valid_user(u: &str) -> bool {
     // `@` is allowed (issue #261, BUG-132): e-mail-style names (`a@b.com`) and bastion/PAM gateways that carry the
     // target in the user name (`admin@target`). `user@host` is split at the last `@`, here and by OpenSSH (`ssh`,
-    // `-J`, `sftp`), so such a name still reaches the server whole. Never whitespace, a control or shell character,
-    // or a leading `-`.
+    // `-J`, `sftp`), so such a name still reaches the server whole. `[` and `]` are allowed (SSH-107): CyberArk
+    // PSMP and similar gateways use square-bracket parts (`[alice@corp]@target`). Never whitespace, a control or
+    // shell character, or a leading `-`.
     !u.is_empty()
         && u.len() <= 255
         && !u.starts_with('-')
-        && u.chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '\\' | '@'))
+        && u.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | '\\' | '@' | '[' | ']')
+        })
 }
 
 /// `[user@]host[:port]` or `[user@][ipv6]:port`.
@@ -639,6 +641,20 @@ mod tests {
         );
         assert!(parse_destination("-x@bastion").is_err());
         assert!(parse_destination("a;b@c@bastion").is_err());
+    }
+
+    /// SSH-107: PAM gateways (CyberArk PSMP) use square brackets in the user name, split at the last `@`.
+    #[test]
+    fn a_user_name_with_brackets_is_accepted() {
+        assert_eq!(
+            parse_destination("[alice@corp]@bastion:2222").unwrap(),
+            (Some("[alice@corp]".into()), "bastion".into(), Some(2222))
+        );
+        assert!(valid_user("[alice@corp]"));
+        assert!(valid_user("[a]"));
+        assert!(!valid_user("a]b;c"));
+        assert!(!valid_user("[a] b"));
+        assert!(!valid_user("-[a]"));
     }
 
     pub(crate) fn local(id: &str, port: u16) -> Tunnel {
