@@ -293,10 +293,54 @@ fn collect(
                     });
             }
             "canonicalizehostname" => current.directives.push(Directive::Canonicalize(value)),
+            // SSH-015 acceptance 3: legacy algorithm settings in ~/.ssh/config are flagged (shown in the import
+            // summary) but never applied. The imported entry keeps every legacy switch off; the user turns on only
+            // what that host needs under Advanced, per host.
+            "ciphers"
+            | "macs"
+            | "kexalgorithms"
+            | "hostkeyalgorithms"
+            | "pubkeyacceptedalgorithms"
+            | "pubkeyacceptedkeytypes" => {
+                let has_legacy = value
+                    .split(',')
+                    .map(|v| v.trim().trim_start_matches(['+', '-', '^']))
+                    .any(|v| legacy_directive_algorithm(&key, v));
+                if has_legacy {
+                    note(
+                        import,
+                        format!(
+                            "{key} (legacy algorithms not applied; enable only what that host needs under Advanced)"
+                        ),
+                    );
+                } else {
+                    note(import, format!("{key} (not applied)"));
+                }
+            }
             other => note(import, format!("{other} (not applied)")),
         }
     }
     blocks.push(current);
+}
+
+/// Whether a value of an algorithm directive names a weak algorithm SSH-015 keeps behind a per-host switch.
+fn legacy_directive_algorithm(key: &str, name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    match key {
+        "ciphers" => matches!(
+            name.as_str(),
+            "aes128-cbc" | "aes192-cbc" | "aes256-cbc" | "3des-cbc"
+        ),
+        "macs" => matches!(name.as_str(), "hmac-sha1" | "hmac-sha1-etm@openssh.com"),
+        "kexalgorithms" => matches!(
+            name.as_str(),
+            "diffie-hellman-group1-sha1" | "diffie-hellman-group14-sha1"
+        ),
+        "hostkeyalgorithms" | "pubkeyacceptedalgorithms" | "pubkeyacceptedkeytypes" => {
+            matches!(name.as_str(), "ssh-rsa" | "ssh-rsa-cert-v01@openssh.com")
+        }
+        _ => false,
+    }
 }
 
 /// OpenSSH's pattern-list matching: some pattern matches `name` and no `!pattern` does (case-sensitive, `*` `?`).
@@ -627,6 +671,30 @@ impl Import {
     }
 }
 
+impl Import {
+    /// One line for the user when ~/.ssh/config sets legacy algorithms (SSH-015 acceptance 3): they are flagged and
+    /// never applied to imported hosts; the user must turn them on per host.
+    pub fn legacy_summary(&self) -> Option<String> {
+        let mut names: Vec<String> = self
+            .unsupported
+            .iter()
+            .filter_map(|u| {
+                u.split_once(" (legacy algorithms not applied")
+                    .map(|(key, _)| key.to_string())
+            })
+            .collect();
+        if names.is_empty() {
+            return None;
+        }
+        names.sort();
+        names.dedup();
+        Some(format!(
+            "~/.ssh/config sets legacy algorithms ({}); they stay off until you allow them for that host under Edit session > Advanced.",
+            names.join(", ")
+        ))
+    }
+}
+
 /// Imports `~/.ssh/config` if it exists.
 pub fn import_user_config() -> Import {
     let mut import = Import::default();
@@ -679,6 +747,88 @@ Host db03
                 .any(|u| u.starts_with("serveraliveinterval"))
         );
         assert!(imp.entries.iter().all(|e| e.origin == Origin::SshConfig));
+    }
+
+    /// SSH-015 acceptance 3: legacy algorithm directives in ~/.ssh/config are flagged in the import summary but
+    /// never applied to the imported host (every legacy switch stays off until the user allows it).
+    #[test]
+    fn legacy_algorithm_directives_are_flagged_and_never_applied() {
+        let cfg = r#"
+Host old-switch
+  HostName 10.0.0.9
+  Ciphers aes128-cbc,aes256-ctr
+  MACs +hmac-sha1
+  KexAlgorithms diffie-hellman-group14-sha1,diffie-hellman-group1-sha1
+  HostKeyAlgorithms ssh-rsa
+  PubkeyAcceptedAlgorithms ssh-rsa
+Host modern-only
+  HostName 10.0.0.10
+  Ciphers aes256-gcm@openssh.com
+"#;
+        let mut imp = Import::default();
+        parse(cfg, Path::new("/home/test"), 0, &mut imp);
+        let old = imp
+            .entries
+            .iter()
+            .find(|e| e.name == "old-switch")
+            .expect("host imported");
+        assert!(
+            old.legacy.is_all_false(),
+            "imported legacy switches must stay off: {:?}",
+            old.legacy
+        );
+        for key in [
+            "ciphers",
+            "macs",
+            "kexalgorithms",
+            "hostkeyalgorithms",
+            "pubkeyacceptedalgorithms",
+        ] {
+            assert!(
+                imp.unsupported
+                    .iter()
+                    .any(|u| u.starts_with(key) && u.contains("legacy algorithms not applied")),
+                "{key} must be flagged: {:?}",
+                imp.unsupported
+            );
+        }
+        // A modern-only directive is still not applied, but is not flagged as legacy.
+        assert!(
+            imp.unsupported.iter().any(|u| u == "ciphers (not applied)"),
+            "modern cipher is only unsupported: {:?}",
+            imp.unsupported
+        );
+        let modern = imp
+            .entries
+            .iter()
+            .find(|e| e.name == "modern-only")
+            .expect("host imported");
+        assert!(modern.legacy.is_all_false());
+        // A wildcard legacy directive still never turns a switch on for any imported host.
+        let cfg = r#"
+Ciphers aes256-cbc
+Host *
+  MACs hmac-sha1
+Host any
+  HostName 10.0.0.11
+"#;
+        let mut imp = Import::default();
+        parse(cfg, Path::new("/home/test"), 0, &mut imp);
+        let any = imp.entries.iter().find(|e| e.name == "any").expect("host");
+        assert!(any.legacy.is_all_false());
+        let note = imp
+            .legacy_summary()
+            .expect("legacy directives are flagged to the user");
+        assert!(note.contains("ciphers") && note.contains("macs"), "{note}");
+        assert!(note.contains("stay off"), "{note}");
+        let mut clean = Import::default();
+        parse(
+            "Host ok\n  HostName 10.0.0.12\n",
+            Path::new("/home/test"),
+            0,
+            &mut clean,
+        );
+        assert!(clean.legacy_summary().is_none());
     }
 
     #[test]

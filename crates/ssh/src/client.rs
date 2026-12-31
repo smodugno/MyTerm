@@ -668,6 +668,76 @@ fn host_key_preference_with(known: &[Algorithm], legacy: &LegacyAlgorithms) -> V
     out
 }
 
+/// The algorithm kind and the peer's names from russh's `No common <kind> algorithm - ours: [...], theirs: [...]`.
+fn no_common_offered(message: &str) -> Option<(&str, Vec<String>)> {
+    let rest = message.split("No common ").nth(1)?;
+    let (kind, rest) = rest.split_once(" algorithm - ours: ")?;
+    let (_, theirs) = rest.split_once(", theirs: [")?;
+    let end = theirs.find(']')?;
+    let names = theirs[..end]
+        .split(", ")
+        .map(|s| s.trim().trim_matches('"').to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    Some((kind, names))
+}
+
+/// Whether `name` is one of the weak algorithms SSH-015 keeps behind a per-host switch.
+fn is_legacy_algorithm(kind: &str, name: &str) -> bool {
+    match kind {
+        "Kex" => matches!(
+            name,
+            "diffie-hellman-group1-sha1" | "diffie-hellman-group14-sha1"
+        ),
+        "Key" => name == "ssh-rsa",
+        "Cipher" => matches!(
+            name,
+            "aes128-cbc" | "aes192-cbc" | "aes256-cbc" | "3des-cbc"
+        ),
+        "Mac" => matches!(name, "hmac-sha1" | "hmac-sha1-etm@openssh.com"),
+        _ => false,
+    }
+}
+
+/// REG-039 (SSH-015): russh stops at the first algorithm family with no common choice, so a combined legacy-only
+/// server fails at KEX and names only the SHA-1 KEX. Append the weak algorithms this hop still keeps off (only on a
+/// legacy refusal) so one error names every switch the server may need. Accurate: these are what MyTerm withholds,
+/// not a claim about what the server offered.
+fn legacy_refusal_message(message: String, legacy: &LegacyAlgorithms) -> String {
+    let Some((kind, offered)) = no_common_offered(&message) else {
+        return message;
+    };
+    if !offered.iter().any(|n| is_legacy_algorithm(kind, n)) {
+        return message;
+    }
+    let mut off: Vec<&str> = Vec::new();
+    if !legacy.kex_dh_group1_sha1 {
+        off.push("diffie-hellman-group1-sha1");
+    }
+    if !legacy.kex_dh_group14_sha1 {
+        off.push("diffie-hellman-group14-sha1");
+    }
+    if !legacy.ssh_rsa_host_key {
+        off.push("SHA-1 ssh-rsa host key");
+    }
+    if !legacy.cbc_ciphers {
+        off.push("CBC ciphers aes128-cbc, aes192-cbc, aes256-cbc, 3des-cbc");
+    }
+    if !legacy.hmac_sha1 {
+        off.push("SHA-1 MACs hmac-sha1, hmac-sha1-etm@openssh.com");
+    }
+    if !legacy.rsa_sha1_user_sig {
+        off.push("SHA-1 ssh-rsa user signatures");
+    }
+    if off.is_empty() {
+        return message;
+    }
+    format!(
+        "{message}; legacy algorithms stay off for this host until you allow them: {}",
+        off.join(", ")
+    )
+}
+
 /// Which legacy algorithms the negotiated names came from. Never enabled silently: this is the explicit
 /// record of a per-hop opt-in that actually took effect.
 fn legacy_used_for(
@@ -915,6 +985,7 @@ async fn start_handshake(
     handler: ClientHandler,
     cfg: &ConnectConfig,
     hop: HopLabel,
+    legacy: &LegacyAlgorithms,
 ) -> Result<SshHandle, Error> {
     match tokio::time::timeout(
         cfg.timeout,
@@ -932,7 +1003,7 @@ async fn start_handshake(
             }
             _ => Err(Error::Protocol {
                 hop: Box::new(hop.clone()),
-                message: error.to_string(),
+                message: legacy_refusal_message(error.to_string(), legacy),
             }),
         },
         Err(_) => Err(Error::Timeout {
@@ -1069,7 +1140,16 @@ async fn connect_hop(ctx: HopCtx<'_>, prev: Option<&SshHandle>) -> Result<Connec
         timeline: timeline.clone(),
         kex,
     };
-    let handle = match start_handshake(rcfg, transport, handler, cfg, label.clone()).await {
+    let handle = match start_handshake(
+        rcfg,
+        transport,
+        handler,
+        cfg,
+        label.clone(),
+        &hop_cfg.legacy,
+    )
+    .await
+    {
         Ok(h) => h,
         Err(e) => {
             // A refused host key makes russh disconnect; return the stored refusal (e.g. Cancelled, HostKeyChanged)
