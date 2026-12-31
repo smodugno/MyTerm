@@ -629,6 +629,8 @@ pub fn jump_refused(windows: bool, portable: bool, has_jump: bool) -> Option<Jum
 pub enum TunnelEnd {
     HostKeyUnknown,
     HostKeyChanged,
+    /// known_hosts marks the presented host key `@revoked` (SSH-006, REG-027).
+    HostKeyRevoked,
     AuthFailed,
     /// ssh's stream to the target ended before any byte (`stdio forwarding failed`, or status 0 without a byte).
     ForwardClosed,
@@ -693,6 +695,15 @@ pub fn tunnel_card(end: TunnelEnd, n: &TunnelNames) -> Card {
                 "\u{201c}{via}\u{201d} ({ssh}) presented a different host key than the one saved. This can mean an \
                  attack. MyTerm stopped; nothing was sent to the VNC server. Check with the server's owner before \
                  changing the saved key (Keys > Known hosts)."
+            ),
+            &[Close],
+        ),
+        TunnelEnd::HostKeyRevoked => ended(
+            "SSH host key revoked",
+            format!(
+                "\u{201c}{via}\u{201d} ({ssh}) presented a host key that known_hosts marks as @revoked. This can mean \
+                 an attack. MyTerm stopped; nothing was sent to the VNC server. Check with the server's owner \
+                 before changing the @revoked line (Keys > Known hosts)."
             ),
             &[Close],
         ),
@@ -1339,6 +1350,11 @@ mod tests {
             (
                 TunnelEnd::HostKeyChanged,
                 "SSH host key changed",
+                vec![Close],
+            ),
+            (
+                TunnelEnd::HostKeyRevoked,
+                "SSH host key revoked",
                 vec![Close],
             ),
             (

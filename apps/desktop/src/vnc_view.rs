@@ -2454,6 +2454,7 @@ fn tunnel_end(f: SshFailure, status: Option<i32>) -> TunnelEnd {
     match f {
         SshFailure::HostKeyUnknown => TunnelEnd::HostKeyUnknown,
         SshFailure::HostKeyChanged => TunnelEnd::HostKeyChanged,
+        SshFailure::HostKeyRevoked => TunnelEnd::HostKeyRevoked,
         SshFailure::AuthFailed => TunnelEnd::AuthFailed,
         SshFailure::ForwardClosed => TunnelEnd::ForwardClosed,
         SshFailure::Unreachable(u) => TunnelEnd::SshUnreachable(match u {

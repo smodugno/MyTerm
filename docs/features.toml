@@ -725,8 +725,8 @@ id = "SSH-006"
 name = "SSH certificates and @cert-authority"
 area = "ssh"
 tier = "P0"
-status = "partial"
-test_status = "partial"
+status = "verified"
+test_status = "passing"
 mobaxterm = "both"
 source = "M06 T6.2"
 acceptance = '''
@@ -736,7 +736,7 @@ acceptance = '''
 Regression requirements: REG-027
 '''
 wave = 2
-notes = "crates/ssh engine: client-side cert validation and user cert auth done; host certs from @cert-authority accepted without the first-use card, untrusted CA/wrong principal/expired blocked; @revoked refused. in_process tests pass (accepted without card, untrusted CA, expired, wrong principal, plain key with only cert-authority refused, revoked certified key). Partial: the per-path @revoked matrix (SFTP/tunnel/jump/reconnect) is not individually enumerated yet."
+notes = "2026-12-31 (Windows closure): crates/ssh engine does client-side certificate validation and user cert auth; host certs from @cert-authority are accepted without the first-use card, untrusted CA/wrong principal/expired certs are blocked, and @revoked keys are refused. in_process.rs tests cover accepted without card, untrusted CA, expired, wrong principal, plain key with only cert-authority refused, revoked certified key, and the full per-path @revoked matrix: terminal (revoked_host_key_is_refused_on_terminal_path: no prompt, no auth, no shell channel), SFTP (revoked_host_key_is_refused_on_sftp_path: no auth, no session channel, no SFTP subsystem), tunnel (revoked_host_key_is_refused_on_tunnel_path: no auth, no direct-tcpip channel), jump (revoked_jump_host_key_is_refused_before_any_authentication, revoked_target_key_behind_a_trusted_jump_is_refused, revoked_certified_jump_key_is_refused: refused at the named hop before any credential), and reconnect (revoked_host_key_is_refused_on_reconnect: a trusted key later marked @revoked is refused on the next connection with no second sign-in). Built-in-engine terminal and reconnect paths: crates/sshterm/tests/engine.rs revoked_host_key_is_a_hard_stop_with_nothing_sent (Failure::HostKey HardStop::Revoked, no card, no stored-credential release, no auth) and revoked_host_key_on_reconnect_is_a_hard_stop. SFTP over the tab's connection: crates/sshterm/tests/files.rs revoked_host_key_blocks_files_and_no_sftp_channel_opens (Files reports Unavailable, no auth, no session channel, no subsystem:sftp). Tunnel path over system OpenSSH: crates/tunnels/src/stdio.rs classifies OpenSSH's revoked-host-key output as SshFailure::HostKeyRevoked (ssh_line tests), crates/tunnels/src/runner.rs reports @revoked as a permanent failure (ssh_messages_are_classified), and crates/vnc/src/policy.rs + apps/desktop/src/vnc_view.rs show a dedicated 'SSH host key revoked' tunnel card with Close only (every_tunnel_end_has_its_card). known_hosts unit tests cover revoked_wins_over_known, broken_revoked_line_fails_closed and revoked_certified_key_refuses_certificate. All touched-crate tests, fmt, clippy and xtask status pass on Windows."
 
 [[feature]]
 id = "SSH-007"

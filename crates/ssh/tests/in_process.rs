@@ -205,6 +205,233 @@ async fn revoked_and_cert_authority_hosts_are_refused() {
     assert_eq!(server.count("auth:"), 0);
 }
 
+// --- SSH-006: @revoked per-path matrix (terminal, SFTP, tunnel, jump, reconnect) --------------------
+
+/// Appends `@revoked [127.0.0.1]:port <host key>` for `server` to `known_hosts`.
+fn revoke(kh: &Path, server: &TestServer) {
+    use std::io::Write as _;
+    let mut f = std::fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(kh)
+        .unwrap();
+    writeln!(
+        f,
+        "@revoked [127.0.0.1]:{} {}",
+        server.port(),
+        server.host_key.to_openssh()
+    )
+    .unwrap();
+}
+
+/// Terminal path: a @revoked host key is refused before any prompt, authentication or shell channel.
+#[tokio::test]
+async fn revoked_host_key_is_refused_on_terminal_path() {
+    let server = password_server("pw1");
+    let (_d, kh) = tmp();
+    revoke(&kh, &server);
+    let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::HostKeyRevoked { .. }), "{err}");
+    assert_eq!(err.category(), "host-key");
+    assert!(broker.seen().is_empty(), "no prompt on a revoked key");
+    assert_eq!(server.count("auth:"), 0, "{:?}", server.events());
+    assert_eq!(server.count("channel:session"), 0, "{:?}", server.events());
+    assert_eq!(server.count("shell"), 0);
+}
+
+/// SFTP path: a tab refused by @revoked never authenticates and never opens an SFTP subsystem.
+#[tokio::test]
+async fn revoked_host_key_is_refused_on_sftp_path() {
+    let server = TestServer::start(
+        11,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("pw1".into()),
+            sftp_server: Some(PathBuf::from("/nonexistent/sftp-server")),
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    revoke(&kh, &server);
+    let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::HostKeyRevoked { .. }), "{err}");
+    assert!(broker.seen().is_empty());
+    assert_eq!(server.count("auth:"), 0, "{:?}", server.events());
+    assert_eq!(server.count("channel:session"), 0, "{:?}", server.events());
+    assert_eq!(server.count("subsystem:sftp"), 0);
+}
+
+/// Tunnel path: the connection that would carry a local forward is refused by @revoked before any
+/// `direct-tcpip` channel is opened toward the tunnel destination.
+#[tokio::test]
+async fn revoked_host_key_is_refused_on_tunnel_path() {
+    let dest = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let forward = LocalForward::new("127.0.0.1", dest.local_addr().unwrap().port());
+    let server = password_server("pw1");
+    let (_d, kh) = tmp();
+    revoke(&kh, &server);
+    let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::HostKeyRevoked { .. }), "{err}");
+    assert!(broker.seen().is_empty());
+    assert_eq!(server.count("auth:"), 0, "{:?}", server.events());
+    assert_eq!(
+        server.count(&format!("direct-tcpip:127.0.0.1:{}", forward.remote_port)),
+        0,
+        "no forward channel on a revoked host: {:?}",
+        server.events()
+    );
+}
+
+/// Jump path: a @revoked jump host is refused with its own hop label before it authenticates or reaches the target.
+#[tokio::test]
+async fn revoked_jump_host_key_is_refused_before_any_authentication() {
+    let jump = TestServer::start(
+        13,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("jump-pw".into()),
+            ..Default::default()
+        },
+    );
+    let target = password_server("target-pw");
+    let (_d, kh) = tmp();
+    revoke(&kh, &jump);
+    let mut c = cfg(&target, &kh);
+    c.jumps = vec![HopConfig::new("127.0.0.1", jump.port(), "outer")];
+    let broker = ScriptBroker::new(vec![
+        password("jump-pw"),
+        accept_host(),
+        password("target-pw"),
+    ]);
+    let err = connect(c, broker.clone()).await.unwrap_err();
+    match &err {
+        Error::HostKeyRevoked { hop, fingerprint } => {
+            assert_eq!(hop.index, 0, "the jump hop is named");
+            assert!(!hop.is_target());
+            assert_eq!(fingerprint, &jump.host_key.fingerprint());
+        }
+        e => panic!("expected HostKeyRevoked on the jump hop, got {e}"),
+    }
+    assert!(broker.seen().is_empty(), "no prompt: {:?}", broker.kinds());
+    assert_eq!(jump.count("auth:"), 0, "{:?}", jump.events());
+    assert_eq!(jump.count("direct-tcpip:"), 0);
+    assert_eq!(target.count("auth:"), 0);
+    assert_eq!(target.count("channel:session"), 0);
+}
+
+/// Jump path: a trusted jump host carries the hop, then a @revoked target key is refused at the target hop, with no
+/// prompt and no sign-in to the target.
+#[tokio::test]
+async fn revoked_target_key_behind_a_trusted_jump_is_refused() {
+    let target = password_server("target-pw");
+    let jump = TestServer::start(
+        14,
+        ServerOpts {
+            methods: vec![MethodKind::Password],
+            password: Some("jump-pw".into()),
+            ..Default::default()
+        },
+    );
+    let (_d, kh) = tmp();
+    trust(&kh, &jump);
+    revoke(&kh, &target);
+    let mut c = cfg(&target, &kh);
+    c.jumps = vec![HopConfig::new("127.0.0.1", jump.port(), "outer")];
+    let broker = ScriptBroker::new(vec![
+        password("jump-pw"),
+        accept_host(),
+        password("target-pw"),
+    ]);
+    let err = connect(c, broker.clone()).await.unwrap_err();
+    match &err {
+        Error::HostKeyRevoked { hop, fingerprint } => {
+            assert_eq!(hop.index, 1, "the target hop is named");
+            assert!(hop.is_target());
+            assert_eq!(fingerprint, &target.host_key.fingerprint());
+        }
+        e => panic!("expected HostKeyRevoked on the target hop, got {e}"),
+    }
+    assert_eq!(
+        broker.kinds(),
+        vec![(0, PromptKindTag::Password)],
+        "only the jump hop signs in; the target asks nothing"
+    );
+    assert_eq!(jump.count("auth:password:outer:ok"), 1);
+    assert_eq!(target.count("auth:"), 0, "{:?}", target.events());
+    assert_eq!(target.count("channel:session"), 0);
+}
+
+/// Jump path: a jump host presenting a certificate whose certified key is @revoked is refused at the jump hop.
+#[tokio::test]
+async fn revoked_certified_jump_key_is_refused() {
+    let ca = ed25519(67);
+    let jump = cert_server(&ca, CA_PRINCIPAL);
+    let target = password_server("target-pw");
+    let (_d, kh) = tmp();
+    std::fs::write(
+        &kh,
+        format!(
+            "@revoked [127.0.0.1]:{} {}\n@cert-authority [127.0.0.1]:{} {}\n",
+            jump.port(),
+            jump.host_key.to_openssh(),
+            jump.port(),
+            ca.public_key().to_openssh().unwrap()
+        ),
+    )
+    .unwrap();
+    let mut c = cfg(&target, &kh);
+    c.jumps = vec![HopConfig::new("127.0.0.1", jump.port(), "outer")];
+    let broker = ScriptBroker::new(vec![password("pw1"), accept_host(), password("target-pw")]);
+    let err = connect(c, broker.clone()).await.unwrap_err();
+    match &err {
+        Error::HostKeyRevoked { hop, fingerprint } => {
+            assert_eq!(hop.index, 0);
+            assert!(!hop.is_target());
+            assert_eq!(fingerprint, &jump.host_key.fingerprint());
+        }
+        e => panic!("expected HostKeyRevoked on the certified jump hop, got {e}"),
+    }
+    assert!(broker.seen().is_empty(), "no prompt: {:?}", broker.kinds());
+    assert_eq!(jump.count("auth:"), 0, "{:?}", jump.events());
+    assert_eq!(target.count("auth:"), 0);
+}
+
+/// Reconnect path: a key was trusted on the first connection; when known_hosts later marks it @revoked, the next
+/// connection (a reconnect to the same target) refuses it before any prompt or sign-in.
+#[tokio::test]
+async fn revoked_host_key_is_refused_on_reconnect() {
+    let server = password_server("pw1");
+    let (_d, kh) = tmp();
+    trust(&kh, &server);
+    let broker = ScriptBroker::new(vec![password("pw1")]);
+    let conn = connect(cfg(&server, &kh), broker).await.unwrap();
+    assert_eq!(server.count("auth:password:tester:ok"), 1);
+    drop(conn);
+
+    revoke(&kh, &server);
+    let broker = ScriptBroker::new(vec![accept_host(), password("pw1")]);
+    let err = connect(cfg(&server, &kh), broker.clone())
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::HostKeyRevoked { .. }), "{err}");
+    assert!(broker.seen().is_empty(), "no prompt on reconnect");
+    assert_eq!(
+        server.count("auth:password:tester:ok"),
+        1,
+        "no second sign-in after the key was revoked"
+    );
+    assert_eq!(server.count("channel:session"), 0);
+}
+
 // --- SSH-006: host certificates from @cert-authority ---------------------------------------------
 
 /// A server that presents a host certificate for its own host key, signed by `ca` and listing `principal`.
