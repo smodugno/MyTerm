@@ -106,6 +106,24 @@ mod tests {
         assert!(hint.contains("turn on: SHA-1 MACs"), "{hint}");
     }
 
+    /// SSH-015: the engine appends the list of legacy algorithms it still keeps off after russh's `theirs` list;
+    /// the parser must keep reading the peer's names and ignore that trailing detail.
+    #[test]
+    fn trailing_engine_detail_does_not_hide_the_switches() {
+        let message = concat!(
+            "old: ssh protocol: No common Kex algorithm - ours: [\"curve25519-sha256\"], ",
+            "theirs: [\"diffie-hellman-group14-sha1\", \"diffie-hellman-group1-sha1\"]; ",
+            "legacy algorithms stay off for this host until you allow them: diffie-hellman-group1-sha1, ",
+            "diffie-hellman-group14-sha1, SHA-1 ssh-rsa host key, CBC ciphers aes128-cbc, aes192-cbc, ",
+            "aes256-cbc, 3des-cbc, SHA-1 MACs hmac-sha1, hmac-sha1-etm@openssh.com, SHA-1 ssh-rsa user signatures"
+        );
+        let hint = legacy_refusal_hint("protocol", message).expect("guided text");
+        assert!(
+            hint.contains("turn on: diffie-hellman-group14-sha1, diffie-hellman-group1-sha1"),
+            "{hint}"
+        );
+    }
+
     #[test]
     fn other_failures_get_no_guided_text() {
         let message = concat!(

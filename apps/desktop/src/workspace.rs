@@ -947,8 +947,11 @@ impl Workspace {
         } else {
             let import = ssh_config::import_user_config();
             // Hosts left out because their jump host can't be known here (issue #205): said, never silent, so nobody
-            // re-creates them by hand without the proxy.
-            let note = import.not_imported_summary();
+            // re-creates them by hand without the proxy. Legacy algorithm directives are flagged too (SSH-015).
+            let note = match (import.not_imported_summary(), import.legacy_summary()) {
+                (Some(a), Some(b)) => Some(format!("{a} {b}")),
+                (a, b) => a.or(b),
+            };
             (import.entries, note)
         };
         let mut ws = Workspace {
