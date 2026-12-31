@@ -10276,6 +10276,197 @@ mod ctrl_clip_tests {
         );
     }
 
+    /// A focused stream pane seeded with `output` (the same as `pane`, with custom screen text).
+    fn pane_with<'a>(
+        cx: &'a mut TestAppContext,
+        output: &[u8],
+    ) -> (Entity<TerminalView>, Wire, &'a mut VisualTestContext) {
+        cx.update(|cx| cx.bind_keys(crate::key_bindings_for(false)));
+        let (spec, wire, _feed) = test_stream();
+        let (host, cx) = cx.add_window_view(|window, cx| {
+            let term = TerminalView::open_stream_seeded(
+                spec,
+                Identity::Telnet {
+                    host: "127.0.0.1".into(),
+                    port: 23,
+                },
+                output,
+                cx,
+            )
+            .expect("view");
+            window.focus(&term.focus_handle(cx), cx);
+            Host(term)
+        });
+        cx.simulate_resize(gpui::size(px(800.0), px(600.0)));
+        cx.update(|window, _| window.activate_window());
+        cx.run_until_parked();
+        let term = host.read_with(cx, |h, _| h.0.clone());
+        (term, wire, cx)
+    }
+
+    fn bar_open(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> bool {
+        term.read_with(cx, |t, _| t.find.is_some())
+    }
+
+    fn find_query(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> String {
+        term.read_with(cx, |t, cx| {
+            t.find
+                .as_ref()
+                .map(|b| b.read(cx).query().to_string())
+                .unwrap_or_default()
+        })
+    }
+
+    fn find_label(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> String {
+        term.read_with(cx, |t, cx| {
+            t.find
+                .as_ref()
+                .map(|b| b.read(cx).label())
+                .unwrap_or_default()
+        })
+    }
+
+    /// Terminal grid size: session size and last snapshot dimensions.
+    fn grid_size(term: &Entity<TerminalView>, cx: &mut VisualTestContext) -> (u16, u16, u16, u16) {
+        term.read_with(cx, |t, _| {
+            let snap = t.session.snapshot(&myterm_terminal::Palette::default());
+            (
+                t.session.size().cols,
+                t.session.size().rows,
+                snap.cols,
+                snap.rows,
+            )
+        })
+    }
+
+    /// TERM-006 acceptance 1/3/4: Ctrl+Shift+F opens the find bar, the pane keeps its grid size and sends no bytes
+    /// to the PTY while the bar is open, and Enter/Shift+Enter step through the matches with the label updated.
+    #[gpui::test]
+    fn find_bar_opens_steps_and_never_resizes_the_grid(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane_with(cx, b"hello one\r\nhello two\r\nhello three\r\n");
+        settle(cx);
+        take(&wire);
+        let before = grid_size(&term, cx);
+        cx.simulate_keystrokes("ctrl-shift-f");
+        settle(cx);
+        assert!(bar_open(&term, cx), "Ctrl+Shift+F opens the find bar");
+        assert_eq!(take(&wire), "", "opening the bar sends nothing to the PTY");
+        assert_eq!(
+            grid_size(&term, cx),
+            before,
+            "opening the bar never resizes the grid"
+        );
+        cx.simulate_keystrokes("h e l l o");
+        settle(cx);
+        assert_eq!(find_label(&term, cx), "1 of 3");
+        assert_eq!(take(&wire), "", "typing in the bar never reaches the PTY");
+        assert_eq!(
+            grid_size(&term, cx),
+            before,
+            "searching never resizes the grid"
+        );
+        cx.simulate_keystrokes("enter");
+        settle(cx);
+        assert_eq!(
+            find_label(&term, cx),
+            "2 of 3",
+            "Enter goes to the older match"
+        );
+        cx.simulate_keystrokes("shift-enter");
+        settle(cx);
+        assert_eq!(
+            find_label(&term, cx),
+            "1 of 3",
+            "Shift+Enter goes to the newer match"
+        );
+        assert_eq!(take(&wire), "", "stepping sends nothing to the PTY");
+        assert_eq!(grid_size(&term, cx), before);
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        assert!(!bar_open(&term, cx), "Esc closes the bar");
+        assert_eq!(
+            grid_size(&term, cx),
+            before,
+            "closing never resizes the grid"
+        );
+    }
+
+    /// TERM-006 acceptance 3: on Windows/Linux bare Ctrl+F still reaches the PTY with the terminal focused; with
+    /// the find bar focused, Ctrl+F and typed keys stay in the bar and send nothing.
+    #[gpui::test]
+    fn bare_ctrl_f_reaches_the_pty_and_bar_keys_stay_isolated(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane_with(cx, b"hello world\r\n");
+        settle(cx);
+        take(&wire);
+        cx.simulate_keystrokes("ctrl-f");
+        settle(cx);
+        assert_eq!(take(&wire), "\x06", "bare Ctrl+F reaches the PTY");
+        cx.simulate_keystrokes("ctrl-shift-f");
+        settle(cx);
+        take(&wire);
+        cx.simulate_keystrokes("ctrl-f");
+        settle(cx);
+        assert_eq!(take(&wire), "", "Ctrl+F in the bar does not reach the PTY");
+        cx.simulate_keystrokes("h e l l o");
+        settle(cx);
+        assert_eq!(take(&wire), "", "keys in the bar do not reach the PTY");
+        assert_eq!(find_query(&term, cx), "hello");
+        cx.simulate_keystrokes("escape");
+        settle(cx);
+        take(&wire);
+        cx.simulate_keystrokes("ctrl-f");
+        settle(cx);
+        assert_eq!(
+            take(&wire),
+            "\x06",
+            "after closing, bare Ctrl+F reaches the PTY again"
+        );
+    }
+
+    /// TERM-006 acceptance 2/3: toggling regex and typing "(" shows the inline "Invalid regex" error without a
+    /// crash; the "×" Clear button clears the query and ends the find while the bar stays open.
+    #[gpui::test]
+    fn find_bar_invalid_regex_and_clear_button(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane_with(cx, b"hello world\r\n");
+        settle(cx);
+        take(&wire);
+        let before = grid_size(&term, cx);
+        cx.simulate_keystrokes("ctrl-shift-f");
+        settle(cx);
+        cx.simulate_keystrokes("h e l l o");
+        settle(cx);
+        assert_eq!(find_label(&term, cx), "1 of 1");
+        let regex_toggle = cx.debug_bounds("find-regex").expect("regex toggle drawn");
+        cx.simulate_click(regex_toggle.center(), gpui::Modifiers::none());
+        settle(cx);
+        assert_eq!(
+            find_label(&term, cx),
+            "1 of 1",
+            "literal text is still a valid regex"
+        );
+        cx.simulate_input("(");
+        settle(cx);
+        assert_eq!(find_label(&term, cx), "Invalid regex", "inline error");
+        assert!(find_query(&term, cx).ends_with('('));
+        assert_eq!(
+            grid_size(&term, cx),
+            before,
+            "an invalid regex never resizes the grid"
+        );
+        assert_eq!(take(&wire), "", "nothing sent while the error shows");
+        let clear = cx.debug_bounds("find-clear").expect("clear button drawn");
+        cx.simulate_click(clear.center(), gpui::Modifiers::none());
+        settle(cx);
+        assert!(bar_open(&term, cx), "Clear keeps the bar open");
+        assert_eq!(find_query(&term, cx), "", "Clear empties the query");
+        assert_eq!(find_label(&term, cx), "", "no label without a query");
+        assert!(
+            !term.read_with(cx, |t, _| t.session.find_active()),
+            "Clear ends the active find and its highlights"
+        );
+        assert_eq!(take(&wire), "");
+    }
+
     /// TERM-008 acceptance 3: a non-http(s) scheme shows a confirmation card with scheme and full URL;
     /// pressing Esc cancels it and nothing opens.
     #[gpui::test]

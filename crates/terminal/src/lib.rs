@@ -3766,6 +3766,148 @@ mod cold_tier_search_tests {
         );
     }
 
+    // --- TERM-006 acceptance 1: plain/regex search and find over 100k lines (hot ring + cold tier) ---
+
+    /// TERM-006 acceptance 1: over 100k lines fed through the feed path (10k hot ring + ~90k compressed cold
+    /// tier), plain and regex searches find the cold-tier lines, count them exactly and cap at 1000; `find` counts
+    /// hot and cold matches together, steps through them and keeps the grid size and scroll unchanged for cold ones.
+    #[test]
+    fn search_100k_lines_hot_and_cold() {
+        let (s, tx) = feeding_session(64 * 1024 * 1024);
+        send_feed_lines(&tx, 100_000, "search line", " with filler text for search");
+        assert!(
+            wait_screen_text(&s, "TERM005-DONE", 120),
+            "all 100k lines were parsed"
+        );
+        let stats = s.cold_tier_stats().expect("cold tier exists");
+        assert!(stats.lines >= 99_000, "100k lines captured: {stats:?}");
+
+        // Plain search for an old cold-tier line (line 50000 is far outside the 10k hot ring).
+        let want = "search line 50000 with filler text for search";
+        let r = s.search(want, PLAIN).expect("plain search");
+        assert!(!r.capped);
+        let cold: Vec<_> = r
+            .matches
+            .iter()
+            .filter(|m| m.cold_tier_line.is_some())
+            .collect();
+        assert_eq!(cold.len(), 1, "one cold-tier match: {:?}", r.matches);
+        assert_eq!(s.match_text(cold[0]), want, "byte-identical cold read-back");
+
+        // Regex search: ten cold-tier lines, newest first.
+        let r = s
+            .search(r"search line 5000\d with filler", REGEX)
+            .expect("regex search");
+        assert_eq!(
+            r.matches.len(),
+            10,
+            "ten regex matches: {}",
+            r.matches.len()
+        );
+        assert!(r.matches.iter().all(|m| m.cold_tier_line.is_some()));
+        assert_eq!(s.match_text(&r.matches[0]), "search line 50009 with filler");
+        assert_eq!(s.match_text(&r.matches[9]), "search line 50000 with filler");
+
+        // A regex matching 10k cold lines hits the 1000-match cap.
+        let r = s
+            .search(r"search line 5\d{4} with", REGEX)
+            .expect("regex search");
+        assert!(r.capped, "10k cold matches are capped");
+        assert_eq!(r.matches.len(), MAX_MATCHES);
+
+        // find counts hot and cold together.
+        let snap = s.snapshot(&Palette::default());
+        let dims = (s.size(), snap.cols, snap.rows);
+        let st = s.find(want, PLAIN).expect("find");
+        assert_eq!((st.current, st.total, st.capped), (Some(1), 1, false));
+        let st = s.find_step(true).expect("active");
+        assert_eq!((st.current, st.total), (Some(1), 1), "wraps to itself");
+        let snap = s.snapshot(&Palette::default());
+        assert_eq!(
+            (s.size(), snap.cols, snap.rows),
+            dims,
+            "grid size unchanged"
+        );
+        assert_eq!(
+            snap.display_offset, 0,
+            "cold matches do not scroll the grid"
+        );
+
+        let st = s.find(r"search line 5\d{4} with", REGEX).expect("find");
+        assert_eq!(
+            (st.current, st.total, st.capped),
+            (Some(1), MAX_MATCHES, true)
+        );
+        s.find_clear();
+        assert_eq!((s.size(), snap.cols, snap.rows), dims);
+    }
+
+    /// TERM-006 acceptance 1 timing probe: run in release with `cargo test --release -p myterm-terminal --lib
+    /// search_100k_lines_timing_probe -- --ignored --nocapture`. Measures plain/regex search, find and find_step on
+    /// 100k lines (10k hot ring + ~90k compressed cold tier) against the 50 ms budget.
+    #[test]
+    #[ignore = "release timing probe: cargo test --release -p myterm-terminal --lib search_100k_lines_timing_probe -- --ignored --nocapture"]
+    fn search_100k_lines_timing_probe() {
+        fn timed<T>(label: &str, f: impl FnOnce() -> T) -> (T, Duration) {
+            let t0 = Instant::now();
+            let v = f();
+            let dt = t0.elapsed();
+            println!("TERM-006 {label}: {dt:?} (budget 50 ms)");
+            (v, dt)
+        }
+        let (mut s, tx) = feeding_session(64 * 1024 * 1024);
+        send_feed_lines(&tx, 100_000, "search line", " with filler text for search");
+        assert!(
+            wait_screen_text(&s, "TERM005-DONE", 120),
+            "all 100k lines were parsed"
+        );
+        let stats = s.cold_tier_stats().expect("cold tier exists");
+        println!("TERM-006 100k scrollback: {stats:?}");
+        let want = "search line 50000 with filler text for search";
+
+        let (r, d_plain) = timed("search plain, cold-tier match", || s.search(want, PLAIN));
+        assert_eq!(r.expect("search").matches.len(), 1);
+        let (r, d_none) = timed("search plain, 0 matches", || {
+            s.search("no-such-text-anywhere", PLAIN)
+        });
+        assert!(r.expect("search").matches.is_empty());
+        let (r, d_regex) = timed("search regex, capped at 1000", || {
+            s.search(r"search line 5\d{4} with", REGEX)
+        });
+        let r = r.expect("search");
+        assert!(r.capped && r.matches.len() == MAX_MATCHES);
+        let (st, d_find) = timed("find plain, cold-tier match", || s.find(want, PLAIN));
+        assert_eq!(st.expect("find").total, 1);
+        let (st, d_find_regex) = timed("find regex, capped at 1000", || {
+            s.find(r"search line 5\d{4} with", REGEX)
+        });
+        assert_eq!(st.expect("find").total, MAX_MATCHES);
+        let (st, d_step) = timed("find_step over cold matches", || {
+            s.find_step(true).expect("active")
+        });
+        assert_eq!(st.current, Some(2));
+        s.find_clear();
+        // Diagnostic breakdown: the same searches with the cold tier disabled (hot ring only).
+        s.set_scrollback_cap(None);
+        let (_, _d_hot_plain) = timed("hot ring only, plain cold-tier match", || {
+            s.search(want, PLAIN)
+        });
+        let (_, _d_hot_regex) = timed("hot ring only, regex capped", || {
+            s.search(r"search line 5\d{4} with", REGEX)
+        });
+
+        let budget = Duration::from_millis(50);
+        let max = [d_plain, d_none, d_regex, d_find, d_find_regex, d_step]
+            .into_iter()
+            .max()
+            .expect("measured");
+        println!("TERM-006 acceptance 1: search over 100k lines max {max:?} (budget {budget:?})");
+        assert!(
+            max <= budget,
+            "search over 100k lines took {max:?}, budget is {budget:?}"
+        );
+    }
+
     // --- TERM-107 acceptance: plain links on the visible screen (visible_links) ---
 
     fn stream_session_with_output(output: &[u8]) -> Session {
@@ -3794,6 +3936,14 @@ mod cold_tier_search_tests {
         )
         .expect("stream session");
         tx.send(output.to_vec()).unwrap();
+        // Keep the stream open while the test reads the screen: a drained channel would make the session write
+        // its disconnect row over the output under load (a timing flake on loaded machines).
+        std::thread::spawn(move || {
+            let _tx = tx;
+            loop {
+                std::thread::park();
+            }
+        });
         std::thread::sleep(std::time::Duration::from_millis(60));
         s
     }

@@ -9,7 +9,9 @@
 #![cfg(windows)]
 
 use myterm_sessionlog::{Config, Format, IfExists, Names, Timestamps};
-use myterm_terminal::{Command, CwdSlot, Osc7Watcher, Palette, Session, Size, cold_tier::ColdTier};
+use myterm_terminal::{
+    Command, CwdSlot, Osc7Watcher, Palette, SearchOptions, Session, Size, cold_tier::ColdTier,
+};
 use myterm_win_conpty::{ConptySession, Observer, Verdict};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -488,6 +490,108 @@ fn conpty_session_auto_captures_cold_tier() {
             .all(|l| !l.ends_with(' ') && !l.ends_with('\t')),
         "trailing blanks are not stored in the cold tier"
     );
+}
+
+/// TERM-006 on Windows: a real ConPTY shell fills the cold tier while streaming; plain and regex search find
+/// cold-tier lines (with `cold_tier_line: Some`), and the find bar's total count includes the cold-tier matches
+/// on top of the hot-grid ones, without changing the grid.
+#[test]
+fn conpty_scrollback_search_covers_hot_and_cold_tier() {
+    const PLAIN: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: false,
+    };
+    const REGEX: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: true,
+    };
+    let cmd = Command {
+        program: Some("cmd.exe".into()),
+        args: vec![
+            "/c".into(),
+            "(for /L %i in (1,1,300) do @echo MyTerm-search-line-%i)".into(),
+        ],
+        scrollback_max_bytes: Some(1024 * 1024),
+        ..Default::default()
+    };
+    let s = Session::spawn(&cmd, session_size(80, 24), |_| {}).expect("spawn cmd");
+    assert!(
+        wait_for_screen(&s, "MyTerm-search-line-300"),
+        "the shell printed all 300 lines"
+    );
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let stats = loop {
+        let stats = s.cold_tier_stats().expect("cold tier configured");
+        if stats.lines >= 200 || Instant::now() >= deadline {
+            break stats;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(
+        stats.lines >= 200,
+        "feed path auto-captured scrolled history into the cold tier: {stats:?}"
+    );
+
+    // Plain search for an old line: it is in the cold tier, byte-identical.
+    let line = "MyTerm-search-line-50";
+    let r = s.search(line, PLAIN).expect("plain search");
+    let cold = r
+        .matches
+        .iter()
+        .find(|m| m.cold_tier_line.is_some())
+        .expect("cold-tier match for line 50");
+    assert_eq!(
+        s.match_text(cold),
+        line,
+        "cold-tier line text is byte-identical"
+    );
+
+    // Regex search over cold-tier lines: the 2xx lines match across both tiers, including cold ones.
+    let r = s
+        .search(r"MyTerm-search-line-2\d\d", REGEX)
+        .expect("regex search");
+    assert!(
+        r.matches.len() >= 100,
+        "regex matches across hot and cold tiers: {}",
+        r.matches.len()
+    );
+    assert!(
+        r.matches.iter().any(|m| m.cold_tier_line.is_some()),
+        "regex search found cold-tier matches"
+    );
+
+    // find counts hot and cold matches together: strictly more than the hot-grid matches alone, and its total
+    // matches search's count for the same query.
+    let grid = |s: &Session| {
+        let snap = s.snapshot(&Palette::default());
+        (s.size(), snap.cols, snap.rows)
+    };
+    let before = grid(&s);
+    let all = s.search("MyTerm-search-line-", PLAIN).expect("search");
+    let hot_only = all
+        .matches
+        .iter()
+        .filter(|m| m.cold_tier_line.is_none())
+        .count();
+    let cold_only = all
+        .matches
+        .iter()
+        .filter(|m| m.cold_tier_line.is_some())
+        .count();
+    assert!(hot_only > 0 && cold_only > 0, "matches in both tiers");
+    let st = s.find("MyTerm-search-line-", PLAIN).expect("find");
+    assert_eq!(st.total, all.matches.len(), "find total counts hot + cold");
+    assert_eq!(st.total, hot_only + cold_only);
+    assert!(
+        st.total > hot_only,
+        "find total includes the cold-tier matches: {} vs {hot_only} hot",
+        st.total
+    );
+    let st = s.find_step(true).expect("active find");
+    assert_eq!(st.total, all.matches.len(), "total unchanged by a step");
+    assert_eq!(grid(&s), before, "find and stepping never resize the grid");
+    s.find_clear();
+    assert_eq!(grid(&s), before);
 }
 
 /// TERM-005 acceptance 2 on Windows (scaled): a real ConPTY flood keeps the compressed cold tier within its byte
