@@ -908,6 +908,12 @@ fn classify_line(line: &str, bind: &str, port: u16, kind: Kind) -> Option<(Strin
             true,
         ));
     }
+    if has("revoked host key detected") || has("has been revoked by key revocation list") {
+        return Some((
+            "the server's host key is marked @revoked in known_hosts: not connecting".into(),
+            true,
+        ));
+    }
     if has("host key verification failed")
         || has("remote host identification has changed")
         || (has("host key for") && has("has changed"))
@@ -992,6 +998,11 @@ mod tests {
         let c = |l: &str| classify_line(l, "127.0.0.1:8080", 8080, Kind::Local);
         assert!(c("ops@h: Permission denied (publickey).").expect("auth").1);
         assert!(c("Host key verification failed.").expect("hk").1);
+        let revoked =
+            c("The host key for [127.0.0.1]:2222 has been revoked by Key Revocation List")
+                .expect("revoked");
+        assert!(revoked.1);
+        assert!(revoked.0.contains("@revoked"), "{}", revoked.0);
         assert!(
             c("bind [127.0.0.1]:8080: Address already in use")
                 .expect("in use")

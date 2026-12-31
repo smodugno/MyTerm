@@ -46,6 +46,21 @@ fn known_hosts(dir: &Path, server: &TestServer) -> PathBuf {
     p
 }
 
+/// Writes `@revoked [127.0.0.1]:port <host key>` for `server` (a key that known_hosts now revokes).
+fn revoked_host_key(dir: &Path, server: &TestServer) -> PathBuf {
+    let p = dir.join("known_hosts");
+    std::fs::write(
+        &p,
+        format!(
+            "@revoked [127.0.0.1]:{} {}\n",
+            server.port(),
+            server.host_key.to_openssh()
+        ),
+    )
+    .unwrap();
+    p
+}
+
 fn target(server: &TestServer, user: &str, kh: PathBuf) -> Target {
     let mut t = Target::new(Hop::new("127.0.0.1", server.port(), user), vec![kh]);
     t.agent = AgentSource::Disabled;
@@ -446,6 +461,89 @@ fn changed_host_key_is_a_hard_stop_with_nothing_sent() {
         server.events()
     );
     assert!(session_text(&session).contains("Couldn't connect"));
+}
+
+/// Terminal path (SSH-006, REG-027): a @revoked host key is a host-key hard stop with Disconnect only: no card,
+/// no stored-credential release, nothing sent to the server.
+#[test]
+fn revoked_host_key_is_a_hard_stop_with_nothing_sent() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let kh = revoked_host_key(dir.path(), &server);
+    let t = target(&server, "alice", kh);
+    let (store, id) = vault(dir.path(), &["127.0.0.1"], RIGHT, None);
+    let (broker, rx) = UiBroker::new(&t, Some(plan(&id, None)), Some(store.clone()));
+    let log = pane(rx, type_password(RIGHT));
+    let spec = myterm_sshterm::stream_spec(&t, broker, (100, 30));
+    let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
+
+    wait_for("disconnected", || session.exit_reason().is_some());
+    let reason = session.exit_reason().unwrap();
+    assert!(reason.contains("marked @revoked"), "{reason}");
+    assert!(
+        reason.contains("target alice@127.0.0.1"),
+        "names the hop: {reason}"
+    );
+    wait_for("failure request", || !log.failures().is_empty());
+    match &log.failures()[0] {
+        Failure::HostKey {
+            hop,
+            stop: HardStop::Revoked { fingerprint },
+        } => {
+            assert!(hop.is_target());
+            assert_eq!(fingerprint, &server.host_key.fingerprint());
+        }
+        f => panic!("expected a revoked host-key hard stop, got {f:?}"),
+    }
+    assert!(
+        log.cards().is_empty(),
+        "no card, no replace path: {:?}",
+        log.cards()
+    );
+    assert!(
+        !server.events().iter().any(|e| e.starts_with("auth:")),
+        "nothing was sent: {:?}",
+        server.events()
+    );
+    assert_eq!(server.count("shell"), 0);
+    wait_for("hard stop text", || {
+        session_text(&session).contains("Couldn't connect")
+    });
+    assert!(!session_text(&session).contains(RIGHT));
+}
+
+/// Reconnect path (SSH-006, REG-027): a key that was trusted when the tab first connected is revoked later; the
+/// reconnect (a fresh connection to the same Target) is refused as a revoked host key, with no card and no sign-in.
+#[test]
+fn revoked_host_key_on_reconnect_is_a_hard_stop() {
+    let server = password_server(RIGHT);
+    let dir = tempfile::tempdir().unwrap();
+    let kh = known_hosts(dir.path(), &server);
+    let t = target(&server, "alice", kh);
+    let (broker, rx) = UiBroker::new(&t, None, None);
+    let _first = pane(rx, type_password(RIGHT));
+    let conn = connect(&t, broker).expect("first connection with the key known");
+    assert_eq!(server.count("auth:password:alice:ok"), 1);
+    drop(conn);
+
+    // The key is revoked while the tab is down; Reconnect checks it again before anything is sent.
+    revoked_host_key(dir.path(), &server);
+    let (broker2, rx2) = UiBroker::new(&t, None, None);
+    let log2 = pane(rx2, type_password(RIGHT));
+    let err = match connect(&t, broker2) {
+        Ok(_) => panic!("a revoked host key must be refused on reconnect"),
+        Err(e) => e,
+    };
+    assert!(
+        matches!(err, myterm_ssh::Error::HostKeyRevoked { .. }),
+        "{err}"
+    );
+    assert!(log2.cards().is_empty(), "no card: {:?}", log2.cards());
+    assert_eq!(
+        server.count("auth:password:alice:ok"),
+        1,
+        "no second sign-in on reconnect"
+    );
 }
 
 #[test]

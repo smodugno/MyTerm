@@ -424,3 +424,45 @@ fn without_sftp_files_fall_back_to_scp_and_the_shell_never_notices() {
     assert_eq!(server.count("auth:password:alice:ok"), 1);
     assert!(!Path::new("PWNED").exists() && !remote_dir.join("PWNED").exists());
 }
+
+/// SFTP path on the built-in engine (SSH-006, REG-027): a @revoked host key refuses the tab's connection, so Files
+/// never opens an SFTP channel and nothing is sent to the server.
+#[test]
+fn revoked_host_key_blocks_files_and_no_sftp_channel_opens() {
+    let server = server(sftp_server());
+    let dir = tempfile::tempdir().unwrap();
+    let kh = dir.path().join("known_hosts");
+    std::fs::write(
+        &kh,
+        format!(
+            "@revoked [127.0.0.1]:{} {}\n",
+            server.port(),
+            server.host_key.to_openssh()
+        ),
+    )
+    .unwrap();
+    let mut t = Target::new(Hop::new("127.0.0.1", server.port(), "alice"), vec![kh]);
+    t.agent = AgentSource::Disabled;
+    t.timeout = Some(Duration::from_secs(10));
+    let (broker, rx) = UiBroker::new(&t, None, None);
+    pane(rx);
+    let link = EngineLink::default();
+    let spec = myterm_sshterm::stream_spec_linked(&t, broker, (100, 30), link.clone());
+    let session = Session::spawn_stream(spec, SIZE, |_| {}).unwrap();
+    let (files, erx) = files_on(&link);
+
+    match next(&erx) {
+        Event::Unavailable { reason } => {
+            assert!(reason.contains("couldn't be opened"), "{reason}")
+        }
+        other => panic!("expected Files to report the refused connection, got {other:?}"),
+    }
+    assert!(!link.is_up());
+    wait_for("disconnected", || session.exit_reason().is_some());
+    let reason = session.exit_reason().unwrap();
+    assert!(reason.contains("marked @revoked"), "{reason}");
+    assert_eq!(server.count("auth:"), 0, "{:?}", server.events());
+    assert_eq!(server.count("channel:session"), 0, "{:?}", server.events());
+    assert_eq!(server.count("subsystem:sftp"), 0);
+    drop(files);
+}

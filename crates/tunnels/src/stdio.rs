@@ -418,6 +418,8 @@ pub enum Lost {
 pub enum SshFailure {
     HostKeyUnknown,
     HostKeyChanged,
+    /// The presented host key is marked `@revoked` in known_hosts (OpenSSH's REVOKED HOST KEY DETECTED warning).
+    HostKeyRevoked,
     AuthFailed,
     /// `stdio forwarding failed`: the SSH server could not open the stream to the target, or may not.
     ForwardClosed,
@@ -435,6 +437,12 @@ fn changed_line(l: &str) -> bool {
     l == CHANGED_BANNER
         || (l.starts_with("Host key for ")
             && l.ends_with(" has changed and you have requested strict checking."))
+}
+
+fn revoked_line(l: &str) -> bool {
+    l.contains("WARNING: REVOKED HOST KEY DETECTED!")
+        || (l.starts_with("The host key for ")
+            && l.contains(" has been revoked by Key Revocation List"))
 }
 
 /// ssh's `connect to host H port P: <reason>` (and `Could not resolve hostname H: <reason>`).
@@ -480,6 +488,8 @@ pub fn ssh_failure(lines: &[String], status: Option<i32>) -> SshFailure {
     if lines.contains(&HOST_KEY_FAILED) {
         return if lines.iter().any(|l| changed_line(l)) {
             SshFailure::HostKeyChanged
+        } else if lines.iter().any(|l| revoked_line(l)) {
+            SshFailure::HostKeyRevoked
         } else {
             SshFailure::HostKeyUnknown
         };
@@ -642,6 +652,14 @@ mod tests {
             "Host key verification failed.\r",
         ]);
         assert_eq!(ssh_failure(&changed, Some(255)), SshFailure::HostKeyChanged);
+        let revoked = lines(&[
+            "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\r",
+            "@       WARNING: REVOKED HOST KEY DETECTED!               @\r",
+            "@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\r",
+            "The host key for [127.0.0.1]:2222 has been revoked by Key Revocation List\r",
+            "Host key verification failed.\r",
+        ]);
+        assert_eq!(ssh_failure(&revoked, Some(255)), SshFailure::HostKeyRevoked);
         for denied in [
             "runner@127.0.0.1: Permission denied (publickey).\r",
             "runner@127.0.0.1: Permission denied (publickey,keyboard-interactive).\r",
