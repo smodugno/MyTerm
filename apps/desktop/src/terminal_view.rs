@@ -450,6 +450,12 @@ pub struct TerminalView {
     /// The font this pane draws with and the [`crate::theme::TerminalLook`] generation it came from.
     font: gpui::Font,
     look_generation: Option<u32>,
+    /// TERM-002: shaped lines kept across frames by content and metric, `2 × rows` entries (pre-allocated,
+    /// oldest dropped first). Shared with the paint closure.
+    shaped_cache:
+        std::rc::Rc<std::cell::RefCell<std::collections::VecDeque<(u64, gpui::ShapedLine)>>>,
+    /// TERM-002: epoch of font, size and cell metrics for `shaped_cache`; a change empties it.
+    shape_epoch: u64,
     /// A font or base-size change from Settings holds the grid for a moment (review M3): a run of stepper clicks
     /// resizes every program once, not once per click. Dropping the task cancels the release.
     metrics_hold: Option<Task<()>>,
@@ -1014,6 +1020,8 @@ impl TerminalView {
             zoom: 0.0,
             font: theme::mono_font(),
             look_generation: None,
+            shaped_cache: Default::default(),
+            shape_epoch: 0,
             metrics_hold: None,
             cell: (px(8.0), px(16.0)),
             bounds: None,
@@ -4703,6 +4711,22 @@ impl Render for TerminalView {
         let glyph_h = f32::from(window.text_system().ascent(font_id, font_size))
             + f32::from(window.text_system().descent(font_id, font_size)).abs();
         let line_h = px(line_height(self.font_size, glyph_h, scale));
+        // TERM-002: shaped lines stay valid while font, size and cell metrics do not change.
+        let shape_epoch = {
+            use std::hash::{Hash as _, Hasher as _};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            0x5445_524d_3030_3200u64.hash(&mut h);
+            self.look_generation.hash(&mut h);
+            self.font_size.to_bits().hash(&mut h);
+            f32::from(font_size).to_bits().hash(&mut h);
+            f32::from(cell_w).to_bits().hash(&mut h);
+            f32::from(line_h).to_bits().hash(&mut h);
+            h.finish()
+        };
+        if self.shape_epoch != shape_epoch {
+            self.shape_epoch = shape_epoch;
+            self.shaped_cache.borrow_mut().clear();
+        }
         self.take_frame_damage(cx);
         if self.mouse_subs.is_empty() {
             // A held press must end even when its release never reaches this pane (review F2): on blur (another
@@ -4734,6 +4758,7 @@ impl Render for TerminalView {
         };
         let announcement = self.a11y_frame(a11y_active, &a11y_buffer, cx);
         let palette = self.palette.clone();
+        let shaped_cache = self.shaped_cache.clone();
         let focused = self.focus.is_focused(window);
         let entity = cx.entity();
         let paint_entity = entity.clone();
@@ -4865,6 +4890,7 @@ impl Render for TerminalView {
                                     ElementInputHandler::new(bounds, input_entity),
                                     cx,
                                 );
+                                let mut cache = shaped_cache.borrow_mut();
                                 paint_grid(
                                     painted,
                                     &palette,
@@ -4878,9 +4904,12 @@ impl Render for TerminalView {
                                     highlight_override,
                                     rules_spec.as_deref(),
                                     plain_hover,
+                                    shape_epoch,
+                                    &mut cache,
                                     window,
                                     cx,
                                 );
+                                drop(cache);
                                 if let Some(text) = marked.filter(|t| !t.is_empty()) {
                                     paint_marked(
                                         painted, &palette, bounds, pad, mono, font_size, cell_w,
@@ -5467,6 +5496,7 @@ fn role_colours(palette: &Palette) -> myterm_highlight::RoleColours {
 
 /// Splits text runs at highlight spans and recolours only the parts still in the default foreground: colours the
 /// server chose (ls, prompts, diffs) always win. A decoration only: the text and its byte ranges are unchanged.
+#[cfg(test)]
 fn apply_highlight(
     runs: Vec<TextRun>,
     spans: &[myterm_highlight::Span],
@@ -5477,11 +5507,29 @@ fn apply_highlight(
         return runs;
     }
     let mut out = Vec::with_capacity(runs.len() + spans.len() * 2);
+    apply_highlight_into(&runs, spans, default_fg, colour, &mut out);
+    out
+}
+
+/// Same as [`apply_highlight`], writing into a reused buffer so a steady-state frame allocates nothing.
+fn apply_highlight_into(
+    runs: &[TextRun],
+    spans: &[myterm_highlight::Span],
+    default_fg: gpui::Hsla,
+    colour: impl Fn(myterm_highlight::Role) -> gpui::Hsla,
+    out: &mut Vec<TextRun>,
+) {
+    out.clear();
+    if spans.is_empty() {
+        out.extend(runs.iter().cloned());
+        return;
+    }
+    out.reserve(runs.len() + spans.len() * 2);
     let mut start = 0usize;
     for run in runs {
         let end = start + run.len;
         if run.color != default_fg {
-            out.push(run);
+            out.push(run.clone());
             start = end;
             continue;
         }
@@ -5504,12 +5552,11 @@ fn apply_highlight(
         if end > at {
             out.push(TextRun {
                 len: end - at,
-                ..run
+                ..run.clone()
             });
         }
         start = end;
     }
-    out
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -5526,10 +5573,16 @@ fn paint_grid(
     highlight_override: Option<bool>,
     rules_spec: Option<&str>,
     plain_hover: Option<(u16, u16, u16, u16)>,
+    shape_epoch: u64,
+    cache: &mut std::collections::VecDeque<(u64, gpui::ShapedLine)>,
     window: &mut Window,
     cx: &mut App,
 ) {
     let origin = point(bounds.origin.x + pad.0, bounds.origin.y + pad.1);
+    let cache_cap = (usize::from(snap.rows) * 2).max(1);
+    if cache.capacity() < cache_cap {
+        cache.reserve(cache_cap.saturating_sub(cache.len()));
+    }
     let selection_bg = lit(palette.selection);
     // Full-screen apps (vim, htop) draw their own colours: no highlighting there (TERM-015 acceptance 3).
     let highlight = highlight_override
@@ -5537,11 +5590,14 @@ fn paint_grid(
         && !snap.alt_screen;
     let rich = HIGHLIGHT_RICH.load(std::sync::atomic::Ordering::Relaxed);
     let roles = role_colours(palette);
+    // Resolved once per frame, not once per row (TERM-002).
+    let highlighter = highlight.then(|| highlighter_for(rich, rules_spec));
     let mut spans = Vec::new();
     let default_fg = lit(palette.foreground);
     let link_colour = lit(palette.link);
     // Reused across rows: the per-row scratch keeps its heap capacity after the first frame.
     let mut runs: Vec<TextRun> = Vec::new();
+    let mut hl_runs: Vec<TextRun> = Vec::new();
     for (row, line) in snap.lines.iter().enumerate() {
         if line.text.is_empty() {
             continue;
@@ -5561,32 +5617,54 @@ fn paint_grid(
                 .corner_radii(d * 0.2),
             );
         }
-        // Backgrounds and selection: walk runs in cell units (wide characters take two cells).
+        // Backgrounds and selection: walk runs in cell units (wide characters take two cells). Consecutive runs
+        // with the same colour share one quad (TERM-002).
         let mut col = 0usize;
         let mut byte = 0usize;
+        let mut bg_span: Option<(gpui::Hsla, usize, usize)> = None;
         runs.clear();
         runs.reserve(line.runs.len());
         for run in &line.runs {
             let text = &line.text[byte..byte + run.len];
-            let cells: usize = text
-                .chars()
-                .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(1).max(1))
-                .sum::<usize>()
-                - text
-                    .chars()
-                    .filter(|ch| UnicodeWidthChar::width(*ch) == Some(0))
-                    .count();
+            let cells: usize = if text.is_ascii() {
+                run.len
+            } else {
+                text.chars()
+                    .map(|ch| UnicodeWidthChar::width(ch).unwrap_or(1).max(1))
+                    .sum::<usize>()
+                    - text
+                        .chars()
+                        .filter(|ch| UnicodeWidthChar::width(*ch) == Some(0))
+                        .count()
+            };
             let bg = if run.selected {
                 Some(selection_bg)
             } else {
                 run.bg.map(lit)
             };
-            if let Some(bg) = bg {
-                let x = origin.x + cell_w * col as f32;
-                window.paint_quad(fill(
-                    Bounds::new(point(x, y), gsize(cell_w * cells as f32, line_h)),
-                    bg,
-                ));
+            match bg {
+                Some(b) => match &mut bg_span {
+                    Some((c, _, n)) if *c == b => *n += cells,
+                    slot => {
+                        if let Some((c, start, n)) = slot.take() {
+                            let x = origin.x + cell_w * start as f32;
+                            window.paint_quad(fill(
+                                Bounds::new(point(x, y), gsize(cell_w * n as f32, line_h)),
+                                c,
+                            ));
+                        }
+                        *slot = Some((b, col, cells));
+                    }
+                },
+                None => {
+                    if let Some((c, start, n)) = bg_span.take() {
+                        let x = origin.x + cell_w * start as f32;
+                        window.paint_quad(fill(
+                            Bounds::new(point(x, y), gsize(cell_w * n as f32, line_h)),
+                            c,
+                        ));
+                    }
+                }
             }
             let mut f = mono.clone();
             if run.bold {
@@ -5615,15 +5693,44 @@ fn paint_grid(
             col += cells;
             byte += run.len;
         }
-        if highlight {
-            highlighter_for(rich, rules_spec).spans(&line.text, &mut spans);
-            // A role the scheme can't show readably keeps the default colour (contrast guard).
-            runs = apply_highlight(runs, &spans, default_fg, |role| {
-                roles.get(role).map(lit).unwrap_or(default_fg)
-            });
+        if let Some((c, start, n)) = bg_span.take() {
+            let x = origin.x + cell_w * start as f32;
+            window.paint_quad(fill(
+                Bounds::new(point(x, y), gsize(cell_w * n as f32, line_h)),
+                c,
+            ));
         }
+        let line_runs = if let Some(h) = highlighter {
+            h.spans(&line.text, &mut spans);
+            if spans.is_empty() {
+                &runs[..]
+            } else {
+                // A role the scheme can't show readably keeps the default colour (contrast guard).
+                apply_highlight_into(
+                    &runs,
+                    &spans,
+                    default_fg,
+                    |role| roles.get(role).map(lit).unwrap_or(default_fg),
+                    &mut hl_runs,
+                );
+                &hl_runs[..]
+            }
+        } else {
+            &runs[..]
+        };
         paint_text(
-            &line.text, &runs, origin.x, y, cell_w, line_h, font_size, window, cx,
+            &line.text,
+            line_runs,
+            origin.x,
+            y,
+            cell_w,
+            line_h,
+            font_size,
+            shape_epoch,
+            cache,
+            cache_cap,
+            window,
+            cx,
         );
         // TERM-107: the plain-text link under the pointer is underlined in the link colour while hovered. A thin
         // quad over the cells: no allocation, no change to the text runs, and it follows a soft wrap.
@@ -5904,8 +6011,79 @@ fn runs_for(runs: &[TextRun], start: usize, end: usize) -> Vec<TextRun> {
     out
 }
 
+fn hash_hsla(state: &mut impl std::hash::Hasher, c: gpui::Hsla) {
+    use std::hash::Hash;
+    c.h.to_bits().hash(state);
+    c.s.to_bits().hash(state);
+    c.l.to_bits().hash(state);
+    c.a.to_bits().hash(state);
+}
+
+/// Cache key of one shaped segment: epoch, text, clipped run styles and forced cell width. Any change in the
+/// painted result changes the key, so a hit always paints exactly what a fresh `shape_line` call would.
+fn shaped_line_key(
+    epoch: u64,
+    text: &str,
+    runs: &[TextRun],
+    start: usize,
+    end: usize,
+    force: Option<Pixels>,
+) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    epoch.hash(&mut h);
+    text[start..end].hash(&mut h);
+    match force {
+        Some(w) => {
+            1u8.hash(&mut h);
+            f32::from(w).to_bits().hash(&mut h);
+        }
+        None => 0u8.hash(&mut h),
+    }
+    let mut pos = 0usize;
+    for r in runs {
+        let (a, b) = (pos, pos + r.len);
+        pos = b;
+        let (s, e) = (a.max(start), b.min(end));
+        if s >= e {
+            continue;
+        }
+        (e - s).hash(&mut h);
+        let family: &str = &r.font.family;
+        family.hash(&mut h);
+        (r.font.weight == FontWeight::BOLD).hash(&mut h);
+        (r.font.style == FontStyle::Italic).hash(&mut h);
+        hash_hsla(&mut h, r.color);
+        match r.background_color {
+            Some(c) => {
+                1u8.hash(&mut h);
+                hash_hsla(&mut h, c);
+            }
+            None => 0u8.hash(&mut h),
+        }
+        match r.underline {
+            Some(u) => {
+                1u8.hash(&mut h);
+                f32::from(u.thickness).to_bits().hash(&mut h);
+                u.wavy.hash(&mut h);
+                match u.color {
+                    Some(c) => {
+                        1u8.hash(&mut h);
+                        hash_hsla(&mut h, c);
+                    }
+                    None => 0u8.hash(&mut h),
+                }
+            }
+            None => 0u8.hash(&mut h),
+        }
+        r.strikethrough.hash(&mut h);
+    }
+    h.finish()
+}
+
 /// Paints one line on the cell grid. ASCII lines are shaped once with every glyph forced to one cell (fast path);
 /// lines with wide characters are split so each wide glyph is centred in its two cells and never squeezes its neighbours.
+/// Shaped segments are kept in `cache` by content and metric (TERM-002).
 #[allow(clippy::too_many_arguments)]
 fn paint_text(
     text: &str,
@@ -5915,6 +6093,9 @@ fn paint_text(
     cell_w: Pixels,
     line_h: Pixels,
     font_size: Pixels,
+    shape_epoch: u64,
+    cache: &mut std::collections::VecDeque<(u64, gpui::ShapedLine)>,
+    cache_cap: usize,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -5923,30 +6104,43 @@ fn paint_text(
                  col: usize,
                  force: Option<Pixels>,
                  center_cells: usize,
+                 cache: &mut std::collections::VecDeque<(u64, gpui::ShapedLine)>,
                  window: &mut Window,
                  cx: &mut App| {
         if start >= end {
             return;
         }
-        let shaped = window.text_system().shape_line(
-            SharedString::from(text[start..end].to_string()),
-            font_size,
-            &runs_for(runs, start, end),
-            force,
-        );
-        let mut x = x0 + cell_w * col as f32;
-        if center_cells > 0 {
-            let slot = cell_w * center_cells as f32;
-            if shaped.width < slot {
-                // Centred, but still on a device pixel (issue #277).
-                let scale = window.scale_factor();
-                x = px(snap(f32::from(x + (slot - shaped.width) / 2.0), scale));
+        let draw = |shaped: &gpui::ShapedLine, window: &mut Window, cx: &mut App| {
+            let mut x = x0 + cell_w * col as f32;
+            if center_cells > 0 {
+                let slot = cell_w * center_cells as f32;
+                if shaped.width < slot {
+                    // Centred, but still on a device pixel (issue #277).
+                    let scale = window.scale_factor();
+                    x = px(snap(f32::from(x + (slot - shaped.width) / 2.0), scale));
+                }
             }
+            let _ = shaped.paint(point(x, y), line_h, TextAlign::Left, None, window, cx);
+        };
+        let key = shaped_line_key(shape_epoch, text, runs, start, end, force);
+        if let Some(i) = cache.iter().position(|(k, _)| *k == key) {
+            draw(&cache[i].1, window, cx);
+        } else {
+            let shaped = window.text_system().shape_line(
+                SharedString::from(text[start..end].to_string()),
+                font_size,
+                &runs_for(runs, start, end),
+                force,
+            );
+            draw(&shaped, window, cx);
+            if cache.len() >= cache_cap {
+                cache.pop_front();
+            }
+            cache.push_back((key, shaped));
         }
-        let _ = shaped.paint(point(x, y), line_h, TextAlign::Left, None, window, cx);
     };
     if text.is_ascii() {
-        paint(0, text.len(), 0, Some(cell_w), 0, window, cx);
+        paint(0, text.len(), 0, Some(cell_w), 0, cache, window, cx);
         return;
     }
     let (mut col, mut seg_start, mut seg_col) = (0usize, 0usize, 0usize);
@@ -5955,7 +6149,7 @@ fn paint_text(
         match UnicodeWidthChar::width(ch).unwrap_or(1) {
             0 => {}
             2 => {
-                paint(seg_start, i, seg_col, Some(cell_w), 0, window, cx);
+                paint(seg_start, i, seg_col, Some(cell_w), 0, cache, window, cx);
                 // Keep combining marks / variation selectors with their base glyph.
                 let mut end = i + ch.len_utf8();
                 while let Some(&(j, next)) = chars.peek() {
@@ -5966,7 +6160,7 @@ fn paint_text(
                         break;
                     }
                 }
-                paint(i, end, col, None, 2, window, cx);
+                paint(i, end, col, None, 2, cache, window, cx);
                 col += 2;
                 seg_start = end;
                 seg_col = col;
@@ -5974,7 +6168,16 @@ fn paint_text(
             _ => col += 1,
         }
     }
-    paint(seg_start, text.len(), seg_col, Some(cell_w), 0, window, cx);
+    paint(
+        seg_start,
+        text.len(),
+        seg_col,
+        Some(cell_w),
+        0,
+        cache,
+        window,
+        cx,
+    );
 }
 
 /// Side of a strip pane button (APP_REVIEW_R1 #5: 20–24 px targets).
