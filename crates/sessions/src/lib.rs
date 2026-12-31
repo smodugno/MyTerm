@@ -29,6 +29,9 @@ use std::path::{Path, PathBuf};
 pub enum Origin {
     #[default]
     Saved,
+    /// A session loaded from a linked TOML folder (SESS-003): the shared file is the truth, it is
+    /// shown read-only and never written back by this machine.
+    Linked,
     SshConfig,
 }
 
@@ -1661,6 +1664,18 @@ impl Store {
 
     pub fn get(&self, id: &str) -> Option<&Entry> {
         self.entries.iter().find(|e| e.id == id)
+    }
+
+    /// Loads every session in a linked TOML tree (`[[session]]` files, one per session, ids kept)
+    /// and returns them marked [`Origin::Linked`]. The shared files are the truth: entries are
+    /// read-only on this machine and must never be written back into `sessions.toml`. Malformed
+    /// files are refused (REG-025).
+    pub fn load_linked_entries(dir: &Path) -> Result<Vec<Entry>, Error> {
+        let mut entries = linked::import_tree(dir)?;
+        for e in &mut entries {
+            e.origin = Origin::Linked;
+        }
+        Ok(entries)
     }
 
     /// Replaces the entry with the same id and saves. Returns false (nothing written) if the id is unknown
@@ -4927,6 +4942,62 @@ host = "192.0.2.1"
         // Note: favorites are preserved because they're an Entry field. Workspaces, tunnels and
         // known-host links are not stored in the sessions crate (they live in other crates), so
         // their attachment across rename/move is handled by those crates, not by this test.
+    }
+
+    #[test]
+    fn sess003_load_linked_entries_marked_read_only() {
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-linkedload-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // One linked session file in a sub-folder of the tree.
+        let sub = dir.join("DC-East").join("Firewalls");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(
+            sub.join("srv-a.toml"),
+            r#"[[session]]
+id = "keep-this-id"
+name = "srv-a"
+host = "192.0.2.1"
+port = 22
+"#,
+        )
+        .unwrap();
+
+        let loaded = Store::load_linked_entries(&dir).unwrap();
+        assert_eq!(loaded.len(), 1);
+        let e = &loaded[0];
+        assert_eq!(e.id, "keep-this-id");
+        assert_eq!(e.name, "srv-a");
+        assert_eq!(e.host, "192.0.2.1");
+        assert_eq!(e.port, Some(22));
+        assert_eq!(e.origin, Origin::Linked);
+        // A linked entry is never Saved, so the desktop treats it read-only.
+        assert_ne!(e.origin, Origin::Saved);
+    }
+
+    #[test]
+    fn sess003_load_linked_entries_refuses_malformed() {
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess003-linkedbad-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("broken.toml"), "not valid toml [[[").unwrap();
+
+        assert!(Store::load_linked_entries(&dir).is_err());
     }
 
     #[test]

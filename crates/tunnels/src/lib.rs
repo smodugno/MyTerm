@@ -863,4 +863,44 @@ mod tests {
                 .is_err()
         );
     }
+
+    /// SESS-003 criterion 4: a tunnel references a saved session by id, and the id is stored inside
+    // the session's TOML file, so renaming/moving a linked session file keeps the id and the tunnel
+    // reference stays attached.
+    #[test]
+    fn sess003_tunnel_session_ref_survives_linked_file_move() {
+        let d = std::env::temp_dir().join(format!(
+            "MyTerm-tunnel-sess003-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        let session_file = d.join("srv-a.toml");
+        std::fs::write(
+            &session_file,
+            "[[session]]\nid = \"keep-this-id\"\nname = \"srv-a\"\nhost = \"192.0.2.1\"\n",
+        )
+        .unwrap();
+
+        // Linked load takes the id from the file, not the file name.
+        let loaded = myterm_sessions::Store::load_linked_entries(&d).unwrap();
+        assert_eq!(loaded[0].id, "keep-this-id");
+
+        // Move the file externally: the id is unchanged because it is inside the file.
+        let moved = d.join("srv-a-moved.toml");
+        std::fs::rename(&session_file, &moved).unwrap();
+        let loaded2 = myterm_sessions::Store::load_linked_entries(&d).unwrap();
+        assert_eq!(loaded2[0].id, "keep-this-id");
+
+        // A tunnel referencing the session by id still resolves after the move.
+        let e = &loaded2[0];
+        let carrier = Via::Session("keep-this-id".into())
+            .resolve(std::slice::from_ref(e))
+            .expect("tunnel session reference resolves");
+        assert!(!carrier.is_prod());
+        let _ = std::fs::remove_dir_all(d);
+    }
 }

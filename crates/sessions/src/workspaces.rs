@@ -1051,6 +1051,59 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// SESS-003 criterion 4: a session's id is stored inside its TOML file, so renaming or moving
+    // the file (a linked folder synced externally) keeps the id, and a workspace's SavedPane
+    // reference that stores the id stays attached.
+    #[test]
+    fn sess003_workspace_session_ref_survives_linked_file_move() {
+        let d = dir();
+        let session_file = d.join("srv-a.toml");
+        std::fs::write(
+            &session_file,
+            "[[session]]\nid = \"keep-this-id\"\nname = \"srv-a\"\nhost = \"192.0.2.1\"\n",
+        )
+        .unwrap();
+
+        // Linked load takes the id from the file, not the file name.
+        let loaded = crate::Store::load_linked_entries(&d).unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].id, "keep-this-id");
+
+        // Move the file externally: the id is unchanged because it is inside the file.
+        let moved = d.join("srv-a-moved.toml");
+        std::fs::rename(&session_file, &moved).unwrap();
+        let loaded2 = crate::Store::load_linked_entries(&d).unwrap();
+        assert_eq!(loaded2.len(), 1);
+        assert_eq!(loaded2[0].id, "keep-this-id");
+
+        // A workspace tab references the session by id; the reference is still valid after the move.
+        let pane = SavedPane::session("keep-this-id", "srv-a", None);
+        assert_eq!(pane.session.as_deref(), Some("keep-this-id"));
+
+        // The workspace round-trips with the session reference intact.
+        let tab = SavedTab {
+            title: Some("core".into()),
+            layout: SplitLayout::Columns,
+            focused: 0,
+            panes: vec![pane],
+        };
+        let ws = SavedWorkspace {
+            id: "ws-1".into(),
+            name: "W".into(),
+            saved: 1,
+            active: 0,
+            tabs: vec![tab],
+        };
+        let text = toml::to_string(&ws).unwrap();
+        let back: SavedWorkspace = toml::from_str(&text).unwrap();
+        assert_eq!(
+            back.tabs[0].panes[0].session.as_deref(),
+            Some("keep-this-id"),
+            "workspace session reference survives the linked file move"
+        );
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     #[test]
     fn names_are_unique_clean_and_bounded() {
         let taken = ["Lab", "Core"];
