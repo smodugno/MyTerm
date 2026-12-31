@@ -18,6 +18,13 @@ use std::sync::{Arc, Mutex};
 /// ENQ (0x05): the server asks the terminal to identify itself; the terminal answers with its answerback string.
 const ENQ: u8 = 0x05;
 
+/// How many history lines the cold-tier capture keeps as an overlap window to count new scrollback lines.
+const COLD_CAPTURE_TAIL: usize = 32;
+/// Cold-tier capture feeds a chunk in parts of at most this many lines / bytes, so a part never scrolls lines past
+/// the fixed hot ring before the capture sees them.
+const FEED_PART_MAX_LINES: usize = 512;
+const FEED_PART_MAX_BYTES: usize = 16 * 1024;
+
 /// Shared answerback configuration (TERM-016 acceptance 3): the [`crate::Session`] sets the string and where it goes,
 /// the [`Feeder`] on the session's I/O thread calls the sink for every ENQ (0x05) it receives. Cloned handles share
 /// one state, so the setting can change while the session runs.
@@ -228,11 +235,12 @@ pub struct Feeder {
     /// Compressed cold tier (TERM-005): new scrollback lines are captured into it as they scroll into the hot
     /// ring, so the cold tier stays in step with live output without manual recording. `None` when disabled.
     cold_tier: Option<Arc<Mutex<Option<ColdTier>>>>,
-    /// History line count at the last capture; the ring grows by this delta, then wraps (oldest evicted, the
-    /// newest history line is replaced) once full. `last_bottom` is the text at `Line(-1)` at the last capture,
-    /// to detect the wrap case where the size doesn't grow but the bottom line does.
+    /// History line count at the last capture.
     last_hist: usize,
-    last_bottom: Option<String>,
+    /// The last up to `COLD_CAPTURE_TAIL` history lines (oldest first) at the last capture: an overlap window that
+    /// finds how many new lines entered the hot ring during a part, also when the ring is full and wrapped many
+    /// lines in one part (the old bottom line moved up by exactly that count).
+    tail: Vec<String>,
     /// Answerback on ENQ (TERM-016 acceptance 3), shared with the [`crate::Session`].
     answerback: Answerback,
     /// Incoming charset (TERM-016 acceptance 4), shared with the [`crate::Session`].
@@ -286,7 +294,7 @@ impl Feeder {
             links,
             cold_tier,
             last_hist: 0,
-            last_bottom: None,
+            tail: Vec::new(),
             answerback: Answerback::default(),
             charset: CharsetSlot::default(),
             pending_utf8: PendingUtf8::default(),
@@ -348,52 +356,148 @@ impl Feeder {
             self.answerback.answer(enq);
         }
         self.marks.begin_chunk(term, bytes.len());
-        let mut sink = FeedSink {
-            parser: &mut self.parser,
-            term,
-            marks: &mut self.marks,
-            links: &self.links,
-        };
-        self.filter.feed(bytes, &mut sink);
+        let cols = term.columns().max(1);
+        if self.cold_tier_active() {
+            // Feed in bounded parts. A part scrolls at most a few hundred rows, so every line that entered the hot
+            // ring is still there when `capture_cold_tier` runs; one huge chunk would scroll lines past the fixed
+            // 10k-line ring before the capture saw them.
+            let mut start = 0;
+            while start < bytes.len() {
+                let mut end = start;
+                let mut lf = 0;
+                while end < bytes.len() && end - start < FEED_PART_MAX_BYTES {
+                    let b = bytes[end];
+                    end += 1;
+                    if b == b'\n' {
+                        lf += 1;
+                        if lf >= FEED_PART_MAX_LINES {
+                            break;
+                        }
+                    }
+                }
+                let part = &bytes[start..end];
+                {
+                    let mut sink = FeedSink {
+                        parser: &mut self.parser,
+                        term,
+                        marks: &mut self.marks,
+                        links: &self.links,
+                    };
+                    self.filter.feed(part, &mut sink);
+                }
+                drop_blank_history(term);
+                self.capture_cold_tier(term, lf, part.len(), cols);
+                start = end;
+            }
+        } else {
+            {
+                let mut sink = FeedSink {
+                    parser: &mut self.parser,
+                    term,
+                    marks: &mut self.marks,
+                    links: &self.links,
+                };
+                self.filter.feed(bytes, &mut sink);
+            }
+            let lf = bytes.iter().filter(|&&b| b == b'\n').count();
+            self.capture_cold_tier(term, lf, bytes.len(), cols);
+        }
         if self.parser.sync_bytes_count() == 0 {
             self.marks.end_chunk(term);
         }
         clamp_display_offset(term);
         drop_blank_history(term);
-        self.capture_cold_tier(term);
     }
 
-    /// Captures newly scrolled-back lines into the cold tier (TERM-005 feed-path auto-capture). The hot ring grows
-    /// by this many lines before it wraps; while growing, the new lines are the newest `hist - last_hist` lines
-    /// (`Line(-n)..Line(-1)`, oldest of the new first). Once full, the size stops growing but the oldest line is
-    /// evicted and `Line(-1)` becomes new, so a changed bottom line is captured instead. No cold tier configured:
-    /// no-op. Allocates only for the new lines; steady state costs one `history_size` read.
-    fn capture_cold_tier<T: EventListener>(&mut self, term: &mut Term<T>) {
+    /// Whether a cold tier is currently configured (the shared slot can be filled or emptied by
+    /// `Session::set_scrollback_cap` at any time).
+    fn cold_tier_active(&self) -> bool {
+        self.cold_tier
+            .as_ref()
+            .is_some_and(|c| c.lock().unwrap_or_else(|e| e.into_inner()).is_some())
+    }
+
+    /// Captures newly scrolled-back lines into the cold tier (TERM-005 feed-path auto-capture). The new lines are
+    /// the newest `m` history lines (`Line(-m)..Line(-1)`, oldest of the new first), where `m` is how many lines
+    /// entered the ring during this part: it is found by locating the previous history tail (an overlap window)
+    /// shifted up by `m` lines, so a full ring that wrapped many lines in one part still gives every new line.
+    /// `lf` and `bytes` bound the rows a part can have scrolled. No cold tier configured: no-op. Allocates only for
+    /// the new lines and the small tail window.
+    fn capture_cold_tier<T: EventListener>(
+        &mut self,
+        term: &mut Term<T>,
+        lf: usize,
+        bytes: usize,
+        cols: usize,
+    ) {
         let Some(cold) = self.cold_tier.clone() else {
             return;
         };
         let hist = term.grid().history_size();
-        let new_lines: Vec<String> = if hist > self.last_hist {
-            let n = hist - self.last_hist;
-            let mut lines = Vec::with_capacity(n);
-            for k in (1..=n).rev() {
-                // Line(-n) .. Line(-1): oldest of the new first, newest last.
-                lines.push(row_text(term, -(k as i32), term.columns()));
-            }
-            lines
-        } else if hist == self.last_hist && hist > 0 {
-            let bottom = row_text(term, -1, term.columns());
-            if Some(bottom.as_str()) != self.last_bottom.as_deref() {
-                vec![bottom]
+        let old_hist = self.last_hist;
+        let tail_len = self.tail.len();
+        let new_lines: Vec<String> = if hist == 0 || tail_len == 0 {
+            if old_hist == 0 && hist > 0 {
+                let mut lines = Vec::with_capacity(hist);
+                for k in (1..=hist).rev() {
+                    lines.push(row_text(term, -(k as i32), cols));
+                }
+                lines
             } else {
                 Vec::new()
             }
-        } else {
+        } else if hist < old_hist {
             // History shrank (shrink-resize or clear): resync the tracker, capture nothing new by size.
             Vec::new()
+        } else {
+            // Rows scrolled by this part: at most one per newline plus wrapped rows.
+            let bound = lf.saturating_add(bytes / cols).saturating_add(1);
+            let max_m = hist.saturating_sub(tail_len).min(bound);
+            let old_bottom = &self.tail[tail_len - 1];
+            let mut candidates: Vec<usize> = Vec::new();
+            for m in 0..=max_m {
+                if row_text(term, -((m + 1) as i32), cols) != *old_bottom {
+                    continue;
+                }
+                let mut ok = true;
+                for (i, expected) in self.tail.iter().enumerate().take(tail_len - 1) {
+                    let idx = -((m + tail_len - i) as i32);
+                    if row_text(term, idx, cols) != *expected {
+                        ok = false;
+                        break;
+                    }
+                }
+                if ok {
+                    candidates.push(m);
+                }
+            }
+            let m = if candidates.is_empty() {
+                // The old tail was evicted (a part larger than the ring): best effort from the size growth.
+                hist.saturating_sub(old_hist)
+            } else if candidates.len() == 1 {
+                candidates[0]
+            } else {
+                // Identical repeated lines can match at several shifts: the newline count (rows scrolled by line
+                // feeds) picks the right one for plain lines.
+                *candidates
+                    .iter()
+                    .min_by_key(|&&m| (m as i64 - lf as i64).unsigned_abs())
+                    .unwrap()
+            };
+            let n = m.min(hist);
+            let mut lines = Vec::with_capacity(n);
+            for k in (1..=n).rev() {
+                lines.push(row_text(term, -(k as i32), cols));
+            }
+            lines
         };
         self.last_hist = hist;
-        self.last_bottom = (hist > 0).then(|| row_text(term, -1, term.columns()));
+        let keep = hist.min(COLD_CAPTURE_TAIL);
+        self.tail.clear();
+        self.tail.reserve(keep);
+        for k in (1..=keep).rev() {
+            self.tail.push(row_text(term, -(k as i32), cols));
+        }
         if new_lines.is_empty() {
             return;
         }

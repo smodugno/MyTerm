@@ -439,3 +439,103 @@ fn conpty_local_session_resize_and_exit() {
         "child exit code after resize"
     );
 }
+
+/// TERM-005 on Windows: a local ConPTY shell with a cold tier configured auto-captures the lines that scroll
+/// into history through the session's own `Feeder`, and reads them back byte-identical.
+#[test]
+fn conpty_session_auto_captures_cold_tier() {
+    let cmd = Command {
+        program: Some("cmd.exe".into()),
+        args: vec![
+            "/c".into(),
+            "(for /L %i in (1,1,300) do @echo MyTerm-cold-line-%i)".into(),
+        ],
+        scrollback_max_bytes: Some(1024 * 1024),
+        ..Default::default()
+    };
+    let s = Session::spawn(&cmd, session_size(80, 24), |_| {}).expect("spawn cmd");
+    assert!(
+        wait_for_screen(&s, "MyTerm-cold-line-300"),
+        "the shell printed all 300 lines"
+    );
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let stats = loop {
+        let stats = s.cold_tier_stats().expect("cold tier configured");
+        if stats.lines >= 200 || Instant::now() >= deadline {
+            break stats;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(
+        stats.lines >= 200,
+        "feed path auto-captured scrolled history into the cold tier: {stats:?}"
+    );
+    let lines: Vec<String> = (0..stats.lines)
+        .map(|i| s.cold_tier_get(i).expect("cold-tier line readable"))
+        .collect();
+    for i in [1u32, 2, 50, 100, 150, 200, 250] {
+        let want = format!("MyTerm-cold-line-{i}");
+        assert!(
+            lines.iter().any(|l| l == &want),
+            "cold-tier line {i} is byte-identical: missing {want:?} in {} lines",
+            lines.len()
+        );
+    }
+    // No trailing-blank storage: stored lines carry no trailing spaces.
+    assert!(
+        lines
+            .iter()
+            .all(|l| !l.ends_with(' ') && !l.ends_with('\t')),
+        "trailing blanks are not stored in the cold tier"
+    );
+}
+
+/// TERM-005 acceptance 2 on Windows (scaled): a real ConPTY flood keeps the compressed cold tier within its byte
+/// cap, evicting the oldest lines and keeping the newest.
+#[test]
+fn conpty_session_cold_tier_cap_holds_under_flood() {
+    let cap = 2048;
+    let cmd = Command {
+        program: Some("cmd.exe".into()),
+        args: vec![
+            "/c".into(),
+            "(for /L %i in (1,1,8000) do @echo MyTerm-flood-line-%i filler filler filler)".into(),
+        ],
+        scrollback_max_bytes: Some(cap),
+        ..Default::default()
+    };
+    let s = Session::spawn(&cmd, session_size(80, 24), |_| {}).expect("spawn cmd");
+    assert!(
+        wait_for_screen(&s, "MyTerm-flood-line-8000"),
+        "the shell printed all 8000 lines"
+    );
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let stats = loop {
+        let stats = s.cold_tier_stats().expect("cold tier configured");
+        if stats.lines > 0 || Instant::now() >= deadline {
+            break stats;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(stats.lines > 0, "flood captured lines: {stats:?}");
+    assert!(
+        stats.bytes <= cap,
+        "byte cap holds under ConPTY flood: {stats:?} > {cap}"
+    );
+    let lines: Vec<String> = (0..stats.lines)
+        .map(|i| s.cold_tier_get(i).expect("cold-tier line readable"))
+        .collect();
+    assert!(
+        !lines
+            .iter()
+            .any(|l| l == "MyTerm-flood-line-1 filler filler filler"),
+        "the oldest flood line was evicted"
+    );
+    assert!(
+        lines
+            .iter()
+            .any(|l| l == "MyTerm-flood-line-7900 filler filler filler"),
+        "the newest flood lines survive in {} lines",
+        lines.len()
+    );
+}
