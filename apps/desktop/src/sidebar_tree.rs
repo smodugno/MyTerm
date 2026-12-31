@@ -45,7 +45,7 @@ fn row_prefix(slot: Option<gpui::AnyElement>, glyph: gpui::AnyElement) -> gpui::
 }
 
 /// (index key, filter, collapse generation, Local visible, new-folder parent).
-type RowsKey = ((u64, u64), String, u64, bool, Option<Vec<String>>);
+type RowsKey = ((u64, u64, usize), String, u64, bool, Option<Vec<String>>);
 
 /// A drag's origin and what it moves: (session id, folder) pairs and top-most folders.
 pub(super) type DragPayload = (Key, Vec<(String, Vec<String>)>, Vec<Vec<String>>);
@@ -84,8 +84,8 @@ pub(super) struct Confirm {
 pub(super) struct TreeState {
     pub index: Index,
     pub rows: Vec<Row>,
-    /// (store revision, imported generation) the index was built from.
-    index_of: Option<(u64, u64)>,
+    /// (store revision, imported generation, linked-entry count) the index was built from.
+    index_of: Option<(u64, u64, usize)>,
     /// What the rows were built from: index key, filter, collapse generation, local-visible, new-folder parent.
     rows_of: Option<RowsKey>,
     pub collapsed: HashSet<Vec<String>>,
@@ -191,10 +191,19 @@ impl Workspace {
         let index_key = (
             self.store.as_ref().map_or(0, |s| s.revision()),
             self.tree.imported_gen,
+            self.linked.len(),
         );
         if self.tree.index_of != Some(index_key) {
             let folders = self.store.as_ref().map(|s| s.folders()).unwrap_or_default();
-            self.tree.index = Index::build(self.saved_entries(), &folders, &self.imported);
+            // Saved sessions plus sessions from linked TOML folders (SESS-003): linked entries are
+            // shown read-only with a badge, never written back into `sessions.toml`.
+            let entries: Vec<Entry> = self
+                .saved_entries()
+                .iter()
+                .chain(self.linked.iter())
+                .cloned()
+                .collect();
+            self.tree.index = Index::build(&entries, &folders, &self.imported);
             if !self.tree.collapsed_saved && self.tree.index_of.is_none() {
                 // First run: a big inventory starts with its top level collapsed (R1 §4 #1).
                 if self.tree.index.saved_count() > COLLAPSE_DEFAULT_ABOVE {
@@ -235,6 +244,12 @@ impl Workspace {
             self.tree.rows_of = Some(rows_key);
         }
         self.sync_cursor();
+    }
+
+    /// Forces the next refresh_tree to rebuild the index (called after linked entries change).
+    #[allow(dead_code)]
+    pub(super) fn reset_tree_index(&mut self) {
+        self.tree.index_of = None;
     }
 
     /// The tree cursor follows `selected` when something else (Hosts page, palette, editor) changed it.
@@ -1007,6 +1022,7 @@ impl Workspace {
                     env: None,
                     depth: 0,
                     kind: Kind::Local,
+                    linked: false,
                     draggable: false,
                 },
                 tree_focused,
@@ -1309,12 +1325,15 @@ pub(super) struct SessionRowData {
     pub env: Option<String>,
     pub depth: u16,
     pub kind: Kind,
+    /// The session comes from a linked TOML folder (SESS-003): shown read-only with a badge.
+    pub linked: bool,
     /// A saved session in its folder (not its Favorites copy, not `~/.ssh/config`).
     pub draggable: bool,
 }
 
 impl SessionRowData {
     fn of(e: &Entry, depth: u16, in_tree: bool) -> SessionRowData {
+        let linked = e.origin == myterm_sessions::Origin::Linked;
         SessionRowData {
             id: e.id.clone(),
             name: e.name.clone(),
@@ -1322,6 +1341,7 @@ impl SessionRowData {
             env: e.environment.clone(),
             depth,
             kind: e.kind,
+            linked,
             draggable: in_tree && e.origin == myterm_sessions::Origin::Saved,
         }
     }
@@ -1343,6 +1363,7 @@ impl Workspace {
             env,
             depth,
             kind,
+            linked,
             draggable,
         } = d;
         let selected = self.row_selected(i);
@@ -1491,6 +1512,29 @@ impl Workspace {
                         .text_color(c(color::TEXT))
                         .when(selected, |d| d.font_weight(FontWeight::MEDIUM))
                         .child(name),
+                )
+            })
+            // SESS-003: a linked session comes from a shared TOML folder; it is read-only and wears
+            // a badge so it is never mistaken for a saved session the user can edit.
+            .when(linked, |d| {
+                d.child(
+                    div()
+                        .debug_selector(move || format!("linked-badge-{i}"))
+                        .h(px(18.0))
+                        .px(px(5.0))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .rounded(px(size::R_SM))
+                        .border_1()
+                        .border_color(c(color::TEXT_TERTIARY))
+                        .text_size(px(size::CAPTION))
+                        .font_family(theme::UI_FONT)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(icon("link", 10.0, color::TEXT_TERTIARY))
+                        .child("linked"),
                 )
             })
             .when(show_detail && !renaming, |d| {

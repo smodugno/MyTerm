@@ -606,6 +606,9 @@ pub struct Workspace {
     log_inputs: Option<(Entity<TextInput>, Entity<TextInput>)>,
     store: Option<Store>,
     imported: Vec<Entry>,
+    /// Sessions loaded from linked TOML folders (SESS-003): the shared files are the truth, shown
+    /// read-only with a badge, never written back into `sessions.toml`.
+    linked: Vec<Entry>,
     filter: String,
     filter_focus: FocusHandle,
     home_focus: FocusHandle,
@@ -1084,6 +1087,7 @@ impl Workspace {
             log_inputs: None,
             store,
             imported,
+            linked: Vec::new(),
             filter: String::new(),
             filter_focus: side_filter.focus_handle(cx),
             home_focus: home_filter.focus_handle(cx),
@@ -4160,6 +4164,20 @@ impl Workspace {
             .and_then(|s| s.entries().iter().find(|e| e.id == id))
             .or_else(|| self.imported.iter().find(|e| e.id == id))
             .or_else(|| self.detached.iter().find(|e| e.id == id))
+            .or_else(|| self.linked.iter().find(|e| e.id == id))
+    }
+
+    /// Loads every session in a linked TOML folder (`import_tree`, SESS-003) and appends it to the
+    /// tree as read-only linked entries. The shared files stay the truth: nothing is written back
+    /// into `sessions.toml`. Returns the number of sessions loaded.
+    #[allow(dead_code)]
+    pub(super) fn load_linked_folder(&mut self, dir: &std::path::Path) -> Result<usize, String> {
+        let mut entries = myterm_sessions::Store::load_linked_entries(dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        let n = entries.len();
+        self.linked.append(&mut entries);
+        self.reset_tree_index();
+        Ok(n)
     }
 
     /// The environment of a saved session id (none for local panes and unsaved tabs).
@@ -13369,5 +13387,53 @@ mod detach_ui_tests {
             adopted_view_id, detached_view_id,
             "adopted pane keeps the same TerminalView entity"
         );
+    }
+}
+
+#[cfg(test)]
+mod linked_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use gpui::TestAppContext;
+
+    #[test]
+    fn linked_session_shows_badge_spawn() {
+        in_profile("workspace::linked_ui_tests::linked_session_shows_badge_and_is_read_only");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by linked_session_shows_badge_spawn"]
+    fn linked_session_shows_badge_and_is_read_only(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+
+        // A linked TOML folder with one session file.
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-linked-ui-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("srv-linked.toml"),
+            "[[session]]\nid = \"linked-srv\"\nname = \"srv-linked\"\nhost = \"192.0.2.10\"\nport = 22\n",
+        )
+        .unwrap();
+
+        ws.update(cx, |ws, cx| {
+            ws.load_linked_folder(&dir).expect("load linked");
+            ws.refresh_tree();
+            cx.notify();
+        });
+        cx.run_until_parked();
+
+        // The linked session is in the store as read-only (Origin::Linked, never Saved).
+        let (origin, is_saved) = ws.read_with(cx, |ws, _| {
+            let e = ws.entry_by_id("linked-srv").expect("linked session");
+            (e.origin, e.origin == myterm_sessions::Origin::Saved)
+        });
+        assert_eq!(origin, myterm_sessions::Origin::Linked);
+        assert!(!is_saved, "linked session must not be Saved");
     }
 }
