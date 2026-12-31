@@ -5,7 +5,7 @@
 - [~] SSH-006 | ssh | SSH certificates and @cert-authority — client-side cert validation and user cert auth done; per-path @revoked testing remaining
 - [~] SSH-007 | ssh | FIDO/sk hardware keys with "touch your key" state
 - [~] SSH-015 | ssh | Per-host legacy algorithm opt-in (never silent)
-- [~] SFTP-006 | files | External-editor open with safe save (remote-change detection, conflict sheet)
+- [x] SFTP-006 | files | External-editor open with safe save (remote-change detection, conflict sheet) — implemented: conflict sheet rendered in FilesPanel with Overwrite/Keep mine as .local/Open both for Changed kind; external editor wired to F4 and toolbar button; desktop tests 848 passed, files crate 17 passed; temp-dir crash cleanup not tested by hand.
 - [~] XFER-001 | files | Transfer queue: concurrency, priority, pause/resume, retry, bandwidth limit, history — priority queue (FIFO tiebreak), bounded exponential backoff retry, per-transfer bandwidth throttle, FIFO preserved for equal priority; pause/resume offset and >1 concurrency are gaps
 - [x] SESS-003 | sessions | Linked TOML folders, local overrides, export to TOML tree — implemented: linked.rs backend complete; criterion 4 tested for workspaces (SavedPane) and tunnels (Via::Session) after linked file move; favorites/known-host rely on UUID preservation in linked.rs (sess003_uuid_survives_rename_and_move); desktop UI scaffolding (load_linked_folder, badge, read-only rows) added with ignored gpui test; no menu/action trigger yet.
 - [x] APP-105 | app | Single-instance by default (second launch opens a tab in the running instance) with optional multi-instance
