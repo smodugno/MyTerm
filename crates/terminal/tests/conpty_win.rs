@@ -8,7 +8,8 @@
 
 #![cfg(windows)]
 
-use myterm_terminal::{CwdSlot, Osc7Watcher, cold_tier::ColdTier};
+use myterm_sessionlog::{Config, Format, IfExists, Names, Timestamps};
+use myterm_terminal::{Command, CwdSlot, Osc7Watcher, Palette, Session, Size, cold_tier::ColdTier};
 use myterm_win_conpty::{ConptySession, Observer, Verdict};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -217,4 +218,224 @@ fn conpty_cold_tier_captures_lines() {
         inner.cold.lock().unwrap().get(0)
     };
     assert!(first.is_some(), "first cold-tier line should be readable");
+}
+
+fn session_size(cols: u16, rows: u16) -> Size {
+    Size {
+        cols,
+        rows,
+        cell_width: 8,
+        cell_height: 16,
+    }
+}
+
+fn wait_for_screen(s: &Session, needle: &str) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while Instant::now() < deadline {
+        if s.snapshot(&Palette::default())
+            .lines
+            .iter()
+            .any(|l| l.text.contains(needle))
+        {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    false
+}
+
+fn wait_for_bytes(seen: &Arc<Mutex<Vec<u8>>>, needle: &[u8]) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while Instant::now() < deadline {
+        {
+            let guard = seen.lock().unwrap();
+            if guard.windows(needle.len()).any(|w| w == needle) {
+                return true;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    false
+}
+
+/// TERM-014 on Windows: a local shell on ConPTY is observable (`set_output_sink`), and the received bytes reach
+/// both log formats: plain has no ESC bytes and carries the text; raw is byte-identical to what the sink saw.
+#[test]
+fn conpty_local_session_logs_plain_and_raw() {
+    let dir = std::env::temp_dir().join(format!("MyTerm-term014-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create log dir");
+    let names = Names {
+        session: "conpty".into(),
+        ..Names::default()
+    };
+    let plain_cfg = Config {
+        root: dir.clone(),
+        template: "{session}.log".into(),
+        format: Format::Plain,
+        timestamps: Timestamps::Off,
+        rotate_bytes: None,
+        input_lock: None,
+        if_exists: IfExists::New,
+        header: false,
+        resume: None,
+    };
+    let raw_cfg = Config {
+        template: "raw-{session}.log".into(),
+        format: Format::Raw,
+        ..plain_cfg.clone()
+    };
+    let plain = myterm_sessionlog::start(plain_cfg, names.clone(), |_| {}).expect("plain logger");
+    let raw = myterm_sessionlog::start(raw_cfg, names, |_| {}).expect("raw logger");
+    plain.set_columns(80);
+    let mut plain_tap = plain.tap();
+    let mut raw_tap = raw.tap();
+
+    let cmd = Command {
+        program: Some("powershell.exe".into()),
+        args: vec![
+            "-NoProfile".into(),
+            "-Command".into(),
+            "Write-Output ([char]27 + '[31mMyTerm-LOG-RED' + [char]27 + '[0m')".into(),
+        ],
+        ..Default::default()
+    };
+    let s = Session::spawn(&cmd, session_size(80, 24), |_| {}).expect("spawn powershell");
+    assert!(
+        s.can_observe_output(),
+        "local shells on Windows can be observed"
+    );
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let seen_sink = seen.clone();
+    s.set_output_sink(Some(Box::new(move |b: &[u8]| {
+        seen_sink.lock().unwrap().extend_from_slice(b);
+        plain_tap.observe(b);
+        raw_tap.observe(b);
+    })))
+    .expect("install output sink");
+
+    assert!(
+        wait_for_bytes(&seen, b"MyTerm-LOG-RED"),
+        "sink received the marker: {:?}",
+        String::from_utf8_lossy(&seen.lock().unwrap())
+    );
+    assert!(
+        wait_for_screen(&s, "MyTerm-LOG-RED"),
+        "screen shows the marker"
+    );
+    // Wait for the child to exit and the output to settle (no more chunks reach the sink).
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut last_len = 0;
+    let mut stable_since = Instant::now();
+    loop {
+        let len = seen.lock().unwrap().len();
+        if len != last_len {
+            last_len = len;
+            stable_since = Instant::now();
+        }
+        if s.exit_reason().is_some() && stable_since.elapsed() >= Duration::from_millis(300) {
+            break;
+        }
+        if Instant::now() >= deadline {
+            panic!("output did not settle after the child exited");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // The fixture is coloured: the received stream carries an ESC byte.
+    let received = seen.lock().unwrap().clone();
+    assert!(
+        received.contains(&0x1b),
+        "the fixture must carry an ANSI colour sequence: {:?}",
+        String::from_utf8_lossy(&received)
+    );
+    assert!(plain.close(Duration::from_secs(10)), "plain logger flushed");
+    assert!(raw.close(Duration::from_secs(10)), "raw logger flushed");
+
+    let raw_bytes = std::fs::read(dir.join("raw-conpty.log")).expect("read raw log");
+    assert_eq!(
+        raw_bytes, received,
+        "raw log must be byte-identical to the received stream"
+    );
+    let plain_text = std::fs::read_to_string(dir.join("conpty.log")).expect("read plain log");
+    assert!(
+        !plain_text.contains('\x1b'),
+        "plain log must contain no ESC bytes: {plain_text:?}"
+    );
+    assert!(
+        plain_text.contains("MyTerm-LOG-RED"),
+        "plain log must contain the text: {plain_text:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// TERM-014 acceptance 5 on Windows: input typed at a no-echo prompt never reaches the output sink (there is no
+/// input path to the log).
+#[test]
+fn conpty_local_session_input_never_reaches_output_sink() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let seen_sink = seen.clone();
+    let cmd = Command {
+        program: Some("powershell.exe".into()),
+        args: vec![
+            "-NoProfile".into(),
+            "-Command".into(),
+            "Write-Output 'MyTerm-READY'; $s = Read-Host -AsSecureString; Write-Host ('LEN=' + $s.Length)".into(),
+        ],
+        ..Default::default()
+    };
+    let s = Session::spawn(&cmd, session_size(80, 24), |_| {}).expect("spawn powershell");
+    s.set_output_sink(Some(Box::new(move |b: &[u8]| {
+        seen_sink.lock().unwrap().extend_from_slice(b);
+    })))
+    .expect("install output sink");
+    assert!(
+        wait_for_bytes(&seen, b"MyTerm-READY"),
+        "powershell reached the hidden prompt: {:?}",
+        String::from_utf8_lossy(&seen.lock().unwrap())
+    );
+    std::thread::sleep(Duration::from_millis(200));
+    s.write(b"MyTerm-SECRET-42\r");
+    assert!(
+        wait_for_bytes(&seen, b"LEN=16"),
+        "the hidden prompt read the secret: {:?}",
+        String::from_utf8_lossy(&seen.lock().unwrap())
+    );
+    std::thread::sleep(Duration::from_millis(100));
+    let text = String::from_utf8_lossy(&seen.lock().unwrap()).to_string();
+    assert!(
+        !text.contains("MyTerm-SECRET-42"),
+        "typed input must never reach the output sink: {text:?}"
+    );
+}
+
+/// TERM-014 on Windows: the ConPTY backend resizes through `ResizePseudoConsole` and keeps working (input, output,
+/// exit code) after the resize.
+#[test]
+fn conpty_local_session_resize_and_exit() {
+    let cmd = Command {
+        program: Some("cmd.exe".into()),
+        ..Default::default()
+    };
+    let mut s = Session::spawn(&cmd, session_size(80, 24), |_| {}).expect("spawn cmd");
+    s.resize(session_size(100, 30));
+    assert_eq!(s.size().cols, 100, "session size updated");
+    s.write(b"echo MyTerm-RESIZED-MARKER\r");
+    assert!(
+        wait_for_screen(&s, "MyTerm-RESIZED-MARKER"),
+        "shell still works after the resize"
+    );
+    s.write(b"exit 9\r");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let mut reason = None;
+    while Instant::now() < deadline && reason.is_none() {
+        reason = s.exit_reason();
+        if reason.is_none() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    assert_eq!(
+        reason.as_deref(),
+        Some("exit code 9"),
+        "child exit code after resize"
+    );
 }

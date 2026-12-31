@@ -24,10 +24,10 @@ myterm-pty-tap = { path = "../pty-tap" }
 rustix = { version = "1.1", default-features = false, features = ["process", "std"] }
 
 [target.'cfg(windows)'.dependencies]
-# (none: the Windows PTY is alacritty's ConPTY; the observer crate below is wired by the tests and reserved
-#  for the lib path that cannot wrap alacritty's reader yet)
-
-[target.'cfg(windows)'.dev-dependencies]
-# Win32 ConPTY path with observer chain (TERM-005/TERM-011/TERM-014 on Windows): used by crates/terminal/tests/
-# conpty_win.rs, which launches a real shell and checks OSC 7, logging and the cold tier on raw bytes.
+# Win32 ConPTY path with observer chain and the alacritty event-loop adapter (TERM-005/TERM-011/TERM-014):
+# its output goes through the session's output tee (session logging) before the VT parser, as the Unix tap does.
 myterm-win-conpty = { path = "../win-conpty" }
+
+[dev-dependencies]
+# TERM-014 Windows ConPTY logging tests: real plain/raw logs from a live local shell.
+myterm-sessionlog = { path = "../sessionlog" }

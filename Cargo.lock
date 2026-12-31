@@ -4351,6 +4351,7 @@ dependencies = [
  "flate2",
  "memchr",
  "myterm-pty-tap",
+ "myterm-sessionlog",
  "myterm-win-conpty",
  "regex",
  "rustix",
@@ -4477,6 +4478,10 @@ dependencies = [
 [[package]]
 name = "myterm-win-conpty"
 version = "0.1.0"
+dependencies = [
+ "alacritty_terminal",
+ "polling",
+]
 
 [[package]]
 name = "myterm-zmodem"

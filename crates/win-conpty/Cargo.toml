@@ -8,3 +8,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+# Pinned like the Unix tap: the event-loop adapter implements these traits from 0.26.
+alacritty_terminal = "=0.26.0"
+# The polling types in alacritty's EventedReadWrite trait (same major).
+polling = "3.8"
