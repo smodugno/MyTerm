@@ -464,18 +464,71 @@ type LoopPty = myterm_pty_tap::TapPty<PtyObserver>;
 #[cfg(windows)]
 type LoopPty = myterm_win_conpty::EventedConpty<WinPtyObserver>;
 
-/// Windows: hands every ConPTY output chunk to the session's output tee (session logging, TERM-014) before the
-/// VT parser sees it.
+/// Windows: the pump thread's parsing side, the same [`Feeder`] path as Unix `PtyFeed` (OSC filter + parser, OSC 8
+/// links, feed-path cold tier auto-capture for TERM-005).
+#[cfg(windows)]
+struct WinPtyFeed {
+    feeder: Arc<Mutex<Feeder>>,
+    term: Arc<FairMutex<Term<Listener>>>,
+    listener: Listener,
+    /// A panic in the feeder (a bug) hands parsing back to alacritty for the rest of the session: one tab may show
+    /// garbage, none crashes.
+    broken: bool,
+}
+
+/// Windows: hands every ConPTY output chunk to the session's output tee (session logging, TERM-014) and then to the
+/// [`Feeder`] (TERM-005/TERM-008/TERM-010); the parsed bytes never reach alacritty's own parser.
 #[cfg(windows)]
 struct WinPtyObserver {
     tee: tee::TeeReader,
+    feed: Option<WinPtyFeed>,
+    /// Reports the end of the session when an observer panics.
+    listener: Listener,
+    /// The output tee panicked (a bug): this session was reported as ended and its output is discarded from then on.
+    dead: bool,
 }
 
 #[cfg(windows)]
 impl myterm_win_conpty::Observer for WinPtyObserver {
     fn observe(&mut self, bytes: &mut [u8]) -> myterm_win_conpty::Verdict {
-        self.tee.observe(bytes);
-        myterm_win_conpty::Verdict::Pass(bytes.len())
+        use myterm_win_conpty::Verdict;
+        if self.dead {
+            return Verdict::Taken;
+        }
+        // This runs on the pump thread: a panic here must end this session visibly, not leave a tab that looks alive.
+        let observed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.tee.observe(bytes);
+        }));
+        if observed.is_err() {
+            self.dead = true;
+            if let Ok(mut e) = self.listener.exit.lock() {
+                *e = Some(stream::ENGINE_ERROR.to_string());
+            }
+            self.listener.send_event(Event::Exit);
+            return Verdict::Taken;
+        }
+        let Some(f) = self.feed.as_mut().filter(|f| !f.broken) else {
+            return Verdict::Pass(bytes.len());
+        };
+        let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut feeder = f.feeder.lock().unwrap_or_else(|e| e.into_inner());
+            // Data lock only: the pump is the session's only parser thread.
+            let mut t = f.term.lock_unfair();
+            feeder.flush_sync(&mut *t, false);
+            feeder.feed(&mut *t, bytes);
+        }));
+        if ok.is_err() {
+            f.broken = true;
+        }
+        Verdict::Parsed
+    }
+
+    fn consumed(&mut self) {
+        // One redraw wake-up per read call, after the terminal lock is released (also when everything went into a
+        // synchronized update: the UI then arms the flush timer, see `Session::sync_deadline`).
+        if let Some(f) = &self.feed {
+            f.listener.send_event(Event::Wakeup);
+        }
     }
 }
 
@@ -642,7 +695,15 @@ impl Session {
         } else {
             (None, None)
         };
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        let (feeder, links) = {
+            let links = Arc::new(LinkTable::new());
+            let mut feeder = Feeder::with_cold_tier(links.clone(), Some(cold_tier.clone()));
+            feeder.share_answerback(answerback.clone());
+            feeder.share_charset(charset.clone());
+            (Some(Arc::new(Mutex::new(feeder))), Some(links))
+        };
+        #[cfg(not(any(unix, windows)))]
         let (feeder, links): (Option<Arc<Mutex<Feeder>>>, Option<Arc<LinkTable>>) = (None, None);
         #[cfg(unix)]
         let pty = {
@@ -667,6 +728,14 @@ impl Session {
         let pty = {
             let observer = WinPtyObserver {
                 tee: tee::TeeReader::new(tee.clone()),
+                feed: feeder.clone().map(|feeder| WinPtyFeed {
+                    feeder,
+                    term: term.clone(),
+                    listener: listener.clone(),
+                    broken: false,
+                }),
+                listener: listener.clone(),
+                dead: false,
             };
             let options = myterm_win_conpty::ConptyOptions {
                 program: cmd
@@ -3511,6 +3580,189 @@ mod cold_tier_search_tests {
                 .iter()
                 .map(|m| m.cold_tier_line)
                 .collect::<Vec<_>>()
+        );
+    }
+
+    // --- TERM-005 acceptance 2 (scaled) and 5 (resize with 100k scrollback) on the feed path ---
+
+    /// A stream session whose output goes through the same `Feeder::with_cold_tier` path as local PTYs (Unix and
+    /// Windows ConPTY), with the given cold-tier compressed-byte cap. Returns the session and the output sender.
+    fn feeding_session(cap: usize) -> (Session, mpsc::Sender<Vec<u8>>) {
+        let (tx, rx) = mpsc::channel::<Vec<u8>>();
+        let rx = std::sync::Mutex::new(Some(rx));
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(move || {
+                Ok(Stream {
+                    reader: Box::new(Chan(rx.lock().unwrap().take().unwrap(), Vec::new())),
+                    writer: Box::new(std::io::sink()),
+                    control: Arc::new(NoControl),
+                    banner: None,
+                })
+            }),
+        };
+        let mut s = Session::spawn_stream(spec, size(), |_| {}).expect("spawn");
+        s.set_scrollback_cap(Some(cap));
+        (s, tx)
+    }
+
+    fn wait_screen_text(s: &Session, needle: &str, secs: u64) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(secs);
+        while Instant::now() < deadline {
+            if s.snapshot(&Palette::default())
+                .lines
+                .iter()
+                .any(|l| l.text.contains(needle))
+            {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        false
+    }
+
+    /// Sends `n` distinct lines (`prefix i suffix`), then a sentinel prompt line that is only written after the
+    /// feeder has parsed every line before it.
+    fn send_feed_lines(tx: &mpsc::Sender<Vec<u8>>, n: u32, prefix: &str, suffix: &str) {
+        let mut payload = String::with_capacity(n as usize * (prefix.len() + suffix.len() + 8));
+        for i in 0..n {
+            payload.push_str(prefix);
+            payload.push(' ');
+            payload.push_str(&i.to_string());
+            payload.push_str(suffix);
+            payload.push_str("\r\n");
+        }
+        tx.send(payload.into_bytes()).unwrap();
+        tx.send(b"TERM005-DONE\r".to_vec()).unwrap();
+    }
+
+    /// TERM-005 acceptance 5: resizing with 100k scrollback lines must not lose or change the cold tier; the data
+    /// stays readable and searchable after the resize.
+    #[test]
+    fn resize_with_100k_scrollback_keeps_cold_tier_intact() {
+        let (mut s, tx) = feeding_session(64 * 1024 * 1024);
+        send_feed_lines(&tx, 100_000, "resize line", " with filler text for reflow");
+        assert!(
+            wait_screen_text(&s, "TERM005-DONE", 120),
+            "all 100k lines were parsed"
+        );
+        let before = s.cold_tier_stats().expect("cold tier exists");
+        assert!(before.lines >= 99_000, "100k lines captured: {before:?}");
+        let last_before = s.cold_tier_get(before.lines - 1);
+
+        s.resize(Size {
+            cols: 120,
+            rows: 40,
+            ..size()
+        });
+        s.resize(Size {
+            cols: 60,
+            rows: 20,
+            ..size()
+        });
+
+        let after = s.cold_tier_stats().expect("cold tier exists");
+        assert_eq!(
+            after.lines, before.lines,
+            "cold tier lines unchanged by resize"
+        );
+        assert_eq!(
+            s.cold_tier_get(after.lines - 1),
+            last_before,
+            "newest cold-tier line unchanged by resize"
+        );
+        let line = "resize line 50000 with filler text for reflow";
+        let r = s.search(line, PLAIN).expect("search");
+        let cold = r
+            .matches
+            .iter()
+            .find(|m| m.cold_tier_line.is_some())
+            .expect("line 50000 is in the cold tier after resize");
+        assert_eq!(
+            s.match_text(cold),
+            line,
+            "byte-identical cold-tier read-back"
+        );
+    }
+
+    /// TERM-005 acceptance 5 timing probe: run in release with `cargo test --release -p myterm-terminal -- --ignored
+    /// --nocapture`. Measures resize with 100k scrollback lines (10k hot ring + 90k compressed cold tier) against the
+    /// 16 ms budget.
+    #[test]
+    #[ignore = "release timing probe: cargo test --release -p myterm-terminal -- --ignored --nocapture"]
+    fn resize_with_100k_scrollback_within_budget_probe() {
+        let (mut s, tx) = feeding_session(64 * 1024 * 1024);
+        send_feed_lines(&tx, 100_000, "resize line", " with filler text for reflow");
+        assert!(
+            wait_screen_text(&s, "TERM005-DONE", 120),
+            "all 100k lines were parsed"
+        );
+        let before = s.cold_tier_stats().expect("cold tier exists");
+        assert!(before.lines >= 99_000, "100k lines captured: {before:?}");
+        let budget = Duration::from_millis(16);
+        let mut max = Duration::ZERO;
+        for (cols, rows) in [(120, 40), (60, 20), (120, 40), (60, 20), (100, 30)] {
+            let t0 = Instant::now();
+            s.resize(Size {
+                cols,
+                rows,
+                ..size()
+            });
+            let dt = t0.elapsed();
+            println!("TERM-005 resize with 100k scrollback to {cols}x{rows}: {dt:?}");
+            max = max.max(dt);
+        }
+        println!("TERM-005 acceptance 5: resize with 100k scrollback max {max:?} (budget 16 ms)");
+        assert_eq!(
+            s.cold_tier_stats().expect("cold tier exists").lines,
+            before.lines,
+            "cold tier unchanged by resize"
+        );
+        assert!(
+            max <= budget,
+            "resize with 100k scrollback took {max:?}, budget is {budget:?}"
+        );
+    }
+
+    /// TERM-005 acceptance 2 (scaled on Windows: 100k lines / ~8 MB through the feed path instead of a 10 GB run):
+    /// the compressed cold tier stays inside its byte cap under a flood and keeps the newest lines evicted-first.
+    #[test]
+    fn feed_path_scaled_flood_keeps_cold_tier_within_cap() {
+        let cap = 64 * 1024;
+        let (s, tx) = feeding_session(cap);
+        let filler = " filler filler filler filler filler filler filler";
+        send_feed_lines(&tx, 100_000, "flood feed line", filler);
+        assert!(
+            wait_screen_text(&s, "TERM005-DONE", 120),
+            "all 100k lines were parsed"
+        );
+        let stats = s.cold_tier_stats().expect("cold tier exists");
+        assert!(stats.lines > 0, "cold tier captured flood lines: {stats:?}");
+        assert!(
+            stats.bytes <= cap,
+            "byte cap exceeded under feed flood: {stats:?} > {cap}"
+        );
+        let oldest = s.cold_tier_get(0).unwrap_or_default();
+        assert!(
+            !oldest.starts_with("flood feed line 0 "),
+            "oldest line should be evicted: {oldest:?}"
+        );
+        let newest = s.cold_tier_get(stats.lines - 1).unwrap_or_default();
+        assert!(
+            newest.starts_with("flood feed line 99"),
+            "newest cold-tier lines survive: {newest:?}"
+        );
+        let line = format!("flood feed line 99975{filler}");
+        let r = s.search(&line, PLAIN).expect("search");
+        let cold = r
+            .matches
+            .iter()
+            .find(|m| m.cold_tier_line.is_some())
+            .expect("line 99975 is in the cold tier after eviction");
+        assert_eq!(
+            s.match_text(cold),
+            line,
+            "byte-identical cold-tier read-back"
         );
     }
 

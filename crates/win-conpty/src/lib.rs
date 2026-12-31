@@ -403,7 +403,11 @@ impl<O: Observer, R: Read> Read for TapReader<O, R> {
                 buf[..keep].copy_from_slice(&tmp[..keep]);
                 Ok(keep)
             }
-            Verdict::Parsed | Verdict::Taken => Err(io::ErrorKind::WouldBlock.into()),
+            Verdict::Parsed => {
+                self.observer.consumed();
+                Err(io::ErrorKind::WouldBlock.into())
+            }
+            Verdict::Taken => Err(io::ErrorKind::WouldBlock.into()),
         }
     }
 }
@@ -1040,8 +1044,9 @@ fn pump_loop<O: Observer>(mut reader: TapReader<O, ConOutReader>, shared: Arc<Re
             }
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                // The blocking pipe should not report WouldBlock; avoid a busy spin if it does.
-                std::thread::sleep(std::time::Duration::from_millis(1));
+                // The observer parsed the chunk itself (`Verdict::Parsed`); read the next one at once. The blocking
+                // pipe never returns WouldBlock, so there is nothing to wait for.
+                continue;
             }
             // Broken pipe / closed console: no more output can arrive.
             Err(_) => break,
@@ -1268,6 +1273,42 @@ mod tests {
         let mut out = Vec::new();
         reader.read_to_end(&mut out).unwrap();
         assert_eq!(out, b"0123");
+    }
+
+    #[test]
+    fn tap_reader_parsed_chunk_calls_consumed_once_and_returns_wouldblock() {
+        struct ParsesEverything(usize);
+        impl Observer for ParsesEverything {
+            fn observe(&mut self, _bytes: &mut [u8]) -> Verdict {
+                Verdict::Parsed
+            }
+            fn consumed(&mut self) {
+                self.0 += 1;
+            }
+        }
+        // Two chunks available via a reader that yields them one at a time.
+        struct Chunks(Vec<&'static [u8]>);
+        impl Read for Chunks {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                if self.0.is_empty() {
+                    return Ok(0);
+                }
+                let chunk = self.0.remove(0);
+                buf[..chunk.len()].copy_from_slice(chunk);
+                Ok(chunk.len())
+            }
+        }
+        let mut reader = TapReader::new(Chunks(vec![b"one", b"two"]), ParsesEverything(0));
+        let mut buf = [0u8; 16];
+        for _ in 0..2 {
+            let err = reader
+                .read(&mut buf)
+                .expect_err("parsed chunk yields WouldBlock");
+            assert_eq!(err.kind(), io::ErrorKind::WouldBlock);
+        }
+        assert_eq!(reader.observer.0, 2, "consumed called once per parsed read");
+        assert_eq!(reader.read(&mut buf).expect("EOF"), 0);
+        assert_eq!(reader.observer.0, 2, "no consumed call for EOF");
     }
 
     #[test]
