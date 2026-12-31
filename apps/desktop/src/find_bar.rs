@@ -128,6 +128,11 @@ impl FindBar {
         }
     }
 
+    /// The text after the field, as drawn: "3 of 41", "No results", "Invalid regex" or empty.
+    pub fn label(&self) -> String {
+        count_label(&self.query, self.result.as_ref())
+    }
+
     pub fn set_result(
         &mut self,
         result: Option<Result<FindStatus, SearchError>>,
@@ -234,6 +239,7 @@ impl FindBar {
     ) -> impl IntoElement {
         div()
             .id(id)
+            .debug_selector(move || id.into())
             .flex_none()
             .h(px(20.0))
             .min_w(px(24.0))
@@ -271,6 +277,7 @@ impl FindBar {
     ) -> impl IntoElement {
         div()
             .id(id)
+            .debug_selector(move || id.into())
             .flex_none()
             .size(px(20.0))
             .flex()
@@ -301,7 +308,7 @@ impl FindBar {
 impl Render for FindBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus.is_focused(window);
-        let label = count_label(&self.query, self.result.as_ref());
+        let label = self.label();
         let error = matches!(self.result, Some(Err(SearchError::InvalidRegex(_))));
         let none = matches!(&self.result, Some(Ok(s)) if s.total == 0);
         let entity = cx.entity();

@@ -6,6 +6,7 @@
 //! - highlighting scans only the viewport plus [`HIGHLIGHT_MARGIN`] lines, never the whole history;
 //! - the pattern length is capped and the DFA has alacritty's size limits (a too-complex regex is an error, not a hang).
 
+use crate::cold_tier::ColdTier;
 use crate::{Listener, Session};
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Boundary, Column, Direction, Line, Point, Side};
@@ -133,9 +134,81 @@ pub fn build_pattern(query: &str, opts: SearchOptions) -> Result<String, SearchE
     Ok(p)
 }
 
-fn compile(query: &str, opts: SearchOptions) -> Result<RegexSearch, SearchError> {
+/// Whether a pattern can scan a block of lines joined by `'\n'` with the multiline flag and give the same matches
+/// as scanning each line alone. Cross-line and zero-width matches are detected at run time and fall back to
+/// per-line scanning; patterns with text anchors (`\A`, `\z`, `\Z`) or an inline `m`/`R`/`-` flag are refused here.
+fn joined_scan_safe(query: &str, opts: SearchOptions) -> bool {
+    if !opts.regex {
+        return !query.contains(['\n', '\r']);
+    }
+    if query.contains("\\A") || query.contains("\\z") || query.contains("\\Z") {
+        return false;
+    }
+    let bytes = query.as_bytes();
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        if bytes[i] == b'(' && bytes[i + 1] == b'?' {
+            let mut j = i + 2;
+            while j < bytes.len() {
+                match bytes[j] {
+                    b'm' | b'R' | b'-' => return false,
+                    b'i' | b's' | b'x' | b'u' | b'U' => j += 1,
+                    _ => break,
+                }
+            }
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    true
+}
+
+/// Compiles the hot-grid DFA regex, the per-line cold regex and, when line-safe, the multiline regex used to scan a
+/// whole cold block at once.
+fn compile(
+    query: &str,
+    opts: SearchOptions,
+) -> Result<(RegexSearch, regex::Regex, Option<regex::Regex>), SearchError> {
     let pattern = build_pattern(query, opts)?;
-    RegexSearch::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))
+    let dfa = RegexSearch::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
+    let plain =
+        regex::Regex::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
+    let joined = if joined_scan_safe(query, opts) {
+        let multiline = format!("(?m){pattern}");
+        Some(regex::Regex::new(&multiline).map_err(|e| SearchError::InvalidRegex(e.to_string()))?)
+    } else {
+        None
+    };
+    Ok((dfa, plain, joined))
+}
+
+fn joined_cold_regex(
+    pattern: &str,
+    query: &str,
+    opts: SearchOptions,
+) -> Result<Option<regex::Regex>, SearchError> {
+    if !joined_scan_safe(query, opts) {
+        return Ok(None);
+    }
+    let multiline = format!("(?m){pattern}");
+    regex::Regex::new(&multiline)
+        .map(Some)
+        .map_err(|e| SearchError::InvalidRegex(e.to_string()))
+}
+
+/// For an ASCII plain query, the needle used by the fast literal cold scan (lowercased unless case-sensitive).
+/// `None` for regex queries, non-ASCII queries, or queries with line breaks.
+fn cold_literal(query: &str, opts: SearchOptions) -> Option<(String, bool)> {
+    if opts.regex || !query.is_ascii() || query.is_empty() || query.contains(['\n', '\r']) {
+        return None;
+    }
+    let needle = if opts.case_sensitive {
+        query.to_string()
+    } else {
+        query.to_ascii_lowercase()
+    };
+    Some((needle, opts.case_sensitive))
 }
 
 fn grid_point(p: Point) -> GridPoint {
@@ -200,26 +273,182 @@ fn scan_lines(
     }
 }
 
+/// Appends cold-tier matches, newest stored line first, up to `out.len() == limit`. Returns `true` when a further
+/// match exists past the limit. A whole block is scanned as one text when the pattern is line-safe (one regex
+/// pass per block instead of one per line); a match that crosses a `'\n'` or has zero width falls back to the
+/// per-line scan for that block, so the result is the same as scanning each line alone.
+fn scan_cold_newest_first(
+    ct: Option<&ColdTier>,
+    regex: &regex::Regex,
+    joined_regex: Option<&regex::Regex>,
+    literal: Option<(&str, bool)>,
+    out: &mut Vec<SearchMatch>,
+    limit: usize,
+) -> bool {
+    let Some(ct) = ct else { return false };
+    let col = |b: usize| u16::try_from(b).unwrap_or(u16::MAX);
+    let joined_regex = joined_regex.filter(|_| !regex.is_match(""));
+    let mut capped = false;
+    ct.for_each_block_rev(|base, lines| {
+        if lines.is_empty() {
+            return true;
+        }
+        let mut per_line: Vec<Vec<(usize, usize)>> = vec![Vec::new(); lines.len()];
+        let mut line_scan = true;
+        if let Some((needle, case_sensitive)) =
+            literal.filter(|_| lines.iter().all(|l| l.is_ascii()))
+        {
+            // ASCII plain query in an ASCII block: byte-exact substring search (the pattern for a plain query is
+            // the escaped literal, so this gives the same matches, and a needle without line breaks cannot cross
+            // a '\n').
+            let mut joined = String::with_capacity(lines.iter().map(|l| l.len() + 1).sum());
+            let mut starts = Vec::with_capacity(lines.len());
+            for (i, line) in lines.iter().enumerate() {
+                starts.push(joined.len());
+                joined.push_str(line);
+                if i + 1 < lines.len() {
+                    joined.push('\n');
+                }
+            }
+            let lowered;
+            let hay: &str = if case_sensitive {
+                &joined
+            } else {
+                lowered = joined.to_ascii_lowercase();
+                &lowered
+            };
+            let mut from = 0;
+            while from < hay.len() {
+                let Some(pos) = hay[from..].find(needle) else {
+                    break;
+                };
+                let start = from + pos;
+                let end = start + needle.len();
+                let line_i = starts.partition_point(|&s| s <= start).saturating_sub(1);
+                let line_start = starts[line_i];
+                per_line[line_i].push((start - line_start, end - 1 - line_start));
+                from = end;
+            }
+            line_scan = false;
+        } else if let Some(jr) = joined_regex {
+            let mut joined = String::with_capacity(lines.iter().map(|l| l.len() + 1).sum());
+            let mut starts = Vec::with_capacity(lines.len());
+            for (i, line) in lines.iter().enumerate() {
+                starts.push(joined.len());
+                joined.push_str(line);
+                if i + 1 < lines.len() {
+                    joined.push('\n');
+                }
+            }
+            let mut crosses = false;
+            line_scan = false;
+            for m in jr.find_iter(&joined) {
+                let (start, end) = (m.start(), m.end());
+                if end <= start {
+                    crosses = true;
+                    break;
+                }
+                let line_i = starts.partition_point(|&s| s <= start).saturating_sub(1);
+                let line_start = starts[line_i];
+                if end > line_start + lines[line_i].len() {
+                    crosses = true;
+                    break;
+                }
+                per_line[line_i].push((start - line_start, end - 1 - line_start));
+            }
+            if crosses {
+                for v in &mut per_line {
+                    v.clear();
+                }
+                line_scan = true;
+            }
+        }
+        if line_scan {
+            for (i, line) in lines.iter().enumerate() {
+                for m in regex.find_iter(line) {
+                    per_line[i].push((m.start(), m.end().saturating_sub(1)));
+                }
+            }
+        }
+        for i in (0..lines.len()).rev() {
+            for &(s, e) in &per_line[i] {
+                if out.len() >= limit {
+                    capped = true;
+                    return false;
+                }
+                out.push(SearchMatch {
+                    start: GridPoint {
+                        line: 0,
+                        col: col(s),
+                    },
+                    end: GridPoint {
+                        line: 0,
+                        col: col(e),
+                    },
+                    cold_tier_line: Some(base + i),
+                });
+            }
+        }
+        true
+    });
+    capped
+}
+
 /// Live find state of a session: the compiled query, the current match and per-frame highlight scratch space.
 pub(crate) struct Find {
     regex: RegexSearch,
-    pub(crate) current: Option<Match>,
+    cold_regex: regex::Regex,
+    cold_joined_regex: Option<regex::Regex>,
+    cold_literal: Option<(String, bool)>,
+    /// Hot (grid) matches, newest first.
     newest_first: Vec<Match>,
+    /// Cold-tier matches, newest stored line first; warm with the hot matches up to [`MAX_MATCHES`].
+    cold_newest_first: Vec<SearchMatch>,
+    pub(crate) current: Option<Match>,
+    /// Index into `cold_newest_first` when the current match is in the cold tier (not drawn in the grid).
+    current_cold: Option<usize>,
     capped: bool,
     /// Matches near the viewport, oldest first; refilled every snapshot, capacity reused (no steady-state allocation).
     pub(crate) visible: Vec<Match>,
 }
 
+/// Recomputes the newest-first hot and cold match lists, respecting [`MAX_MATCHES`] across both.
+fn scan_matches(find: &mut Find, t: &Term<Listener>, cold: Option<&ColdTier>) {
+    let hot_capped = scan_newest_first(t, &mut find.regex, &mut find.newest_first);
+    find.cold_newest_first.clear();
+    let cold_capped = if hot_capped {
+        false
+    } else {
+        let remaining = MAX_MATCHES - find.newest_first.len();
+        let literal = find
+            .cold_literal
+            .as_ref()
+            .map(|(needle, case_sensitive)| (needle.as_str(), *case_sensitive));
+        scan_cold_newest_first(
+            cold,
+            &find.cold_regex,
+            find.cold_joined_regex.as_ref(),
+            literal,
+            &mut find.cold_newest_first,
+            remaining,
+        )
+    };
+    find.capped = hot_capped || cold_capped;
+}
+
 impl Find {
     fn status(&self) -> FindStatus {
-        let current = self
-            .current
-            .as_ref()
-            .and_then(|c| self.newest_first.iter().position(|m| m == c))
-            .map(|i| i + 1);
+        let current = if let Some(i) = self.current_cold {
+            Some(self.newest_first.len() + i + 1)
+        } else {
+            self.current
+                .as_ref()
+                .and_then(|c| self.newest_first.iter().position(|m| m == c))
+                .map(|i| i + 1)
+        };
         FindStatus {
             current,
-            total: self.newest_first.len(),
+            total: self.newest_first.len() + self.cold_newest_first.len(),
             capped: self.capped,
         }
     }
@@ -248,6 +477,11 @@ impl Session {
             RegexSearch::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
         let cold_regex =
             regex::Regex::new(&pattern).map_err(|e| SearchError::InvalidRegex(e.to_string()))?;
+        let cold_joined_regex = joined_cold_regex(&pattern, query, opts)?;
+        let literal = cold_literal(query, opts);
+        let literal = literal
+            .as_ref()
+            .map(|(needle, case_sensitive)| (needle.as_str(), *case_sensitive));
 
         let t = self.term.lock();
         let mut found: Vec<SearchMatch> = Vec::new();
@@ -266,32 +500,15 @@ impl Session {
         // Also search the compressed cold tier (TERM-005 / TERM-006), newest first.
         if !capped {
             let cold_tier = self.cold_tier.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(ct) = cold_tier.as_ref() {
-                let lines: Vec<String> = ct.iter().collect();
-                for (idx, line) in lines.iter().enumerate().rev() {
-                    if found.len() >= MAX_MATCHES {
-                        capped = true;
-                        break;
-                    }
-                    let cold_idx = idx;
-                    for m in cold_regex.find_iter(line) {
-                        if found.len() >= MAX_MATCHES {
-                            capped = true;
-                            break;
-                        }
-                        found.push(SearchMatch {
-                            start: GridPoint {
-                                line: 0,
-                                col: m.start() as u16,
-                            },
-                            end: GridPoint {
-                                line: 0,
-                                col: m.end().saturating_sub(1) as u16,
-                            },
-                            cold_tier_line: Some(cold_idx),
-                        });
-                    }
-                }
+            if scan_cold_newest_first(
+                cold_tier.as_ref(),
+                &cold_regex,
+                cold_joined_regex.as_ref(),
+                literal,
+                &mut found,
+                MAX_MATCHES,
+            ) {
+                capped = true;
             }
         }
 
@@ -324,7 +541,7 @@ impl Session {
         // Lock order everywhere: term, then find.
         let mut t = self.term.lock();
         let mut slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
-        let mut regex = match compiled {
+        let (mut regex, cold_regex, cold_joined_regex) = match compiled {
             Ok(r) => r,
             Err(e) => {
                 *slot = None;
@@ -333,7 +550,26 @@ impl Session {
         };
         self.output_since_find.store(false, Ordering::Relaxed);
         let mut newest_first = Vec::new();
-        let capped = scan_newest_first(&t, &mut regex, &mut newest_first);
+        let hot_capped = scan_newest_first(&t, &mut regex, &mut newest_first);
+        let mut cold_newest_first = Vec::new();
+        let cold_capped = if hot_capped {
+            false
+        } else {
+            let cold_tier = self.cold_tier.lock().unwrap_or_else(|e| e.into_inner());
+            let literal = cold_literal(query, opts);
+            let literal = literal
+                .as_ref()
+                .map(|(needle, case_sensitive)| (needle.as_str(), *case_sensitive));
+            scan_cold_newest_first(
+                cold_tier.as_ref(),
+                &cold_regex,
+                cold_joined_regex.as_ref(),
+                literal,
+                &mut cold_newest_first,
+                MAX_MATCHES - newest_first.len(),
+            )
+        };
+        let capped = hot_capped || cold_capped;
         let current = if t.grid().display_offset() == 0 {
             newest_first.first().cloned()
         } else if newest_first.is_empty() {
@@ -346,13 +582,24 @@ impl Session {
             let view_bottom = Point::new(Line(rows - 1 - offset), t.last_column());
             t.search_next(&mut regex, view_bottom, Direction::Left, Side::Left, None)
         };
+        // No hot match: the newest cold-tier match is current (cold lines are not drawn in the grid).
+        let current_cold = match (&current, cold_newest_first.is_empty()) {
+            (Some(_), _) => None,
+            (None, false) => Some(0),
+            (None, true) => None,
+        };
         if let Some(m) = &current {
             scroll_to(&mut t, m);
         }
         let find = Find {
             regex,
-            current,
+            cold_regex,
+            cold_joined_regex,
+            cold_literal: cold_literal(query, opts),
             newest_first,
+            cold_newest_first,
+            current,
+            current_cold,
             capped,
             visible: Vec::new(),
         };
@@ -362,51 +609,46 @@ impl Session {
     }
 
     /// Moves to the next older (`older = true`, Enter) or newer (⇧Enter) match, wrapping around, and scrolls to it.
-    /// If output arrived since the count, the count is refreshed first. `None` when no find is active.
+    /// Hot and cold-tier matches are one newest-first list; moving to a cold-tier match changes the status only
+    /// (cold lines are not drawn in the grid, so the view stays where it is). The count is refreshed on every step,
+    /// so a resize or new output never leaves a stale match. `None` when no find is active.
     pub fn find_step(&self, older: bool) -> Option<FindStatus> {
         let mut t = self.term.lock();
         let mut slot = self.find.lock().unwrap_or_else(|e| e.into_inner());
         let find = slot.as_mut()?;
-        // A resize (reflow) or trimmed scrollback can leave the current match outside the grid: start over from the
-        // bottom rather than index outside it (found by tests/frame_diff.rs).
-        let in_grid = |p: &Point| {
-            p.line >= t.topmost_line()
-                && p.line <= t.bottommost_line()
-                && p.column <= t.last_column()
+        self.output_since_find.store(false, Ordering::Relaxed);
+        let cold_tier = self.cold_tier.lock().unwrap_or_else(|e| e.into_inner());
+        scan_matches(find, &t, cold_tier.as_ref());
+        drop(cold_tier);
+        let hot_len = find.newest_first.len();
+        let cold_len = find.cold_newest_first.len();
+        let total = hot_len + cold_len;
+        if total == 0 {
+            find.current = None;
+            find.current_cold = None;
+            return Some(find.status());
+        }
+        let current = if let Some(i) = find.current_cold {
+            (i < cold_len).then_some(hot_len + i)
+        } else {
+            find.current
+                .as_ref()
+                .and_then(|c| find.newest_first.iter().position(|m| m == c))
         };
-        let current = find
-            .current
-            .clone()
-            .filter(|c| in_grid(c.start()) && in_grid(c.end()));
         let next = match current {
-            Some(cur) => {
-                let (origin, direction) = if older {
-                    (
-                        t.expand_wide(*cur.start(), Direction::Left)
-                            .sub(&*t, Boundary::None, 1),
-                        Direction::Left,
-                    )
-                } else {
-                    (
-                        t.expand_wide(*cur.end(), Direction::Right)
-                            .add(&*t, Boundary::None, 1),
-                        Direction::Right,
-                    )
-                };
-                t.search_next(&mut find.regex, origin, direction, Side::Left, None)
-            }
-            None => {
-                let bottom = Point::new(t.bottommost_line(), t.last_column());
-                t.search_next(&mut find.regex, bottom, Direction::Left, Side::Left, None)
-            }
+            Some(p) if older => (p + 1) % total,
+            Some(p) => (p + total - 1) % total,
+            None => 0,
         };
-        if self.output_since_find.swap(false, Ordering::Relaxed) {
-            find.capped = scan_newest_first(&t, &mut find.regex, &mut find.newest_first);
+        if next < hot_len {
+            let m = find.newest_first[next].clone();
+            scroll_to(&mut t, &m);
+            find.current = Some(m);
+            find.current_cold = None;
+        } else {
+            find.current = None;
+            find.current_cold = Some(next - hot_len);
         }
-        if let Some(m) = &next {
-            scroll_to(&mut t, m);
-        }
-        find.current = next;
         Some(find.status())
     }
 
@@ -470,5 +712,126 @@ mod tests {
         assert_eq!(build_pattern("", o), Err(SearchError::Empty));
         let long = "x".repeat(MAX_QUERY_LEN + 1);
         assert_eq!(build_pattern(&long, o), Err(SearchError::TooLong));
+    }
+
+    /// A stream that never delivers bytes and never ends: the session stays open for the whole test.
+    struct Never;
+    impl std::io::Read for Never {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            loop {
+                std::thread::park();
+            }
+        }
+    }
+
+    /// A session with hot matches (two, one in scrollback) and two cold-tier matches for "needle".
+    fn mixed_session() -> Session {
+        use crate::{NoControl, Size, Stream, StreamSpec};
+        use std::sync::Arc;
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(|| {
+                Ok(Stream {
+                    reader: Box::new(Never),
+                    writer: Box::new(std::io::sink()),
+                    control: Arc::new(NoControl),
+                    banner: None,
+                })
+            }),
+        };
+        let size = Size {
+            cols: 80,
+            rows: 24,
+            cell_width: 8,
+            cell_height: 16,
+        };
+        let mut prelude = String::from("hot needle old\r\n");
+        for i in 0..30 {
+            prelude.push_str(&format!("filler {i}\r\n"));
+        }
+        prelude.push_str("hot needle new\r\n");
+        let mut s =
+            Session::spawn_stream_seeded(spec, size, prelude.as_bytes(), |_| {}).expect("spawn");
+        s.set_scrollback_cap(Some(64 * 1024));
+        s.record_scrollback_text("cold needle old\ncold needle newer\n");
+        s
+    }
+
+    const PLAIN: SearchOptions = SearchOptions {
+        case_sensitive: false,
+        regex: false,
+    };
+
+    /// Mixed hot+cold: the count covers both tiers (newest hot first, then newest cold), stepping moves through
+    /// both, only a hot match scrolls the grid, and the list wraps in both directions.
+    #[test]
+    fn find_counts_and_steps_through_hot_and_cold_matches() {
+        let s = mixed_session();
+        let st = s.find("needle", PLAIN).expect("find");
+        assert_eq!((st.current, st.total, st.capped), (Some(1), 4, false));
+        let st = s.find_step(true).expect("active");
+        assert_eq!(st.current, Some(2));
+        let hot_offset = s.snapshot(&crate::Palette::default()).display_offset;
+        assert!(hot_offset > 0, "a hot scrollback match scrolls the grid");
+        let st = s.find_step(true).expect("active");
+        assert_eq!(st.current, Some(3), "first cold-tier match");
+        let cold_offset = s.snapshot(&crate::Palette::default()).display_offset;
+        assert_eq!(
+            cold_offset, hot_offset,
+            "a cold-tier match does not scroll the grid"
+        );
+        let st = s.find_step(true).expect("active");
+        assert_eq!(st.current, Some(4), "second cold-tier match");
+        assert_eq!(
+            s.snapshot(&crate::Palette::default()).display_offset,
+            hot_offset
+        );
+        let st = s.find_step(true).expect("active");
+        assert_eq!(st.current, Some(1), "wraps to the newest hot match");
+        let st = s.find_step(false).expect("active");
+        assert_eq!(
+            st.current,
+            Some(4),
+            "⇧Enter wraps back to the oldest cold match"
+        );
+        let r = s.search("needle", PLAIN).expect("search");
+        assert_eq!(r.matches.len(), 4);
+        assert_eq!(
+            r.matches
+                .iter()
+                .filter(|m| m.cold_tier_line.is_some())
+                .count(),
+            2
+        );
+        s.find_clear();
+        assert!(!s.find_active());
+    }
+
+    /// Cold-only matches: the newest cold match is current and the grid stays at the bottom. Past [`MAX_MATCHES`]
+    /// the combined count caps at 1000 and reports capped, and stepping keeps moving within the cap.
+    #[test]
+    fn find_cold_only_and_cap_across_tiers() {
+        let s = mixed_session();
+        let st = s.find("cold needle", PLAIN).expect("find");
+        assert_eq!((st.current, st.total, st.capped), (Some(1), 2, false));
+        assert_eq!(
+            s.snapshot(&crate::Palette::default()).display_offset,
+            0,
+            "cold matches never scroll the grid"
+        );
+        assert_eq!(s.find_step(true).expect("active").current, Some(2));
+
+        s.record_scrollback_text(&"x ".repeat(1200));
+        let st = s.find("x", PLAIN).expect("find");
+        assert_eq!(
+            (st.current, st.total, st.capped),
+            (Some(1), MAX_MATCHES, true)
+        );
+        let r = s.search("x", PLAIN).expect("search");
+        assert!(r.capped);
+        assert_eq!(r.matches.len(), MAX_MATCHES);
+        let st = s.find_step(true).expect("active");
+        assert_eq!((st.current, st.total), (Some(2), MAX_MATCHES));
+        s.find_clear();
     }
 }

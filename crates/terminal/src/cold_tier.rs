@@ -178,6 +178,24 @@ impl ColdTier {
         }
     }
 
+    /// Visits stored blocks newest first: calls `f(base_index, lines)` with the block's lines and the global index
+    /// of its first line (0 = oldest stored). Decompresses one block at a time and never copies the lines. Stops
+    /// early when `f` returns `false`.
+    pub(crate) fn for_each_block_rev(&self, mut f: impl FnMut(usize, &[String]) -> bool) {
+        let mut remaining = self.lines;
+        for block in self.blocks.iter().rev() {
+            let count = block.line_count.min(remaining);
+            let base = remaining - count;
+            if let Ok(lines) = block.decompress() {
+                let shown = lines.len().min(count);
+                if !f(base, &lines[..shown]) {
+                    return;
+                }
+            }
+            remaining = base;
+        }
+    }
+
     /// Returns current stats.
     pub fn stats(&self) -> ColdTierStats {
         ColdTierStats {
