@@ -48,6 +48,7 @@ pub(crate) mod keys {
     pub const TOGGLE_HIDDEN: &str = if MAC { "cmd-shift-." } else { "ctrl-shift-." };
     pub const PERMISSIONS: &str = if MAC { "cmd-i" } else { "ctrl-i" };
     pub const DELETE: &str = if MAC { "cmd-backspace" } else { "delete" };
+    pub const EDIT: &str = if MAC { "cmd-e" } else { "f4" };
     pub const SELECT_ALL: &str = if MAC { "cmd-a" } else { "ctrl-a" };
     /// Clipboard keys inside a text field (BUG-057). Off macOS also the app's Ctrl+Shift chords and the
     /// Ctrl/Shift+Insert, Shift+Delete conventions.
@@ -452,6 +453,8 @@ pub struct FilesPanel {
     confirm_chmod: Option<ChmodConfirm>,
     /// Request generation of the pending delete count (separate from listing generations: minor 13).
     count_gen: u64,
+    /// Remote files opened in the external editor that have already been launched (avoids relaunching on every render).
+    opened_edits: std::collections::HashSet<u64>,
     /// Keyboard state of the card that owns the keyboard (conflict, delete, chmod).
     nav: CardNav,
     width: Rc<Cell<f32>>,
@@ -799,6 +802,7 @@ impl FilesPanel {
             chmod: None,
             confirm_chmod: None,
             count_gen: 0,
+            opened_edits: std::collections::HashSet::new(),
             nav: CardNav {
                 id: None,
                 selected: None,
@@ -1016,6 +1020,7 @@ impl FilesPanel {
         }
     }
 
+    #[allow(dead_code)]
     fn download_selected(&mut self, cx: &mut Context<Self>) {
         let Some(e) = self.list.selected_entry().cloned() else {
             return;
@@ -1046,6 +1051,20 @@ impl FilesPanel {
         let _ = name;
         self.fc
             .update(cx, |c, cx| c.download_edit(remote.clone(), cx))
+    }
+
+    /// Handles the "Edit" key: downloads the selected file and opens it in the external editor.
+    fn edit_selected(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Some(e) = self.list.entry_at(i).cloned()
+            && !e.is_dir
+            && !e.is_symlink
+            && let Some(full) = join_remote(&self.list.path, &e.name)
+        {
+            let id = self.start_edit(full, e.name.clone(), cx);
+            if id > 0 {
+                cx.notify();
+            }
+        }
     }
 
     /// Saves the edited local copy of edit session `id` back to the remote path (safe save: temp + rename,
@@ -1084,6 +1103,22 @@ impl FilesPanel {
             let _ = std::process::Command::new("cmd")
                 .args(["/c", "start", "", "", local.to_string_lossy().as_ref()])
                 .spawn();
+        }
+    }
+
+    /// Opens any edit sessions whose baseline has arrived and that haven't been launched yet.
+    fn open_pending_edits(&mut self, cx: &mut Context<Self>) {
+        let to_open: Vec<(u64, PathBuf)> = {
+            let fc = self.fc.read(cx);
+            fc.edit_sessions
+                .iter()
+                .filter(|(id, s)| s.baseline.is_some() && !self.opened_edits.contains(id))
+                .map(|(id, s)| (*id, s.local.clone()))
+                .collect()
+        };
+        for (id, local) in to_open {
+            Self::open_external_editor(&local);
+            self.opened_edits.insert(id);
         }
     }
 
@@ -1688,6 +1723,11 @@ impl FilesPanel {
             k if k == keys::TOGGLE_HIDDEN => self.list.toggle_hidden(),
             k if k == keys::PERMISSIONS => self.begin_chmod(window, cx),
             k if k == keys::DELETE => self.begin_delete(cx),
+            k if k == keys::EDIT => {
+                if let Some(i) = cur {
+                    self.edit_selected(i, cx);
+                }
+            }
             "f2" => self.begin_rename(window, cx),
             "down" => self.list.select(cur.map_or(0, |i| i + 1)),
             "up" => self.list.select(cur.map_or(0, |i| i.saturating_sub(1))),
@@ -2036,12 +2076,14 @@ impl FilesPanel {
                     }),
             )
             .child(
-                tool_button("files-download", "download", can_download, false)
-                    .tooltip(tip("Download to your Downloads folder", &["↵"]))
+                tool_button("files-edit", "pencil", can_download, false)
+                    .tooltip(tip("Edit in external editor", &["F4"]))
                     .when(can_download, |d| {
                         d.on_click(cx.listener(|p, _, window, cx| {
                             window.focus(&p.list_focus, cx);
-                            p.download_selected(cx);
+                            if let Some(i) = p.list.selected {
+                                p.edit_selected(i, cx);
+                            }
                             cx.notify();
                         }))
                     }),
@@ -3444,6 +3486,176 @@ impl FilesPanel {
         Some(d)
     }
 
+    fn edit_questions(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let questions = self.fc.read(cx).edit_questions.clone();
+        if questions.is_empty() {
+            return None;
+        }
+        let mut list = div().flex().flex_col();
+        for q in &questions {
+            let id = q.id;
+            let is_changed = matches!(q.kind, myterm_files::EditQuestionKind::Changed { .. });
+            let keep_local_label = format!("Keep mine as {}.local", q.name);
+            let mut d = div()
+                .id(("edit-question-card", id as usize))
+                .mx(px(6.0))
+                .my(px(4.0))
+                .px(px(8.0))
+                .py(px(6.0))
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .rounded(px(size::R_SM))
+                .bg(c(color::RAISED))
+                .border_1()
+                .border_color(c(color::WARN).opacity(0.6))
+                .text_size(px(size::UI_SECONDARY))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(icon("status-error", 14.0, color::WARN))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_color(c(color::TEXT))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(q.detail.clone()),
+                        ),
+                )
+                .child(
+                    div()
+                        .font_family(theme::MONO_FONT)
+                        .text_size(px(11.0))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(q.path.clone()),
+                );
+            let mut btns = div().flex().flex_wrap().gap(px(6.0)).pt(px(2.0));
+            if is_changed {
+                btns = btns
+                    .child({
+                        div()
+                            .id(("eq-overwrite", id as usize))
+                            .h(px(24.0))
+                            .px(px(10.0))
+                            .flex()
+                            .items_center()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .bg(c(color::ACCENT))
+                            .text_color(c(color::ON_FILL))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(px(size::UI_SECONDARY))
+                            .child("Overwrite")
+                            .on_click(cx.listener(move |p, _, _, cx| {
+                                p.answer_edit(id, myterm_files::EditAnswer::Proceed, cx);
+                                cx.notify();
+                            }))
+                    })
+                    .child({
+                        let label = keep_local_label.clone();
+                        div()
+                            .id(("eq-keep-local", id as usize))
+                            .h(px(24.0))
+                            .px(px(10.0))
+                            .flex()
+                            .items_center()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .border_1()
+                            .border_color(c(color::SEPARATOR))
+                            .text_color(c(color::TEXT))
+                            .text_size(px(size::UI_SECONDARY))
+                            .child(label)
+                            .on_click(cx.listener(move |p, _, _, cx| {
+                                p.answer_edit(id, myterm_files::EditAnswer::Keep, cx);
+                                if let Some(session) = p.fc.read(cx).edit_sessions.get(&id) {
+                                    let local = session.local.clone();
+                                    let local_local = local.with_extension("local");
+                                    let _ = std::fs::copy(&local, &local_local);
+                                }
+                                cx.notify();
+                            }))
+                    })
+                    .child({
+                        let name = q.name.clone();
+                        let path = q.path.clone();
+                        div()
+                            .id(("eq-open-both", id as usize))
+                            .h(px(24.0))
+                            .px(px(10.0))
+                            .flex()
+                            .items_center()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .border_1()
+                            .border_color(c(color::SEPARATOR))
+                            .text_color(c(color::TEXT))
+                            .text_size(px(size::UI_SECONDARY))
+                            .child("Open both")
+                            .on_click(cx.listener(move |p, _, _, cx| {
+                                p.answer_edit(id, myterm_files::EditAnswer::Keep, cx);
+                                if let Some(session) = p.fc.read(cx).edit_sessions.get(&id) {
+                                    let local = session.local.clone();
+                                    Self::open_external_editor(&local);
+                                    let rid =
+                                        p.start_edit(path.clone(), format!("{}.remote", name), cx);
+                                    if rid > 0 {
+                                        p.opened_edits.insert(rid);
+                                    }
+                                }
+                                cx.notify();
+                            }))
+                    });
+            } else {
+                btns = btns
+                    .child(
+                        div()
+                            .id(("eq-proceed", id as usize))
+                            .h(px(24.0))
+                            .px(px(10.0))
+                            .flex()
+                            .items_center()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .bg(c(color::ACCENT))
+                            .text_color(c(color::ON_FILL))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_size(px(size::UI_SECONDARY))
+                            .child("Proceed")
+                            .on_click(cx.listener(move |p, _, _, cx| {
+                                p.answer_edit(id, myterm_files::EditAnswer::Proceed, cx);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id(("eq-keep", id as usize))
+                            .h(px(24.0))
+                            .px(px(10.0))
+                            .flex()
+                            .items_center()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .border_1()
+                            .border_color(c(color::SEPARATOR))
+                            .text_color(c(color::TEXT))
+                            .text_size(px(size::UI_SECONDARY))
+                            .child("Keep")
+                            .on_click(cx.listener(move |p, _, _, cx| {
+                                p.answer_edit(id, myterm_files::EditAnswer::Keep, cx);
+                                cx.notify();
+                            })),
+                    );
+            }
+            d = d.child(btns);
+            list = list.child(d);
+        }
+        Some(list)
+    }
+
     fn transfers(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         // A snapshot of the shared queue (bounded: queue cap, 50 history rows), so listeners can borrow `cx`.
         let tm = self.fc.read(cx).transfers.clone();
@@ -3699,6 +3911,7 @@ impl FilesPanel {
 impl Render for FilesPanel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_card(window, cx);
+        self.open_pending_edits(cx);
         let ready = self.conn == Conn::Ready;
         let width = self.width.clone();
         let entity = cx.entity().downgrade();
@@ -3794,6 +4007,7 @@ impl Render for FilesPanel {
             )
             .child(self.footer())
             .children(self.transfers(cx))
+            .children(self.edit_questions(cx))
     }
 }
 
