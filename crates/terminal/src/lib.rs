@@ -56,6 +56,7 @@ use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::{Flags, Hyperlink};
 use alacritty_terminal::term::{Config, Term, TermMode};
+#[cfg(unix)]
 use alacritty_terminal::tty;
 use notice::{Pending, clip_title};
 use std::borrow::Cow;
@@ -457,11 +458,26 @@ fn own_pty_parser() -> bool {
 }
 
 /// The PTY as the event loop sees it: on Unix wrapped so OSC 7 reports and the output tee see every chunk
-/// (`MyTerm-pty-tap`).
+/// (`MyTerm-pty-tap`); on Windows the ConPTY adapter whose pump thread hands every chunk to the same tee.
 #[cfg(unix)]
 type LoopPty = myterm_pty_tap::TapPty<PtyObserver>;
-#[cfg(not(unix))]
-type LoopPty = tty::Pty;
+#[cfg(windows)]
+type LoopPty = myterm_win_conpty::EventedConpty<WinPtyObserver>;
+
+/// Windows: hands every ConPTY output chunk to the session's output tee (session logging, TERM-014) before the
+/// VT parser sees it.
+#[cfg(windows)]
+struct WinPtyObserver {
+    tee: tee::TeeReader,
+}
+
+#[cfg(windows)]
+impl myterm_win_conpty::Observer for WinPtyObserver {
+    fn observe(&mut self, bytes: &mut [u8]) -> myterm_win_conpty::Verdict {
+        self.tee.observe(bytes);
+        myterm_win_conpty::Verdict::Pass(bytes.len())
+    }
+}
 
 type PtyThread = std::thread::JoinHandle<(
     EventLoop<LoopPty, Listener>,
@@ -508,7 +524,7 @@ pub struct Session {
     cwd: Arc<CwdSlot>,
     /// The child's exit status, once it exited (PTY sessions).
     exit: Arc<Mutex<Option<String>>>,
-    /// Received-output observer mailbox (TERM-014); `None` where output can't be observed (Windows PTY).
+    /// Received-output observer mailbox (TERM-014).
     tee: Option<Arc<tee::Tee>>,
     input_lock: InputLock,
     /// The PTY child's process id (PTY sessions on Unix).
@@ -584,18 +600,19 @@ impl Session {
         };
 
         let env = child_env(cmd);
-        let options = tty::Options {
-            shell: cmd
-                .program
-                .as_ref()
-                .map(|p| tty::Shell::new(p.clone(), cmd.args.clone())),
-            working_directory: cmd.working_directory.clone(),
-            drain_on_exit: true,
-            env,
-            #[cfg(target_os = "windows")]
-            escape_args: true,
+        #[cfg(unix)]
+        let pty = {
+            let options = tty::Options {
+                shell: cmd
+                    .program
+                    .as_ref()
+                    .map(|p| tty::Shell::new(p.clone(), cmd.args.clone())),
+                working_directory: cmd.working_directory.clone(),
+                drain_on_exit: true,
+                env,
+            };
+            tty::new(&options, size.window_size(), 0)?
         };
-        let pty = tty::new(&options, size.window_size(), 0)?;
         #[cfg(unix)]
         let child_pid = Some(pty.child().id());
         #[cfg(not(unix))]
@@ -608,7 +625,6 @@ impl Session {
         // Before the event loop starts: the child's first output lands after the prelude.
         seed(&term, prelude);
         let cwd = CwdSlot::new();
-        #[cfg(unix)]
         let tee = Arc::new(tee::Tee::default());
         #[cfg(unix)]
         let filter_slot = Arc::new(filter::FilterSlot::default());
@@ -647,11 +663,28 @@ impl Session {
             };
             myterm_pty_tap::TapPty::new(pty, observer)?
         };
-        // Windows: the ConPTY reader can't be wrapped (see MyTerm-pty-tap), so its output can't be observed yet.
+        #[cfg(windows)]
+        let pty = {
+            let observer = WinPtyObserver {
+                tee: tee::TeeReader::new(tee.clone()),
+            };
+            let options = myterm_win_conpty::ConptyOptions {
+                program: cmd
+                    .program
+                    .clone()
+                    .unwrap_or_else(|| "powershell".to_string()),
+                args: cmd.args.clone(),
+                cwd: cmd.working_directory.clone(),
+                env: env.into_iter().collect(),
+                cols: size.cols,
+                rows: size.rows,
+            };
+            myterm_win_conpty::EventedConpty::spawn(&options, observer)?
+        };
         #[cfg(unix)]
-        let (tee, filter_slot) = (Some(tee), Some(filter_slot));
-        #[cfg(not(unix))]
-        let (tee, filter_slot) = (None, None);
+        let filter = Some(filter_slot);
+        #[cfg(windows)]
+        let filter: Option<Arc<filter::FilterSlot>> = None;
         let event_loop = EventLoop::new(term.clone(), listener, pty, true, false)?;
         let sender = event_loop.channel();
         let _ = sender_cell.set(ReplySink::Pty(sender.clone()));
@@ -682,10 +715,10 @@ impl Session {
             output_seq,
             cwd,
             exit,
-            tee,
             input_lock,
             child_pid,
-            filter: filter_slot,
+            tee: Some(tee),
+            filter,
             gate,
             feeder,
             answerback,
@@ -894,8 +927,8 @@ impl Session {
     }
 
     /// Installs (or with `None` removes) the observer of received output (session logging, TERM-014). It sees each
-    /// chunk the VT parser gets from the next chunk on; locally drawn status lines are not passed on. Never waits
-    /// for the I/O thread. `Unsupported` where output can't be observed yet (local shells on Windows).
+    /// chunk the VT parser gets from the next chunk on (local PTYs on Unix and Windows, and streams); locally drawn
+    /// status lines are not passed on. Never waits for the I/O thread.
     pub fn set_output_sink(&self, sink: Option<OutputSink>) -> std::io::Result<()> {
         match &self.tee {
             Some(t) => {

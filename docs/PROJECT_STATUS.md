@@ -22,14 +22,14 @@ and never quote a progress percentage that doesn't come from it.
 
 | Tier | Total | Planned | In progress | Partial | Implemented | Verified | Blocked | Deferred | Implemented or verified | Verified |
 |---|---|---|---|---|---|---|---|---|---|---|
-| P0 | 96 | 4 | 0 | 8 | 83 | 1 | 0 | 0 | 87.5 % | 1.0 % |
+| P0 | 96 | 4 | 0 | 8 | 82 | 2 | 0 | 0 | 87.5 % | 2.1 % |
 | P1 | 78 | 60 | 0 | 9 | 9 | 0 | 0 | 0 | 11.5 % | 0.0 % |
 | P2 | 59 | 55 | 1 | 3 | 0 | 0 | 0 | 0 | 0.0 % | 0.0 % |
-| **All** | 233 | 119 | 1 | 20 | 92 | 1 | 0 | 0 | 39.9 % | 0.4 % |
+| **All** | 233 | 119 | 1 | 20 | 91 | 2 | 0 | 0 | 39.9 % | 0.9 % |
 
-Verified per area: ai 0/1 · app 0/23 · appliances 0/1 · automation 0/8 · containers 0/2 · databases 0/1 · editor 0/4 · enterprise 0/10 · extensibility 0/3 · files 0/15 · incident 0/1 · mobile 0/1 · monitoring 0/1 · protocols 0/19 · release 0/2 · safety 0/4 · search 0/1 · serial 0/5 · servers 0/2 · sessions 0/30 · sftp 0/1 · ssh 0/30 · sync 0/1 · teams 0/1 · terminal 1/47 · toolbox 0/6 · transfers 0/1 · tunnels 0/3 · update 0/2 · vault 0/6 · workspaces 0/1.
-P0 delivery waves: wave 1: 0/32 verified · wave 2: 0/58 verified · wave 3: 1/6 verified.
-Verified features applicable per platform: macOS 1 · Windows 1 · Linux 1.
+Verified per area: ai 0/1 · app 0/23 · appliances 0/1 · automation 0/8 · containers 0/2 · databases 0/1 · editor 0/4 · enterprise 0/10 · extensibility 0/3 · files 0/15 · incident 0/1 · mobile 0/1 · monitoring 0/1 · protocols 0/19 · release 0/2 · safety 0/4 · search 0/1 · serial 0/5 · servers 0/2 · sessions 0/30 · sftp 0/1 · ssh 0/30 · sync 0/1 · teams 0/1 · terminal 2/47 · toolbox 0/6 · transfers 0/1 · tunnels 0/3 · update 0/2 · vault 0/6 · workspaces 0/1.
+P0 delivery waves: wave 1: 0/32 verified · wave 2: 1/58 verified · wave 3: 1/6 verified.
+Verified features applicable per platform: macOS 2 · Windows 2 · Linux 2.
 
 ### Regression requirements (from `docs/bugs.toml`)
 

@@ -4136,8 +4136,6 @@ impl SessionEditor {
             }
             Err(e) => (format!("→ can't log: {e}"), true),
         };
-        let local_note = (self.kind == Kind::Local && cfg!(windows))
-            .then_some("Local shells can't be logged on Windows yet: their output isn't tapped.");
         div()
             .flex()
             .flex_col()
@@ -4147,7 +4145,6 @@ impl SessionEditor {
             .child(Self::hint_line(
                 "Never only stops the automatic start: Pane › Start or stop logging still works and uses the settings below.",
             ))
-            .when_some(local_note, |d, n| d.child(Self::hint_line(n)))
             .child(Self::row(
                 "Folder",
                 div()
