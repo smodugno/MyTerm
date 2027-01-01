@@ -2727,8 +2727,8 @@ id = "REL-001"
 name = "Reproducible builds, CycloneDX SBOM, signed artifacts and build provenance attestations"
 area = "release"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
 acceptance = '''
 1. Every release artifact has a CycloneDX SBOM covering all crates and bundled binaries (ConPTY/OpenConsole, fonts). [all]
@@ -2738,7 +2738,7 @@ acceptance = '''
 Regression requirements: REG-052, REG-056
 '''
 wave = 2
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: SBOM, provenance attestations, signed update metadata. Goal (not gate): bit-for-bit reproducibility"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: SBOM, provenance attestations, signed update metadata. Goal (not gate): bit-for-bit reproducibility. Implemented 2027-01-01 on feature/rel-001-sbom-provenance: (1) CycloneDX SBOM — new `xtask sbom <outfile>` (xtask/src/sbom.rs) reads Cargo.lock and emits a CycloneDX 1.5 JSON with every crate (including vendored third_party/russh) plus the bundled binaries (ConPTY/OpenConsole/fonts) as file components, validates structure before writing, and `sbom --check` regenerates and diffs (CI). Covered by 6 new xtask unit tests (valid+covers workspace/bundled binaries, deterministic serialNumber, rejects non-CycloneDX/empty components/non-purl/duplicate purls, missing Cargo.lock, --check fresh-vs-stale) and a release-build.yml step that generates/attests/uploads the SBOM, re-runs it with the fixed SOURCE_DATE_EPOCH and diffs it, and adds it to SHA256SUMS (11 entries). (2) Provenance — actions/attest-build-provenance was already in the checksums/draft-release jobs; the SBOM now gets its own attestation, and SHA256SUMS covers every artifact including the SBOM (all Actions SHA-pinned; cargo-deny + cargo-audit advisories gate on both lockfiles already in security.yml = REG-056). (3) Reproducible builds — build job now sets CARGO_INCREMENTAL=0 and SOURCE_DATE_EPOCH from the commit, the Linux AlmaLinux build adds --remap-path-prefix=/src=/build and inherits both, builds stay --locked; scripts/release/reproducible.sh builds the Linux tar.gz twice and compares SHA-256 (documented, run before tagging; not run in this Windows session and not a per-run CI gate). (4) signing fallback is already conditional (sign-macos/sign-windows go unsigned when secrets are absent, see docs/release/SIGNING.md). Acceptance 3's full tar.gz bit-identity is provided by reproducible.sh but was not demonstrated end-to-end here (Linux double-build not run on Windows) — owner should run the script before tagging. Gates: cargo fmt/clippy -D warnings clean, cargo test -p xtask 26 passed, cargo xtask status --check ok."
 
 [[feature]]
 id = "BENCH-001"
