@@ -16,6 +16,7 @@ mod cmd_history;
 mod cold;
 mod commander;
 mod connect;
+mod copy_mode;
 mod credentials_view;
 mod file_conn;
 mod file_list;
@@ -171,7 +172,8 @@ actions!(
         SaveTemplate,
         OpenWorkspaces,
         ConnectColdTabs,
-        OpenNotificationCenter
+        OpenNotificationCenter,
+        EnterCopyMode,
     ]
 );
 
@@ -382,6 +384,10 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
     // F13 opens the notification center (lists and dismisses toasts by keyboard). Unusual but free on every
     // platform and never a shell chord.
     b.push(KeyBinding::new("f13", OpenNotificationCenter, None));
+    // TERM-117: the Leader on macOS (Cmd+;) enters copy mode or toggles the hints; Windows/Linux use
+    // Ctrl+Shift+Space, handled in the terminal's key handler so it can never reach the PTY.
+    #[cfg(target_os = "macos")]
+    b.push(KeyBinding::new("cmd-;", EnterCopyMode, None));
     b
 }
 

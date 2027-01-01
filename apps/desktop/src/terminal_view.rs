@@ -2,12 +2,14 @@
 
 use crate::auth_card::{AuthEvent, AuthPane, TypeAheadFate};
 use crate::connect::SshTarget;
+use crate::copy_mode::{Hints, Motion, ViCopy, ViMode};
 use crate::keys::{self, Mods};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, lit, size};
 use crate::{
-    ClearScrollback, Copy, CopyLastOutput, DismissPaneNotes, Find, FocusLinks, NextPrompt, Paste,
-    PrevPrompt, SendBreak, SendSavedPassword, StartXQuartz, ZoomIn, ZoomOut, ZoomReset,
+    ClearScrollback, Copy, CopyLastOutput, DismissPaneNotes, EnterCopyMode, Find, FocusLinks,
+    NextPrompt, Paste, PrevPrompt, SendBreak, SendSavedPassword, StartXQuartz, ZoomIn, ZoomOut,
+    ZoomReset,
 };
 use find_bar::{FindBar, FindBarEvent};
 use futures::StreamExt;
@@ -466,6 +468,10 @@ pub struct TerminalView {
     scroll_acc: f32,
     /// Ctrl + wheel parts of a zoom step not taken yet (issue #278).
     zoom_acc: f32,
+    /// TERM-117: vi-style copy mode (Leader) and the on-screen hint labels; `None` when not active.
+    copy_mode: Option<ViCopy>,
+    /// The display offset the copy-mode rows were taken from, so new output re-bases the cursor.
+    copy_offset: usize,
     selecting: bool,
     /// Where the pointer was at the last move of the selection drag (window px), for autoscroll ticks.
     sel_pointer: Option<Point<Pixels>>,
@@ -1082,6 +1088,8 @@ impl TerminalView {
             resize_held: false,
             saved_password: None,
             _saved_task: None,
+            copy_mode: None,
+            copy_offset: 0,
             #[cfg(unix)]
             _system: None,
             zm: None,
@@ -2348,6 +2356,209 @@ impl TerminalView {
         (x.max(0.0) as u16, y.max(0.0) as u16)
     }
 
+    /// TERM-117: the visible rows as text, for the copy-mode model and the hint labels.
+    fn copy_rows(&self) -> Vec<String> {
+        self.session
+            .snapshot(&self.palette)
+            .lines
+            .into_iter()
+            .map(|l| l.text)
+            .collect()
+    }
+
+    /// TERM-117: enter vi copy mode at the live cursor (the bottom-right when scrolled back), so the first
+    /// move reads the screen in front of the user.
+    fn enter_copy_mode(&mut self, cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        let snap = self.session.snapshot(&self.palette);
+        let cursor = if snap.display_offset > 0 {
+            (snap.rows as usize - 1, snap.cols as usize - 1)
+        } else {
+            snap.cursor
+                .map(|c| (c.row as usize, c.col as usize))
+                .unwrap_or((0, 0))
+        };
+        self.copy_mode = Some(ViCopy::new(cursor));
+        self.copy_offset = snap.display_offset;
+        self.break_note = Some(StripNote::new(
+            "Copy mode (vi): v/V select, y copy, Ctrl+U/D scroll, Esc/q quit",
+            false,
+        ));
+        cx.notify();
+    }
+
+    /// TERM-117: the Leader in copy mode activates the hints, and a second Leader leaves the terminal.
+    fn copy_mode_leader(&mut self, cx: &mut Context<Self>) {
+        if self.exited {
+            return;
+        }
+        let entering = self.copy_mode.is_none();
+        if entering {
+            self.enter_copy_mode(cx);
+            return;
+        }
+        let with_hints = self.copy_mode.as_ref().and_then(|c| c.hints()).is_some();
+        if with_hints {
+            self.copy_mode = None;
+            self.break_note = None;
+        } else {
+            let lines = self.copy_rows();
+            if let Some(copy) = self.copy_mode.as_mut() {
+                copy.set_hints(Hints::new(&lines));
+            }
+            self.break_note = Some(StripNote::new(
+                "Hints: type a 1-2 char label, Esc cancels",
+                false,
+            ));
+        }
+        cx.notify();
+    }
+
+    /// TERM-117: scroll the view half a page and move the copy-mode cursor with it, so the anchor stays on the
+    /// same text.
+    fn copy_mode_scroll(&mut self, direction: i32, view: (usize, usize)) {
+        let pages = (view.0 / 2).max(1) as i32;
+        let before = self.session.snapshot(&self.palette).display_offset;
+        self.session.scroll(direction * pages);
+        let after = self.session.snapshot(&self.palette).display_offset;
+        let delta = after as isize - before as isize;
+        if delta != 0 {
+            self.copy_offset = after;
+            if let Some(copy) = self.copy_mode.as_mut() {
+                copy.scroll(delta, view);
+            }
+        }
+    }
+
+    /// TERM-117: the copy-mode/hints overlay — the status pill, the hint labels (and the typed prefix) and the
+    /// selection/cursor highlights. Positions are relative to the grid, which is padded by `self.pad`.
+    fn copy_overlay(&self, snap: &Snapshot, cell_w: Pixels, line_h: Pixels) -> Option<gpui::Div> {
+        let copy = self.copy_mode.as_ref()?;
+        let pad = (f32::from(self.pad.0), f32::from(self.pad.1));
+        let cw = f32::from(cell_w);
+        let lh = f32::from(line_h);
+        let bg = gpui::hsla(0.55, 0.75, 0.45, 0.35);
+        let accent = gpui::hsla(0.55, 0.9, 0.62, 0.95);
+        let text = gpui::hsla(0.58, 0.15, 0.98, 1.0);
+        let pill = |label: &str| {
+            div()
+                .absolute()
+                .left(px(8.0))
+                .top(px(8.0))
+                .px(px(8.0))
+                .py(px(3.0))
+                .rounded(px(6.0))
+                .bg(accent)
+                .text_color(text)
+                .text_xs()
+                .child(label.to_string())
+        };
+        let mut d = div()
+            .absolute()
+            .left(px(0.0))
+            .top(px(0.0))
+            .right(px(0.0))
+            .bottom(px(0.0))
+            .child(pill(if copy.hints().is_some() {
+                "HINTS — type a 1-2 char label, Esc cancels"
+            } else {
+                "COPY MODE — v/V select, y copy, Ctrl+U/D scroll, Esc/q quit"
+            }));
+        if let Some(hints) = copy.hints() {
+            for h in &hints.items {
+                let line = snap.lines.get(h.row)?.text.as_str();
+                let (x0, _) = h.cols(line);
+                let left = pad.0 + x0 as f32 * cw;
+                let label = h.label.clone();
+                d = d.child(
+                    div()
+                        .absolute()
+                        .left(px(left))
+                        .top(px(pad.1 + h.row as f32 * lh))
+                        .px(px(3.0))
+                        .py(px(1.0))
+                        .bg(accent)
+                        .text_color(text)
+                        .text_xs()
+                        .child(label),
+                );
+            }
+            if !hints.pending().is_empty() {
+                let pending = hints.pending().to_string();
+                d = d.child(
+                    div()
+                        .absolute()
+                        .left(px(8.0))
+                        .top(px(28.0))
+                        .px(px(6.0))
+                        .py(px(2.0))
+                        .rounded(px(4.0))
+                        .bg(bg)
+                        .text_color(text)
+                        .text_xs()
+                        .child(pending),
+                );
+            }
+        } else if let Some((ar, ac)) = copy.anchor() {
+            let (cr, cc) = copy.cursor();
+            let (top, bottom, left, right) = if (ar, ac) <= (cr, cc) {
+                (ar, cr, ac, cc)
+            } else {
+                (cr, ar, cc, ac)
+            };
+            let cols = snap.cols as usize;
+            let row_bg = |r: usize, x0: usize, x1: usize| {
+                let y = pad.1 + r as f32 * lh;
+                div()
+                    .absolute()
+                    .left(px(pad.0 + x0 as f32 * cw))
+                    .top(px(y))
+                    .w(px((x1 - x0 + 1) as f32 * cw))
+                    .h(px(lh))
+                    .bg(bg)
+            };
+            if copy.mode() == ViMode::Line {
+                for r in top..=bottom {
+                    d = d.child(row_bg(r, 0, cols.saturating_sub(1)));
+                }
+            } else if top == bottom {
+                d = d.child(row_bg(top, left, right));
+            } else {
+                d = d.child(row_bg(top, left, cols.saturating_sub(1)));
+                for r in (top + 1)..bottom {
+                    d = d.child(row_bg(r, 0, cols.saturating_sub(1)));
+                }
+                d = d.child(row_bg(bottom, 0, right));
+            }
+            // The cursor: a block on the active cell.
+            let y = pad.1 + cr as f32 * lh;
+            let x = pad.0 + cc as f32 * cw;
+            d = d.child(
+                div()
+                    .absolute()
+                    .left(px(x))
+                    .top(px(y))
+                    .w(px(cw))
+                    .h(px(lh))
+                    .bg(accent)
+                    .opacity(0.75),
+            );
+        }
+        Some(d)
+    }
+
+    /// TERM-117: the Leader action (Cmd+; on macOS) enters copy mode or toggles the hints/leaves it.
+    fn enter_copy_mode_action(
+        &mut self,
+        _: &EnterCopyMode,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.copy_mode_leader(cx);
+    }
+
     fn key_down(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
         self.bar_key_taken = false;
@@ -2364,6 +2575,133 @@ impl TerminalView {
         }
         if k.modifiers.platform {
             // macOS: ⌘ shortcuts are app actions (UI_SPEC §6). Windows/Linux: the Win/Super key belongs to the OS.
+            return;
+        }
+        // TERM-117: copy mode consumes every key and sends nothing to the PTY (acceptance 2). The Leader
+        // (Ctrl+Shift+Space) enters the mode or, while it is active, toggles the hints / leaves it.
+        let leader = k.key == "space"
+            && k.modifiers.control
+            && k.modifiers.shift
+            && !k.modifiers.alt
+            && !k.modifiers.platform;
+        if leader {
+            self.copy_mode_leader(cx);
+            cx.stop_propagation();
+            cx.notify();
+            return;
+        }
+        if let Some(copy) = self.copy_mode.as_mut() {
+            let snap = self.session.snapshot(&self.palette);
+            let lines: Vec<String> = snap.lines.iter().map(|l| l.text.clone()).collect();
+            let view = (snap.rows as usize, snap.cols as usize);
+            let delta = snap.display_offset as isize - self.copy_offset as isize;
+            if delta != 0 {
+                copy.scroll(delta, view);
+                self.copy_offset = snap.display_offset;
+            }
+            if copy.hints().is_some() {
+                if k.key == "escape" {
+                    copy.cancel_hints();
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
+                if let Some(ch) = k.key_char.as_deref().and_then(|c| c.chars().next()) {
+                    if let Some(text) = copy.press_hint(ch) {
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                        self.copy_mode = None;
+                        self.break_note = Some(StripNote::new(
+                            "Copied the highlighted item".to_string(),
+                            false,
+                        ));
+                        cx.stop_propagation();
+                        cx.notify();
+                        return;
+                    }
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            let plain = !k.modifiers.control && !k.modifiers.alt;
+            let motion = match k.key.as_str() {
+                "h" | "left" if plain => Some(Motion::Left),
+                "l" | "right" if plain => Some(Motion::Right),
+                "j" | "down" if plain => Some(Motion::Down),
+                "k" | "up" if plain => Some(Motion::Up),
+                "w" if plain => Some(Motion::WordStart),
+                "b" if plain => Some(Motion::PrevWord),
+                "e" if plain => Some(Motion::WordEnd),
+                "0" if plain => Some(Motion::LineStart),
+                "$" | "end" if plain => Some(Motion::LineEnd),
+                "g" if plain && !k.modifiers.shift => Some(Motion::Top),
+                "G" if plain && k.modifiers.shift => Some(Motion::Bottom),
+                _ => None,
+            };
+            if let Some(m) = motion {
+                copy.move_motion(m, &lines, view);
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            if k.key == "ctrl-u" && k.modifiers.control && !k.modifiers.alt {
+                let view = (snap.rows as usize, snap.cols as usize);
+                self.copy_mode_scroll(-1, view);
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            if k.key == "ctrl-d" && k.modifiers.control && !k.modifiers.alt {
+                let view = (snap.rows as usize, snap.cols as usize);
+                self.copy_mode_scroll(1, view);
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            if k.key == "v" && plain && !k.modifiers.shift {
+                copy.start(false, &lines);
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            if (k.key == "V" || (k.key == "v" && k.modifiers.shift)) && plain {
+                copy.start(true, &lines);
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            if (k.key == "y" || k.key == "enter") && plain {
+                let text = if copy.has_selection() {
+                    copy.text(&lines)
+                } else {
+                    None
+                };
+                if let Some(text) = text {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    self.copy_mode = None;
+                    self.break_note =
+                        Some(StripNote::new("Copied to clipboard".to_string(), false));
+                } else {
+                    self.break_note =
+                        Some(StripNote::new("Select with v or V first".to_string(), true));
+                }
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            if k.key == "escape" || (k.key == "q" && plain) {
+                self.copy_mode = None;
+                self.break_note = None;
+                cx.stop_propagation();
+                cx.notify();
+                return;
+            }
+            // Any other key is consumed: copy mode never writes to the PTY.
+            cx.stop_propagation();
+            cx.notify();
             return;
         }
         // A ZMODEM transfer owns the connection (XFER-101): Ctrl+C cancels it, other keys are not sent.
@@ -4795,6 +5133,7 @@ impl Render for TerminalView {
         // Set again at prepaint while the link plate is drawn.
         self.plate_bounds.set(None);
         let snapshot = self.session.snapshot(&self.palette);
+        let copy_overlay = self.copy_overlay(&snapshot, cell_w, line_h);
         // TERM-013: the accessible buffer view and coalesced polite announcements. The buffer text is built
         // only while a screen reader is connected; the label is always cheap.
         let a11y_label = if self.title.is_empty() {
@@ -5046,7 +5385,9 @@ impl Render for TerminalView {
                                 .justify_end()
                                 .child(bar),
                         )
-                    }),
+                    })
+                    .on_action(cx.listener(Self::enter_copy_mode_action))
+                    .when_some(copy_overlay, |d, o| d.child(o)),
             )
             .when(self.exited, |d| d.child(self.reconnect_bar(cx)))
     }
@@ -10300,6 +10641,108 @@ mod ctrl_clip_tests {
         cx.simulate_keystrokes("ctrl-shift-v");
         settle(cx);
         assert_eq!(take(&wire), "echo hi");
+    }
+
+    /// TERM-117: Leader enters vi copy mode; vi motions move, v selects, y copies to the clipboard, leaves the mode
+    /// and sends nothing to the PTY; normal input works again afterwards (acceptance 1/2).
+    #[gpui::test]
+    fn vi_copy_mode_copies_with_y_and_sends_nothing(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane_with(cx, b"hello world\r\nsecond line\r\n");
+        settle(cx);
+        take(&wire);
+        cx.simulate_keystrokes("ctrl-shift-space");
+        settle(cx);
+        assert!(
+            term.read_with(cx, |t, _| t.copy_mode.is_some()),
+            "Leader enters copy mode"
+        );
+        assert_eq!(take(&wire), "", "copy mode sends nothing");
+        cx.simulate_keystrokes("g");
+        cx.simulate_keystrokes("0");
+        cx.simulate_keystrokes("v");
+        for _ in 0..5 {
+            cx.simulate_keystrokes("l");
+        }
+        cx.simulate_keystrokes("y");
+        settle(cx);
+        assert_eq!(
+            clipboard(cx).as_deref(),
+            Some("hello"),
+            "y copied the selection"
+        );
+        assert_eq!(take(&wire), "", "nothing sent");
+        assert!(
+            term.read_with(cx, |t, _| t.copy_mode.is_none()),
+            "y leaves copy mode"
+        );
+        cx.simulate_keystrokes("x");
+        settle(cx);
+        assert_eq!(take(&wire), "x", "normal input is restored");
+    }
+
+    /// Line-wise selection with V and a movement copies whole rows.
+    #[gpui::test]
+    fn vi_copy_mode_linewise_copies_rows(cx: &mut TestAppContext) {
+        let (_term, wire, cx) = pane_with(cx, b"alpha beta\r\ngamma delta\r\n");
+        settle(cx);
+        take(&wire);
+        cx.simulate_keystrokes("ctrl-shift-space");
+        cx.simulate_keystrokes("g");
+        cx.simulate_keystrokes("0");
+        cx.simulate_keystrokes("V");
+        cx.simulate_keystrokes("j");
+        cx.simulate_keystrokes("y");
+        settle(cx);
+        assert_eq!(
+            clipboard(cx).as_deref(),
+            Some("alpha beta\ngamma delta"),
+            "V/j/y copied the two rows"
+        );
+        assert_eq!(take(&wire), "", "nothing sent");
+    }
+
+    /// TERM-117: Leader twice activates the hints; typing a label copies that item and leaves the mode without
+    /// touching the PTY (acceptance 3/2).
+    #[gpui::test]
+    fn leader_hints_copy_by_label(cx: &mut TestAppContext) {
+        let (term, wire, cx) = pane_with(cx, b"connect 203.0.113.7:22 ok\r\n");
+        settle(cx);
+        take(&wire);
+        cx.simulate_keystrokes("ctrl-shift-space");
+        settle(cx);
+        cx.simulate_keystrokes("ctrl-shift-space");
+        settle(cx);
+        assert!(
+            term.read_with(cx, |t, _| t
+                .copy_mode
+                .as_ref()
+                .is_some_and(|c| c.hints().is_some())),
+            "the second Leader activates the hints"
+        );
+        let lines = term.read_with(cx, |t, _| t.copy_rows());
+        let hints = crate::copy_mode::Hints::new(&lines);
+        let label: Vec<char> = hints
+            .items
+            .iter()
+            .find(|i| i.text.contains("203.0.113.7"))
+            .expect("the IP is labelled")
+            .label
+            .chars()
+            .collect();
+        for ch in label {
+            cx.simulate_keystrokes(&ch.to_string());
+            settle(cx);
+        }
+        assert_eq!(
+            clipboard(cx).as_deref(),
+            Some("203.0.113.7"),
+            "typing the label copied the IP"
+        );
+        assert_eq!(take(&wire), "", "hint copy sends nothing");
+        assert!(
+            term.read_with(cx, |t, _| t.copy_mode.is_none()),
+            "copying a hint leaves copy mode"
+        );
     }
 
     /// TERM-006 acceptance 2: the search is cancellable; Esc clears the query and resets the highlights.

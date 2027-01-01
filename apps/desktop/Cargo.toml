@@ -59,6 +59,8 @@ futures = "0.3"
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
 unicode-width = "0.2"
+# TERM-117 hint detection (URL/IPv6/IPv4/hash/path); already in the graph through myterm-terminal.
+regex = "1"
 # The local host name, so `file://<this host>/…` links (ls --hyperlink) count as local (TERM-008). Already in the graph.
 gethostname = "1.1"
 unicode-segmentation = "1"
