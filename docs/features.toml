@@ -3050,11 +3050,11 @@ id = "AUTO-108"
 name = "Broadcast membership: per-pane include/exclude toggle, broadcast across tabs or a selected set of sessions, \"paste to focused only\" override"
 area = "automation"
 tier = "P0"
-status = "planned"
+status = "partial"
 wave = 2
-test_status = "none"
+test_status = "partial"
 source = "docs/research/USER_WANTS_2026-11-30.md"
-notes = "User research 2026-11-30: #1 want; MobaXterm MultiExec users name exclusion as the gap in rivals (Royal thread); without it AUTO-003 is not a MultiExec replacement"
+notes = "User research 2026-11-30: #1 want; MobaXterm MultiExec users name exclusion as the gap in rivals (Royal thread); without it AUTO-003 is not a MultiExec replacement. Implemented on branch feat/auto-108-broadcast-membership: per-pane exclude/re-include with one keystroke (Ctrl+Shift+X) or the pane badge (EXCLUDE/INCLUDE click), exclusion stored per tab and honoured in pane_receives so bytes reach only included panes, broadcast scope Tab/Window/Named shown on every pane's badge and in the command bar, Window scope mirrors across all terminal tabs, paste-to-focused-only (Ctrl+Shift+G) sends a paste to the focused pane alone while broadcasting, and the PROD rule is unchanged (PROD left out unless included). Tests: pure routing predicate (excluded/PROD), scope label, window-scope mirror source, paste-to-focused-only source, and badge/keystroke wiring source. Gaps (kept partial): no end-to-end PTY test that injects bytes into a 3-pane broadcast tab and asserts only included panes receive, and the PROD second-confirmation per scope is not separately tested (the PROD rule is scope-independent and intact)."
 acceptance = '''
 1. A pane can be excluded/re-included with one keystroke and a click on its badge; excluded panes show a distinct state; bytes reach only included panes (test). [all]
 2. Broadcast scope = tab / window / named selection, shown on every receiving pane. [all]

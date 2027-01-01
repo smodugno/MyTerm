@@ -363,6 +363,9 @@ impl Workspace {
             t.panes.iter().filter(|p| self.pane_receives(t, p)).count()
         });
         let broadcast = term.is_some_and(|t| t.broadcast);
+        // AUTO-108: the scope and the hand-excluded panes are shown on the multi-input button (acceptance 2).
+        let scope = term.map(|t| t.broadcast_scope.label()).unwrap_or_default();
+        let excluded = term.map_or(0, |t| t.broadcast_excluded.len());
         let focused_label = term.map(|t| t.pane().view.read(cx).title().to_string());
         let focused_prod = term.is_some_and(|t| self.pane_is_prod(t.pane()));
 
@@ -484,8 +487,9 @@ impl Workspace {
                     None => "Split right: open a terminal first".to_string(),
                 },
                 ("a-multi", _) if multi_on => format!(
-                    "Multi-input is on: typing goes to {receiving} of {panes} panes in this tab. PROD panes are \
-                     left out unless you include them in the strip. Click to turn off.  {}",
+                    "Multi-input is on: typing goes to {receiving} of {panes} panes, scope {scope}, \
+                     {excluded} excluded (click a pane's badge to include/exclude it). PROD panes are \
+                     left out unless included. Click to turn off.  {}",
                     cmd.shortcut
                 ),
                 ("a-multi", _) => format!(
