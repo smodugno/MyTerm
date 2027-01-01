@@ -13890,3 +13890,318 @@ mod linked_ui_tests {
         assert!(!is_saved, "linked session must not be Saved");
     }
 }
+
+/// AUTO-108 end-to-end GPUI tests: one real workspace tab with three stream panes, broadcast on, input and
+/// paste driven through the real key path, asserting what each pane's stream received.
+#[cfg(test)]
+mod broadcast_e2e_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use gpui::{ClipboardItem, TestAppContext};
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone, Default)]
+    struct Wire(Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Wire {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().expect("wire").extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    struct Idle(Mutex<Option<std::io::PipeWriter>>);
+
+    impl myterm_terminal::StreamControl for Idle {
+        fn close(&self) {
+            self.0.lock().map(|mut w| w.take()).ok();
+        }
+    }
+
+    fn text(wire: &Arc<Mutex<Vec<u8>>>) -> String {
+        String::from_utf8_lossy(&wire.lock().expect("wire")).into_owned()
+    }
+
+    fn clear(wire: &Arc<Mutex<Vec<u8>>>) {
+        wire.lock().expect("wire").clear();
+    }
+
+    fn settle(cx: &mut TestAppContext) {
+        for _ in 0..10 {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            cx.run_until_parked();
+        }
+    }
+
+    fn recording_pane(
+        ws: &mut Workspace,
+        out: &[u8],
+        session: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) -> (Pane, Arc<Mutex<Vec<u8>>>, std::io::PipeWriter) {
+        let wire = Arc::new(Mutex::new(Vec::new()));
+        let (r, w) = std::io::pipe().expect("pipe");
+        let feed = w.try_clone().expect("clone");
+        let control: Arc<dyn myterm_terminal::StreamControl> = Arc::new(Idle(Mutex::new(Some(w))));
+        let writer = Wire(wire.clone());
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(move || {
+                Ok(myterm_terminal::Stream {
+                    reader: Box::new(r),
+                    writer: Box::new(writer),
+                    control,
+                    banner: None,
+                })
+            }),
+        };
+        let view = TerminalView::open_stream_seeded(
+            spec,
+            Identity::Telnet {
+                host: "127.0.0.1".into(),
+                port: 23,
+            },
+            out,
+            cx,
+        )
+        .expect("view");
+        (ws.wire_pane(view, session, window, cx), wire, feed)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn three_pane_tab(
+        ws: &mut Workspace,
+        prod: bool,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) -> (
+        Vec<Entity<TerminalView>>,
+        Vec<Arc<Mutex<Vec<u8>>>>,
+        Vec<std::io::PipeWriter>,
+        usize,
+    ) {
+        let prod_id = if prod {
+            Some(
+                ws.store
+                    .as_mut()
+                    .expect("store")
+                    .add(Entry {
+                        name: "prod-e2e".into(),
+                        host: "prod-e2e.example.test".into(),
+                        environment: Some("prod".into()),
+                        ..Entry::default()
+                    })
+                    .expect("add prod"),
+            )
+        } else {
+            None
+        };
+        let mut panes = Vec::new();
+        let mut wires = Vec::new();
+        let mut feeds = Vec::new();
+        for i in 0..3 {
+            let session = if i == 1 { prod_id.clone() } else { None };
+            let (pane, wire, feed) = recording_pane(ws, b"pane\r\n", session, window, cx);
+            wires.push(wire);
+            feeds.push(feed);
+            panes.push(pane);
+        }
+        let tab = TermTab::new(next_tab_uid(cx), panes, 0, Layout::Columns);
+        ws.tabs.push(Tab::Terminal(tab));
+        let i = ws.tabs.len() - 1;
+        ws.activate(i, window, cx);
+        let views = match &ws.tabs[i] {
+            Tab::Terminal(t) => t.panes.iter().map(|p| p.view.clone()).collect(),
+            _ => unreachable!(),
+        };
+        (views, wires, feeds, i)
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by broadcast_e2e_excluded_and_paste_focused_only"]
+    fn broadcast_e2e_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        cx.update(|window, _| window.activate_window());
+        let (views, wires, _feeds, idx) =
+            ws.update_in(cx, |ws, window, cx| three_pane_tab(ws, false, window, cx));
+        cx.run_until_parked();
+        ws.update_in(cx, |_, window, cx| {
+            window.focus(&views[0].focus_handle(cx), cx)
+        });
+
+        ws.update_in(cx, |ws, _, cx| ws.toggle_broadcast(cx));
+        settle(cx);
+        assert!(
+            ws.read_with(
+                cx,
+                |ws, _| matches!(&ws.tabs[idx], Tab::Terminal(t) if t.broadcast)
+            ),
+            "broadcast is on"
+        );
+
+        ws.update_in(cx, |ws, _, cx| {
+            let t = match &mut ws.tabs[idx] {
+                Tab::Terminal(t) => t,
+                _ => unreachable!(),
+            };
+            let view = t.panes[1].view.clone();
+            ws.toggle_broadcast_pane(&view, cx);
+        });
+        settle(cx);
+
+        for ch in "abcdef".chars() {
+            cx.simulate_keystrokes(&ch.to_string());
+        }
+        settle(cx);
+        assert_eq!(
+            text(&wires[0]),
+            "abcdef",
+            "the focused pane receives its own typing"
+        );
+        assert_eq!(text(&wires[1]), "", "the excluded pane receives nothing");
+        assert_eq!(
+            text(&wires[2]),
+            "abcdef",
+            "the included pane receives the mirror"
+        );
+
+        cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("echo paste".into())));
+        crate::terminal_view::set_ctrl_v_pastes(true);
+
+        ws.update_in(cx, |ws, _, _| ws.set_paste_focused_only(false));
+        cx.simulate_keystrokes("ctrl-v");
+        settle(cx);
+        assert_eq!(text(&wires[0]), "abcdefecho paste");
+        assert_eq!(
+            text(&wires[2]),
+            "abcdefecho paste",
+            "a normal paste mirrors to the included pane"
+        );
+        assert_eq!(
+            text(&wires[1]),
+            "",
+            "the excluded pane still receives nothing"
+        );
+
+        for w in &wires {
+            clear(w);
+        }
+        ws.update_in(cx, |ws, _, _| ws.set_paste_focused_only(true));
+        cx.simulate_keystrokes("ctrl-v");
+        settle(cx);
+        assert_eq!(
+            text(&wires[0]),
+            "echo paste",
+            "the focused pane gets the paste"
+        );
+        assert_eq!(
+            text(&wires[2]),
+            "",
+            "paste to focused only keeps it out of the other included pane"
+        );
+        assert_eq!(
+            text(&wires[1]),
+            "",
+            "the excluded pane still receives nothing"
+        );
+
+        for w in &wires {
+            clear(w);
+        }
+        ws.update_in(cx, |ws, _, _| ws.set_paste_focused_only(false));
+        cx.simulate_keystrokes("ctrl-v");
+        settle(cx);
+        assert_eq!(
+            text(&wires[2]),
+            "echo paste",
+            "without the override the paste mirrors again"
+        );
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by broadcast_prod_second_confirmation_per_scope"]
+    fn broadcast_prod_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        cx.update(|window, _| window.activate_window());
+        let (views, wires, _feeds, idx) =
+            ws.update_in(cx, |ws, window, cx| three_pane_tab(ws, true, window, cx));
+        cx.run_until_parked();
+        ws.update_in(cx, |_, window, cx| {
+            window.focus(&views[0].focus_handle(cx), cx)
+        });
+
+        let scopes = [
+            ("tab", pane_split::BroadcastScope::Tab),
+            ("window", pane_split::BroadcastScope::Window),
+            ("named", pane_split::BroadcastScope::Named("sel".into())),
+        ];
+        for (name, scope) in scopes {
+            let was_on = ws.read_with(
+                cx,
+                |ws, _| matches!(&ws.tabs[idx], Tab::Terminal(t) if t.broadcast),
+            );
+            if was_on {
+                ws.update_in(cx, |ws, _, cx| ws.toggle_broadcast(cx));
+            }
+            ws.update_in(cx, |ws, _, cx| ws.toggle_broadcast(cx));
+            ws.update_in(cx, |ws, _, cx| ws.set_broadcast_scope(scope, cx));
+            assert!(
+                ws.read_with(
+                    cx,
+                    |ws, _| matches!(&ws.tabs[idx], Tab::Terminal(t) if t.broadcast)
+                ),
+                "broadcast is on for scope {name}"
+            );
+            for w in &wires {
+                clear(w);
+            }
+            settle(cx);
+
+            cx.simulate_keystrokes("1");
+            settle(cx);
+            assert_eq!(
+                text(&wires[1]),
+                "",
+                "PROD stays out before its second confirmation ({name})"
+            );
+            assert_eq!(text(&wires[0]), "1", "normal pane 0 receives ({name})");
+            assert_eq!(text(&wires[2]), "1", "normal pane 2 receives ({name})");
+
+            ws.update_in(cx, |ws, _, cx| ws.toggle_broadcast_prod(cx));
+            cx.simulate_keystrokes("2");
+            settle(cx);
+            assert_eq!(
+                text(&wires[1]),
+                "",
+                "PROD stays silent on the armed press ({name})"
+            );
+
+            ws.update_in(cx, |ws, _, cx| ws.toggle_broadcast_prod(cx));
+            cx.simulate_keystrokes("3");
+            settle(cx);
+            assert!(
+                text(&wires[1]).contains('3'),
+                "PROD receives after the confirmation ({name})"
+            );
+            assert_eq!(
+                text(&wires[0]),
+                "123",
+                "pane 0 receives everything ({name})"
+            );
+        }
+    }
+
+    #[test]
+    fn broadcast_e2e_excluded_and_paste_focused_only() {
+        in_profile("workspace::broadcast_e2e_tests::broadcast_e2e_child");
+    }
+
+    #[test]
+    fn broadcast_prod_second_confirmation_per_scope() {
+        in_profile("workspace::broadcast_e2e_tests::broadcast_prod_child");
+    }
+}
