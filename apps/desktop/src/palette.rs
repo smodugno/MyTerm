@@ -282,6 +282,39 @@ pub fn commands() -> Vec<Cmd> {
             crate::tab_menu::MOVE_RIGHT_SHORTCUT,
             MoveTabRight
         ),
+        // TERM-110: palette-only (View is at its cap): tab title policy commands.
+        p!(
+            "a-lock-title",
+            "View",
+            "terminal",
+            "Lock title (OSC ignored)",
+            "",
+            LockTitle
+        ),
+        p!(
+            "a-unlock-title",
+            "View",
+            "terminal",
+            "Unlock title (follow OSC)",
+            "",
+            UnlockTitle
+        ),
+        p!(
+            "a-title-session",
+            "View",
+            "terminal",
+            "Title: session name",
+            "",
+            TitleSessionName
+        ),
+        p!(
+            "a-title-osc",
+            "View",
+            "terminal",
+            "Title: OSC title",
+            "",
+            TitleOscTitle
+        ),
         c!(
             "a-sidebar",
             "View",
@@ -1532,6 +1565,19 @@ mod tests {
         assert!(fuzzy_score("html", get("a-save-html").label).is_some());
         assert!(fuzzy_score("ansi", get("a-save-ansi").label).is_some());
         assert!(fuzzy_score("selection", get("a-save-selection").label).is_some());
+        for id in [
+            "a-lock-title",
+            "a-unlock-title",
+            "a-title-session",
+            "a-title-osc",
+        ] {
+            assert_eq!(get(id).section, "View", "{id}");
+            assert!(!get(id).menu, "{id} is palette only");
+        }
+        assert!(fuzzy_score("lock", get("a-lock-title").label).is_some());
+        assert!(fuzzy_score("unlock", get("a-unlock-title").label).is_some());
+        assert!(fuzzy_score("session", get("a-title-session").label).is_some());
+        assert!(fuzzy_score("osc", get("a-title-osc").label).is_some());
         // Every palette-only command is still reachable: it builds its action like any other.
         for c in cmds.iter().filter(|c| !c.menu) {
             let _ = (c.action)();

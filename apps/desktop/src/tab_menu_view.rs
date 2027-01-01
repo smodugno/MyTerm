@@ -911,6 +911,15 @@ impl Workspace {
                     self.tab_names.remove(&r.key);
                 }
             }
+            // TERM-110: a manual rename pins the tab and the saved session so OSC 0/2 cannot overwrite it again.
+            if let Tab::Terminal(t) = &self.tabs[i]
+                && let Some(session) = t.panes.first().and_then(|p| p.session.as_deref())
+                && let Some(store) = self.store.as_mut()
+                && let Some(entry) = store.entry_mut(session)
+            {
+                entry.title_policy = myterm_sessions::TitlePolicy::Locked;
+                let _ = store.save();
+            }
         }
         drop(r);
         if refocus {
