@@ -21,6 +21,7 @@ use gpui::{
     UnderlineStyle, Window, canvas, div, fill, point, prelude::*, px, size as gsize,
 };
 use myterm_sshterm::{Note, NoteAction, NoteLevel};
+use myterm_terminal::export::{ExportFormat, Scope};
 use myterm_terminal::mouse::{self, MouseMode};
 use myterm_terminal::{
     Command, LinkAction, LinkHit, LinkKind, LinkSource, Notice, NoticeInbox, NoticeSet, Palette,
@@ -4067,20 +4068,27 @@ impl TerminalView {
         cx.notify();
     }
 
-    /// "Save output to file…" (TERM-014): copies the scrollback or the visible screen *now* (off the UI thread, while
-    /// the save dialog is open, so lines can't scroll away meanwhile; R1 Q6), then writes it as text or HTML through a
-    /// private temp file renamed into place. The result (lines, host, path) is a toast or a warning banner.
+    /// "Save output to file…" (TERM-014 / TERM-106): copies the scrollback, the visible screen or the selection
+    /// *now* (off the UI thread, while the save dialog is open, so lines can't scroll away meanwhile; R1 Q6), then
+    /// writes it as plain text, ANSI SGR or HTML through a private temp file renamed into place. The result (lines,
+    /// host, path) is a toast or a warning banner. Saving a selection with none warns and writes no file.
     pub fn save_output(
         &mut self,
-        scope: myterm_terminal::export::Scope,
-        html: bool,
+        scope: Scope,
+        format: ExportFormat,
         folder: Option<std::path::PathBuf>,
         cx: &mut Context<Self>,
     ) {
+        if scope == Scope::Selection && !self.session.has_selection() {
+            cx.emit(TerminalEvent::Log(crate::session_log::Tell::Warn(
+                "Nothing is selected to save.".to_string(),
+            )));
+            return;
+        }
         let src = self.session.capture_source();
         let palette = self.palette.clone();
         let captured = cx.background_spawn(async move { src.capture(scope, &palette) });
-        let ext = if html { "html" } else { "txt" };
+        let ext = format.ext();
         let label = match &self.environment {
             Some(env) => format!("{} ({})", self.title, env.to_uppercase()),
             None => self.title.clone(),
@@ -4114,14 +4122,10 @@ impl TerminalView {
             let capture = captured.await;
             let result = cx
                 .background_spawn(async move {
-                    let path = saved_name(path, html);
+                    let path = saved_name(path, format);
                     let title = label.clone();
                     let n = myterm_sessionlog::save_atomic(&path, |w| {
-                        if html {
-                            capture.write_html(&title, w)
-                        } else {
-                            capture.write_text(w)
-                        }
+                        myterm_terminal::export::write_capture(&capture, format, &title, w)
                     });
                     (n, path, label, capture.alt_screen)
                 })
@@ -4134,7 +4138,11 @@ impl TerminalView {
                         }
                         _ => "",
                     };
-                    let unit = if html { "rows" } else { "lines" };
+                    let unit = if matches!(format, ExportFormat::Html) {
+                        "rows"
+                    } else {
+                        "lines"
+                    };
                     crate::session_log::Tell::Info(format!(
                         "Saved {n} {unit} from {label} to {}{what}.",
                         path.display()
@@ -4148,6 +4156,24 @@ impl TerminalView {
             let _ = this.update(cx, |_, cx| cx.emit(TerminalEvent::Log(tell)));
         })
         .detach();
+    }
+
+    #[cfg(test)]
+    /// TERM-106: writes a capture of this pane (scrollback, screen or selection) to `path` in `format` with the same
+    /// writer as the save dialog, synchronously; the tests use it to check the bytes of each format and scope.
+    pub fn export_to(
+        &self,
+        scope: Scope,
+        format: ExportFormat,
+        path: std::path::PathBuf,
+    ) -> std::io::Result<usize> {
+        let src = self.session.capture_source();
+        let palette = self.palette.clone();
+        let capture = src.capture(scope, &palette);
+        let title = self.title.clone();
+        myterm_sessionlog::save_atomic(&path, |w| {
+            myterm_terminal::export::write_capture(&capture, format, &title, w)
+        })
     }
 
     fn clear_scrollback(
@@ -6756,25 +6782,23 @@ fn next_title(current: &str, reported: String, default: impl FnOnce() -> String)
     (title != current).then_some(title)
 }
 
-/// The file a save writes: the chosen name with a `.html` / `.txt` (or `.log`) extension. When the extension had to
-/// be added and a file with that new name exists, a number is added instead of replacing it: the save dialog only
-/// confirmed replacing the name it showed.
-pub(crate) fn saved_name(chosen: std::path::PathBuf, html: bool) -> std::path::PathBuf {
+/// The file a save writes: the chosen name with the format's extension (`.txt`/`.log` plain, `.ans` ANSI,
+/// `.html`/`.htm` HTML). When the extension had to be added and a file with that new name exists, a number is
+/// added instead of replacing it: the save dialog only confirmed replacing the name it showed.
+pub(crate) fn saved_name(chosen: std::path::PathBuf, format: ExportFormat) -> std::path::PathBuf {
+    let ok: &[&str] = match format {
+        ExportFormat::Plain => &["txt", "log"],
+        ExportFormat::Ansi => &["ans"],
+        ExportFormat::Html => &["html", "htm"],
+    };
     let ext_ok = chosen
         .extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| {
-            let ok: &[&str] = if html {
-                &["html", "htm"]
-            } else {
-                &["txt", "log"]
-            };
-            ok.iter().any(|x| e.eq_ignore_ascii_case(x))
-        });
+        .is_some_and(|e| ok.iter().any(|x| e.eq_ignore_ascii_case(x)));
     if ext_ok {
         return chosen;
     }
-    let ext = if html { "html" } else { "txt" };
+    let ext = format.ext();
     let base = chosen
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -7516,13 +7540,35 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("MyTerm-saved-name-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
-        assert_eq!(saved_name(dir.join("a.txt"), false), dir.join("a.txt"));
-        assert_eq!(saved_name(dir.join("a.LOG"), false), dir.join("a.LOG"));
-        assert_eq!(saved_name(dir.join("a.htm"), true), dir.join("a.htm"));
-        assert_eq!(saved_name(dir.join("a"), true), dir.join("a.html"));
+        assert_eq!(
+            saved_name(dir.join("a.txt"), ExportFormat::Plain),
+            dir.join("a.txt")
+        );
+        assert_eq!(
+            saved_name(dir.join("a.LOG"), ExportFormat::Plain),
+            dir.join("a.LOG")
+        );
+        assert_eq!(
+            saved_name(dir.join("a.htm"), ExportFormat::Html),
+            dir.join("a.htm")
+        );
+        assert_eq!(
+            saved_name(dir.join("a"), ExportFormat::Html),
+            dir.join("a.html")
+        );
+        assert_eq!(
+            saved_name(dir.join("a"), ExportFormat::Ansi),
+            dir.join("a.ans")
+        );
         std::fs::write(dir.join("b.txt"), b"keep").expect("w");
-        assert_eq!(saved_name(dir.join("b"), false), dir.join("b-1.txt"));
-        assert_eq!(saved_name(dir.join("c.sh"), false), dir.join("c.sh.txt"));
+        assert_eq!(
+            saved_name(dir.join("b"), ExportFormat::Plain),
+            dir.join("b-1.txt")
+        );
+        assert_eq!(
+            saved_name(dir.join("c.sh"), ExportFormat::Plain),
+            dir.join("c.sh.txt")
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
@@ -10502,6 +10548,32 @@ mod ctrl_clip_tests {
         (term, wire, cx)
     }
 
+    fn pane_seeded<'a>(
+        cx: &'a mut TestAppContext,
+        seed: &[u8],
+    ) -> (Entity<TerminalView>, Wire, &'a mut VisualTestContext) {
+        cx.update(|cx| cx.bind_keys(crate::key_bindings_for(false)));
+        let (spec, wire, _feed) = test_stream();
+        let (host, cx) = cx.add_window_view(|window, cx| {
+            let term = TerminalView::open_stream_seeded(
+                spec,
+                Identity::Telnet {
+                    host: "127.0.0.1".into(),
+                    port: 23,
+                },
+                seed,
+                cx,
+            )
+            .expect("view");
+            window.focus(&term.focus_handle(cx), cx);
+            Host(term)
+        });
+        cx.simulate_resize(gpui::size(px(800.0), px(600.0)));
+        cx.run_until_parked();
+        let term = host.read_with(cx, |h, _| h.0.clone());
+        (term, wire, cx)
+    }
+
     fn take(wire: &Wire) -> String {
         String::from_utf8_lossy(&std::mem::take(&mut *wire.0.lock().expect("wire"))).into_owned()
     }
@@ -10513,6 +10585,86 @@ mod ctrl_clip_tests {
             t.session.selection_update(3, 0);
             t.session.selection_text().expect("selected text")
         })
+    }
+
+    /// TERM-106: export_to writes plain, ANSI and HTML files for the whole scrollback and for a selection only,
+    /// with the exact text/attributes expected and no unselected text in a selection export.
+    #[gpui::test]
+    fn export_to_writes_plain_ansi_and_html_for_scrollback_and_selection(cx: &mut TestAppContext) {
+        let seed = b"\x1b[1;31mred\x1b[0m plain\r\n\x1b[32mgreen\x1b[0m next\r\n$ ";
+        let (term, _wire, cx) = pane_seeded(cx, seed);
+        settle(cx);
+        let dir = std::env::temp_dir().join(format!("MyTerm-term-106-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+
+        let sb = dir.join("scrollback.txt");
+        term.update(cx, |t, _| {
+            t.export_to(Scope::Scrollback, ExportFormat::Plain, sb.clone())
+        })
+        .expect("plain scrollback");
+        let plain = std::fs::read_to_string(&sb).expect("read");
+        assert!(plain.starts_with("red plain\n"), "{plain:?}");
+        assert!(plain.contains("green next\n"), "{plain:?}");
+        assert!(plain.contains("$"), "{plain:?}");
+
+        let sb_ansi = dir.join("scrollback.ans");
+        term.update(cx, |t, _| {
+            t.export_to(Scope::Scrollback, ExportFormat::Ansi, sb_ansi.clone())
+        })
+        .expect("ansi scrollback");
+        let ansi = std::fs::read_to_string(&sb_ansi).expect("read");
+        assert!(ansi.contains("\u{1b}[") && ansi.contains("red"), "{ansi:?}");
+        assert!(ansi.contains("green"), "{ansi:?}");
+        assert!(!ansi.contains('<'), "not HTML");
+
+        let sb_html = dir.join("scrollback.html");
+        term.update(cx, |t, _| {
+            t.export_to(Scope::Scrollback, ExportFormat::Html, sb_html.clone())
+        })
+        .expect("html scrollback");
+        let html = std::fs::read_to_string(&sb_html).expect("read");
+        assert!(html.contains("<span") && html.contains("color:#"), "{html}");
+        assert!(html.contains("red") && html.contains("green"), "{html}");
+
+        // Select only "red" (cols 0..=3 of the first row).
+        term.update(cx, |t, _| {
+            t.session.selection_start(0, 0, SelectKind::Simple);
+            t.session.selection_update(3, 0);
+        });
+        let sel = dir.join("selection.txt");
+        term.update(cx, |t, _| {
+            t.export_to(Scope::Selection, ExportFormat::Plain, sel.clone())
+        })
+        .expect("plain selection");
+        let sel_plain = std::fs::read_to_string(&sel).expect("read");
+        assert_eq!(sel_plain.trim_end(), "red", "{sel_plain:?}");
+
+        let sel_ansi = dir.join("selection.ans");
+        term.update(cx, |t, _| {
+            t.export_to(Scope::Selection, ExportFormat::Ansi, sel_ansi.clone())
+        })
+        .expect("ansi selection");
+        let sel_ansi_s = std::fs::read_to_string(&sel_ansi).expect("read");
+        assert!(sel_ansi_s.contains("red"), "{sel_ansi_s:?}");
+        assert!(
+            !sel_ansi_s.contains("green"),
+            "only the selection: {sel_ansi_s:?}"
+        );
+
+        let sel_html = dir.join("selection.html");
+        term.update(cx, |t, _| {
+            t.export_to(Scope::Selection, ExportFormat::Html, sel_html.clone())
+        })
+        .expect("html selection");
+        let sel_html_s = std::fs::read_to_string(&sel_html).expect("read");
+        assert!(sel_html_s.contains("red"), "{sel_html_s:?}");
+        assert!(
+            !sel_html_s.contains("green"),
+            "only the selection: {sel_html_s:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn clipboard(cx: &mut VisualTestContext) -> Option<String> {
