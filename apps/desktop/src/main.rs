@@ -117,6 +117,9 @@ actions!(
         ExcludeBroadcastPane,
         CycleBroadcastScope,
         TogglePasteFocusedOnly,
+        TileView,
+        TilePreset,
+        TileBroadcast,
         Find,
         OpenCredentials,
         OpenPalette,
@@ -239,6 +242,11 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
             TogglePasteFocusedOnly,
             None,
         ),
+        // TERM-120: tile view (toggle enter/exit), cycle its preset, and the tile+broadcast entry point.
+        // No Alt+Shift chords off macOS (AltGr, BUG-048); the keymap test checks for collisions.
+        KeyBinding::new(k("cmd-shift-y", "ctrl-shift-y"), TileView, None),
+        KeyBinding::new(k("cmd-shift-6", "ctrl-shift-6"), TilePreset, None),
+        KeyBinding::new(k("cmd-shift-7", "ctrl-shift-7"), TileBroadcast, None),
         // Not in a terminal: there Shift+F10 is the program's key (ESC [21;2~, S14.02); the tab's menu stays on the tab
         // itself, the tree and "Tab actions…" in the palette.
         KeyBinding::new("shift-f10", SessionActions, Some("!Terminal")),
@@ -354,6 +362,10 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         // arrives as `ctrl-<`, see `platform::us_shifted`). Without these the chords above never match there and the
         // key reaches the shell as text (RC4 S14.01). US-layout characters; the test requires one per chord.
         b.push(KeyBinding::new("ctrl-<", OpenSettings, None));
+        // TERM-120's chords on the same report: Ctrl+Shift+6 / Ctrl+Shift+7 arrive as Ctrl+^ / Ctrl+&
+        // (platform::us_shifted), so each needs the plain form with the same action.
+        b.push(KeyBinding::new("ctrl-^", TilePreset, None));
+        b.push(KeyBinding::new("ctrl-&", TileBroadcast, None));
     }
     // ⌘1…⌘9 on macOS; Alt+1…Alt+9 on Windows/Linux (GNOME Terminal, Konsole).
     b.extend([

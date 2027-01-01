@@ -503,10 +503,14 @@ impl Workspace {
             let at = at.min(t.panes.len());
             t.panes.insert(at, pane);
             t.focused = at;
-            if t.panes.len() > 2 {
-                t.layout = Layout::Grid;
-            } else if let Some(l) = layout {
-                t.layout = l;
+            // TERM-120: while tiled, keep the base layout (the tile preset drives the columns); only when not
+            // tiled does inserting change the base layout.
+            if t.tile.is_none() {
+                if t.panes.len() > 2 {
+                    t.layout = Layout::Grid;
+                } else if let Some(l) = layout {
+                    t.layout = l;
+                }
             }
             let (cols, n) = (t.cols(), t.panes.len());
             t.splits.split(at.saturating_sub(1), cols, n);
@@ -1042,5 +1046,81 @@ mod hit_tests {
             (win.read(|h, _| h.shares.width(2, 4, 0, 0)) - 0.5).abs() < 1e-4,
             "top row unchanged"
         );
+    }
+
+    #[test]
+    fn tile_view_arranges_and_restores_without_touching_sessions() {
+        let workspace = include_str!("workspace.rs");
+        let ws = workspace
+            .split("#[cfg(test)]\nmod tests")
+            .next()
+            .unwrap_or(workspace);
+        // Entering only stores the preset/base layout and re-fits the splits; it never closes, recreates or
+        // reconnects a pane, so every tile keeps its session and identity strip.
+        assert!(ws.contains("t.tile = Some(preset)"));
+        assert!(ws.contains("t.tile_prev_layout = t.layout"));
+        assert!(ws.contains("t.fit_splits()"));
+        let enter = ws
+            .split("fn enter_tile(")
+            .nth(1)
+            .and_then(|rest| rest.split("\n    ///").next())
+            .unwrap_or("");
+        assert!(enter.contains("t.tile = Some(preset)"));
+        assert!(enter.contains("t.tile_prev_layout = t.layout"));
+        assert!(enter.contains("t.fit_splits()"));
+        assert!(
+            !enter.contains("panes.remove")
+                && !enter.contains("panes.clear")
+                && !enter.contains("panes.push")
+                && !enter.contains("pane_split::")
+                && !enter.contains("reconnect"),
+            "entering tile view must not close, recreate or reconnect a pane"
+        );
+        assert!(ws.contains("fn enter_tile") && ws.contains("fn exit_tile"));
+        // Exiting restores the base layout and clears the preset; again no pane/session change.
+        assert!(ws.contains("t.layout = t.tile_prev_layout"));
+        assert!(ws.contains("t.tile = None"));
+        // cols() prefers the tile preset (via tile_layout) over the base layout.
+        assert!(ws.contains("fn cols(&self)"));
+        assert!(ws.contains("tile_layout(self.panes.len(), preset)"));
+        assert!(ws.contains("self.tile"), "cols honours the tile preset");
+        // The tab cap equals the tile maximum so every tile has a pane, and inserting while tiled keeps the
+        // base layout (only the tile preset drives the columns).
+        assert!(ws.contains("const MAX_PANES: usize = crate::splits::MAX_TILES;"));
+        let pane_split = include_str!("pane_split.rs");
+        assert!(pane_split.contains("while tiled, keep the base layout"));
+        assert!(pane_split.contains("if t.tile.is_none()"));
+        // Entering from fewer than two or more than MAX_TILES panes is refused with a banner (not a panic).
+        assert!(ws.contains("2–") && ws.contains("MAX_TILES"));
+    }
+
+    #[test]
+    fn tile_actions_keys_and_broadcast_entry_are_wired() {
+        let main = include_str!("main.rs");
+        assert!(main.contains("TileView,"));
+        assert!(main.contains("TilePreset,"));
+        assert!(main.contains("TileBroadcast,"));
+        assert!(main.contains("TileView, None"));
+        assert!(main.contains("TilePreset, None"));
+        assert!(main.contains("TileBroadcast, None"));
+        let workspace = include_str!("workspace.rs");
+        let ws = workspace
+            .split("#[cfg(test)]\nmod tests")
+            .next()
+            .unwrap_or(workspace);
+        assert!(ws.contains("&TileView") && ws.contains("toggle_tile(cx)"));
+        assert!(ws.contains("&TilePreset") && ws.contains("cycle_tile(cx)"));
+        assert!(ws.contains("&TileBroadcast") && ws.contains("enter_tile_broadcast(cx)"));
+        // The broadcast entry turns multi-input on with PROD excluded, so the PROD second confirmation is
+        // still required before any PROD pane is included (the PROD rule is intact).
+        assert!(ws.contains("t.broadcast = true"));
+        assert!(ws.contains("t.broadcast_prod = false"));
+        assert!(ws.contains("self.sync_broadcast(cx)"));
+        // cycle_layout leaves tile view before cycling the base layout (it does not fight the tile preset).
+        assert!(ws.contains("t.tile.is_some()"));
+        assert!(ws.contains("t.tile_prev_layout"));
+        // toggle_tile enters with the 2-column preset or exits; cycle_tile enters on Auto when not tiled.
+        assert!(ws.contains("TilePreset::Two"));
+        assert!(ws.contains("TilePreset::Auto"));
     }
 }

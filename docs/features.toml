@@ -2796,12 +2796,18 @@ id = "TERM-120"
 name = "Tile view: show N tabs/sessions as an auto grid in one tab (2 and 4 pane presets, up to 16), entry point for broadcast"
 area = "terminal"
 tier = "P0"
-status = "planned"
+status = "implemented"
 wave = 2
-test_status = "none"
+test_status = "partial"
 mobaxterm = "both"
 source = "MobaXterm docs §1.3 (2/4-terminal split, MultiExec view); Termius Split View up to 16 (termius.com/blog/broadcast-input); owner request 2026-11-27 'split view and multi input'"
-notes = "Builds on TERM-004 PaneTree; each tile keeps its own identity strip; no reconnect when leaving tile view."
+notes = "2027-01-01 (feat/term-120-tile-view): the active tab's panes (sessions) arrange in a 2/4/auto grid; Ctrl+Shift+Y toggles (enters 2 columns), Ctrl+Shift+6 cycles Two→Four→Auto, and Ctrl+Shift+7 is the tile+broadcast entry point (auto grid, multi-input on, PROD still excluded so its second confirmation is required); Windows/Linux also get Ctrl+^ / Ctrl+& (platform::us_shifted). Only the layout changes: enter/exit/cycle remember the base layout and re-fit splits, never touching panes, sessions or PTYs, and exit restores the base layout. Verified: splits.rs arithmetic for 1..=16 under Two/Four/Auto (every pane has a cell, no trailing empty row, column caps, 4→2→1 degrade, near-square Auto, None for 0/>16, preset cycle) and a new real-workspace test (workspace::tile_ui_tests) that pushes 5 panes and asserts enter/cycle/exit keep the same pane entities (no close/recreate/reconnect), the exact grids (2x3, 3x2, 4x2 with a short last row) and base-layout restore, and that a 1-pane tab is refused with a banner. Coverage limits (not unmet criteria): the runtime test uses non-connecting stream panes, so 'no reconnect' is asserted at pane-entity identity rather than through a live PTY, and the 16-pane runtime layout is arithmetic-only."
+acceptance = '''
+1. A tab with 2..=16 panes shows them in a 2/4/auto grid while tile view is active, each pane keeping its own identity strip; Two uses 2 columns, Four 4 (degrading to 2/1 for fewer panes), Auto is near-square. [all]
+2. Toggling tile view enters and leaves it, cycling walks Two→Four→Auto→Two, and entering from no tile starts on Auto. [all]
+3. Tile view never closes, recreates or reconnects a pane, and leaving it restores the base layout. [all]
+4. Tile view with multi-input on is the broadcast entry point: PROD stays excluded, so the PROD second confirmation is still required. [all]
+'''
 
 [[feature]]
 id = "SESS-112"
