@@ -733,6 +733,19 @@ impl LegacyOptions {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+/// How a session's tab title follows the remote program's OSC 0/2 (TERM-110).
+pub enum TitlePolicy {
+    /// Keep the session/manual name; OSC 0/2 does not change the tab title (the pre-TERM-110 behaviour).
+    #[default]
+    SessionName,
+    /// Follow the latest OSC title; the session name/identity is the fallback while it is empty.
+    OscTitle,
+    /// Freeze the title at lock time; OSC 0/2 does not change it until unlocked.
+    Locked,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
@@ -805,6 +818,10 @@ pub struct Entry {
     /// changes; MyTerm always emulates xterm. Checked by [`valid_term`]; written only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub term: Option<String>,
+    /// How the tab title follows OSC 0/2 (TERM-110). Default `SessionName`: the session/manual name wins and OSC
+    /// titles are ignored; `OscTitle` follows the latest title, `Locked` freezes it.
+    #[serde(default)]
+    pub title_policy: TitlePolicy,
     /// Terminal sessions: whether keyword highlighting of output is on (TERM-015). `None`: follow the app setting.
     #[serde(default, skip_serializing_if = "HighlightOptions::is_default")]
     pub highlight: HighlightOptions,
@@ -1561,6 +1578,11 @@ impl Store {
 
     pub fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    /// The mutable entry with this id, if present; the caller saves the store (TERM-110 title policy, etc.).
+    pub fn entry_mut(&mut self, id: &str) -> Option<&mut Entry> {
+        self.entries.iter_mut().find(|e| e.id == id)
     }
 
     /// Changes whenever the store changes (or is reloaded); equal revisions mean equal content.
@@ -5341,6 +5363,9 @@ fn scalar_changes(
     if old.term_settings != new.term_settings {
         complex.push("term_settings");
     }
+    if old.title_policy != new.title_policy {
+        complex.push("title_policy");
+    }
     if !complex.is_empty() {
         return Err(Error::Invalid(format!(
             "not lossless: complex fields changed: {}",
@@ -5355,3 +5380,62 @@ fn scalar_changes(
 }
 
 pub mod safety_policy;
+
+#[cfg(test)]
+mod title_policy_tests {
+    use super::*;
+
+    fn entry() -> Entry {
+        Entry {
+            id: "s1".into(),
+            name: "web".into(),
+            host: "example.test".into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn title_policy_defaults_to_session_name_and_round_trips() {
+        assert_eq!(TitlePolicy::default(), TitlePolicy::SessionName);
+        let e = entry();
+        assert_eq!(e.title_policy, TitlePolicy::SessionName);
+        let json = serde_json::to_string(&e).expect("serialize");
+        assert!(
+            json.contains("\"title_policy\":\"SessionName\""),
+            "the default is written explicitly: {json}"
+        );
+        let back: Entry = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, e);
+    }
+
+    #[test]
+    fn title_policy_survives_a_store_round_trip() {
+        let path =
+            std::env::temp_dir().join(format!("myterm-title-policy-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut store = Store::load(&path).expect("empty store");
+        let mut e = entry();
+        e.title_policy = TitlePolicy::Locked;
+        let id = store.add(e).expect("add");
+        store.save().expect("save");
+        let back = Store::load(&path).expect("reload");
+        let policy = back
+            .entries()
+            .iter()
+            .find(|e| e.id == id)
+            .map(|e| e.title_policy);
+        assert_eq!(policy, Some(TitlePolicy::Locked));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn osc_title_and_locked_survive_a_round_trip() {
+        for p in [TitlePolicy::OscTitle, TitlePolicy::Locked] {
+            let mut e = entry();
+            e.title_policy = p;
+            let json = serde_json::to_string(&e).expect("serialize");
+            let back: Entry = serde_json::from_str(&json).expect("deserialize");
+            assert_eq!(back.title_policy, p, "{json}");
+        }
+    }
+}

@@ -2048,11 +2048,18 @@ id = "TERM-110"
 name = "Tab-title policy: session name vs remote OSC title, lock title, rate-limit title updates"
 area = "terminal"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#4_11"
-notes = "MobaXterm 'Lock terminal title' (docs §4.11) and title-flood fix CVE-2021-28847 (21.0). Identity strip stays authoritative regardless of title."
+acceptance = '''
+1. With the default policy (session name) an OSC 0/2 from the remote never renames the tab; the saved session name is used. [Windows]
+2. With the OSC policy an OSC 0/2 sets the pane/tab title; a flood of OSC titles applies the latest one and never an intermediate one (one apply per 100 ms). [Windows]
+3. Lock title ignores OSC 0/2 and freezes the title; Unlock returns the pane to following OSC. The policy persists on the saved session and is restored on reopen; a manual tab rename locks the session so the name stays. [Windows]
+4. The identity strip stays authoritative (real host/port/user) whatever the tab title says. [all]
+Regression requirements: REG-040, TAB_MENU_R1 M7
+'''
+notes = "MobaXterm 'Lock terminal title' (docs §4.11) and title-flood fix CVE-2021-28847 (21.0). Identity strip stays authoritative regardless of title. 2027-01-01 (feature/term-110-tab-title-policy): `myterm_sessions::TitlePolicy` (SessionName default, OscTitle, Locked; serde PascalCase) on `Entry` with `#[serde(default)]`, plus `Store::entry_mut` and the lossless-diff list; `terminal_view` has a pure `title_step` (policy + 100 ms latest-wins rate limit, `TITLE_MIN_INTERVAL`) and a tokio timer that applies/flushes the pending title; `workspace::tab_title` is policy-aware (manual rename wins, Terminal + non-SessionName policy + non-empty title shows the pane's frozen/OSC title) and `wire_pane` loads the session policy. Palette-only View commands (the View menu is at its 12-row cap): a-lock-title / a-unlock-title / a-title-session / a-title-osc, wired to workspace actions that persist through the session store (`set_active_title_locked`/`set_active_title_policy`, banner for non-terminal tabs). A manual rename in the tab strip now commits the session as Locked and saves it (tab_menu_view::end_tab_rename). Tests: 4 GPUI stream-session tests (SessionName ignores OSC, OscTitle follows, Locked freezes/unlock resumes, flood ends at the latest) plus the pure rate-limit test, and 3 sessions tests (default/round-trip, Locked+OscTitle round-trip, real sessions.toml save/reload). Gates: cargo fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-desktop 880 passed / 0 failed / 50 ignored, cargo test -p myterm-sessions (179, incl. the new one), cargo xtask status --check. Limits: stream-session harness (no ConPTY/PTY), no manual on-screen pass, and persistence is covered by the file round-trip test plus the save call, not by reopening the UI by hand; manual rename → Locked is covered by the code path and the desktop suite, not a dedicated rename test."
 
 [[feature]]
 id = "TERM-111"

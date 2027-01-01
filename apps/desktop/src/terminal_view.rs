@@ -20,6 +20,7 @@ use gpui::{
     ScrollEvent, SharedString, Subscription, Task, TextAlign, TextRun, UTF16Selection,
     UnderlineStyle, Window, canvas, div, fill, point, prelude::*, px, size as gsize,
 };
+use myterm_sessions::TitlePolicy;
 use myterm_sshterm::{Note, NoteAction, NoteLevel};
 use myterm_terminal::export::{ExportFormat, Scope};
 use myterm_terminal::mouse::{self, MouseMode};
@@ -445,6 +446,15 @@ pub struct TerminalView {
     ),
     identity: Identity,
     title: String,
+    /// TERM-110: how this pane's title follows OSC 0/2 (set from the saved session when it is wired; default
+    /// `SessionName`, which preserves the old tab behaviour).
+    title_policy: TitlePolicy,
+    /// TERM-110: when the last applied title changed the UI; `None` = not yet (the first applies at once).
+    last_title_apply: Option<std::time::Instant>,
+    /// TERM-110: a title held back by the rate limit, applied when its interval elapses.
+    pending_title: Option<String>,
+    /// TERM-110: a flush timer is already scheduled for `pending_title`.
+    title_flush_scheduled: bool,
     /// TERM-125: the line being typed, followed for the command history.
     line_buf: crate::cmd_history::LineBuffer,
     exited: bool,
@@ -1027,6 +1037,10 @@ impl TerminalView {
             palette_key: (crate::theme::theme(), None, None),
             identity,
             title,
+            title_policy: TitlePolicy::SessionName,
+            last_title_apply: None,
+            pending_title: None,
+            title_flush_scheduled: false,
             line_buf: Default::default(),
             exited: false,
             font_size: size::TERMINAL_FONT,
@@ -2086,15 +2100,36 @@ impl TerminalView {
             self.cwd = Some(wd);
             cx.emit(TerminalEvent::CwdChanged);
         }
-        // The latest title only, at most MAX_TITLE_CHARS; listeners hear about it only when it really changed (a
-        // program that sets the same title on every prompt, or floods titles, doesn't redraw the window chrome).
+        // TERM-110: the title follows OSC 0/2 only under `OscTitle`; `SessionName`/`Locked` keep the current
+        // (frozen) title and consume the notice. Updates are rate-limited: at most one UI update per
+        // TITLE_MIN_INTERVAL, always the latest, so a flood can't spam the window chrome (the engine already
+        // coalesces titles to the latest; this throttles the UI).
         if got.contains(Notice::Title)
             && let Some(t) = self.session.take_title()
-            && let Some(title) = next_title(&self.title, t, || self.identity.default_title())
         {
-            self.title = title;
-            cx.emit(TerminalEvent::TitleChanged);
-            redraw = true;
+            let now = std::time::Instant::now();
+            match title_step(
+                self.title_policy,
+                &self.title,
+                t,
+                || self.identity.default_title(),
+                now,
+                self.last_title_apply,
+            ) {
+                TitleStep::Apply(title) => {
+                    self.title = title;
+                    self.last_title_apply = Some(now);
+                    self.pending_title = None;
+                    self.title_flush_scheduled = false;
+                    cx.emit(TerminalEvent::TitleChanged);
+                    redraw = true;
+                }
+                TitleStep::Hold(title) => {
+                    self.pending_title = Some(title);
+                    self.schedule_title_flush(cx);
+                }
+                TitleStep::Ignore => {}
+            }
         }
         // OSC 52 clipboard writes (tmux, vim, neovim "yank to system clipboard"): applied only when the request
         // arrived within 3 s after you typed in this pane, and only up to 1 MB, so a remote program can't replace
@@ -2122,6 +2157,77 @@ impl TerminalView {
         }
         if redraw {
             cx.notify();
+        }
+    }
+
+    /// TERM-110: set how this pane's title follows OSC 0/2 (from the saved session when it is wired).
+    pub fn set_title_policy(&mut self, policy: TitlePolicy) {
+        self.title_policy = policy;
+        if policy != TitlePolicy::OscTitle {
+            // Locked/session name: drop anything held back by the throttle; the current title stays.
+            self.pending_title = None;
+            self.title_flush_scheduled = false;
+        }
+    }
+
+    /// TERM-110: the current title policy (also read by the tab-title logic).
+    pub fn title_policy(&self) -> TitlePolicy {
+        self.title_policy
+    }
+
+    /// TERM-110: freeze the title — OSC 0/2 is ignored until unlocked ("Lock title").
+    pub fn lock_title(&mut self, cx: &mut Context<Self>) {
+        self.set_title_policy(TitlePolicy::Locked);
+        cx.emit(TerminalEvent::TitleChanged);
+    }
+
+    /// TERM-110: follow OSC 0/2 again — the next title applies (rate-limited) ("Unlock title").
+    pub fn unlock_title(&mut self, cx: &mut Context<Self>) {
+        self.set_title_policy(TitlePolicy::OscTitle);
+        cx.emit(TerminalEvent::TitleChanged);
+    }
+
+    /// TERM-110: arm the one-shot flush for a held title (once; the timer fires when the interval elapses).
+    fn schedule_title_flush(&mut self, cx: &mut Context<Self>) {
+        if self.title_flush_scheduled {
+            return;
+        }
+        self.title_flush_scheduled = true;
+        let remaining = self.last_title_apply.map_or(TITLE_MIN_INTERVAL, |last| {
+            TITLE_MIN_INTERVAL.saturating_sub(std::time::Instant::now().duration_since(last))
+        });
+        cx.spawn(async move |this, cx| {
+            tokio::time::sleep(remaining).await;
+            let _ = this.update(cx, |v, cx| v.flush_title(cx));
+        })
+        .detach();
+    }
+
+    /// TERM-110: apply the held title when the throttle allows (the timer fires; re-arms if it was early).
+    fn flush_title(&mut self, cx: &mut Context<Self>) {
+        self.title_flush_scheduled = false;
+        let Some(title) = self.pending_title.take() else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        match title_step(
+            self.title_policy,
+            &self.title,
+            title,
+            || self.identity.default_title(),
+            now,
+            self.last_title_apply,
+        ) {
+            TitleStep::Apply(title) => {
+                self.title = title;
+                self.last_title_apply = Some(now);
+                cx.emit(TerminalEvent::TitleChanged);
+            }
+            TitleStep::Hold(title) => {
+                self.pending_title = Some(title);
+                self.schedule_title_flush(cx);
+            }
+            TitleStep::Ignore => {}
         }
     }
 
@@ -6771,6 +6877,48 @@ fn notice_inbox() -> (
     (inbox, move |n| post.post(n))
 }
 
+/// TERM-110: the minimum spacing between title UI updates (flood protection).
+const TITLE_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// What a title notice should do to the pane title (TERM-110).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum TitleStep {
+    /// Apply the title now (and emit).
+    Apply(String),
+    /// Hold the latest title and apply it when the rate limit elapses.
+    Hold(String),
+    /// Keep the current title: the policy ignores OSC, or the title did not change.
+    Ignore,
+}
+
+/// TERM-110: the pure decision for one OSC title under `policy`, at `now` after `last_apply` (None = never).
+/// Only `OscTitle` follows the program; `SessionName`/`Locked` ignore it. A title equal to the current one is
+/// ignored, and at most one UI update per [`TITLE_MIN_INTERVAL`] happens (the latest is held otherwise).
+fn title_step(
+    policy: TitlePolicy,
+    current: &str,
+    reported: String,
+    default: impl FnOnce() -> String,
+    now: std::time::Instant,
+    last_apply: Option<std::time::Instant>,
+) -> TitleStep {
+    if policy != TitlePolicy::OscTitle {
+        return TitleStep::Ignore;
+    }
+    let Some(title) = next_title(current, reported, default) else {
+        return TitleStep::Ignore;
+    };
+    let due = match last_apply {
+        Some(last) => now.duration_since(last) >= TITLE_MIN_INTERVAL,
+        None => true,
+    };
+    if due {
+        TitleStep::Apply(title)
+    } else {
+        TitleStep::Hold(title)
+    }
+}
+
 /// The pane title after the program set `reported` (empty or blank = back to the default): `None` when that is the
 /// title the pane already has.
 fn next_title(current: &str, reported: String, default: impl FnOnce() -> String) -> Option<String> {
@@ -6826,6 +6974,103 @@ mod tests {
         assert_eq!(zoomed(8.0, 0.0, -1.0), 0.0, "never under 8");
         // A larger base later (Settings) keeps the pane's offset; the sum is clamped when drawn.
         assert_eq!(crate::theme::TerminalLook::clamp_size(30.0 + 4.0), 32.0);
+    }
+
+    /// TERM-110: the pure title decision — policy (SessionName/Locked ignore OSC), reset-to-default, and the rate
+    /// limit (the latest is held and applied after the interval, never an intermediate one).
+    #[test]
+    fn title_step_follows_policy_and_rate_limits() {
+        use super::{TITLE_MIN_INTERVAL, TitleStep, title_step};
+        let now = std::time::Instant::now();
+        let at = |ms: u64| now + std::time::Duration::from_millis(ms);
+
+        assert_eq!(
+            title_step(
+                TitlePolicy::SessionName,
+                "sess",
+                "osc".into(),
+                || "default".into(),
+                now,
+                None
+            ),
+            TitleStep::Ignore,
+            "SessionName ignores OSC"
+        );
+        assert_eq!(
+            title_step(
+                TitlePolicy::Locked,
+                "frozen",
+                "osc".into(),
+                || "default".into(),
+                now,
+                None
+            ),
+            TitleStep::Ignore,
+            "Locked ignores OSC"
+        );
+
+        assert_eq!(
+            title_step(
+                TitlePolicy::OscTitle,
+                "sess",
+                "osc".into(),
+                || "default".into(),
+                now,
+                None
+            ),
+            TitleStep::Apply("osc".into()),
+            "the first title applies at once"
+        );
+
+        assert_eq!(
+            title_step(
+                TitlePolicy::OscTitle,
+                "sess",
+                "osc1".into(),
+                || "default".into(),
+                at(10),
+                Some(now),
+            ),
+            TitleStep::Hold("osc1".into()),
+            "inside the interval the title is held"
+        );
+        assert_eq!(
+            title_step(
+                TitlePolicy::OscTitle,
+                "sess",
+                "osc2".into(),
+                || "default".into(),
+                at(TITLE_MIN_INTERVAL.as_millis() as u64 + 1),
+                Some(now),
+            ),
+            TitleStep::Apply("osc2".into()),
+            "after the interval the latest applies (never the held one)"
+        );
+
+        assert_eq!(
+            title_step(
+                TitlePolicy::OscTitle,
+                "osc",
+                "osc".into(),
+                || "default".into(),
+                now,
+                None
+            ),
+            TitleStep::Ignore,
+            "an unchanged title is ignored"
+        );
+        assert_eq!(
+            title_step(
+                TitlePolicy::OscTitle,
+                "sess",
+                "   ".into(),
+                || "default".into(),
+                now,
+                None
+            ),
+            TitleStep::Apply("default".into()),
+            "a blank OSC title returns to the default"
+        );
     }
 
     /// Issue #277: the cell width lands on whole device pixels at 100, 125, 150 and 200 % (JetBrains Mono 13 px
@@ -10548,6 +10793,34 @@ mod ctrl_clip_tests {
         (term, wire, cx)
     }
 
+    /// A focused stream pane seeded with `output` and given `policy` before the first frame (TERM-110).
+    fn pane_policy<'a>(
+        cx: &'a mut TestAppContext,
+        output: &[u8],
+        policy: TitlePolicy,
+    ) -> (Entity<TerminalView>, &'a mut VisualTestContext) {
+        cx.update(|cx| cx.bind_keys(crate::key_bindings_for(false)));
+        let (spec, _wire, _feed) = test_stream();
+        let (host, cx) = cx.add_window_view(|window, cx| {
+            let term = TerminalView::open_stream_seeded(
+                spec,
+                Identity::Telnet {
+                    host: "127.0.0.1".into(),
+                    port: 23,
+                },
+                output,
+                cx,
+            )
+            .expect("view");
+            // Set before the first frame/notice is handled, so the seeded OSC sees the policy.
+            term.update(cx, |v, _| v.set_title_policy(policy));
+            window.focus(&term.focus_handle(cx), cx);
+            Host(term)
+        });
+        let term = host.read_with(cx, |h, _| h.0.clone());
+        (term, cx)
+    }
+
     fn pane_seeded<'a>(
         cx: &'a mut TestAppContext,
         seed: &[u8],
@@ -10665,6 +10938,79 @@ mod ctrl_clip_tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// TERM-110: the default policy is SessionName: an OSC title doesn't rename the tab.
+    #[gpui::test]
+    fn title_session_name_ignores_osc(cx: &mut TestAppContext) {
+        let (term, cx) = pane_policy(
+            cx,
+            b"\x1b]2;from-shell\x07hello\r\n",
+            TitlePolicy::SessionName,
+        );
+        settle(cx);
+        assert_ne!(
+            term.read_with(cx, |t, _| t.title().to_string()),
+            "from-shell",
+            "SessionName ignores OSC 0/2"
+        );
+    }
+
+    /// TERM-110: OscTitle follows an OSC 0/2 title.
+    #[gpui::test]
+    fn title_osc_title_follows_osc(cx: &mut TestAppContext) {
+        let (term, cx) = pane_policy(cx, b"\x1b]2;from-shell\x07hello\r\n", TitlePolicy::OscTitle);
+        settle(cx);
+        assert_eq!(
+            term.read_with(cx, |t, _| t.title().to_string()),
+            "from-shell"
+        );
+    }
+
+    /// TERM-110: Locked ignores OSC 0/2; unlock_title returns the pane to following OSC (policy OscTitle).
+    #[gpui::test]
+    fn title_lock_freezes_and_unlock_resumes(cx: &mut TestAppContext) {
+        let (term, cx) = pane_policy(cx, b"\x1b]2;locked\x07hello\r\n", TitlePolicy::Locked);
+        settle(cx);
+        assert_ne!(
+            term.read_with(cx, |t, _| t.title().to_string()),
+            "locked",
+            "Locked ignores OSC 0/2"
+        );
+        assert_eq!(
+            term.read_with(cx, |t, _| t.title_policy()),
+            TitlePolicy::Locked
+        );
+        term.update(cx, |t, cx| t.unlock_title(cx));
+        assert_eq!(
+            term.read_with(cx, |t, _| t.title_policy()),
+            TitlePolicy::OscTitle
+        );
+        term.update(cx, |t, cx| t.lock_title(cx));
+        assert_eq!(
+            term.read_with(cx, |t, _| t.title_policy()),
+            TitlePolicy::Locked
+        );
+    }
+
+    /// TERM-110: a flood of OSC titles ends at the latest one (the rate limit holds intermediates and applies
+    /// the last). Seeded before the stream starts, so there is no feed-thread race.
+    #[gpui::test]
+    fn title_flood_ends_at_the_latest(cx: &mut TestAppContext) {
+        let mut seed = String::from("\r\n");
+        for i in 0..50 {
+            seed.push_str(&format!("\x1b]2;flood-{i}\x07"));
+        }
+        seed.push_str("\r\n");
+        let (term, cx) = pane_policy(cx, seed.as_bytes(), TitlePolicy::OscTitle);
+        settle(cx);
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        settle(cx);
+        assert_eq!(
+            term.read_with(cx, |t, _| t.title().to_string()),
+            "flood-49",
+            "the latest title wins under a flood"
+        );
     }
 
     fn clipboard(cx: &mut VisualTestContext) -> Option<String> {

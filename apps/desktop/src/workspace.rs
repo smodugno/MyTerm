@@ -2048,6 +2048,13 @@ impl Workspace {
         let prod = self.session_is_prod(session.as_deref());
         let env = self.session_env(session.as_deref());
         view.update(cx, |v, _| v.bind_session(session.clone(), prod, env));
+        // TERM-110: the saved session's title policy (default SessionName) decides whether OSC 0/2 can rename
+        // the tab; Locked freezes it.
+        if let Some(id) = session.as_deref()
+            && let Some(e) = self.entry_by_id(id)
+        {
+            view.update(cx, |v, _| v.set_title_policy(e.title_policy));
+        }
         // TERM-104: the saved session's paste pacing (none for a pane without a saved session).
         let pace = paste_pace(session.as_deref().and_then(|id| self.entry_by_id(id)));
         view.update(cx, |v, _| v.set_paste_pacing(pace));
@@ -4487,8 +4494,28 @@ impl Workspace {
 
     /// The tab's title: a split shows its first pane's, so the title doesn't follow focus around the tab.
     fn tab_title(&self, tab: &Tab, cx: &App) -> String {
+        let key = tab.key();
+        // A manual rename wins over OSC (TERM-110): the pill and the window title keep it until it is unlocked
+        // or renamed again.
+        if let Tab::Terminal(_) = tab
+            && let Some(custom) = self.tab_names.get(&key)
+        {
+            return custom.clone();
+        }
         match tab {
-            Tab::Terminal(t) => self.pane_title(&t.panes[0], cx),
+            Tab::Terminal(t) => {
+                let p = &t.panes[0];
+                let v = p.view.read(cx);
+                // TERM-110: OscTitle/Locked follow the pane's OSC title (frozen while locked); SessionName keeps
+                // the session name (the pre-TERM-110 tab title).
+                if v.title_policy() != myterm_sessions::TitlePolicy::SessionName {
+                    let title = v.title();
+                    if !title.trim().is_empty() {
+                        return title.to_string();
+                    }
+                }
+                self.pane_title(p, cx)
+            }
             Tab::Cold(t) => self.cold_title(t),
             // Two RDP tabs on one host at different ports: each title names its port.
             Tab::Rdp(v) => {
@@ -5546,6 +5573,16 @@ impl Render for Workspace {
                     myterm_terminal::export::ExportFormat::Html,
                     cx,
                 )
+            }))
+            .on_action(cx.listener(|ws, _: &LockTitle, _, cx| ws.set_active_title_locked(true, cx)))
+            .on_action(
+                cx.listener(|ws, _: &UnlockTitle, _, cx| ws.set_active_title_locked(false, cx)),
+            )
+            .on_action(cx.listener(|ws, _: &TitleSessionName, _, cx| {
+                ws.set_active_title_policy(myterm_sessions::TitlePolicy::SessionName, cx)
+            }))
+            .on_action(cx.listener(|ws, _: &TitleOscTitle, _, cx| {
+                ws.set_active_title_policy(myterm_sessions::TitlePolicy::OscTitle, cx)
             }))
             .on_action(cx.listener(|ws, _: &ReconnectDropped, _, cx| ws.reconnect_dropped(cx)))
             .on_action(
@@ -7785,6 +7822,62 @@ impl Workspace {
         let prod = self.session_is_prod(session.as_deref());
         let forced = crate::session_log::LogPolicy::current().forces(prod);
         self.start_pane_log(&view, session.as_deref(), forced, cx);
+    }
+
+    /// TERM-110: "Lock title"/"Unlock title" on the active terminal tab: freeze/resume OSC 0/2 and persist it on
+    /// the saved session (an unsaved pane gets it in memory only).
+    fn set_active_title_locked(&mut self, locked: bool, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            self.banner = Some("Open a terminal tab first, then lock or unlock its title.".into());
+            cx.notify();
+            return;
+        };
+        let pane = t.pane();
+        let view = pane.view.clone();
+        view.update(cx, |v, cx| {
+            if locked {
+                v.lock_title(cx);
+            } else {
+                v.unlock_title(cx);
+            }
+        });
+        if let Some(session) = pane.session.as_deref()
+            && let Some(store) = self.store.as_mut()
+            && let Some(entry) = store.entry_mut(session)
+        {
+            entry.title_policy = if locked {
+                myterm_sessions::TitlePolicy::Locked
+            } else {
+                myterm_sessions::TitlePolicy::OscTitle
+            };
+            let _ = store.save();
+        }
+        cx.notify();
+    }
+
+    /// TERM-110: apply a title policy to the focused pane of the active terminal tab and persist it on the saved
+    /// session (an unsaved pane gets it in memory only). A non-terminal tab gets a banner.
+    fn set_active_title_policy(
+        &mut self,
+        policy: myterm_sessions::TitlePolicy,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            self.banner = Some("Open a terminal tab first, then change its title policy.".into());
+            cx.notify();
+            return;
+        };
+        let pane = t.pane();
+        let view = pane.view.clone();
+        view.update(cx, |v, _| v.set_title_policy(policy));
+        if let Some(session) = pane.session.as_deref()
+            && let Some(store) = self.store.as_mut()
+            && let Some(entry) = store.entry_mut(session)
+        {
+            entry.title_policy = policy;
+            let _ = store.save();
+        }
+        cx.notify();
     }
 
     /// Edit → Save output to file… / as ANSI… / as HTML…, Save selection…, palette → Save visible screen…: the
