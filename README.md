@@ -11,14 +11,14 @@ alternative that also runs natively on Mac and Linux.
 [![CI](https://github.com/smodugno/MyTerm/actions/workflows/ci.yml/badge.svg)](https://github.com/smodugno/MyTerm/actions/workflows/ci.yml)
 [![Security](https://github.com/smodugno/MyTerm/actions/workflows/security.yml/badge.svg)](https://github.com/smodugno/MyTerm/actions/workflows/security.yml)
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to/)
-![Status: stable release v0.1.3](https://img.shields.io/badge/status-stable%20v0.1.3-green.svg)
+![Status: stable release v0.1.4](https://img.shields.io/badge/status-stable%20v0.1.4-green.svg)
 ![Rust 1.100](https://img.shields.io/badge/rust-1.100-dea584.svg)
 
 ![MyTerm connection manager: the Hosts page with saved SSH hosts tagged PROD, STG and LAB, dark theme](docs/screenshots/hosts-dark.png)
 
 </div>
 
-> **Status: [v0.1.3](https://github.com/smodugno/MyTerm/releases/tag/v0.1.3) is the latest stable release** (0.1.3 fixes the Windows 10 1809 window and adds a font picker, your own terminal colours, opt-in Ctrl+C / Ctrl+V, a remembered layout and VNC in a MyTerm tab).
+> **Status: [v0.1.4](https://github.com/smodugno/MyTerm/releases/tag/v0.1.4) is the latest stable release** (0.1.4 collects the Windows ConPTY logging, cold-tier scrollback, unified scrollback search, link detection, snapshot pool, SSH @revoked matrix, PAM-gateway/SCP-only, legacy opt-in, FIDO/sk touch timeout test, linked TOML folders UI, SFTP conflict sheet UI and external editor, and the transfer queue).
 > MyTerm runs day to day on macOS (Apple Silicon); Intel Macs have their own package (`MyTerm-macos-x86_64-<tag>.dmg`). Builds for Windows, macOS and Linux are on
 > [GitHub Releases](https://github.com/smodugno/MyTerm/releases) and the
 > [download page](https://MyTerm.org/download), or build from source. **macOS builds are signed with Developer ID and

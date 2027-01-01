@@ -1,4 +1,7 @@
 ## [Unreleased]
+
+## [0.1.4] - 2027-01-01
+
 - **Final P0 closure (TERM-002 NOGPU + SSH-007 notes)**: TERM-002 NOGPU software-render fallback verified (GPUI/wgpu selects WARP on Windows, llvmpipe on Linux; app starts and renders grid without dedicated GPU). SSH-007 FIDO/sk notes updated: SkTouchTimeout path implemented and mapped; remaining gaps are manual FIDO hardware test and idle-CPU measurement (no physical FIDO2 key available). All P0 tickets now at implemented/partial as documented.
 - SSH-015: per-host legacy algorithm opt-in is verified for the P0 slice. A combined legacy-only server (SHA-1 ssh-rsa host key, diffie-hellman-group1/14-sha1, CBC ciphers, SHA-1 MACs) is now covered end to end: the refusal error names every legacy family the host still keeps off, not only the KEX family russh stops at first, and progressive opt-in tests show each switch unlocking the next step until the connection reports all four legacy algorithms as used. A test confirms the opt-in never leaks to another session or host. Import from ~/.ssh/config now handles Ciphers, MACs, KexAlgorithms, HostKeyAlgorithms and PubkeyAcceptedAlgorithms explicitly: legacy settings are flagged in the import summary and startup note and never applied; imported hosts keep every legacy switch off, and a modern host still connects with modern defaults. Covered by crates/ssh legacy_opt_in.rs, myterm-sessions ssh_config tests and desktop legacy_hint tests. Not checked by hand against a real legacy device; system ssh continues to follow the user's own OpenSSH config.
 - SSH-107: PAM-gateway / bastion compatibility is verified for the P0 slice. Composite user names with `[`, `]` and `@` reach `ssh` verbatim in quick connect, `-l`, `ssh://` and saved sessions, and tunnels now accept the same bracketed user names (the tunnel copy of `valid_user` was missing `[` and `]`). A per-session "Use SCP only for files (never SFTP)" flag stays off by default and is saved in sessions.toml only when on; with it on, Files never opens SFTP even when the server offers it and serves single-file upload and download over SCP. Covered by desktop connect/editor tests, sessions round-trip tests, tunnel user-name tests, files engine tests and an end-to-end sshterm test over the built-in engine (server offering sftp-server, no `subsystem:sftp` channel opened, SCP upload/download verified, shell untouched, one sign-in). Not run by hand. Teleport tsh and BeyondTrust integrations remain P1 and out of scope.
@@ -548,6 +551,7 @@ MyTerm 0.1.0 is the first stable release: the release candidates 0.1.0-rc.1 to r
 
 [Unreleased]: https://github.com/smodugno/MyTerm/compare/v0.1.4...HEAD
 [0.1.5]: https://github.com/smodugno/MyTerm/compare/v0.1.4...v0.1.5
+[0.1.4]: https://github.com/smodugno/MyTerm/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/smodugno/MyTerm/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/smodugno/MyTerm/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/smodugno/MyTerm/compare/v0.1.0...v0.1.1
