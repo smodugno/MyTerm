@@ -184,6 +184,38 @@ pub fn commands() -> Vec<Cmd> {
             "",
             SaveScreen
         ),
+        p!(
+            "a-save-ansi",
+            "Edit",
+            "download",
+            "Save output as ANSI…",
+            "",
+            SaveAnsi
+        ),
+        c!(
+            "a-save-selection",
+            "Edit",
+            "download",
+            "Save selection to file…",
+            "",
+            SaveSelection
+        ),
+        p!(
+            "a-save-selection-ansi",
+            "Edit",
+            "download",
+            "Save selection as ANSI…",
+            "",
+            SaveSelectionAnsi
+        ),
+        p!(
+            "a-save-selection-html",
+            "Edit",
+            "download",
+            "Save selection as HTML…",
+            "",
+            SaveSelectionHtml
+        ),
         c!(
             "a-prev-prompt",
             "Edit",
@@ -1476,16 +1508,30 @@ mod tests {
     fn save_output_commands_are_in_edit_and_the_palette() {
         let cmds = commands();
         let get = |id: &str| cmds.iter().find(|c| c.id == id).expect(id);
-        for id in ["a-save-out", "a-save-html", "a-save-screen"] {
+        for id in [
+            "a-save-out",
+            "a-save-html",
+            "a-save-screen",
+            "a-save-ansi",
+            "a-save-selection",
+        ] {
             assert_eq!(get(id).section, "Edit", "{id}");
         }
-        assert!(get("a-save-out").menu && get("a-save-html").menu);
+        assert!(get("a-save-out").menu && get("a-save-html").menu && get("a-save-selection").menu);
         assert!(!get("a-save-screen").menu, "palette only");
+        assert!(
+            !get("a-save-ansi").menu
+                && !get("a-save-selection-ansi").menu
+                && !get("a-save-selection-html").menu,
+            "palette only"
+        );
         let pos = |id: &str| cmds.iter().position(|c| c.id == id).expect(id);
         assert!(pos("a-save-out") < pos("a-clear"));
         assert!(fuzzy_score("save", get("a-save-screen").label).is_some());
         assert!(fuzzy_score("screen", get("a-save-screen").label).is_some());
         assert!(fuzzy_score("html", get("a-save-html").label).is_some());
+        assert!(fuzzy_score("ansi", get("a-save-ansi").label).is_some());
+        assert!(fuzzy_score("selection", get("a-save-selection").label).is_some());
         // Every palette-only command is still reachable: it builds its action like any other.
         for c in cmds.iter().filter(|c| !c.menu) {
             let _ = (c.action)();

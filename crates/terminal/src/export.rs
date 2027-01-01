@@ -1,11 +1,11 @@
-//! "Save output to file…" (TERM-014): a copy of the scrollback or the visible screen, written as plain text or as a
-//! self-contained HTML page with the colours.
+//! "Save output to file…" (TERM-014 / TERM-106): a copy of the scrollback, the visible screen or the selection,
+//! written as plain text, as ANSI SGR (colours and attributes) or as a self-contained HTML page with the colours.
 //!
 //! The copy is taken in one go under the terminal lock (a torn copy is worse than a short stall; review
 //! SESSION_LOGGING_R1 Q6): the buffers are sized before the lock is taken and only raw cells are copied under it,
 //! everything else (colours, trimming, joining, escaping) happens after. It is bounded by the scrollback limit
 //! ([`crate::SCROLLBACK_LINES`] plus the screen). Encoding streams into any `Write`, so the file is never built in
-//! memory as a whole.
+//! memory as a whole. ANSI output is bounded by the text size (no separate cap; HTML keeps its 64 MiB cap).
 //!
 //! Safety of the output (R1 Q5): every character goes through [`clean_char`] (controls, line/paragraph separators and
 //! bidi controls become U+FFFD), HTML escapes `& < > " '`, colours are formatted from numbers only, there are no
@@ -30,6 +30,27 @@ pub enum Scope {
     Scrollback,
     /// The rows the pane shows now (scrolled back or live).
     Screen,
+    /// Only the selected cells; an empty capture when nothing is selected.
+    Selection,
+}
+
+/// What to write: plain text, ANSI SGR (colours and attributes) or a self-contained HTML page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExportFormat {
+    Plain,
+    Ansi,
+    Html,
+}
+
+impl ExportFormat {
+    /// The file extension that matches the format.
+    pub fn ext(self) -> &'static str {
+        match self {
+            ExportFormat::Plain => "txt",
+            ExportFormat::Ansi => "ans",
+            ExportFormat::Html => "html",
+        }
+    }
 }
 
 /// Largest HTML file written; a bigger one is refused with a message (text has no such limit).
@@ -76,19 +97,19 @@ pub struct Capture {
 }
 
 /// Copies `scope` of `term`. Safe to call from any thread; holds the lock only to copy raw cells.
+/// `Scope::Selection` copies only the selected cells (an empty capture when nothing is selected).
 pub fn capture<T>(term: &FairMutex<Term<T>>, scope: Scope, palette: &Palette) -> Capture {
-    let (rows_hint, cols_hint) = {
+    let rows_hint = {
         let t = term.lock();
-        let rows = match scope {
+        match scope {
             Scope::Scrollback => t.grid().history_size() + t.screen_lines(),
             Scope::Screen => t.screen_lines(),
-        };
-        (rows, t.columns())
+            Scope::Selection => 0,
+        }
     };
-    // Room for some output arriving between the two locks; more simply grows the vectors.
-    let mut cells: Vec<RawCell> = Vec::with_capacity((rows_hint + 64) * cols_hint);
-    let mut wraps: Vec<bool> = Vec::with_capacity(rows_hint + 64);
-    let mut zero_width: Vec<(usize, char)> = Vec::new();
+    // Raw rows per row, their cells and columns, zero-width extras and wrapping, copied under the lock; colours,
+    // trimming, joining and escaping happen after. One row per entry keeps the selection's column range local.
+    let mut built: Vec<RawRow> = Vec::with_capacity(rows_hint + 64);
     let (colors, alt_screen, cols): (Colors, bool, usize);
     {
         let t = term.lock();
@@ -96,28 +117,51 @@ pub fn capture<T>(term: &FairMutex<Term<T>>, scope: Scope, palette: &Palette) ->
         alt_screen = t.mode().contains(TermMode::ALT_SCREEN);
         cols = t.columns();
         let screen = i32::try_from(t.screen_lines()).unwrap_or(i32::MAX);
-        let (top, bottom) = match scope {
+        let (top, bottom, left, right): (i32, i32, usize, usize) = match scope {
             Scope::Scrollback => (
                 -i32::try_from(t.grid().history_size()).unwrap_or(i32::MAX),
                 screen - 1,
+                0,
+                cols,
             ),
             Scope::Screen => {
                 // Never past the history (see feed::clamp_display_offset; sessions without our feeder aren't clamped
                 // until their next frame).
                 let off = t.grid().display_offset().min(t.grid().history_size());
                 let off = i32::try_from(off).unwrap_or(0);
-                (-off, screen - 1 - off)
+                (-off, screen - 1 - off, 0, cols)
+            }
+            Scope::Selection => {
+                let Some(range) = t.selection.as_ref().and_then(|s| s.to_range(&t)) else {
+                    return Capture {
+                        rows: Vec::new(),
+                        alt_screen,
+                        foreground: palette.foreground,
+                        background: palette.background,
+                    };
+                };
+                let (start, end) = if (range.start.line, range.start.column)
+                    <= (range.end.line, range.end.column)
+                {
+                    (range.start, range.end)
+                } else {
+                    (range.end, range.start)
+                };
+                (start.line.0, end.line.0, start.column.0, end.column.0 + 1)
             }
         };
         let grid = t.grid();
         for line in top..=bottom {
             let row = &grid[Line(line)];
-            for col in 0..cols {
+            let mut cells: Vec<RawCell> = Vec::new();
+            let mut cell_cols: Vec<usize> = Vec::new();
+            let mut zero_width: Vec<(usize, char)> = Vec::new();
+            for col in left..right {
                 let cell = &row[Column(col)];
                 if let Some(z) = cell.zerowidth() {
                     // Command-mark sentinels (OSC 133) ride on cells as zero-width extras: never saved.
                     for ch in z.iter().filter(|c| !crate::marks::is_sentinel(**c)) {
-                        zero_width.push((cells.len(), *ch));
+                        zero_width.push((col, *ch));
                     }
                 }
                 cells.push(RawCell {
@@ -126,30 +170,42 @@ pub fn capture<T>(term: &FairMutex<Term<T>>, scope: Scope, palette: &Palette) ->
                     bg: cell.bg,
                     flags: cell.flags,
                 });
+                cell_cols.push(col);
             }
-            wraps.push(cols > 0 && row[Column(cols - 1)].flags.contains(Flags::WRAPLINE));
+            let wrapped = right == cols && row[Column(cols - 1)].flags.contains(Flags::WRAPLINE);
+            built.push(RawRow {
+                cells,
+                cols: cell_cols,
+                zero_width,
+                wrapped: wrapped && scope != Scope::Selection,
+            });
         }
     }
     let mut out = Capture {
-        rows: Vec::with_capacity(wraps.len()),
+        rows: Vec::with_capacity(built.len()),
         alt_screen,
         foreground: palette.foreground,
         background: palette.background,
     };
-    let mut z = zero_width.iter().peekable();
-    for (r, wrapped) in wraps.iter().enumerate() {
+    for RawRow {
+        cells,
+        cols: cell_cols,
+        zero_width,
+        wrapped,
+    } in built
+    {
         let mut row = Row {
-            text: String::with_capacity(cols),
+            text: String::with_capacity(cells.len()),
             spans: Vec::new(),
-            wrapped: *wrapped,
+            wrapped,
         };
-        for (i, cell) in cells[r * cols..(r + 1) * cols].iter().enumerate() {
-            let idx = r * cols + i;
+        let mut z = zero_width.iter().peekable();
+        for (cell, &col) in cells.iter().zip(&cell_cols) {
             if cell
                 .flags
                 .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
             {
-                while z.next_if(|(at, _)| *at == idx).is_some() {}
+                while z.next_if(|(at, _)| *at == col).is_some() {}
                 continue;
             }
             let bold = cell.flags.contains(Flags::BOLD);
@@ -169,7 +225,7 @@ pub fn capture<T>(term: &FairMutex<Term<T>>, scope: Scope, palette: &Palette) ->
             }
             let start = row.text.len();
             row.text.push(clean_char(cell.c));
-            while let Some((_, ch)) = z.next_if(|(at, _)| *at == idx) {
+            while let Some((_, ch)) = z.next_if(|(at, _)| *at == col) {
                 if !is_unsafe(*ch) {
                     row.text.push(*ch);
                 }
@@ -222,6 +278,14 @@ pub fn clean_char(c: char) -> char {
     }
 }
 
+/// One raw row copied under the lock: its cells with their column, zero-width extras and whether it wraps.
+struct RawRow {
+    cells: Vec<RawCell>,
+    cols: Vec<usize>,
+    zero_width: Vec<(usize, char)>,
+    wrapped: bool,
+}
+
 impl Capture {
     /// Lines of text as copy would give them: soft-wrapped rows joined, trailing spaces and trailing empty lines
     /// dropped.
@@ -250,6 +314,72 @@ impl Capture {
             w.write_all(l.as_bytes())?;
             w.write_all(b"\n")?;
             n += 1;
+        }
+        Ok(n)
+    }
+
+    /// Writes the capture as ANSI SGR: one reset plus the changed attributes per styled run (24-bit colours,
+    /// omitted when they are the terminal default; bold/italic/underline), `\n` line ends. Trailing blank rows
+    /// and trailing spaces per row are dropped. Returns the bytes written.
+    pub fn write_ansi(&self, w: &mut impl Write) -> io::Result<usize> {
+        let mut rows = self.rows.len();
+        while rows > 0 && self.rows[rows - 1].text.trim_end_matches(' ').is_empty() {
+            rows -= 1;
+        }
+        let default = (self.foreground, None, false, false, false);
+        let mut n = 0usize;
+        for r in &self.rows[..rows] {
+            let text = r.text.trim_end_matches(' ');
+            let mut at = 0;
+            let mut cur = default;
+            for s in &r.spans {
+                if at >= text.len() {
+                    break;
+                }
+                let end = (at + s.len).min(text.len());
+                let piece = &text[at..end];
+                at = end;
+                let next = (s.fg, s.bg, s.bold, s.italic, s.underline);
+                if next != cur {
+                    w.write_all(b"\x1b[0m")?;
+                    if next != default {
+                        let mut params: Vec<String> = Vec::new();
+                        if s.fg != self.foreground {
+                            params.push(format!(
+                                "38;2;{};{};{}",
+                                (s.fg >> 16) & 0xff,
+                                (s.fg >> 8) & 0xff,
+                                s.fg & 0xff
+                            ));
+                        }
+                        if let Some(bg) = s.bg
+                            && bg != self.background
+                        {
+                            params.push(format!(
+                                "48;2;{};{};{}",
+                                (bg >> 16) & 0xff,
+                                (bg >> 8) & 0xff,
+                                bg & 0xff
+                            ));
+                        }
+                        if s.bold {
+                            params.push("1".to_string());
+                        }
+                        if s.italic {
+                            params.push("3".to_string());
+                        }
+                        if s.underline {
+                            params.push("4".to_string());
+                        }
+                        write!(w, "\x1b[{}m", params.join(";"))?;
+                    }
+                    cur = next;
+                }
+                w.write_all(piece.as_bytes())?;
+                n += piece.len();
+            }
+            w.write_all(b"\x1b[0m\n")?;
+            n += 2;
         }
         Ok(n)
     }
@@ -341,6 +471,21 @@ impl Capture {
     }
 }
 
+/// Writes `capture` in `format` to `w`; `title` is used by HTML only. Returns lines (plain/ANSI) or rows
+/// (HTML).
+pub fn write_capture(
+    capture: &Capture,
+    format: ExportFormat,
+    title: &str,
+    w: &mut impl Write,
+) -> io::Result<usize> {
+    match format {
+        ExportFormat::Plain => capture.write_text(w),
+        ExportFormat::Ansi => capture.write_ansi(w),
+        ExportFormat::Html => capture.write_html(title, w),
+    }
+}
+
 /// `#rrggbb` from the number, never from text.
 fn hex(c: u32) -> String {
     format!(
@@ -393,6 +538,8 @@ impl<W: Write> Write for Counted<'_, W> {
 mod tests {
     use super::*;
     use alacritty_terminal::event::VoidListener;
+    use alacritty_terminal::index::{Point, Side};
+    use alacritty_terminal::selection::{Selection, SelectionType};
     use alacritty_terminal::term::Config;
 
     struct Dims(usize, usize);
@@ -635,5 +782,78 @@ mod tests {
             .write_html_capped("t", &mut sink, 100 * 1024)
             .expect_err("too big");
         assert!(e.to_string().contains("save the output as text"), "{e}");
+    }
+
+    #[test]
+    fn ansi_export_carries_colours_attributes_and_resets() {
+        let feed = "\x1b[1;31mred\x1b[0m \x1b[3mitalic\x1b[0m \x1b[4;34munder\x1b[0m\r\n";
+        let t = term(40, 4, feed.as_bytes());
+        let c = capture(&t, Scope::Scrollback, &Palette::default());
+        let mut v = Vec::new();
+        c.write_ansi(&mut v).expect("ansi");
+        let ansi = String::from_utf8(v).expect("utf8");
+        assert!(ansi.contains(";1m"), "bold: {ansi:?}");
+        assert!(ansi.contains("\u{1b}[3m"), "italic: {ansi:?}");
+        assert!(ansi.contains(";4m"), "underline: {ansi:?}");
+        assert!(ansi.contains("38;2;"), "24-bit foreground: {ansi:?}");
+        assert!(ansi.contains("\u{1b}[0m"), "resets: {ansi:?}");
+        for word in ["red", "italic", "under"] {
+            assert!(ansi.contains(word), "{word} missing in {ansi:?}");
+        }
+        assert!(ansi.ends_with("\n"));
+        assert!(!ansi.contains('<'), "not HTML");
+    }
+
+    #[test]
+    fn selection_scope_exports_only_the_selected_cells() {
+        let feed = b"\x1b[31mone two\x1b[0m\r\nthree four\r\n";
+        let t = term(20, 4, feed);
+        {
+            let mut t = t.lock();
+            let mut sel = Selection::new(
+                SelectionType::Simple,
+                Point::new(Line(0), Column(4)),
+                Side::Left,
+            );
+            sel.update(Point::new(Line(0), Column(7)), Side::Right);
+            t.selection = Some(sel);
+        }
+        let expected = t.lock().selection_to_string().expect("a selection");
+        let c = capture(&t, Scope::Selection, &Palette::default());
+        let plain = text(&c);
+        assert_eq!(
+            plain.trim_end(),
+            expected.trim_end(),
+            "plain == the selection text"
+        );
+        assert!(plain.contains("two"), "{plain:?}");
+        assert!(!plain.contains("one"), "no unselected text: {plain:?}");
+        assert!(!plain.contains("three"), "no other row: {plain:?}");
+
+        let mut ansi = Vec::new();
+        c.write_ansi(&mut ansi).expect("ansi");
+        let ansi = String::from_utf8(ansi).expect("utf8");
+        assert!(ansi.contains("two"), "{ansi:?}");
+        assert!(!ansi.contains("one") && !ansi.contains("three"), "{ansi:?}");
+        assert!(ansi.contains("\u{1b}["), "colours: {ansi:?}");
+
+        let mut html = Vec::new();
+        c.write_html("sel", &mut html).expect("html");
+        let html = String::from_utf8(html).expect("utf8");
+        assert!(html.contains(">two<"), "{html}");
+        assert!(
+            !html.contains(">one<") && !html.contains(">three<"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn selection_scope_without_a_selection_is_empty() {
+        let t = term(20, 4, b"hello\r\n");
+        let c = capture(&t, Scope::Selection, &Palette::default());
+        assert!(c.rows.is_empty(), "no selection, no rows");
+        let mut v = Vec::new();
+        c.write_text(&mut v).expect("text");
+        assert!(v.is_empty());
     }
 }

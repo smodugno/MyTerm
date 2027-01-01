@@ -1983,11 +1983,17 @@ id = "TERM-106"
 name = "Save/export scrollback or selection to file (plain, ANSI, HTML) and print"
 area = "terminal"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#5_3"
-notes = "MobaXterm Ctrl+Shift+S save terminal text, Ctrl+Shift+P print (docs §5.3)."
+acceptance = '''
+1. The scrollback and the visible screen can be exported as plain text, ANSI or HTML: plain equals the copied text, ANSI carries SGR sequences for coloured/bold/italic/underline runs with resets and 24-bit colours, and HTML is a self-contained page with inline colours and no scripts. [all]
+2. A non-empty selection can be exported alone in all three formats: plain and HTML contain exactly the selected cells (no unselected text/rows) and ANSI contains the selected text with its styles. [all]
+3. Saving a selection with nothing selected warns and writes no file; the scope/format mapping is wired in the actions, menu and palette (plain/ANSI/HTML x scrollback/screen/selection). [all]
+4. Writes are atomic and the extension matches the format (.txt/.log/.ans/.html); the 64 MiB HTML cap is preserved. [all]
+'''
+notes = "MobaXterm Ctrl+Shift+S save terminal text, Ctrl+Shift+P print (docs §5.3). 2027-01-01 (TERM-106): ANSI export and selection export implemented in crates/terminal/src/export.rs — ExportFormat {Plain,Ansi,Html} with .txt/.ans/.html, write_ansi (24-bit SGR 38;2/48;2 plus bold/italic/underline, reset per run, defaults omitted, trailing blank rows/spaces dropped), write_capture, and Scope::Selection capturing only the selected cells (empty capture when nothing is selected); the capture keeps per-row cells/columns/zero-width extras so a partial-column selection is exact. apps/desktop: save_output takes (scope, format), warns and writes no file when a selection is empty, saved_name accepts .ans, and a cfg(test) export_to helper writes a capture synchronously; workspace actions SaveAnsi (scrollback ANSI), SaveSelection (plain), SaveSelectionAnsi/SaveSelectionHtml (ANSI/HTML) are wired to the view; palette entries a-save-ansi and a-save-selection (menu) plus a-save-selection-ansi/a-save-selection-html (palette-only) — Edit stays at 12 rows. Tests: export.rs 9 (new ansi_export_carries_colours_attributes_and_resets, selection_scope_exports_only_the_selected_cells, selection_scope_without_a_selection_is_empty; plain/HTML/selection behaviour unchanged) and myterm-desktop export_to_writes_plain_ansi_and_html_for_scrollback_and_selection (GPUI: scrollback and selection in all three formats, selection contains no unselected text), palette::save_output_commands_are_in_edit_and_the_palette updated, saved_name ANSI case. Gates: cargo fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-terminal 183+9 passed / cargo test -p myterm-desktop 875 passed 0 failed 50 ignored, cargo xtask status --check. Limits: no manual on-screen pass (files asserted byte-wise in tests), print (Ctrl+Shift+P) not implemented, real ANSI rendering not visually inspected, very large selections/16-pane panes not measured beyond the existing caps."
 
 [[feature]]
 id = "TERM-107"

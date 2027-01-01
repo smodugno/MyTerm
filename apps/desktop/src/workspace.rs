@@ -5499,13 +5499,53 @@ impl Render for Workspace {
             .on_action(cx.listener(|ws, _: &TileBroadcast, _, cx| ws.enter_tile_broadcast(cx)))
             .on_action(cx.listener(|ws, _: &ToggleLogging, _, cx| ws.toggle_logging(cx)))
             .on_action(cx.listener(|ws, _: &SaveOutput, _, cx| {
-                ws.save_output(myterm_terminal::export::Scope::Scrollback, false, cx)
+                ws.save_output(
+                    myterm_terminal::export::Scope::Scrollback,
+                    myterm_terminal::export::ExportFormat::Plain,
+                    cx,
+                )
             }))
             .on_action(cx.listener(|ws, _: &SaveOutputHtml, _, cx| {
-                ws.save_output(myterm_terminal::export::Scope::Scrollback, true, cx)
+                ws.save_output(
+                    myterm_terminal::export::Scope::Scrollback,
+                    myterm_terminal::export::ExportFormat::Html,
+                    cx,
+                )
+            }))
+            .on_action(cx.listener(|ws, _: &SaveAnsi, _, cx| {
+                ws.save_output(
+                    myterm_terminal::export::Scope::Scrollback,
+                    myterm_terminal::export::ExportFormat::Ansi,
+                    cx,
+                )
             }))
             .on_action(cx.listener(|ws, _: &SaveScreen, _, cx| {
-                ws.save_output(myterm_terminal::export::Scope::Screen, false, cx)
+                ws.save_output(
+                    myterm_terminal::export::Scope::Screen,
+                    myterm_terminal::export::ExportFormat::Plain,
+                    cx,
+                )
+            }))
+            .on_action(cx.listener(|ws, _: &SaveSelection, _, cx| {
+                ws.save_output(
+                    myterm_terminal::export::Scope::Selection,
+                    myterm_terminal::export::ExportFormat::Plain,
+                    cx,
+                )
+            }))
+            .on_action(cx.listener(|ws, _: &SaveSelectionAnsi, _, cx| {
+                ws.save_output(
+                    myterm_terminal::export::Scope::Selection,
+                    myterm_terminal::export::ExportFormat::Ansi,
+                    cx,
+                )
+            }))
+            .on_action(cx.listener(|ws, _: &SaveSelectionHtml, _, cx| {
+                ws.save_output(
+                    myterm_terminal::export::Scope::Selection,
+                    myterm_terminal::export::ExportFormat::Html,
+                    cx,
+                )
             }))
             .on_action(cx.listener(|ws, _: &ReconnectDropped, _, cx| ws.reconnect_dropped(cx)))
             .on_action(
@@ -7747,11 +7787,12 @@ impl Workspace {
         self.start_pane_log(&view, session.as_deref(), forced, cx);
     }
 
-    /// Edit → Save output to file… / as HTML…, palette → Save visible screen…: the focused pane of the active tab.
+    /// Edit → Save output to file… / as ANSI… / as HTML…, Save selection…, palette → Save visible screen…: the
+    /// focused pane of the active tab (TERM-106 adds the selection scope and the ANSI format).
     fn save_output(
         &mut self,
         scope: myterm_terminal::export::Scope,
-        html: bool,
+        format: myterm_terminal::export::ExportFormat,
         cx: &mut Context<Self>,
     ) {
         let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
@@ -7761,7 +7802,7 @@ impl Workspace {
         };
         let view = t.pane().view.clone();
         let folder = self.log_settings.base_root().ok();
-        view.update(cx, |v, cx| v.save_output(scope, html, folder, cx));
+        view.update(cx, |v, cx| v.save_output(scope, format, folder, cx));
     }
 
     fn tell_log(&mut self, t: crate::session_log::Tell, cx: &mut Context<Self>) {
