@@ -45,6 +45,69 @@ pub fn row_len(cols: usize, n: usize, r: usize) -> usize {
     n.saturating_sub(r * cols).min(cols)
 }
 
+/// TERM-120: most tiles a tab can show in the tile view (and the most panes a tab can hold, so every tile
+/// has a pane). A tile view arranges a tab's panes (each a live session with its own identity strip) in an
+/// auto grid; leaving it only changes the layout, never the sessions.
+pub const MAX_TILES: usize = 16;
+
+/// Presets for a tile grid: 2 or 4 columns, or an automatic near-square grid. A 4-column preset falls back
+/// to 2 columns (then 1) for a tab with fewer panes, so it never leaves empty cells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TilePreset {
+    Two,
+    Four,
+    Auto,
+}
+
+impl TilePreset {
+    pub fn label(self) -> &'static str {
+        match self {
+            TilePreset::Two => "2 columns",
+            TilePreset::Four => "4 columns",
+            TilePreset::Auto => "auto grid",
+        }
+    }
+
+    /// Two -> Four -> Auto -> Two.
+    pub fn next(self) -> Self {
+        match self {
+            TilePreset::Two => TilePreset::Four,
+            TilePreset::Four => TilePreset::Auto,
+            TilePreset::Auto => TilePreset::Two,
+        }
+    }
+}
+
+/// Columns for `n` panes under `preset`, or `None` when a tile view does not apply (0 panes or more than
+/// [`MAX_TILES`]). A 2/4 preset never uses more columns than panes and falls back 4->2->1 for small tabs;
+/// the auto preset is the near-square `ceil(sqrt(n))`.
+pub fn tile_cols(n: usize, preset: TilePreset) -> Option<usize> {
+    if n == 0 || n > MAX_TILES {
+        return None;
+    }
+    let want = match preset {
+        TilePreset::Two => 2,
+        TilePreset::Four => {
+            if n >= 4 {
+                4
+            } else if n >= 2 {
+                2
+            } else {
+                1
+            }
+        }
+        TilePreset::Auto => (n as f32).sqrt().ceil() as usize,
+    };
+    Some(want.min(n).max(1))
+}
+
+/// (cols, rows) for `n` panes under `preset`; `None` when a tile view does not apply. Every pane gets a
+/// cell and the grid is as flat as the preset allows.
+pub fn tile_layout(n: usize, preset: TilePreset) -> Option<(usize, usize)> {
+    let cols = tile_cols(n, preset)?;
+    Some((cols, n.div_ceil(cols)))
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Splits {
     /// The arrangement these shares belong to: `(cols, n)`.
@@ -458,5 +521,74 @@ mod tests {
         let cols = |w: f32| ((w - 16.0) / 7.8 + 1e-3).floor() as u16;
         assert!(cols(s.pane_width(0, 1281.0)) >= WARN_COLS);
         assert!(cols(s.pane_width(0, 1200.0)) < WARN_COLS);
+    }
+
+    #[test]
+    fn tile_layout_fills_every_cell_for_two_four_and_auto_up_to_sixteen() {
+        for preset in [TilePreset::Two, TilePreset::Four, TilePreset::Auto] {
+            for n in 1..=MAX_TILES {
+                let (cols, rows) = tile_layout(n, preset).expect("tile layout applies 1..=16");
+                assert_eq!(rows, n.div_ceil(cols));
+                assert!(
+                    n <= cols * rows,
+                    "every pane has a cell ({n} panes, {cols}x{rows})"
+                );
+                assert!(
+                    n > (cols - 1) * (rows - 1),
+                    "no trailing empty row ({n} panes, {cols}x{rows})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn tile_presets_never_use_more_columns_than_their_preset() {
+        for n in 1..=MAX_TILES {
+            let (two, _) = tile_layout(n, TilePreset::Two).unwrap();
+            assert!(two <= 2, "Two preset uses {two} columns for {n} panes");
+            let (four, _) = tile_layout(n, TilePreset::Four).unwrap();
+            assert!(four <= 4, "Four preset uses {four} columns for {n} panes");
+        }
+    }
+
+    #[test]
+    fn tile_four_degrades_to_two_for_small_tabs() {
+        assert_eq!(tile_cols(2, TilePreset::Four), Some(2));
+        assert_eq!(tile_cols(3, TilePreset::Four), Some(2));
+        assert_eq!(tile_cols(4, TilePreset::Four), Some(4));
+        assert_eq!(tile_cols(5, TilePreset::Four), Some(4));
+        assert_eq!(tile_cols(2, TilePreset::Two), Some(2));
+        assert_eq!(tile_cols(3, TilePreset::Two), Some(2));
+    }
+
+    #[test]
+    fn auto_grid_is_near_square() {
+        for n in 1..=MAX_TILES {
+            let (cols, rows) = tile_layout(n, TilePreset::Auto).unwrap();
+            assert!(
+                (cols as isize - rows as isize).abs() <= 1,
+                "Auto {n} panes is {cols}x{rows}, not near-square"
+            );
+        }
+    }
+
+    #[test]
+    fn tile_layout_refuses_zero_and_beyond_sixteen() {
+        assert_eq!(tile_layout(0, TilePreset::Auto), None);
+        assert_eq!(tile_layout(0, TilePreset::Two), None);
+        assert_eq!(tile_layout(MAX_TILES + 1, TilePreset::Auto), None);
+        assert_eq!(tile_cols(MAX_TILES + 1, TilePreset::Four), None);
+        // Exactly 16 is the maximum and still applies.
+        assert!(tile_layout(MAX_TILES, TilePreset::Auto).is_some());
+        assert!(tile_layout(MAX_TILES, TilePreset::Four).is_some());
+    }
+
+    #[test]
+    fn tile_presets_cycle_two_four_auto() {
+        assert_eq!(TilePreset::Two.next(), TilePreset::Four);
+        assert_eq!(TilePreset::Four.next(), TilePreset::Auto);
+        assert_eq!(TilePreset::Auto.next(), TilePreset::Two);
+        assert_eq!(TilePreset::Two.label(), "2 columns");
+        assert_eq!(TilePreset::Auto.label(), "auto grid");
     }
 }

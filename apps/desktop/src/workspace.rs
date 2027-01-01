@@ -138,8 +138,9 @@ enum Layout {
     Grid,
 }
 
-/// Panes per tab; beyond this a split is refused (each pane is a PTY + connection).
-const MAX_PANES: usize = 9;
+/// Panes per tab; beyond this a split is refused (each pane is a PTY + connection). Equals MAX_TILES so a
+/// tab can hold every tile the tile view can show (TERM-120, up to 16).
+const MAX_PANES: usize = crate::splits::MAX_TILES;
 
 struct TermTab {
     /// Stable identity for the tab-recency list (see `next_tab_uid`).
@@ -158,6 +159,10 @@ struct TermTab {
     broadcast_scope: pane_split::BroadcastScope,
     /// AUTO-108: a paste goes to the focused pane only while broadcasting (acceptance 3).
     paste_focused_only: bool,
+    /// TERM-120: tile view active, with the preset (2 / 4 / auto columns) and the base layout to restore on
+    /// exit. Panes and their sessions are untouched by tile view; only this layout changes.
+    tile: Option<crate::splits::TilePreset>,
+    tile_prev_layout: Layout,
     /// Split sizes (APP_REVIEW_R1 #4). In memory with the tab: saved workspaces keep the layout, not the sizes.
     splits: Splits,
     /// The pane area's size in px from the last frame (written at prepaint), for keyboard resize limits and the
@@ -190,6 +195,8 @@ impl TermTab {
             broadcast_excluded: Default::default(),
             broadcast_scope: pane_split::BroadcastScope::Tab,
             paste_focused_only: false,
+            tile: None,
+            tile_prev_layout: Layout::Columns,
             splits: Splits::default(),
             area: Default::default(),
             narrow_warned: false,
@@ -203,9 +210,15 @@ impl TermTab {
         Self::new(next_tab_uid(cx), vec![pane], 0, Layout::Columns)
     }
 
-    /// Panes per row in the current layout.
+    /// Panes per row in the current layout: the tile preset's columns while tile view is active (TERM-120),
+    /// otherwise the base layout's columns.
     fn cols(&self) -> usize {
-        layout_cols(self.layout, self.panes.len())
+        if let Some(preset) = self.tile
+            && let Some((cols, _rows)) = crate::splits::tile_layout(self.panes.len(), preset)
+        {
+            return cols;
+        }
+        layout_cols(self.layout, self.panes.len()).max(1)
     }
 
     /// Makes the split sizes belong to the current arrangement (equal shares if it changed some other way).
@@ -2523,6 +2536,14 @@ impl Workspace {
 
     fn cycle_layout(&mut self, cx: &mut Context<Self>) {
         if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
+            if t.tile.is_some() {
+                // The layout cycle leaves tile view first (restoring the base layout); it does not fight it.
+                t.layout = t.tile_prev_layout;
+                t.tile = None;
+                t.fit_splits();
+                cx.notify();
+                return;
+            }
             t.layout = match t.layout {
                 Layout::Columns => Layout::Rows,
                 Layout::Rows => Layout::Grid,
@@ -2531,6 +2552,122 @@ impl Workspace {
             t.fit_splits();
             cx.notify();
         }
+    }
+
+    // TERM-120: tile view. It only changes how the tab's existing panes (sessions) are arranged; it never
+    // closes, recreates or reconnects a pane, and exiting restores the base layout.
+
+    /// Enter tile view with `preset`: remembers the base layout, sets the preset and re-fits the splits. Needs
+    /// 2..=MAX_TILES panes. The panes and their sessions stay open, so nothing reconnects.
+    fn enter_tile(&mut self, preset: crate::splits::TilePreset, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        let n = t.panes.len();
+        if !(2..=crate::splits::MAX_TILES).contains(&n) {
+            self.banner = Some(format!(
+                "Tile view needs 2–{} panes; this tab has {n}.",
+                crate::splits::MAX_TILES
+            ));
+            cx.notify();
+            return;
+        }
+        if t.tile.is_none() {
+            t.tile_prev_layout = t.layout;
+        }
+        t.tile = Some(preset);
+        t.fit_splits();
+        self.info = Some(format!("Tile view: {}", preset.label()));
+        cx.notify();
+    }
+
+    /// Leave tile view: restore the base layout and clear the preset. Panes and sessions stay open (no
+    /// reconnect); only the layout changes.
+    fn exit_tile(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        if t.tile.is_none() {
+            return;
+        }
+        t.layout = t.tile_prev_layout;
+        t.tile = None;
+        t.fit_splits();
+        self.info = Some("Tile view off".into());
+        cx.notify();
+    }
+
+    /// Toggle tile view: enter with the 2-column preset when not tiled, leave (restoring the base layout)
+    /// when tiled.
+    fn toggle_tile(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            return;
+        };
+        if t.tile.is_some() {
+            self.exit_tile(cx);
+        } else {
+            self.enter_tile(crate::splits::TilePreset::Two, cx);
+        }
+    }
+
+    /// Cycle the tile preset Two -> Four -> Auto -> Two; entering from no tile starts on the auto grid.
+    fn cycle_tile(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        let n = t.panes.len();
+        if !(2..=crate::splits::MAX_TILES).contains(&n) {
+            self.banner = Some(format!(
+                "Tile view needs 2–{} panes; this tab has {n}.",
+                crate::splits::MAX_TILES
+            ));
+            cx.notify();
+            return;
+        }
+        if t.tile.is_none() {
+            t.tile_prev_layout = t.layout;
+        }
+        let next = match t.tile {
+            None => crate::splits::TilePreset::Auto,
+            Some(p) => p.next(),
+        };
+        t.tile = Some(next);
+        t.fit_splits();
+        self.info = Some(format!("Tile view: {}", next.label()));
+        cx.notify();
+    }
+
+    /// Tile view as the broadcast entry point: an auto grid with multi-input on. PROD stays excluded, so the
+    /// PROD second confirmation is still required before any PROD pane is included (the PROD rule is intact).
+    fn enter_tile_broadcast(&mut self, cx: &mut Context<Self>) {
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
+            return;
+        };
+        let n = t.panes.len();
+        if !(2..=crate::splits::MAX_TILES).contains(&n) {
+            self.banner = Some(format!(
+                "Tile view needs 2–{} panes; this tab has {n}.",
+                crate::splits::MAX_TILES
+            ));
+            cx.notify();
+            return;
+        }
+        if t.tile.is_none() {
+            t.tile_prev_layout = t.layout;
+        }
+        t.tile = Some(crate::splits::TilePreset::Auto);
+        t.fit_splits();
+        if !t.broadcast {
+            t.broadcast = true;
+            t.broadcast_prod = false;
+            self.broadcast_armed = false;
+        }
+        self.sync_broadcast(cx);
+        self.info = Some(format!(
+            "Tile view + broadcast: {}",
+            crate::splits::TilePreset::Auto.label()
+        ));
+        cx.notify();
     }
 
     /// Opens a new tab to the destination of tab `ti`'s focused pane (SSH tabs reuse the authenticated connection).
@@ -5356,6 +5493,10 @@ impl Render for Workspace {
                     ws.toggle_paste_focused_only(cx)
                 }),
             )
+            // TERM-120: tile view toggle, preset cycle, and the tile+broadcast entry point.
+            .on_action(cx.listener(|ws, _: &TileView, _, cx| ws.toggle_tile(cx)))
+            .on_action(cx.listener(|ws, _: &TilePreset, _, cx| ws.cycle_tile(cx)))
+            .on_action(cx.listener(|ws, _: &TileBroadcast, _, cx| ws.enter_tile_broadcast(cx)))
             .on_action(cx.listener(|ws, _: &ToggleLogging, _, cx| ws.toggle_logging(cx)))
             .on_action(cx.listener(|ws, _: &SaveOutput, _, cx| {
                 ws.save_output(myterm_terminal::export::Scope::Scrollback, false, cx)
@@ -11170,6 +11311,177 @@ mod mouse_focus_ui_tests {
             )
         });
         assert!(fb && !fa, "keyboard focus is in pane B");
+    }
+}
+
+/// TERM-120: tile view arranges the tab's existing panes in the preset grid, keeps every pane and its session
+/// (no close, recreate or reconnect), and restores the base layout on exit. A real workspace with stream panes
+/// that never connect (no PTY, no network), in a throw-away profile.
+#[cfg(test)]
+mod tile_ui_tests {
+    use super::hosts_ui_tests::{in_profile, open};
+    use super::*;
+    use crate::splits::TilePreset;
+    use gpui::TestAppContext;
+
+    /// A pane holding a stream that never connects, seeded with a little output.
+    fn pane(out: &[u8], cx: &mut Context<Workspace>) -> Pane {
+        let spec = StreamSpec {
+            connecting: None,
+            connect: Box::new(|| {
+                loop {
+                    std::thread::park();
+                }
+            }),
+        };
+        let view = TerminalView::open_stream_seeded(
+            spec,
+            Identity::Telnet {
+                host: "127.0.0.1".into(),
+                port: 23,
+            },
+            out,
+            cx,
+        )
+        .expect("view");
+        Pane {
+            view,
+            session: None,
+            files: None,
+            conn: None,
+            link: None,
+            dock: Some(false),
+            auto_dock: false,
+        }
+    }
+
+    fn pane_views(tab: &TermTab) -> Vec<Entity<TerminalView>> {
+        tab.panes.iter().map(|p| p.view.clone()).collect()
+    }
+
+    fn terminal(ws: &mut Workspace, i: usize) -> &mut TermTab {
+        match &mut ws.tabs[i] {
+            Tab::Terminal(t) => t,
+            _ => panic!("tab {i} is not a terminal tab"),
+        }
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by tile_view_arranges_and_restores_a_real_tab"]
+    fn tile_view_child(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        let views = ws.update_in(cx, |ws, window, cx| {
+            let panes: Vec<Pane> = (0..5).map(|i| pane(&[b'0' + i as u8], cx)).collect();
+            let views: Vec<Entity<TerminalView>> = panes.iter().map(|p| p.view.clone()).collect();
+            let uid = next_tab_uid(cx);
+            ws.tabs
+                .push(Tab::Terminal(TermTab::new(uid, panes, 0, Layout::Columns)));
+            let i = ws.tabs.len() - 1;
+            ws.activate(i, window, cx);
+            assert_eq!(ws.active, i, "the new tab is the active one");
+            views
+        });
+        cx.run_until_parked();
+
+        // Two columns: five panes become a 2x3 grid, and the pane set (sessions) is untouched.
+        ws.update_in(cx, |ws, _, cx| {
+            let t = terminal(ws, 1);
+            assert_eq!(t.panes.len(), 5, "tile view opens no pane");
+            assert_eq!(
+                pane_views(t),
+                views,
+                "no pane was closed, recreated or reconnected"
+            );
+            assert!(t.layout == Layout::Columns, "the base layout is remembered");
+            assert!(t.tile.is_none());
+            ws.enter_tile(TilePreset::Two, cx);
+            let t = terminal(ws, 1);
+            assert_eq!(t.panes.len(), 5, "entering opens no pane");
+            assert_eq!(
+                pane_views(t),
+                views,
+                "no pane was closed, recreated or reconnected"
+            );
+            assert_eq!(t.tile, Some(TilePreset::Two));
+            assert_eq!(t.cols(), 2, "five panes in Two columns");
+            assert!(t.splits.matches(2, 5), "the grid is 2 columns by 3 rows");
+            assert_eq!(ws.info.as_deref(), Some("Tile view: 2 columns"));
+            ws.exit_tile(cx);
+            let t = terminal(ws, 1);
+            assert_eq!(t.tile, None, "exit clears the preset");
+            assert!(t.layout == Layout::Columns, "exit restores the base layout");
+            assert_eq!(t.cols(), 5, "exit returns to the base column count");
+            assert!(t.splits.matches(5, 5), "exit re-fits the base layout");
+            assert_eq!(pane_views(t), views, "exit touched no pane");
+        });
+        cx.run_until_parked();
+
+        // Cycling from no tile: Auto (near-square 3x2) -> Two -> Four (4x2, short last row) -> Auto.
+        ws.update_in(cx, |ws, _, cx| {
+            ws.cycle_tile(cx);
+            let t = terminal(ws, 1);
+            assert_eq!(
+                t.tile,
+                Some(TilePreset::Auto),
+                "first cycle from no tile is Auto"
+            );
+            assert_eq!(t.cols(), 3, "five panes near-square is 3 columns");
+            assert!(t.splits.matches(3, 5), "the auto grid is 3x2");
+            assert_eq!(ws.info.as_deref(), Some("Tile view: auto grid"));
+            ws.cycle_tile(cx);
+            let t = terminal(ws, 1);
+            assert_eq!(t.tile, Some(TilePreset::Two));
+            assert_eq!(t.cols(), 2);
+            ws.cycle_tile(cx);
+            let t = terminal(ws, 1);
+            assert_eq!(t.tile, Some(TilePreset::Four));
+            assert_eq!(t.cols(), 4);
+            assert!(t.splits.matches(4, 5), "Four keeps a short last row");
+            ws.cycle_tile(cx);
+            let t = terminal(ws, 1);
+            assert_eq!(t.tile, Some(TilePreset::Auto));
+            assert_eq!(pane_views(t), views, "cycling touched no pane");
+        });
+        cx.run_until_parked();
+
+        // The broadcast entry point: auto grid with multi-input on, PROD still excluded, every pane kept.
+        ws.update_in(cx, |ws, _, cx| {
+            ws.enter_tile_broadcast(cx);
+            let t = terminal(ws, 1);
+            assert_eq!(t.tile, Some(TilePreset::Auto));
+            assert_eq!(t.cols(), 3);
+            assert!(t.broadcast, "the entry turns multi-input on");
+            assert!(
+                !t.broadcast_prod,
+                "PROD stays out until its second confirmation"
+            );
+            assert_eq!(t.broadcast_scope, pane_split::BroadcastScope::Tab);
+            assert!(t.broadcast_excluded.is_empty());
+            assert_eq!(pane_views(t), views, "the entry touched no pane");
+            assert_eq!(ws.info.as_deref(), Some("Tile view + broadcast: auto grid"));
+        });
+        cx.run_until_parked();
+
+        // One pane: refused with a banner, not a panic, and the base layout stays.
+        ws.update_in(cx, |ws, window, cx| {
+            let panes: Vec<Pane> = vec![pane(b"x", cx)];
+            let uid = next_tab_uid(cx);
+            ws.tabs
+                .push(Tab::Terminal(TermTab::new(uid, panes, 0, Layout::Columns)));
+            let i = ws.tabs.len() - 1;
+            ws.activate(i, window, cx);
+            ws.enter_tile(TilePreset::Two, cx);
+            let t = terminal(ws, i);
+            assert_eq!(t.tile, None, "one pane is refused");
+            assert!(t.layout == Layout::Columns, "the base layout is untouched");
+            assert!(ws.banner.is_some(), "the refusal explains itself");
+        });
+        cx.run_until_parked();
+    }
+
+    #[test]
+    fn tile_view_arranges_and_restores_a_real_tab() {
+        in_profile("workspace::tile_ui_tests::tile_view_child");
     }
 }
 
