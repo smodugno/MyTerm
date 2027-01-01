@@ -7,6 +7,7 @@
 mod bundle;
 mod fixtures;
 mod release_notes;
+mod sbom;
 mod status;
 mod update_meta;
 
@@ -19,6 +20,8 @@ Usage: cargo xtask <command>
 Commands:
   status            Validate docs/features.toml + docs/bugs.toml and regenerate the numbers in docs/PROJECT_STATUS.md
   status --check    Validate and fail (exit 1) if PROJECT_STATUS.md is out of date (for CI)
+  sbom [<outfile>]  Write a validated CycloneDX 1.5 SBOM of the workspace (Cargo.lock + bundled binaries);
+                   with --check it fails if the on-disk SBOM is stale (for CI)
   bundle-macos      Build target/release/MyTerm.app (shipping build: fat LTO, slow, unsigned)
   bundle-macos --fast
                     Build target/fast/MyTerm.app (everyday build: seconds after a change)
@@ -40,6 +43,18 @@ fn main() -> ExitCode {
     match args.as_slice() {
         ["status"] => run(status::Mode::Write),
         ["status", "--check"] => run(status::Mode::Check),
+        ["sbom"] => report(sbom::run(&repo_root(), None, false)),
+        ["sbom", rest @ ..] => {
+            let (check, path) = match rest.first().copied() {
+                Some("--check") => (true, rest.get(1).copied()),
+                other => (false, other),
+            };
+            let path = path.map(PathBuf::from);
+            if check && path.is_none() {
+                return report(Err("sbom --check needs an output file".to_string()));
+            }
+            report(sbom::run(&repo_root(), path.as_deref(), check))
+        }
         ["ssh-fixtures", action] => report(fixtures::run(&repo_root(), action)),
         ["update-metadata", rest @ ..] => report(update_meta::run(rest)),
         ["flatpak-symbols"] => report(update_meta::flatpak_symbols(&repo_root())),
