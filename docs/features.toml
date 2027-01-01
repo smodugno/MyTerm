@@ -2331,11 +2331,17 @@ id = "SESS-109"
 name = "Session field variables (${local_user}, ${session}, ${host}, env) in usernames, commands, log paths and startup folders"
 area = "sessions"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "MobaXterm %UserName%, %ComputerName%, %CurrentDrive% etc. (7.2, 21.0, 26.6 _Username_)."
+acceptance = '''
+1. ${local_user}, ${session}, ${host}, ${user} and ${port} expand deterministically in usernames (SSH target/connection, both engines and Run-On) and remote commands, and ${env:VAR} reads the process environment; unknown names and missing env vars expand to empty, an unclosed ${ stays text, and no shell, network, clock, PID or randomness is involved. [all]
+2. Expansion happens before validation, so an invalid expanded username or command is refused; it also covers local shell startup folders (working_dir) and log templates/folders (session log preview, start and validation). [all]
+3. Tests: 7 unit tests for the expansion (all variables, env/missing/unknown, unclosed, determinism, entry defaults and port 22), a connect test for username+remote-command expansion and an invalid expanded user, a log-settings expansion/validation test, and a local-shell working-directory expansion test. [all]
+Regression requirements: REG-040 (pure, cheap expansion; no UI block), DES-006 F, APP-011 (data page untouched). [all]
+'''
+notes = "Implemented 2027-01-01 (branch feat/sess-109-session-field-variables): new sessions::variables deterministically expands ${local_user}, ${session}, ${host}, ${user}, ${port} and ${env:VAR} (unknown/missing -> empty, unclosed ${ literal, pure). Integrated in connect::from_entry (user and ssh.remote_command expanded before validation; covers system and built-in SSH and Run-On), shells::session_command (working_dir) and session_log::expand_settings/validate_template (log template/folder, editor save/preview and Settings > Logging validation). Tests: 7 variables unit tests, a connect test (user/remote command expansion and an invalid expanded user refused), a log-settings expansion/validation test, and a local-shell working-directory expansion test. Gates: fmt, clippy --workspace --all-targets -D warnings, cargo test -p myterm-desktop (889 passed / 0 failed / 51 ignored), cargo test -p myterm-sessions (185 passed / 0 failed / 1 ignored), cargo xtask status --check. Limits: no manual on-screen pass; ${env:VAR} reads the process environment at use time; the editor validates a log template with an empty context while the preview shows the real expansion."
 
 [[feature]]
 id = "VAULT-101"

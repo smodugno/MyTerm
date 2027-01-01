@@ -118,6 +118,51 @@ pub fn effective(global: &LogSettings, per: Option<&LogOptions>, forced: bool) -
     Effective { auto, settings: s }
 }
 
+/// Expands the SESS-109 variables in a pane's effective log settings (template and folder) for `entry`.
+/// The `{...}` template syntax is left intact; this only replaces `${...}` before `myterm_sessionlog` sees it.
+pub fn expand_settings(settings: &LogSettings, entry: Option<&Entry>) -> LogSettings {
+    let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let local = crate::connect::local_user();
+    let fields = match entry {
+        Some(e) => myterm_sessions::variables::Fields::for_entry(e, local.as_deref(), &env),
+        None => myterm_sessions::variables::Fields::new(
+            local.as_deref().unwrap_or(""),
+            "",
+            "",
+            "",
+            0,
+            &env,
+        ),
+    };
+    let mut s = settings.clone();
+    s.folder = myterm_sessions::variables::expand(&s.folder, &fields);
+    if let Some(f) = s.sub_folder.as_deref() {
+        s.sub_folder = Some(myterm_sessions::variables::expand(f, &fields));
+    }
+    s.template = myterm_sessions::variables::expand(&s.template, &fields);
+    s
+}
+
+/// Validates a log template, expanding SESS-109 `${...}` first (with the entry's values, or an empty context when
+/// there is none) so a template with variables is checked with the same `{...}` rules as a plain one.
+pub fn validate_template(template: &str, entry: Option<&Entry>) -> Result<(), String> {
+    let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let local = crate::connect::local_user();
+    let fields = match entry {
+        Some(e) => myterm_sessions::variables::Fields::for_entry(e, local.as_deref(), &env),
+        None => myterm_sessions::variables::Fields::new(
+            local.as_deref().unwrap_or(""),
+            "",
+            "",
+            "",
+            0,
+            &env,
+        ),
+    };
+    let expanded = myterm_sessions::variables::expand(template, &fields);
+    myterm_sessionlog::validate(&expanded).map_err(|e| format!("log file name: {e}"))
+}
+
 /// The full path a log would get now with `settings` (the editor's preview). Uses the same template expansion and
 /// folder rules as a real log; a file that exists gets a number (or is appended to) when the log starts.
 pub fn preview_path(settings: &LogSettings, names: &Names) -> Result<PathBuf, String> {
@@ -267,6 +312,30 @@ mod tests {
             }),
             (Some(LogState::On("/l/c.log".into())), None)
         );
+    }
+
+    #[test]
+    fn session_variables_expand_in_log_paths_and_validate() {
+        let e = Entry {
+            name: "db-1".into(),
+            host: "db.example".into(),
+            user: Some("admin".into()),
+            port: Some(2222),
+            ..Entry::default()
+        };
+        let s = LogSettings {
+            folder: "logs/${local_user}".into(),
+            template: "${session}/${user}_${host}_${port}.log".into(),
+            ..Default::default()
+        };
+        let s = expand_settings(&s, Some(&e));
+        assert_eq!(s.template, "db-1/admin_db.example_2222.log");
+        assert_eq!(
+            s.folder,
+            format!("logs/{}", crate::connect::local_user().unwrap_or_default())
+        );
+        assert!(validate_template(&s.template, Some(&e)).is_ok());
+        assert!(validate_template("${session}/{unknown}", Some(&e)).is_err());
     }
 
     #[test]

@@ -1553,9 +1553,11 @@ impl Workspace {
                     }
                 });
                 let error = match (id, &input) {
-                    ("log_template", Some(t)) => myterm_sessionlog::validate(&t.read(cx).text())
-                        .err()
-                        .map(|e| e.to_string()),
+                    ("log_template", Some(t)) => {
+                        crate::session_log::validate_template(&t.read(cx).text(), None)
+                            .err()
+                            .map(|e| e.to_string())
+                    }
                     ("log_folder", _) => self.log_settings.root().err(),
                     _ => None,
                 };
