@@ -1,6 +1,8 @@
 //! Quick connect / paste-to-connect parsing (UI_SPEC §15). Turns user text into a validated SSH target and a
 //! structured argument vector for the system `ssh` (v0.1 transport; russh replaces it in M06). Nothing here runs a shell.
 
+use std::collections::HashMap;
+
 use myterm_sessions::{Entry, LegacyOptions, ProxyKind, SshOptions, X11Forward};
 use myterm_ssh::LegacyAlgorithms;
 use myterm_terminal::Command;
@@ -731,6 +733,20 @@ fn clean_text(what: &str, v: &str, max: usize) -> Result<(), String> {
 
 /// Validated SSH target of a saved session (the session editor shows the error next to the field).
 pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
+    // SESS-109: session field variables (${local_user}, ${session}, ${host}, ${user}, ${port}, ${env:VAR}) are
+    // expanded before validation, so what is checked is what will be used.
+    let local = local_user();
+    let env: HashMap<String, String> = std::env::vars().collect();
+    let fields = myterm_sessions::variables::Fields::for_entry(e, local.as_deref(), &env);
+    let user = e
+        .user
+        .as_deref()
+        .map(|u| myterm_sessions::variables::expand(u, &fields));
+    let remote_command = e
+        .ssh
+        .remote_command
+        .as_deref()
+        .map(|c| myterm_sessions::variables::expand(c, &fields));
     let host = e.host.trim();
     if host.is_empty() {
         return Err("host is required".into());
@@ -738,7 +754,7 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
     if !valid_host(host) {
         return Err(format!("invalid host `{host}`"));
     }
-    if let Some(u) = e.user.as_deref()
+    if let Some(u) = user.as_deref()
         && !valid_user(u)
     {
         return Err(format!("invalid user name `{u}`"));
@@ -754,7 +770,7 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
     if let Some(i) = e.identity_file.as_deref() {
         clean_text("key file", i, 1024)?;
     }
-    if let Some(cmd) = e.ssh.remote_command.as_deref() {
+    if let Some(cmd) = remote_command.as_deref() {
         clean_text("remote command", cmd, 1024)?;
     }
     e.ssh.validate_proxy()?;
@@ -768,8 +784,10 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
             return Err(format!("{what} must be 1–3600 seconds"));
         }
     }
+    let mut options = e.ssh.clone();
+    options.remote_command = remote_command;
     let t = SshTarget {
-        user: e.user.clone(),
+        user,
         host: host.to_string(),
         port: e.port,
         jump: e
@@ -777,7 +795,7 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
             .as_deref()
             .map(|j| j.split(',').map(str::trim).collect::<Vec<_>>().join(",")),
         identity_file: e.identity_file.clone(),
-        options: e.ssh.clone(),
+        options,
         legacy: e.legacy,
         term: e
             .term_type()
@@ -2278,5 +2296,25 @@ mod tests {
         assert!(b.legacy.rsa_sha1_user_sig);
         assert!(b.legacy.hmac_sha1);
         assert!(!b.legacy.cbc_ciphers);
+    }
+
+    /// SESS-109: `${local_user}`, `${session}`, `${port}` and `${env:VAR}` in the username and the remote command
+    /// are expanded before validation, so what is used is what the session fields say; an unknown env var is empty.
+    #[test]
+    fn session_field_variables_expand_in_username_and_remote_command() {
+        let mut e = myterm_sessions::entry("web-1", "203.0.2.10", Some("${local_user}"), None);
+        e.port = Some(2222);
+        e.ssh.remote_command = Some("echo ${session} ${port} ${env:MYTERM_NO_SUCH_VAR}".into());
+        let t = from_entry(&e).expect("valid");
+        assert_eq!(t.user.as_deref(), crate::connect::local_user().as_deref());
+        assert_eq!(
+            t.options.remote_command.as_deref(),
+            Some("echo web-1 2222 ")
+        );
+        e.user = Some("${local_user} bad".into());
+        assert!(
+            from_entry(&e).is_err(),
+            "an expanded invalid user is refused"
+        );
     }
 }

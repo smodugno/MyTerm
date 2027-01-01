@@ -1565,7 +1565,7 @@ impl SessionEditor {
         }
         let template = none_if_empty(self.text(&self.log_template, cx).trim().to_string());
         if let Some(t) = &template {
-            myterm_sessionlog::validate(t).map_err(|e| format!("log file name: {e}"))?;
+            crate::session_log::validate_template(t, None)?;
         }
         let o = LogOptions {
             mode: self.log_mode,
@@ -1594,6 +1594,7 @@ impl SessionEditor {
     fn log_preview(&self, cx: &App) -> Result<(std::path::PathBuf, bool), String> {
         let e = self.build(cx)?;
         let eff = crate::session_log::effective(&self.app_log, Some(&e.log), false);
+        let eff = crate::session_log::expand_settings(&eff.settings, Some(&e));
         let identity = match e.kind {
             Kind::Local => crate::terminal_view::Identity::Local {
                 shell: "local".into(),
@@ -1610,7 +1611,7 @@ impl SessionEditor {
             _ => crate::terminal_view::Identity::Ssh(connect::from_entry(&e)?),
         };
         let names = crate::session_log::names_for(&identity, Some(&e), &e.name);
-        let path = crate::session_log::preview_path(&eff.settings, &names)?;
+        let path = crate::session_log::preview_path(&eff, &names)?;
         let outside = e.log.folder_is_absolute();
         Ok((path, outside))
     }

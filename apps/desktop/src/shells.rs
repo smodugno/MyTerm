@@ -187,8 +187,20 @@ pub fn session_command(
     e: &myterm_sessions::Entry,
 ) -> (myterm_terminal::Command, String, Option<String>) {
     let home = crate::platform::home_dir();
-    let dir = e
-        .working_dir
+    let local = crate::connect::local_user();
+    let env: std::collections::HashMap<String, String> = std::env::vars().collect();
+    let working_dir = e.working_dir.as_deref().map(|d| {
+        let f = myterm_sessions::variables::Fields::new(
+            local.as_deref().unwrap_or(""),
+            &e.name,
+            "",
+            "",
+            0,
+            &env,
+        );
+        myterm_sessions::variables::expand(d, &f)
+    });
+    let dir = working_dir
         .as_deref()
         .map(|d| match (d.strip_prefix("~/"), &home) {
             (Some(rest), Some(h)) => h.join(rest),
@@ -215,8 +227,7 @@ pub fn session_command(
     let is_wsl = e.wsl_distro.is_some() && notice.is_none();
     let working_directory = if is_wsl {
         // WSL takes a Linux start directory through `--cd`: `~` or an absolute Linux path.
-        if let Some(d) = e
-            .working_dir
+        if let Some(d) = working_dir
             .as_deref()
             .filter(|d| *d == "~" || d.starts_with('/'))
         {
@@ -619,5 +630,17 @@ mod tests {
         programs.sort_unstable();
         programs.dedup();
         assert_eq!(programs.len(), listed, "a program is listed once");
+    }
+
+    /// SESS-109: a local shell's start directory expands `${session}` (and the other fields) before it is used.
+    #[test]
+    fn session_working_directory_expands_session_variables() {
+        let mut e = myterm_sessions::entry("web-1", "", None, None);
+        e.kind = myterm_sessions::Kind::Local;
+        e.working_dir = Some("${session}/repo".into());
+        let (cmd, _, _) = session_command(&e);
+        let dir = cmd.working_directory.expect("a working directory");
+        let s = dir.to_string_lossy().replace('\\', "/");
+        assert!(s.contains("web-1/repo"), "{s}");
     }
 }

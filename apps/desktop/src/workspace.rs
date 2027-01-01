@@ -7817,6 +7817,7 @@ impl Workspace {
             forced,
         )
         .settings;
+        let settings = crate::session_log::expand_settings(&settings, entry.as_ref());
         let r = view.update(cx, |v, cx| {
             let names = crate::session_log::names_for(v.identity(), entry.as_ref(), v.title());
             v.start_logging(&settings, names, forced, cx)

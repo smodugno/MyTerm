@@ -16,6 +16,7 @@ pub mod putty;
 pub mod royal_ts;
 pub mod securecrt;
 pub mod ssh_config;
+pub mod variables;
 pub mod workspaces;
 
 pub mod linked;
