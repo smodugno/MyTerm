@@ -2683,8 +2683,8 @@ id = "TERM-117"
 name = "Keyboard copy mode (vi-style selection) and on-screen hints to pick IPs, URLs, hashes, paths (entered via Leader)"
 area = "terminal"
 tier = "P0"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
 acceptance = '''
 1. Copy mode is entered via Leader only (no Ctrl/Alt letter chord); h/j/k/l, w/b, v/V and y move, select and copy; Esc leaves copy mode without leaving the terminal. [all]
@@ -2693,7 +2693,7 @@ acceptance = '''
 Regression requirements: REG-040
 '''
 wave = 3
-notes = "ARCH-001 (2026-11-27): narrowed. v1.0: keyboard copy mode. P1: on-screen hints"
+notes = "ARCH-001 (2026-11-27): narrowed. v1.0: keyboard copy mode. P1: on-screen hints. IMPLEMENTED 2027-01-01 on feature/term-117-vi-copy-mode-hints: new pure model `copy_mode.rs` (ViMode/ViCopy, motions h/j/k/l/w/b/e/0/$/g/G, v/V and y/Enter, Ctrl+U/D scroll that keeps the cursor on the same text, linewise and char selection with trimming, hint labels with URL>IPv6>IPv4>hash>path priority, overlap dropping, unique 1-2 char labels and label-typing copy) plus `terminal_view.rs` wiring: the Leader (Ctrl+Shift+Space on Windows/Linux, Cmd+; on macOS through the EnterCopyMode action) enters the mode, every key is consumed and none reaches the PTY, motions/selections/y copy the session snapshot to the clipboard, Esc/q leave, the second Leader toggles hints (typing a 1-2 char label copies that item, Esc cancels), and the overlay shows the mode pill, selection/cursor and hint labels/pending prefix. 7 unit tests cover motions, linewise copy, scroll, hint detection/labels/label-typing; 3 GPUI tests drive the real key handler on a stream session: g0vlllll+y copies \"hello\" and sends nothing and normal input resumes, g0Vj+y copies two rows, and Leader twice + typing the IP label copies 203.0.113.7 and sends nothing. Gates: cargo fmt --check, clippy --workspace --all-targets -D warnings, cargo test --workspace (all green), cargo xtask status --check. Limits: the GPUI harness drives a stream session (no ConPTY), so the zero-PTY guarantee is asserted on the session send path, not a real console; no manual on-screen pass; wide/emoji hint metrics and >2-char label edge cases are unit-tested but not visually checked. See docs/features.toml TERM-117."
 
 [[feature]]
 id = "SSH-108"
