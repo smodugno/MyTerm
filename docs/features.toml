@@ -2508,11 +2508,17 @@ id = "TOOL-103"
 name = "Local listening ports and connections view with owning process (helps tunnel conflicts)"
 area = "toolbox"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#2_3"
-notes = "MobaXterm MobaListPorts (docs §2.3); Customizer can disable it (24.3)."
+acceptance = '''
+1. The Network tools tab offers "Local ports" (8th tool) and lists this computer's TCP/UDP endpoints read-only with protocol, local/remote address:port, state, PID and owning process name; it uses netstat -ano + tasklist on Windows and ss -tunap (lsof fallback) on Unix, with a 5 s per-command limit, 4 MB output cap, 4000-row cap and structured argv (no shell, no packets sent). [Windows]
+2. The view has a live filter over every visible field (port/state/process/PID, case-insensitive) and a listening-only toggle (TCP LISTEN/LISTENING, UDP UNCONN), plus an explicit Refresh (no polling/timers) and copy of the filtered rows. [Windows]
+3. Tests cover the Windows netstat/tasklist parsers, the ss users:(("name",pid=N,...)) parser, the lsof fallback parser, filter_rows (case-insensitive, listening-only, no match), a Windows integration test that binds TcpListener on 127.0.0.1:0 and asserts a LISTENING row and the client's ESTABLISHED row with the test PID, and a desktop GPUI test of the view state, filter, listening-only and copied text. [Windows]
+Regression requirements: DES-006 F (network toolbox page/toolbar), REG-040 (tools run off the UI thread and never block it), APP-011 (data page untouched). [Windows]
+'''
+notes = "Implemented 2027-01-01 (branch feat/tool-103-local-ports-view): nettools::sockets reads the local TCP/UDP table read-only via netstat -ano + tasklist /FO CSV /NH on Windows, and ss -tunap (falling back to lsof -i -P -n) on Linux/BSD, with a 5 s per-command timeout, 4 MB output cap, 4000-row cap and structured argv (no shell). Rows show protocol, local/remote endpoint, state, PID and process name; the Network tools tab gains a 'Local ports' tool with a live filter (port/state/process/PID), a listening-only toggle (TCP LISTEN/LISTENING, UDP UNCONN), an explicit Refresh (no polling) and copy. Tests: parsers for Windows netstat/tasklist CSV, ss users:((\"name\",pid=N,...)) and lsof; filter_rows (case-insensitive, listening-only, query); a Windows integration test binding TcpListener on 127.0.0.1:0 and asserting a LISTENING row and the client's ESTABLISHED row with our PID; a desktop GPUI test for the view state, filter, listening-only and copied text. Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-nettools (51 passed incl. the new socket tests), cargo test -p myterm-desktop (886 passed / 0 failed / 51 ignored), cargo xtask status --check. Limits: the Unix runtime is covered by sample parsers and an integration test that skips when ss/lsof are absent; this Windows session did not execute a live Unix run, and there was no manual on-screen pass."
 
 [[feature]]
 id = "EDIT-101"
