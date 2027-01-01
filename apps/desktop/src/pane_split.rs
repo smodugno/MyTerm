@@ -51,6 +51,31 @@ const PROD_EXCLUDED_AGAIN: &str = "The new pane is PROD, so PROD panes are left 
 /// Keys for the keyboard resize, for tooltips.
 const RESIZE_CAPS: &[&str] = crate::platform::keys(&["⌃", "⌘", "←→↑↓"], &["Alt", "Shift", "←→↑↓"]);
 
+/// How a broadcast reaches panes: the whole tab, every terminal tab in the window, or one named selection
+/// of panes. The scope is shown on every receiving pane (AUTO-108 acceptance 2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BroadcastScope {
+    Tab,
+    Window,
+    Named(String),
+}
+
+impl BroadcastScope {
+    pub fn label(&self) -> String {
+        match self {
+            BroadcastScope::Tab => "this tab".to_string(),
+            BroadcastScope::Window => "this window".to_string(),
+            BroadcastScope::Named(name) => format!("selection {name}"),
+        }
+    }
+}
+
+/// Whether pane `p` takes part in multi-input right now: broadcasting on, not manually excluded, and (when
+/// the tab is PROD-aware) either PROD panes are included or this pane isn't PROD.
+pub fn receives(broadcast: bool, excluded: bool, prod: bool, broadcast_prod: bool) -> bool {
+    broadcast && !excluded && (broadcast_prod || !prod)
+}
+
 /// Multi-input after a pane closes and `remaining` are left: with one pane it ends, and so does any PROD inclusion
 /// (a later split must ask again; UI_SPEC §5).
 pub(crate) fn multi_input_after_close(
@@ -517,6 +542,10 @@ impl Workspace {
             PaneAction::SplitRight => self.split(Layout::Columns, window, cx),
             PaneAction::SplitDown => self.split(Layout::Rows, window, cx),
             PaneAction::Close => self.request_close_pane(view.clone(), window, cx),
+            // AUTO-108: exclude/include this pane from the tab's multi-input (acceptance 1).
+            PaneAction::ToggleBroadcastExclude => {
+                self.toggle_broadcast_pane(view, cx);
+            }
         }
     }
 
@@ -616,6 +645,70 @@ mod tests {
             !src.contains("panes.insert("),
             "panes join a tab only through insert_pane"
         );
+    }
+
+    #[test]
+    fn a_broadcast_reaches_a_pane_only_when_it_is_not_excluded_and_prod_rules_hold() {
+        assert!(receives(true, false, false, false));
+        assert!(receives(true, false, true, true));
+        // PROD is left out unless the tab includes PROD panes.
+        assert!(!receives(true, false, true, false));
+        // A manually excluded pane stays out even when PROD inclusion would admit it.
+        assert!(!receives(true, true, false, true));
+        assert!(!receives(false, false, false, false));
+    }
+
+    #[test]
+    fn a_broadcast_scope_is_shown_by_its_label() {
+        assert_eq!(BroadcastScope::Tab.label(), "this tab");
+        assert_eq!(BroadcastScope::Window.label(), "this window");
+        assert_eq!(BroadcastScope::Named("web".into()).label(), "selection web");
+    }
+
+    #[test]
+    fn a_window_broadcast_reaches_every_tab_and_tab_scope_only_its_own() {
+        let mirror = body("mirror");
+        // Window scope: the active tab's scope is read and every tab is then in range.
+        assert!(mirror.contains("broadcast_scope == pane_split::BroadcastScope::Window"));
+        assert!(mirror.contains("window_scope || t.panes.iter().any(|p| &p.view == from)"));
+        // Tab scope keeps the old behaviour: only the tab holding `from`.
+        assert!(mirror.contains("for tab in &self.tabs"));
+        // Every target still goes through pane_receives, so exclusions and the PROD rule hold per pane.
+        assert!(mirror.contains("if self.pane_receives(t, p)"));
+    }
+
+    #[test]
+    fn paste_to_focused_only_reaches_the_focused_pane_alone() {
+        let paste = body("mirror_paste");
+        assert!(paste.contains("t.paste_focused_only && t.broadcast"));
+        assert!(paste.contains("let focused = t.panes.get(t.focused)"));
+        // Not focused-only: the normal mirror (every receiving pane).
+        assert!(paste.contains("self.mirror(from, cx, |v, cx| v.send_paste(text, cx))"));
+    }
+
+    #[test]
+    fn per_pane_exclusion_is_toggled_by_badge_and_keystroke() {
+        let pane_split = include_str!("pane_split.rs");
+        assert!(pane_split.contains("PaneAction::ToggleBroadcastExclude"));
+        assert!(pane_split.contains("self.toggle_broadcast_pane(view, cx)"));
+        let workspace = include_str!("workspace.rs");
+        let workspace = workspace
+            .split("#[cfg(test)]\nmod tests")
+            .next()
+            .unwrap_or(workspace);
+        // The one-keystroke action toggles the focused pane; the badge click emits the same pane action.
+        assert!(workspace.contains("ExcludeBroadcastPane"));
+        assert!(workspace.contains("ws.toggle_broadcast_pane(&view, cx)"));
+        assert!(workspace.contains("broadcast_excluded"));
+        // Routing consults the manual exclusion before the PROD rule.
+        assert!(workspace.contains("t.broadcast_excluded.contains(&p.view)"));
+        let tv = include_str!("terminal_view.rs");
+        assert!(tv.contains("PaneAction::ToggleBroadcastExclude"));
+        assert!(tv.contains("pane-exclude"));
+        // The scope is carried to every pane and shown in its badge (acceptance 2).
+        assert!(workspace.contains("set_broadcast_scope_label"));
+        assert!(tv.contains("broadcast_scope_label"));
+        assert!(tv.contains("self.broadcast_scope_label"));
     }
 
     #[test]

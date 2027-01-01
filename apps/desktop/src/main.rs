@@ -114,6 +114,9 @@ actions!(
         ResizePaneDown,
         EqualPaneSizes,
         ToggleMultiInput,
+        ExcludeBroadcastPane,
+        CycleBroadcastScope,
+        TogglePasteFocusedOnly,
         Find,
         OpenCredentials,
         OpenPalette,
@@ -227,6 +230,15 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-]", "alt-]"), NextPane, None),
         KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
+        // AUTO-108: exclude/include the focused pane, cycle the broadcast scope, and flip paste-to-focused-only.
+        // No Ctrl+Shift+Alt chords off macOS (AltGr, BUG-048) and no chord that collides with an existing action.
+        KeyBinding::new(k("cmd-shift-x", "ctrl-shift-x"), ExcludeBroadcastPane, None),
+        KeyBinding::new(k("cmd-shift-u", "ctrl-shift-u"), CycleBroadcastScope, None),
+        KeyBinding::new(
+            k("cmd-shift-g", "ctrl-shift-g"),
+            TogglePasteFocusedOnly,
+            None,
+        ),
         // Not in a terminal: there Shift+F10 is the program's key (ESC [21;2~, S14.02); the tab's menu stays on the tab
         // itself, the tree and "Tab actions…" in the palette.
         KeyBinding::new("shift-f10", SessionActions, Some("!Terminal")),

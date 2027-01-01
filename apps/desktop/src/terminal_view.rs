@@ -405,6 +405,8 @@ pub enum PaneAction {
     SplitRight,
     SplitDown,
     Close,
+    /// AUTO-108: exclude/include this pane from the tab's multi-input (acceptance 1).
+    ToggleBroadcastExclude,
 }
 
 /// How [`TerminalView::restart`] starts the pane's next session.
@@ -527,6 +529,10 @@ pub struct TerminalView {
     drawn_frames: Vec<((u16, u16), (u16, u16))>,
     /// Multi-input: report typed bytes and pastes as events so the workspace can mirror them.
     broadcast: bool,
+    /// AUTO-108: this pane was excluded from the tab's multi-input by hand; shown as excluded in the strip.
+    broadcast_excluded: bool,
+    /// AUTO-108: the tab's broadcast scope, shown on the pane (acceptance 2).
+    broadcast_scope_label: String,
     /// Padding from the last layout, grown by up to a device pixel so the grid starts on one (issue #277).
     pad: (Pixels, Pixels),
     /// The plain device-pixel-snapped padding the grid fit uses ([`grid_dims`], [`Self::cols_at`]). The grid may then
@@ -1052,6 +1058,8 @@ impl TerminalView {
             #[cfg(test)]
             drawn_frames: Vec::new(),
             broadcast: false,
+            broadcast_excluded: false,
+            broadcast_scope_label: String::new(),
             pad: (px(PAD_X), px(PAD_Y)),
             fit_pad: (px(PAD_X), px(PAD_Y)),
             find: None,
@@ -1931,6 +1939,16 @@ impl TerminalView {
 
     pub fn set_broadcast(&mut self, on: bool) {
         self.broadcast = on;
+    }
+
+    /// AUTO-108: whether this pane is excluded from the tab's multi-input by hand (shown as excluded).
+    pub fn set_broadcast_excluded(&mut self, excluded: bool) {
+        self.broadcast_excluded = excluded;
+    }
+
+    /// AUTO-108: the tab's broadcast scope label, shown on the pane (acceptance 2).
+    pub fn set_broadcast_scope_label(&mut self, label: String) {
+        self.broadcast_scope_label = label;
     }
 
     /// Input mirrored from another pane (multi-input). Never re-broadcast.
@@ -4333,6 +4351,40 @@ impl TerminalView {
                                 ),
                         )
                     })
+                    .when(
+                        self.broadcast || self.broadcast_excluded,
+                        |d| {
+                            d.child(
+                                div()
+                                    .id("pane-exclude")
+                                    .flex_none()
+                                    .h(px(18.0))
+                                    .px(px(4.0))
+                                    .rounded(px(3.0))
+                                    .bg(c(color::WARN))
+                                    .text_color(c(color::ON_FILL))
+                                    .text_xs()
+                                    .child(if self.broadcast_excluded { "INCLUDE" } else { "EXCLUDE" })
+.tooltip(crate::files_panel::tip(
+                                                    format!(
+                                                        "{} · {}",
+                                                        self.broadcast_scope_label,
+                                                        if self.broadcast_excluded {
+                                                            "click to include this pane in multi-input"
+                                                        } else {
+                                                            "click to exclude this pane from multi-input"
+                                                        },
+                                                    ),
+                                                    &[],
+                                                ))
+                                    .on_click(cx.listener(|_, _, _, cx| {
+                                        cx.emit(TerminalEvent::Pane(
+                                            PaneAction::ToggleBroadcastExclude,
+                                        ))
+                                    })),
+                            )
+                        },
+                    )
                     // The keyboard-focus glyph: drawn only on the pane that receives keystrokes. Its slot is
                     // always reserved so the strip text never shifts when focus moves.
                     .child(

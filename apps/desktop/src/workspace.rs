@@ -151,6 +151,13 @@ struct TermTab {
     broadcast: bool,
     /// PROD panes receive multi-input only when explicitly included (UI_SPEC §5; UI review R2 B1).
     broadcast_prod: bool,
+    /// AUTO-108: panes the user excluded from multi-input by hand (a keystroke or the strip badge). They stay
+    /// out of the broadcast and are shown as excluded, distinct from a pane that simply isn't broadcasting.
+    broadcast_excluded: std::collections::HashSet<Entity<TerminalView>>,
+    /// AUTO-108: where the broadcast reaches (acceptance 2). The scope is shown on every receiving pane.
+    broadcast_scope: pane_split::BroadcastScope,
+    /// AUTO-108: a paste goes to the focused pane only while broadcasting (acceptance 3).
+    paste_focused_only: bool,
     /// Split sizes (APP_REVIEW_R1 #4). In memory with the tab: saved workspaces keep the layout, not the sizes.
     splits: Splits,
     /// The pane area's size in px from the last frame (written at prepaint), for keyboard resize limits and the
@@ -180,6 +187,9 @@ impl TermTab {
             layout,
             broadcast: false,
             broadcast_prod: false,
+            broadcast_excluded: Default::default(),
+            broadcast_scope: pane_split::BroadcastScope::Tab,
+            paste_focused_only: false,
             splits: Splits::default(),
             area: Default::default(),
             narrow_warned: false,
@@ -2003,7 +2013,7 @@ impl Workspace {
                 TerminalEvent::CwdChanged | TerminalEvent::Submitted => {}
                 TerminalEvent::CloseRequested => ws.close_pane_of(view, window, cx),
                 TerminalEvent::Input(bytes) => ws.mirror(view, cx, |v, cx| v.send_input(bytes, cx)),
-                TerminalEvent::Pasted(text) => ws.mirror(view, cx, |v, cx| v.send_paste(text, cx)),
+                TerminalEvent::Pasted(text) => ws.mirror_paste(view, text.as_str(), cx),
                 TerminalEvent::ReconnectRequested(req) => ws.reconnect_pane(view, req, cx),
                 TerminalEvent::DuplicateRequested => ws.duplicate_pane(view, window, cx),
                 TerminalEvent::Log(t) => ws.tell_log(t.clone(), cx),
@@ -2263,9 +2273,15 @@ impl Workspace {
             .is_some_and(myterm_sessions::is_prod_env)
     }
 
-    /// Whether pane `p` of tab `t` takes part in multi-input right now (PROD only when included).
+    /// Whether pane `p` of tab `t` takes part in multi-input right now (PROD only when included, and a pane the
+    /// user excluded by hand stays out).
     fn pane_receives(&self, t: &TermTab, p: &Pane) -> bool {
-        t.broadcast && (t.broadcast_prod || !self.pane_is_prod(p))
+        pane_split::receives(
+            t.broadcast,
+            t.broadcast_excluded.contains(&p.view),
+            self.pane_is_prod(p),
+            t.broadcast_prod,
+        )
     }
 
     /// Multi-input: applies `f` to every other participating pane of the tab that holds `from`.
@@ -2275,21 +2291,50 @@ impl Workspace {
         cx: &mut Context<Self>,
         f: impl Fn(&mut TerminalView, &mut Context<TerminalView>),
     ) {
+        let window_scope = matches!(
+            self.tabs.get(self.active),
+            Some(Tab::Terminal(t)) if t.broadcast_scope == pane_split::BroadcastScope::Window
+        );
         let mut targets = Vec::new();
         for tab in &self.tabs {
-            if let Tab::Terminal(t) = tab
-                && t.broadcast
-                && t.panes.iter().any(|p| &p.view == from)
-            {
-                for p in t.panes.iter().filter(|p| &p.view != from) {
-                    if self.pane_receives(t, p) {
-                        targets.push(p.view.clone());
-                    }
+            let Tab::Terminal(t) = tab else {
+                continue;
+            };
+            if !t.broadcast {
+                continue;
+            }
+            // Tab scope: only the tab holding `from`. Window scope: every tab in the window (acceptance 2).
+            if !(window_scope || t.panes.iter().any(|p| &p.view == from)) {
+                continue;
+            }
+            for p in t.panes.iter().filter(|p| &p.view != from) {
+                if self.pane_receives(t, p) {
+                    targets.push(p.view.clone());
                 }
             }
         }
         for v in targets {
             v.update(cx, |v, cx| f(v, cx));
+        }
+    }
+
+    /// AUTO-108: a paste mirrors like typed input, but with paste-to-focused-only it reaches the focused pane
+    /// alone while broadcasting (acceptance 3).
+    fn mirror_paste(&mut self, from: &Entity<TerminalView>, text: &str, cx: &mut Context<Self>) {
+        let focused_only = match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => t.paste_focused_only && t.broadcast,
+            _ => false,
+        };
+        if !focused_only {
+            self.mirror(from, cx, |v, cx| v.send_paste(text, cx));
+            return;
+        }
+        let Some(Tab::Terminal(t)) = self.tabs.get(self.active) else {
+            return;
+        };
+        let focused = t.panes.get(t.focused).map(|p| p.view.clone());
+        if let Some(target) = focused.filter(|target| target != from) {
+            target.update(cx, |v, cx| v.send_paste(text, cx));
         }
     }
 
@@ -2303,14 +2348,91 @@ impl Workspace {
         let Some(Tab::Terminal(t)) = self.tabs.get(ti) else {
             return;
         };
-        let flags: Vec<(Entity<TerminalView>, bool)> = t
+        let scope_label = t.broadcast_scope.label();
+        let flags: Vec<(Entity<TerminalView>, bool, bool)> = t
             .panes
             .iter()
-            .map(|p| (p.view.clone(), self.pane_receives(t, p)))
+            .map(|p| {
+                let excluded = t.broadcast_excluded.contains(&p.view);
+                (p.view.clone(), self.pane_receives(t, p), excluded)
+            })
             .collect();
-        for (v, on) in flags {
-            v.update(cx, |v, _| v.set_broadcast(on));
+        for (v, on, excluded) in flags {
+            v.update(cx, |v, _| {
+                v.set_broadcast(on);
+                v.set_broadcast_excluded(excluded);
+                v.set_broadcast_scope_label(scope_label.clone());
+            });
         }
+    }
+
+    /// AUTO-108: include/exclude the pane holding `view` from the active tab's multi-input in one step, then
+    /// re-sync the strip so the excluded pane shows its excluded state (acceptance 1). Returns the new state.
+    pub(super) fn toggle_broadcast_pane(
+        &mut self,
+        view: &Entity<TerminalView>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) else {
+            return false;
+        };
+        if !t.panes.iter().any(|p| &p.view == view) {
+            return false;
+        }
+        // Toggle: an excluded pane is re-included, an included pane is excluded.
+        let was_excluded = t.broadcast_excluded.remove(view);
+        if !was_excluded {
+            t.broadcast_excluded.insert(view.clone());
+        }
+        let now_excluded = t.broadcast_excluded.contains(view);
+        // Re-sync the strip and the command bar so the excluded pane shows its excluded state (acceptance 1).
+        self.sync_broadcast_of(self.active, cx);
+        !now_excluded
+    }
+
+    /// AUTO-108: set the active tab's broadcast scope (acceptance 2) and re-sync so receiving panes show it.
+    pub(super) fn set_broadcast_scope(
+        &mut self,
+        scope: pane_split::BroadcastScope,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
+            t.broadcast_scope = scope;
+        }
+        self.sync_broadcast_of(self.active, cx);
+    }
+
+    /// AUTO-108: while broadcasting, send a paste to the focused pane only (acceptance 3).
+    pub(super) fn set_paste_focused_only(&mut self, on: bool) {
+        if let Some(Tab::Terminal(t)) = self.tabs.get_mut(self.active) {
+            t.paste_focused_only = on;
+        }
+    }
+
+    /// AUTO-108: cycle the active tab's broadcast scope Tab → Window → Named (acceptance 2) and re-sync.
+    pub(super) fn cycle_broadcast_scope(&mut self, cx: &mut Context<Self>) {
+        let next = match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => match t.broadcast_scope {
+                pane_split::BroadcastScope::Tab => pane_split::BroadcastScope::Window,
+                pane_split::BroadcastScope::Window => {
+                    pane_split::BroadcastScope::Named("selection".into())
+                }
+                pane_split::BroadcastScope::Named(_) => pane_split::BroadcastScope::Tab,
+            },
+            _ => return,
+        };
+        self.set_broadcast_scope(next, cx);
+        cx.notify();
+    }
+
+    /// AUTO-108: flip paste-to-focused-only on the active tab (acceptance 3).
+    pub(super) fn toggle_paste_focused_only(&mut self, cx: &mut Context<Self>) {
+        let on = match self.tabs.get(self.active) {
+            Some(Tab::Terminal(t)) => !t.paste_focused_only,
+            _ => return,
+        };
+        self.set_paste_focused_only(on);
+        cx.notify();
     }
 
     /// Splits the active terminal tab: the new pane opens the same destination (an SSH pane reuses the
@@ -5215,6 +5337,25 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &EqualPaneSizes, _, cx| ws.equal_splits(cx)))
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
+            // AUTO-108: per-pane exclusion, scope cycling and paste-to-focused-only (acceptance 1-3).
+            .on_action(cx.listener(|ws, _: &ExcludeBroadcastPane, _, cx| {
+                let target = ws.tabs.get(ws.active).and_then(|tab| match tab {
+                    Tab::Terminal(t) => t.panes.get(t.focused).map(|p| p.view.clone()),
+                    _ => None,
+                });
+                if let Some(view) = target {
+                    ws.toggle_broadcast_pane(&view, cx);
+                }
+                cx.notify();
+            }))
+            .on_action(
+                cx.listener(|ws, _: &CycleBroadcastScope, _, cx| ws.cycle_broadcast_scope(cx)),
+            )
+            .on_action(
+                cx.listener(|ws, _: &TogglePasteFocusedOnly, _, cx| {
+                    ws.toggle_paste_focused_only(cx)
+                }),
+            )
             .on_action(cx.listener(|ws, _: &ToggleLogging, _, cx| ws.toggle_logging(cx)))
             .on_action(cx.listener(|ws, _: &SaveOutput, _, cx| {
                 ws.save_output(myterm_terminal::export::Scope::Scrollback, false, cx)
