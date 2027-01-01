@@ -7,6 +7,7 @@ use crate::connect::{self, SshTarget};
 use crate::credentials_view::CredentialsView;
 use crate::file_conn::FileConn;
 use crate::files_panel::{FilesEvent, FilesPanel};
+use crate::help_view::HelpView;
 use crate::keys_view::KeysView;
 use crate::nettools_view::NettoolsView;
 use crate::run_on_view::RunOnView;
@@ -241,6 +242,8 @@ enum Tab {
     Home,
     Terminal(TermTab),
     About(Entity<AboutView>),
+    /// APP-108: the offline built-in help viewer (docs/user embedded at compile time).
+    Help(Entity<HelpView>),
     Credentials(Entity<CredentialsView>),
     Tunnels(Entity<TunnelsView>),
     NetTools(Entity<NettoolsView>),
@@ -290,6 +293,7 @@ impl Tab {
             Tab::Cold(t) => t.uid,
             Tab::Terminal(t) => t.uid,
             Tab::About(v) => v.entity_id().as_u64(),
+            Tab::Help(v) => v.entity_id().as_u64(),
             Tab::Credentials(v) => v.entity_id().as_u64(),
             Tab::Tunnels(v) => v.entity_id().as_u64(),
             Tab::NetTools(v) => v.entity_id().as_u64(),
@@ -306,6 +310,7 @@ impl Tab {
         match self {
             Tab::Terminal(t) => t.pane().view.read(cx).title().to_string(),
             Tab::About(_) => "About MyTerm".into(),
+            Tab::Help(_) => "Help".into(),
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
             Tab::NetTools(_) => "Network tools".into(),
@@ -326,6 +331,7 @@ impl Tab {
     fn view(&self) -> Option<AnyView> {
         match self {
             Tab::About(v) => Some(v.clone().into()),
+            Tab::Help(v) => Some(v.clone().into()),
             Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Tunnels(v) => Some(v.clone().into()),
             Tab::NetTools(v) => Some(v.clone().into()),
@@ -343,6 +349,7 @@ impl Tab {
         match self {
             Tab::Home => "home",
             Tab::About(_) => "info",
+            Tab::Help(_) => "book",
             Tab::Credentials(_) => "key",
             Tab::Tunnels(_) => "link",
             Tab::NetTools(_) => "globe",
@@ -1260,6 +1267,8 @@ impl Workspace {
             Ok("run-on") => ws.open_run_on(window, cx),
             // The About page (its app icon is checked in dark, light and high contrast).
             Ok("about") => ws.open_about(window, cx),
+            // APP-108: the offline Help tab.
+            Ok("help") => ws.open_help(window, cx),
             // The tool pages and the new-tunnel form (their text is checked in dark, light and high contrast, #219).
             Ok("tunnels") => ws.open_tunnels(window, cx),
             Ok("tunnels-form") => {
@@ -3284,6 +3293,7 @@ impl Workspace {
         match &self.tabs[i] {
             Tab::Terminal(t) => window.focus(&t.pane().view.focus_handle(cx), cx),
             Tab::About(_) => window.focus(&self.focus, cx),
+            Tab::Help(v) => window.focus(&v.read(cx).focus_handle(cx), cx),
             Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Tunnels(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::NetTools(v) => window.focus(&v.focus_handle(cx), cx),
@@ -4115,6 +4125,20 @@ impl Workspace {
         let view = cx.new(|_| AboutView::new());
         self.tabs.push(Tab::About(view));
         self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// APP-108: the offline help tab (one per window); its search field gets the focus so typing filters.
+    fn open_help(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Help(_))) {
+            self.activate(i, window, cx);
+        } else {
+            let view = cx.new(HelpView::new);
+            self.tabs.push(Tab::Help(view.clone()));
+            self.activate(self.tabs.len() - 1, window, cx);
+        }
+        if let Tab::Help(v) = &self.tabs[self.active] {
+            window.focus(&v.read(cx).focus_handle(cx), cx);
+        }
     }
 
     /// APP-011: opens the "Where is my data?" page (one tab; asking again brings it forward).
@@ -5238,6 +5262,7 @@ impl Workspace {
             // DES-007 R2 D17: tool pages don't repeat the tab's name down here.
             Some(
                 Tab::About(_)
+                | Tab::Help(_)
                 | Tab::Credentials(_)
                 | Tab::Tunnels(_)
                 | Tab::NetTools(_)
@@ -10953,6 +10978,68 @@ mod hosts_ui_tests {
         (ws, cx)
     }
 
+    /// APP-108: the Help tab opens with the embedded index, filters it with a typed query (offline), and the
+    /// keyboard moves the highlight. No network: the guides are compile-time embedded.
+    #[test]
+    fn help_tab_opens_and_filters_the_embedded_guides_launched() {
+        in_profile("workspace::hosts_ui_tests::help_tab_opens_and_filters_the_embedded_guides");
+    }
+
+    #[gpui::test]
+    #[ignore = "runs in a throw-away profile, started by help_tab_opens_and_filters_the_embedded_guides_launched"]
+    fn help_tab_opens_and_filters_the_embedded_guides(cx: &mut TestAppContext) {
+        let (ws, cx) = open(cx, 0);
+        ws.update_in(cx, |ws, window, cx| ws.open_help(window, cx));
+        cx.run_until_parked();
+        assert!(
+            ws.read_with(cx, |ws, _| matches!(&ws.tabs[ws.active], Tab::Help(_))),
+            "Help is the active tab"
+        );
+        let help = ws.read_with(cx, |ws, _| match &ws.tabs[ws.active] {
+            Tab::Help(v) => v.clone(),
+            _ => panic!("expected the Help tab"),
+        });
+        assert_eq!(
+            help.read_with(cx, |h, _| h.guide_count()),
+            8,
+            "all embedded guides"
+        );
+        assert_eq!(
+            help.read_with(cx, |h, _| h.result_titles().len()),
+            8,
+            "empty search shows the index"
+        );
+
+        // Type into the focused search field through the real text path.
+        cx.update(|_, cx| {
+            let input = help.read_with(cx, |h, _| h.search_input().clone());
+            input.update(cx, |i, cx| i.set_text("zmodem", cx));
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            help.read_with(cx, |h, _| h.result_titles()),
+            vec!["ZMODEM: sz and rz in the terminal".to_string()],
+            "the embedded ZMODEM guide matches its title"
+        );
+        assert_eq!(
+            help.read_with(cx, |h, _| h.result_slugs()),
+            vec!["zmodem".to_string()],
+            "the index row carries the guide slug"
+        );
+
+        // A multi-result query: ArrowDown moves the highlight (the view's key handler).
+        cx.update(|_, cx| {
+            let input = help.read_with(cx, |h, _| h.search_input().clone());
+            input.update(cx, |i, cx| i.set_text("the", cx));
+        });
+        cx.run_until_parked();
+        let before = help.read_with(cx, |h, _| h.highlighted_title().unwrap_or("").to_string());
+        cx.simulate_keystrokes("down");
+        cx.run_until_parked();
+        let after = help.read_with(cx, |h, _| h.highlighted_title().unwrap_or("").to_string());
+        assert_ne!(before, after, "ArrowDown moves the highlight");
+    }
+
     #[test]
     fn the_hosts_view_is_remembered() {
         in_profile("workspace::hosts_ui_tests::view_remembered");
@@ -12768,6 +12855,7 @@ mod settings_scroll_ui_tests {
             Tab::Workspaces => ("Workspaces", ws.workspaces_scroll.clone()),
             Tab::Data => ("Where is my data?", ws.data_scroll.clone()),
             Tab::About(v) => ("About", v.read(cx).scroll.clone()),
+            Tab::Help(v) => ("Help", v.read(cx).scroll().clone()),
             Tab::Credentials(v) => ("Credentials", v.read(cx).scroll.clone()),
             Tab::Tunnels(v) => ("Tunnels", v.read(cx).scroll.clone()),
             Tab::NetTools(v) => ("Network tools", v.read(cx).scroll.clone()),
@@ -12803,10 +12891,11 @@ mod settings_scroll_ui_tests {
     #[ignore = "runs in a throw-away profile, started by every_tool_page_scrolls_to_its_end_with_the_wheel_and_the_scrollbar"]
     fn every_page_child(cx: &mut TestAppContext) {
         type Open = fn(&mut Workspace, &mut Window, &mut Context<Workspace>);
-        let pages: [(Open, bool); 10] = [
+        let pages: [(Open, bool); 11] = [
             (|ws, w, cx| ws.open_settings(w, cx), true),
             (|ws, w, cx| ws.open_updates(w, cx), true),
             (|ws, w, cx| ws.open_about(w, cx), true),
+            (|ws, w, cx| ws.open_help(w, cx), true),
             (|ws, w, cx| ws.open_tunnels(w, cx), false),
             (|ws, w, cx| ws.open_credentials(w, cx), false),
             (|ws, w, cx| ws.open_keys(w, cx), false),

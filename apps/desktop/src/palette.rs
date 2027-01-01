@@ -688,6 +688,15 @@ pub fn commands() -> Vec<Cmd> {
             CheckForUpdates
         ),
         c!("a-about", "Help", "info", "About MyTerm", "", OpenAbout),
+        // APP-108: offline help (the docs/user guides are embedded; Ctrl+Shift+/ is the shortcut).
+        c!(
+            "a-help",
+            "Help",
+            "book",
+            "Built-in help",
+            key("⌘⇧/", "Ctrl+Shift+/"),
+            OpenHelp
+        ),
     ]
 }
 
