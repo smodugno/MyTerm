@@ -482,4 +482,44 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&d);
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_drive_and_unc_paths_are_handled_as_absolute() {
+        let d = fixture("winpath");
+        std::fs::write(d.join("a.txt"), b"x").expect("write");
+        let l = list(&d).expect("a drive-letter path lists");
+        assert!(
+            d.is_absolute() && l.path.is_absolute(),
+            "drive-letter paths are absolute"
+        );
+        assert!(l.entries.iter().any(|e| e.name == "a.txt"));
+
+        let unc = PathBuf::from(r"\\server\share\folder");
+        assert!(unc.is_absolute(), "UNC paths are absolute on Windows");
+        assert!(
+            !Path::new(r"server\share").is_absolute(),
+            "a bare UNC share is not absolute"
+        );
+        let joined = join_name(&unc, "file.txt").expect("join under a UNC root");
+        assert!(joined.is_absolute());
+        assert!(
+            joined
+                .to_string_lossy()
+                .starts_with(r"\\server\share\folder\file.txt"),
+            "{joined:?}"
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn posix_absolute_paths_list() {
+        let d = fixture("posixpath");
+        std::fs::write(d.join("a.txt"), b"x").expect("write");
+        let l = list(&d).expect("a POSIX absolute path lists");
+        assert!(d.is_absolute() && l.path.is_absolute());
+        assert!(l.entries.iter().any(|e| e.name == "a.txt"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
