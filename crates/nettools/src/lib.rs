@@ -1,5 +1,5 @@
 //! Network tools for the "Network tools" tab (TOOL-001): ping, TCP port check, DNS lookup, traceroute, TLS
-//! inspection, subnet calculation, Wake-on-LAN.
+//! inspection, subnet calculation, Wake-on-LAN, and the local socket list (TOOL-103).
 //!
 //! Every run gets its own short-lived thread with a current-thread Tokio runtime, so nothing here can block the UI
 //! or another tab, and nothing exists while no tool is running (no timers, no idle threads). Every run:
@@ -18,6 +18,7 @@
 pub mod dns;
 pub mod ping;
 pub mod port;
+pub mod sockets;
 pub mod subnet;
 pub mod tls;
 pub mod trace;
@@ -27,6 +28,7 @@ pub mod wol;
 pub use dns::DnsAnswer;
 pub use ping::{PingEvent, PingOptions, PingSummary, Reply};
 pub use port::{PortResult, PortState};
+pub use sockets::{Snapshot, SocketRow, filter_rows};
 pub use tls::TlsReport;
 pub use trace::Hop;
 

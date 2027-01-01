@@ -1,12 +1,15 @@
-//! Network tools tab (TOOL-001): ping, TCP port check, DNS lookup, traceroute and Wake-on-LAN, run from this
-//! computer through `MyTerm-nettools`.
+//! Network tools tab (TOOL-001): ping, TCP port check, DNS lookup, traceroute, TLS inspection, subnet
+//! calculation, Wake-on-LAN and the local socket list (TOOL-103), run from this computer through
+//! `MyTerm-nettools`.
 //!
-//! Nothing runs until the user presses Run (or ↩). Each run lives on its own worker thread; this view only receives
-//! its events, so the UI never waits on the network. Every tool keeps its own last result, and switching tools never
-//! stops a run. Results are bounded by the engine (≤ 100 echoes, ≤ 64 ports, 30 hops) and again here (`MAX_ROWS`).
-//! Idle cost is zero: no timers, no animation; the RTT bars and the sparkline are static shapes.
+//! Nothing runs until the user presses Run (or ↩); the local socket list is refreshed explicitly (no polling).
+//! Each run lives on its own worker thread; this view only receives its events, so the UI never waits on the
+//! network. Every tool keeps its own last result, and switching tools never stops a run. Results are bounded by
+//! the engine (≤ 100 echoes, ≤ 64 ports, 30 hops, ≤ 4000 sockets) and again here (`MAX_ROWS`). Idle cost is
+//! zero: no timers, no animation; the RTT bars and the sparkline are static shapes.
 
 use crate::assets::icon;
+use crate::text_input::InputEvent;
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use crate::workspace::{Workspace, keycap};
@@ -17,6 +20,7 @@ use gpui::{
 };
 use myterm_nettools::{
     self as nt, Event, Hop, Outcome, PingEvent, PingOptions, PingSummary, PortState, Run,
+    SocketRow, filter_rows,
 };
 
 /// Most result rows kept per tool (the engine already bounds every tool below this).
@@ -28,6 +32,7 @@ const BAR_W: f32 = 140.0;
 enum Tool {
     Ping,
     Ports,
+    Sockets,
     Dns,
     Trace,
     Wol,
@@ -35,9 +40,10 @@ enum Tool {
     Tls,
 }
 
-const TOOLS: [(Tool, &str, &str); 7] = [
+const TOOLS: [(Tool, &str, &str); 8] = [
     (Tool::Ping, "Ping", "clock"),
     (Tool::Ports, "Port check", "plug"),
+    (Tool::Sockets, "Local ports", "list"),
     (Tool::Dns, "DNS", "globe"),
     (Tool::Trace, "Traceroute", "link"),
     (Tool::Wol, "Wake-on-LAN", "bolt"),
@@ -77,6 +83,7 @@ enum Row {
     Hop(Hop),
     Wol(String),
     Tls(nt::TlsReport),
+    Socket(SocketRow),
 }
 
 #[derive(Default)]
@@ -117,6 +124,12 @@ pub struct NettoolsView {
     mac: Entity<TextInput>,
     broadcast: Entity<TextInput>,
     tls_port: Entity<TextInput>,
+    sockets_filter: Entity<TextInput>,
+    sockets_listening: bool,
+    sockets_source: Option<String>,
+    sockets_note: Option<String>,
+    sockets_seq: u64,
+    sockets_filter_sub: Option<gpui::Subscription>,
     resolve_names: bool,
     /// The selected session's host, offered as a one-click target when it isn't the current one.
     suggestion: Option<String>,
@@ -154,6 +167,16 @@ impl NettoolsView {
                     .max_len(max)
             })
         };
+        let sockets_filter = field("filter: port, state, process, pid", "", 120, cx);
+        let sockets_filter_sub = cx.subscribe(
+            &sockets_filter,
+            |_this: &mut NettoolsView,
+             _: Entity<TextInput>,
+             _: &InputEvent,
+             cx: &mut Context<Self>| {
+                cx.notify();
+            },
+        );
         NettoolsView {
             scroll: crate::page_scroll::PageScroll::new(),
             tool: Tool::Ping,
@@ -169,6 +192,12 @@ impl NettoolsView {
             mac: field("e.g. 00:11:22:33:44:55 or 0011.2233.4455", "", 32, cx),
             broadcast: field("255.255.255.255", "", 15, cx),
             tls_port: field("443", "443", 5, cx),
+            sockets_filter,
+            sockets_listening: false,
+            sockets_source: None,
+            sockets_note: None,
+            sockets_seq: 0,
+            sockets_filter_sub: Some(sockets_filter_sub),
             resolve_names: false,
             suggestion: None,
             subnet_result: None,
@@ -194,12 +223,77 @@ impl NettoolsView {
         self.error = None;
         self.subnet_result = None;
         self.copied = false;
+        let should_refresh = tool == Tool::Sockets
+            && matches!(
+                self.states[tool.index()].status(),
+                Status::Idle | Status::Failed(_)
+            )
+            && self.states[tool.index()].run.is_none();
         let field = if tool == Tool::Wol {
             &self.mac
         } else {
             &self.target
         };
         window.focus(&field.focus_handle(cx), cx);
+        if should_refresh {
+            self.refresh_sockets(cx);
+        } else {
+            cx.notify();
+        }
+    }
+
+    /// Re-reads the local socket table on a worker thread and replaces the last result.
+    fn refresh_sockets(&mut self, cx: &mut Context<Self>) {
+        let idx = Tool::Sockets.index();
+        if self.states[idx].status() == Status::Running {
+            return;
+        }
+        self.states[idx].status = Some(Status::Running);
+        self.states[idx].rows.clear();
+        self.states[idx].truncated = false;
+        self.sockets_source = None;
+        self.sockets_note = None;
+        let seq = self.sockets_seq + 1;
+        self.sockets_seq = seq;
+        cx.notify();
+        let (tx, mut rx) =
+            futures::channel::mpsc::unbounded::<(u64, Result<nt::Snapshot, String>)>();
+        let notify = move |item| {
+            let _ = tx.unbounded_send(item);
+        };
+        std::thread::spawn(move || {
+            let r = nt::sockets::collect();
+            notify((seq, r));
+        });
+        let task = cx.spawn(async move |this, cx| {
+            while let Some((seen, r)) = rx.next().await {
+                if seen != seq {
+                    continue;
+                }
+                if this.update(cx, |v, cx| v.finish_sockets(r, cx)).is_err() {
+                    break;
+                }
+            }
+        });
+        self.states[idx]._task = Some(task);
+    }
+
+    fn finish_sockets(&mut self, result: Result<nt::Snapshot, String>, cx: &mut Context<Self>) {
+        let (rows, status, source, note) = match result {
+            Ok(snap) => (
+                snap.rows.into_iter().map(Row::Socket).collect(),
+                Status::Done,
+                Some(snap.source),
+                snap.note,
+            ),
+            Err(e) => (Vec::new(), Status::Failed(e), None, None),
+        };
+        let st = &mut self.states[Tool::Sockets.index()];
+        st.rows = rows;
+        st.status = Some(status);
+        st.truncated = false;
+        self.sockets_source = source;
+        self.sockets_note = note;
         cx.notify();
     }
 
@@ -242,6 +336,12 @@ impl NettoolsView {
             cx.notify();
             return;
         }
+        if tool == Tool::Sockets {
+            if self.states[Tool::Sockets.index()].status() != Status::Running {
+                self.refresh_sockets(cx);
+            }
+            return;
+        }
         if self.states[tool.index()].run.is_some() {
             return;
         }
@@ -279,6 +379,7 @@ impl NettoolsView {
                 // handled above; unreachable
                 Err("unused".into())
             }
+            Tool::Sockets => Err("unused".into()),
             Tool::Tls => match tls_port(&text(&self.tls_port, cx)) {
                 Ok(port) => nt::tls_inspect(&target, port, notify),
                 Err(e) => Err(e),
@@ -438,7 +539,7 @@ impl NettoolsView {
             .flex()
             .flex_col()
             .gap_2();
-        if self.tool != Tool::Wol {
+        if self.tool != Tool::Wol && self.tool != Tool::Sockets {
             d = d.child(row("Target", self.target.clone().into_any_element()));
             if let Some(host) = self.suggestion.clone() {
                 let h = host.clone();
@@ -486,6 +587,53 @@ impl NettoolsView {
                     .child(row(
                         "",
                         caption("Up to 64 ports, 16 at a time, 3 s each. A reachability check with a full TCP connect, not a port scanner: no SYN scans, no host ranges.")
+                            .into_any_element(),
+                    ));
+            }
+            Tool::Sockets => {
+                let listening = self.sockets_listening;
+                let controls = div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().child(self.sockets_filter.clone()))
+                    .child(
+                        div()
+                            .id("nt-sockets-listening")
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.sockets_listening = !this.sockets_listening;
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .size(px(14.0))
+                                    .rounded(px(4.0))
+                                    .border_1()
+                                    .border_color(c(if listening {
+                                        color::ACCENT
+                                    } else {
+                                        color::CONTROL_BORDER
+                                    }))
+                                    .when(listening, |d| {
+                                        d.bg(c(color::ACCENT)).child(icon(
+                                            "check",
+                                            10.0,
+                                            color::ON_FILL,
+                                        ))
+                                    }),
+                            )
+                            .child("listening only")
+                            .child(caption("refresh re-reads the OS table")),
+                    );
+                d = d
+                    .child(row("", controls.into_any_element()))
+                    .child(row(
+                        "",
+                        caption("Read-only snapshot of this computer's TCP/UDP endpoints, with the owning PID/process (netstat -ano + tasklist on Windows, ss -tunap, or lsof -i -P -n on Unix). Refresh re-reads the table; no packets are sent. Sockets owned by other users may show no process name.")
                             .into_any_element(),
                     ));
             }
@@ -587,7 +735,15 @@ impl NettoolsView {
                 .items_center()
                 .gap_3()
                 .pt_1()
-                .child(
+                .child(if self.tool == Tool::Sockets {
+                    div()
+                        .flex_1()
+                        .text_size(px(size::CAPTION))
+                        .text_color(c(color::TEXT_TERTIARY))
+                        .child(
+                            "refresh re-reads the OS table; nothing runs until you press Refresh",
+                        )
+                } else {
                     div()
                         .flex_1()
                         .flex()
@@ -602,8 +758,8 @@ impl NettoolsView {
                             " run   "
                         })
                         .child(keycap("esc"))
-                        .child(" stop"),
-                )
+                        .child(" stop")
+                })
                 .child(
                     Workspace::button(
                         "nt-copy",
@@ -618,13 +774,21 @@ impl NettoolsView {
                     .when(!has_rows, |d| d.opacity(0.5))
                     .when(has_rows, |d| {
                         d.on_click(cx.listener(|this, _, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(this.results_text()));
+                            let text = if this.tool == Tool::Sockets {
+                                this.sockets_text(cx)
+                            } else {
+                                this.results_text()
+                            };
+                            cx.write_to_clipboard(ClipboardItem::new_string(text));
                             this.copied = true;
                             cx.notify();
                         }))
                     }),
                 )
-                .child(if running {
+                .child(if self.tool == Tool::Sockets {
+                    Workspace::button("nt-refresh", "refresh", "Refresh", true)
+                        .on_click(cx.listener(|this, _, _, cx| this.refresh_sockets(cx)))
+                } else if running {
                     Workspace::button("nt-stop", "close", "Stop", false)
                         .on_click(cx.listener(|this, _, _, cx| this.stop(cx)))
                 } else {
@@ -644,7 +808,10 @@ impl NettoolsView {
         .into_any_element()
     }
 
-    fn results(&self) -> gpui::AnyElement {
+    fn results(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        if self.tool == Tool::Sockets {
+            return self.sockets_results(cx);
+        }
         let st = self.state();
         let status = st.status();
         if status == Status::Idle {
@@ -698,6 +865,229 @@ impl NettoolsView {
             );
         }
         list.into_any_element()
+    }
+
+    fn sockets_shown(&self, query: &str) -> Vec<&SocketRow> {
+        let st = &self.states[Tool::Sockets.index()];
+        let all: Vec<&SocketRow> = st
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Socket(s) => Some(s),
+                _ => None,
+            })
+            .collect();
+        filter_rows(all.iter().copied(), query, self.sockets_listening)
+    }
+
+    fn sockets_results(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let st = &self.states[Tool::Sockets.index()];
+        let status = st.status();
+        let query = self.sockets_filter.read(cx).text();
+        let shown = self.sockets_shown(&query);
+        let all: Vec<&SocketRow> = st
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Socket(s) => Some(s),
+                _ => None,
+            })
+            .collect();
+        let header = match &status {
+            Status::Running => div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .pb_1()
+                .font_family(theme::UI_FONT)
+                .child(
+                    div()
+                        .size(px(8.0))
+                        .rounded_full()
+                        .bg(c(status_color(&status))),
+                )
+                .child(
+                    div()
+                        .text_color(c(color::ACCENT))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Reading the socket table…"),
+                ),
+            Status::Failed(msg) => div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .pb_1()
+                .font_family(theme::UI_FONT)
+                .child(
+                    div()
+                        .size(px(8.0))
+                        .rounded_full()
+                        .bg(c(status_color(&status))),
+                )
+                .child(
+                    div()
+                        .text_color(c(color::ERROR))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(msg.clone()),
+                ),
+            _ => {
+                let mut h = div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .pb_1()
+                    .font_family(theme::UI_FONT)
+                    .child(
+                        div()
+                            .size(px(8.0))
+                            .rounded_full()
+                            .bg(c(status_color(&status))),
+                    )
+                    .child(
+                        div()
+                            .text_color(c(status_color(&status)))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("{} of {} sockets", shown.len(), all.len())),
+                    );
+                if let Some(source) = &self.sockets_source {
+                    h = h.child(
+                        div()
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .child(format!("· {source}")),
+                    );
+                }
+                h
+            }
+        };
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .rounded(px(8.0))
+            .border_1()
+            .border_color(c(color::SEPARATOR))
+            .bg(c(color::SURFACE))
+            .px_3()
+            .py_2()
+            .gap(px(2.0))
+            .font_family(theme::MONO_FONT)
+            .text_size(px(size::UI_SECONDARY))
+            .child(header);
+        if let Some(note) = &self.sockets_note {
+            list = list.child(
+                div()
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child(note.clone()),
+            );
+        }
+        if matches!(status, Status::Idle) {
+            return div()
+                .pt_6()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap_2()
+                .text_color(c(color::TEXT_TERTIARY))
+                .child(icon(
+                    TOOLS[Tool::Sockets.index()].2,
+                    28.0,
+                    color::TEXT_TERTIARY,
+                ))
+                .child("Press Refresh to read the local socket table.")
+                .into_any_element();
+        }
+        if matches!(status, Status::Failed(_)) {
+            return list.into_any_element();
+        }
+        if all.is_empty() {
+            list = list.child(
+                div()
+                    .text_color(c(color::TEXT_SECONDARY))
+                    .child("No TCP/UDP sockets were reported."),
+            );
+            return list.into_any_element();
+        }
+        let cell = |w: f32, text: String, col: u32| {
+            div().w(px(w)).flex_none().text_color(c(col)).child(text)
+        };
+        let state_color = |s: &SocketRow| match s.state.as_str() {
+            "LISTEN" | "LISTENING" => color::OK,
+            "ESTAB" | "ESTABLISHED" => color::ACCENT,
+            _ => color::TEXT_SECONDARY,
+        };
+        list = list.child(
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .pb_1()
+                .text_size(px(size::CAPTION))
+                .text_color(c(color::TEXT_TERTIARY))
+                .child(cell(70.0, "PROTOCOL".into(), color::TEXT_TERTIARY))
+                .child(cell(240.0, "LOCAL".into(), color::TEXT_TERTIARY))
+                .child(cell(240.0, "REMOTE".into(), color::TEXT_TERTIARY))
+                .child(cell(150.0, "STATE".into(), color::TEXT_TERTIARY))
+                .child(cell(70.0, "PID".into(), color::TEXT_TERTIARY))
+                .child(div().flex_1().min_w_0().child("PROCESS")),
+        );
+        for s in &shown {
+            list = list.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_3()
+                    .min_h(px(20.0))
+                    .child(cell(70.0, s.protocol.clone(), color::TEXT_TERTIARY))
+                    .child(cell(240.0, s.local.clone(), color::TEXT))
+                    .child(cell(240.0, s.remote.clone(), color::TEXT_SECONDARY))
+                    .child(cell(150.0, s.state.clone(), state_color(s)))
+                    .child(cell(70.0, s.pid_text(), color::TEXT_TERTIARY))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .child(s.process_text().to_string()),
+                    ),
+            );
+        }
+        if st.truncated {
+            list = list.child(
+                div()
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child("(more results were not kept)"),
+            );
+        }
+        if !query.is_empty() || self.sockets_listening {
+            list = list.child(div().text_color(c(color::TEXT_TERTIARY)).child(format!(
+                "showing {} of {}",
+                shown.len(),
+                all.len()
+            )));
+        }
+        list.into_any_element()
+    }
+
+    fn sockets_text(&self, cx: &mut Context<Self>) -> String {
+        let query = self.sockets_filter.read(cx).text();
+        let shown = self.sockets_shown(&query);
+        let status = self.states[Tool::Sockets.index()].status();
+        let mut out = format!("MyTerm Local ports — {}\n", status_label(&status));
+        for s in &shown {
+            out.push_str(&format!(
+                "{}\t{}\t{}\t{}\t{}\t{}\n",
+                s.protocol,
+                s.local,
+                s.remote,
+                s.state,
+                s.pid_text(),
+                s.process_text()
+            ));
+        }
+        if let Some(note) = &self.sockets_note {
+            out.push_str(note);
+            out.push('\n');
+        }
+        out
     }
 
     fn row_view(&self, row: &Row, st: &ToolState) -> gpui::AnyElement {
@@ -887,6 +1277,14 @@ impl NettoolsView {
                 }
                 d.into_any_element()
             }
+            Row::Socket(s) => line()
+                .child(cell(70.0, s.protocol.clone(), color::TEXT_TERTIARY))
+                .child(cell(240.0, s.local.clone(), color::TEXT))
+                .child(cell(240.0, s.remote.clone(), color::TEXT_SECONDARY))
+                .child(cell(150.0, s.state.clone(), color::TEXT_SECONDARY))
+                .child(cell(70.0, s.pid_text(), color::TEXT_TERTIARY))
+                .child(div().flex_1().min_w_0().child(s.process_text().to_string()))
+                .into_any_element(),
         }
     }
 }
@@ -988,6 +1386,15 @@ fn row_text(row: &Row) -> String {
             hop_rtts(h)
         ),
         Row::Wol(t) => t.clone(),
+        Row::Socket(s) => format!(
+            "{:<5} {:<32} {:<32} {:<15} {:>7} {}",
+            s.protocol,
+            s.local,
+            s.remote,
+            s.state,
+            s.pid_text(),
+            s.process_text()
+        ),
         Row::Tls(r) => {
             let mut out = if r.trusted {
                 "Certificate trusted".to_string()
@@ -1158,7 +1565,7 @@ impl Render for NettoolsView {
                     .child(header)
                     .child(segments)
                     .child(self.form(cx))
-                    .child(self.results()),
+                    .child(self.results(cx)),
             );
         // BUG-110: the scroll position and the scrollbar.
         self.scroll.wrap(page)
@@ -1167,7 +1574,8 @@ impl Render for NettoolsView {
 
 impl Drop for NettoolsView {
     fn drop(&mut self) {
-        // Closing the tab stops every run (each `Run` stops on drop; explicit for clarity).
+        // Closing the tab stops every run and the socket refresh subscription.
+        drop(self.sockets_filter_sub.take());
         for st in &self.states {
             if let Some(r) = &st.run {
                 r.stop();
@@ -1235,6 +1643,62 @@ mod tests {
         assert_eq!(tls_port("443").unwrap(), 443);
         assert_eq!(tls_port(" 993 ").unwrap(), 993);
         assert_eq!(tls_port("65535").unwrap(), 65535);
+    }
+
+    #[gpui::test]
+    fn local_ports_state_filters_listeners_only(cx: &mut gpui::TestAppContext) {
+        let (view, cx) = cx.add_window_view(|_, cx| NettoolsView::new(None, cx));
+        view.update(cx, |v, cx| {
+            v.finish_sockets(
+                Ok(nt::Snapshot {
+                    rows: vec![
+                        SocketRow {
+                            protocol: "TCP".into(),
+                            local: "127.0.0.1:1234".into(),
+                            remote: "0.0.0.0:*".into(),
+                            state: "LISTENING".into(),
+                            pid: Some(1),
+                            process: "mine".into(),
+                        },
+                        SocketRow {
+                            protocol: "TCP".into(),
+                            local: "127.0.0.1:53".into(),
+                            remote: "10.0.0.2:443".into(),
+                            state: "ESTABLISHED".into(),
+                            pid: Some(2),
+                            process: "peer".into(),
+                        },
+                        SocketRow {
+                            protocol: "UDP".into(),
+                            local: "0.0.0.0:5353".into(),
+                            remote: "*:*".into(),
+                            state: "UNCONN".into(),
+                            pid: Some(3),
+                            process: "mdns".into(),
+                        },
+                    ],
+                    source: "test".into(),
+                    note: None,
+                }),
+                cx,
+            );
+            assert_eq!(v.sockets_shown("").len(), 3);
+            assert_eq!(v.sockets_shown("443").len(), 1);
+            assert_eq!(v.sockets_shown("443")[0].pid, Some(2));
+            v.sockets_listening = true;
+            let listening = v.sockets_shown("");
+            assert_eq!(listening.len(), 2, "{listening:?}");
+            assert!(
+                listening
+                    .iter()
+                    .all(|s| s.state == "LISTENING" || s.state == "UNCONN")
+            );
+            v.sockets_listening = false;
+            let text = v.sockets_text(cx);
+            assert!(text.contains("MyTerm Local ports"));
+            assert!(text.contains("10.0.0.2:443"));
+            assert!(text.contains("peer\n"));
+        });
     }
 
     #[test]
