@@ -1874,11 +1874,18 @@ id = "APP-108"
 name = "Offline built-in help and documentation viewer (no network)"
 area = "app"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
-notes = "MobaXterm -doc / Ctrl+Shift+H embedded help; Quick-connect 'Help' (26.0)."
+acceptance = '''
+1. All docs/user/*.md guides are embedded at compile time (include_str!) and the viewer works fully offline: no network call on open, search or render. [Windows]
+2. A dedicated Help tool tab lists the guides (index), filters them instantly by every whitespace-separated word against titles and contents, and shows the highlighted guide; keyboard navigation (↑/↓, PgUp/PgDn, Home/End, Esc to clear) and clickable rows. [Windows]
+3. The command is reachable from the command palette (Help section), the menu bar ("Help" in the app menu and the Help menu) and the Ctrl+Shift+/ shortcut (Ctrl+? on Windows/Linux per RC4 S14.01); myterm_OPEN=help opens it. [Windows]
+4. The embedded guides are the shipped docs/user files (8), with titles parsed from their first heading and links shown as text (never opened automatically). [all]
+Regression requirements: DES-006 F (one palette/menu table), RC4 S14.01, REG-040 (F1-F12 stay PTY-bound), APP-011 (data page, untouched).
+'''
+notes = "MobaXterm -doc / Ctrl+Shift+H embedded help (26.0); Quick-connect Help. 2027-01-01 (branch feat/app-108-offline-help-viewer): new apps/desktop/src/help_view.rs embeds the eight docs/user/*.md files with include_str! (titles from the first '# ' heading, inline links rendered as text, no fetch/stream); a searchable index (word-wise filter over title+text) with a live preview, ↑/↓ PgUp/PgDn Home/End navigation, Esc clears, clickable rows, PageScroll and a focused search field; wired as Tab::Help with open_help (focuses the search), palette a-help (Help section, 'Built-in help', Ctrl+Shift+/), a 'Help' item in the MyTerm menu and the Help menu (non-macOS), keybindings cmd-shift-/ plus the reported ctrl-? form (RC4 S14.01), and myterm_OPEN=help. Tests: help_view 4 unit tests (8 embedded guides with titles/markers, word-wise title+content search incl. multi-word and empty, key bounds and snippet bounds) and a GPUI test (parent help_tab_opens_and_filters_the_embedded_guides_launched + ignored child in a throw-away profile: opens the tab, 8 results, types 'zmodem' → 1 result/slug, ArrowDown moves the highlight). Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-desktop 885 passed / 0 failed / 51 ignored (including the 11-page scroll child with Help), cargo xtask status --check. Limits: light markdown renderer (headings/bullets/quotes/fences/code, tables as pipe lines, links as text, no click-to-open), no manual on-screen pass, no IME-specific handling beyond TextInput's own, and the GPUI test runs through the existing in_profile parent/child pattern."
 
 [[feature]]
 id = "APP-109"

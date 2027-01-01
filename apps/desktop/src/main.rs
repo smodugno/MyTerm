@@ -22,6 +22,7 @@ mod file_conn;
 mod file_list;
 mod files_auto;
 mod files_panel;
+mod help_view;
 mod host_index;
 #[cfg(test)]
 mod host_index_reference;
@@ -85,6 +86,7 @@ actions!(
         NextTab,
         PrevTab,
         OpenAbout,
+        OpenHelp,
         QuickConnect,
         Copy,
         Paste,
@@ -234,6 +236,8 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-shift-m", "ctrl-shift-m"), ToggleFocusChrome, None),
         KeyBinding::new(k("cmd-shift-l", "ctrl-shift-l"), ToggleFiles, None),
         KeyBinding::new(k("cmd-shift-h", "ctrl-shift-h"), ShowHosts, None),
+        // APP-108: offline help. Ctrl+Shift+H is "Go to Hosts", so help uses the same chord with "/".
+        KeyBinding::new(k("cmd-shift-/", "ctrl-shift-/"), OpenHelp, None),
         KeyBinding::new(k("cmd-n", "ctrl-shift-n"), NewSession, None),
         KeyBinding::new(k("cmd-e", "ctrl-shift-e"), EditSession, None),
         // ⌘D / ⌘⇧D split like iTerm2. Off macOS Ctrl+Shift+D / Ctrl+Shift+S, a pair side by side: no Alt+Shift chord
@@ -371,6 +375,9 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         // Shift+punctuation as Windows and Linux report it: the shifted character without Shift (Ctrl+Shift+,
         // arrives as `ctrl-<`, see `platform::us_shifted`). Without these the chords above never match there and the
         // key reaches the shell as text (RC4 S14.01). US-layout characters; the test requires one per chord.
+        // APP-108: offline help. Ctrl+Shift+H is "Go to Hosts", so help uses "/" with Shift; Windows/Linux report
+        // that chord as Ctrl+? (the shifted character without Shift), so both forms are bound (RC4 S14.01).
+        b.push(KeyBinding::new("ctrl-?", OpenHelp, None));
         b.push(KeyBinding::new("ctrl-<", OpenSettings, None));
         // TERM-120's chords on the same report: Ctrl+Shift+6 / Ctrl+Shift+7 arrive as Ctrl+^ / Ctrl+&
         // (platform::us_shifted), so each needs the plain form with the same action.
@@ -404,6 +411,7 @@ fn menus(cx: &mut App) {
     // palette (DES-006 F: one table, so they can never disagree).
     let cmds = palette::commands();
     let mut menus = vec![Menu::new("MyTerm").items([
+        MenuItem::action("Help", OpenHelp),
         MenuItem::action("About MyTerm", OpenAbout),
         MenuItem::action("Check for Updates…", CheckForUpdates),
         MenuItem::separator(),
@@ -415,8 +423,8 @@ fn menus(cx: &mut App) {
         MenuItem::action("Quit MyTerm", Quit),
     ])];
     for name in palette::MENUS {
-        if name == "Help" {
-            continue; // About is in the app menu on macOS
+        if name == "Help" && cfg!(target_os = "macos") {
+            continue; // macOS: the app menu above already has Help/About
         }
         let items: Vec<MenuItem> = cmds
             .iter()
