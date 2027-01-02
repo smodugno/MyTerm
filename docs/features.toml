@@ -2189,11 +2189,18 @@ id = "SSH-103"
 name = "Locale and environment forwarding (SendEnv LANG/LC_*, custom env vars) per session"
 area = "ssh"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#4_1"
-notes = "MobaXterm 'Adapt locales on remote server' (docs §4.1)."
+acceptance = '''
+1. A saved SSH session can enable locale forwarding (`ssh.env_forward.send_locale`) and define custom variables (`ssh.env_forward.vars`); off and omitted by default, round-tripped in the session TOML. [all]
+2. With locale on, the system OpenSSH command carries `-o SendEnv=LANG` and `-o SendEnv=LC_*`; each custom variable carries `-o SendEnv=<NAME>` and its value in the child environment, as structured arguments (no shell). [all]
+3. Custom names must be `[A-Za-z_][A-Za-z0-9_]*`, at most 64 characters, at most 32 variables; reserved names (TERM, LANG, LC_*, SSH_*, PATH, HOME, LD_*, DYLD_*) and secret-looking names (password/token/secret/key/credential parts) are refused with a clear message. [all]
+4. Values must be single-line text without control characters, at most 1024 characters; invalid values are refused before connecting. [all]
+5. The built-in SSH engine refuses environment forwarding with a clear message instead of silently dropping it. [all]
+'''
+notes = "MobaXterm 'Adapt locales on remote server' (docs §4.1). Implemented 2027-01-02 (branch feat/ssh-103-env-forwarding): new crates/sessions/src/env_forward.rs (EnvForward send_locale/vars, validate, send_env_values, local_env, summary, valid_env_name/validate_name/validate_value; 5 unit tests: names/reserved/secret, values, SendEnv+local env determinism, caps and failures, TOML round-trip/omission) and SshOptions.env_forward; connect::from_entry validates and SshTarget::command emits `-o SendEnv=<name>` plus the custom child env; builtin_unsupported refuses it; one desktop connect test covers locale+custom, locale off, refusals and built-in error. Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-sessions --lib env_forward, cargo test -p myterm-desktop env_forward_reaches, cargo xtask status --check. Limits: built-in engine cannot send env vars yet (use the system OpenSSH engine); the remote sshd must AcceptEnv those names; no session editor field yet (TOML only); not visually checked."
 
 [[feature]]
 id = "SSH-104"

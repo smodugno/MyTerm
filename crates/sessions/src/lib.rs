@@ -10,6 +10,7 @@ pub mod audit_log;
 pub mod backup;
 pub mod csv_json;
 pub mod demo;
+pub mod env_forward;
 pub mod env_labels;
 pub mod mobaxterm;
 pub mod mremoteng;
@@ -251,6 +252,9 @@ pub struct SshOptions {
     /// a PROD session; exclusive with `remote_command`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reattach: Option<reattach::Reattach>,
+    /// SSH-103: per-session locale (`LANG`, `LC_*`) and custom environment forwarding. Off and omitted by default.
+    #[serde(default, skip_serializing_if = "env_forward::EnvForward::is_default")]
+    pub env_forward: env_forward::EnvForward,
 }
 
 /// Proxy protocol (SSH-010).
