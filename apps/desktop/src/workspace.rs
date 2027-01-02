@@ -1594,6 +1594,15 @@ impl Workspace {
         let sessions = self.jump_sessions(target.jump.as_deref());
         let (view, link) = crate::ssh_tab::open(&target, entry.as_ref(), &sessions, prod, cx)
             .map_err(std::io::Error::other)?;
+        // SSH-107: attach the session's login script to the new pane. A reconnect is a new `ssh_pane` call but the
+        // pane is fresh too; the runner only starts here, never by `restart`.
+        if let Some(entry) = entry.as_ref()
+            && let Some(script) = entry.ssh.login_steps.as_deref()
+        {
+            view.update(cx, |v, cx| {
+                v.attach_login_script(script, entry.credential.clone(), prod, cx);
+            });
+        }
         let mut pane = self.wire_pane(view, session, window, cx);
         pane.link = Some(link.clone());
         self.auto_files(&pane.view, Some(link), window, cx);

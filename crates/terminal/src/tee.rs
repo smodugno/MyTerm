@@ -15,16 +15,30 @@ use std::sync::{Arc, Mutex};
 /// terminal: it must not block and must not allocate per byte.
 pub type OutputSink = Box<dyn FnMut(&[u8]) + Send>;
 
-/// The UI side: a mailbox for the next observer.
+/// The UI side: a mailbox for the next observers (slot 0: session logging, slot 1: SSH-107 login steps).
 #[derive(Default)]
 pub(crate) struct Tee {
     changed: AtomicBool,
-    pending: Mutex<Option<Option<OutputSink>>>,
+    pending: Mutex<Vec<Option<OutputSink>>>,
 }
 
 impl Tee {
-    pub(crate) fn set(&self, sink: Option<OutputSink>) {
-        *self.pending.lock().unwrap_or_else(|e| e.into_inner()) = Some(sink);
+    pub(crate) fn new() -> Self {
+        Self {
+            changed: AtomicBool::new(false),
+            pending: Mutex::new(vec![None, None]),
+        }
+    }
+
+    pub(crate) fn set_slot(&self, slot: usize, sink: Option<OutputSink>) {
+        if let Some(slot) = self
+            .pending
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_mut(slot)
+        {
+            *slot = sink;
+        }
         self.changed.store(true, Ordering::Release);
     }
 }
@@ -32,30 +46,30 @@ impl Tee {
 /// The I/O thread's side.
 pub(crate) struct TeeReader {
     tee: Arc<Tee>,
-    sink: Option<OutputSink>,
+    sinks: Vec<Option<OutputSink>>,
 }
 
 impl TeeReader {
     pub(crate) fn new(tee: Arc<Tee>) -> TeeReader {
-        TeeReader { tee, sink: None }
+        TeeReader {
+            tee,
+            sinks: (0..2).map(|_| None).collect(),
+        }
     }
 
     pub(crate) fn observe(&mut self, bytes: &[u8]) {
         if self.tee.changed.load(Ordering::Relaxed)
             && self.tee.changed.swap(false, Ordering::AcqRel)
         {
-            let next = self
-                .tee
-                .pending
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .take();
-            if let Some(next) = next {
-                self.sink = next;
-            }
+            self.sinks = {
+                let mut slots = self.tee.pending.lock().unwrap_or_else(|e| e.into_inner());
+                let taken = std::mem::take(&mut *slots);
+                *slots = vec![None, None];
+                taken
+            };
         }
-        if let Some(s) = self.sink.as_mut() {
-            s(bytes);
+        for sink in self.sinks.iter_mut().flatten() {
+            sink(bytes);
         }
     }
 }

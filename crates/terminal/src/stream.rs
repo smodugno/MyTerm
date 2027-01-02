@@ -712,6 +712,32 @@ mod tests {
     }
 
     #[test]
+    fn two_output_sinks_both_receive() {
+        let r = rig();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let login = Arc::new(Mutex::new(Vec::new()));
+        let l1 = log.clone();
+        let l2 = login.clone();
+        r.session
+            .set_output_sink(Some(Box::new(move |b: &[u8]| {
+                l1.lock().expect("log").extend_from_slice(b)
+            })))
+            .expect("logging sink");
+        r.session
+            .set_login_sink(Some(Box::new(move |b: &[u8]| {
+                l2.lock().expect("login").extend_from_slice(b)
+            })))
+            .expect("login sink");
+        r.feed(b"both sinks\r\n");
+        wait("both sinks", || {
+            log.lock().expect("log").ends_with(b"\r\n")
+                && login.lock().expect("login").ends_with(b"\r\n")
+        });
+        assert!(String::from_utf8_lossy(&log.lock().expect("log")).contains("both sinks"));
+        assert!(String::from_utf8_lossy(&login.lock().expect("login")).contains("both sinks"));
+    }
+
+    #[test]
     fn bytes_in_become_grid_text() {
         let r = rig();
         r.feed(b"hello \x1b[31mred\x1b[0m world\r\nsecond line");

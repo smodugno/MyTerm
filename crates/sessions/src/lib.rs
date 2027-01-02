@@ -20,6 +20,7 @@ pub mod variables;
 pub mod workspaces;
 
 pub mod linked;
+pub mod login_steps;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -226,6 +227,11 @@ pub struct SshOptions {
     /// Command run on the remote instead of the login shell (`RemoteCommand`), e.g. `sudo -i`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remote_command: Option<String>,
+    /// SSH-107: a login step script (text understood by `login_steps::LoginSteps`) run after the connection is
+    /// up: wait for a prompt, send text, or release the saved credential with one press. `None` = the login
+    /// shell starts normally. The script is not a secret; only the vault secret is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_steps: Option<String>,
     /// `ConnectTimeout` in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connect_timeout_secs: Option<u32>,
@@ -395,6 +401,13 @@ impl SshOptions {
             (true, false) => X11Forward::Untrusted,
             (true, true) => X11Forward::Trusted,
         }
+    }
+
+    /// The parsed login step script, or the validation error for the stored text (SSH-107).
+    pub fn login_steps(&self) -> Option<Result<login_steps::LoginSteps, String>> {
+        self.login_steps
+            .as_ref()
+            .map(|text| login_steps::LoginSteps::parse(text))
     }
 
     pub fn set_x11_mode(&mut self, m: X11Forward) {
@@ -5212,6 +5225,38 @@ host = "192.0.2.1"
         assert_eq!(e2.credential, Some("cred-1".to_string()));
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("credential = \"cred-1\""));
+    }
+
+    #[test]
+    fn sess003_login_steps_round_trip_and_validate() {
+        let dir = std::env::temp_dir().join(format!(
+            "MyTerm-sess107-steps-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sessions.toml");
+        let script = "wait \"Password:\"\nsend-secret\nauto-secret on\n";
+        let text = format!(
+            "[[session]]\nid = \"s1\"\nname = \"Alpha\"\nhost = \"192.0.2.1\"\nssh = {{ login_steps = {script:?} }}\n"
+        );
+        std::fs::write(&path, text).unwrap();
+        let s = Store::load(&path).expect("load");
+        let e = s.get("s1").expect("s1");
+        let steps = e.ssh.login_steps().expect("valid").expect("parsed");
+        assert_eq!(steps.steps.len(), 2);
+        assert!(steps.auto_secret);
+        assert!(e.ssh.login_steps().unwrap().is_ok());
+
+        let mut broken = e.clone();
+        broken.ssh.login_steps = Some("send-secret\nwait\n".to_string());
+        assert!(broken.ssh.login_steps().unwrap().is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
