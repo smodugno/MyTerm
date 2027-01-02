@@ -597,6 +597,15 @@ pub fn commands() -> Vec<Cmd> {
             "",
             OpenTrash
         ),
+        // HL-001: palette only (Tools is at its 12-row menu cap).
+        p!(
+            "a-highlight-rules",
+            "Tools",
+            "eye",
+            "Highlight rules…",
+            "",
+            OpenHighlight
+        ),
         c!(
             "a-nettools",
             "Tools",

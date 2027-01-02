@@ -1594,8 +1594,8 @@ id = "HL-001"
 name = "Graphical keyword-highlighting rules editor"
 area = "terminal"
 tier = "P1"
-status = "partial"
-test_status = "partial"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "DES-001 R2 §1.1"
 acceptance = '''
@@ -1604,7 +1604,7 @@ acceptance = '''
 3. Tests: the pure editor model (parse/add/update/remove/validate/test/to_text, rich-only round-trip) and the existing rules-file tests. [all]
 Regression requirements: REG-025 (bad lines never break the file), TERM-015 (decoration only), DES-006 F, APP-011. [all]
 '''
-notes = "Partial 2027-01-01 (branch feat/hl-001-rules-editor-model): myterm-highlight gained RuleSpec/RuleSet::specs/from_specs/role_name and a RulesEditor model (parse with bad-line reporting, add/update/remove with validation, validate, highlighter/test, to_text); tests cover add/update/remove/test/to_text, invalid patterns and rich-only round-trips (16 unit + 3 integration pass). GAP: the graphical UI (rules list, role/pattern editor, test pane, save/load) is not wired to a tab/command yet, so the user cannot edit rules from the app; the model and the existing `highlight.rules`/folder rules-file path are ready for it. Also not done: preserving comments/rich-only flags in to_text (rebuilt text is `role pattern` per line) and folder-specific persistence. See docs/features.toml HL-001."
+notes = "Implemented 2027-01-02 (branch feat/hl-001-highlight-editor-gui): the graphical rules editor is wired into the desktop as the 'Highlight rules' tab (palette command a-highlight-rules, Tools section) via highlight_view.rs. It targets the app default rules file (highlight.rules in the config folder) or any saved folder's own rules file; lists every line with live per-line validation (valid rules with role/pattern, comments/blank, invalid lines with the reason), adds/updates/removes rules with the same validation as the model (empty, invalid regex, empty-match refused), previews a sample line with matched tokens coloured by role through RoleColours, and saves atomically while keeping comments and invalid lines as text; saving a folder target also sets the folder's highlight_rules record in sessions.toml (Op::SetFolderRules). The pure EditorState controller (check_lines, rule_line_indices, submit/start_edit/remove_rule, preview, save_to/load, deterministic folder file names) has 5 unit tests passing without GPUI; myterm-highlight 16 unit + 3 integration and sessions 199 tests pass. Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-highlight -p myterm-sessions, cargo test -p myterm-desktop highlight_view, cargo xtask status --check. Limits: not visually checked (no GPUI window run here); folder rules are edited by folder (sessions inherit their folder's rules); to_text in the crate model still drops comments, but the UI edits raw lines and preserves them. See docs/features.toml HL-001."
 
 # ---------- P2 ----------
 [[feature]]

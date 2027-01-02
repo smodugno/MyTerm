@@ -23,6 +23,7 @@ mod file_list;
 mod files_auto;
 mod files_panel;
 mod help_view;
+mod highlight_view;
 mod host_index;
 #[cfg(test)]
 mod host_index_reference;
@@ -135,6 +136,7 @@ actions!(
         MoveTabRight,
         OpenTunnels,
         OpenTrash,
+        OpenHighlight,
         SendBreak,
         SpecialKeys,
         SendSavedPassword,
