@@ -14,6 +14,7 @@ pub mod env_labels;
 pub mod mobaxterm;
 pub mod mremoteng;
 pub mod putty;
+pub mod reattach;
 pub mod royal_ts;
 pub mod securecrt;
 pub mod ssh_config;
@@ -246,6 +247,10 @@ pub struct SshOptions {
     /// SOCKS5 / HTTP CONNECT proxy in front of the first hop (SSH-010).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy: Option<Proxy>,
+    /// SSH-108: opt-in auto-reattach to a named remote tmux/screen session on connect and reconnect. Never used on
+    /// a PROD session; exclusive with `remote_command`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reattach: Option<reattach::Reattach>,
 }
 
 /// Proxy protocol (SSH-010).

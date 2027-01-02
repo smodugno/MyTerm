@@ -2768,9 +2768,17 @@ id = "SSH-108"
 name = "Opt-in auto-reattach to a named remote tmux/screen session on reconnect (never automatic for PROD)"
 area = "ssh"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+acceptance = '''
+1. A saved SSH session can opt in to a named tmux or screen session (`ssh.reattach`); on connect and reconnect the remote command attaches to it or creates it (`exec tmux new-session -A -s <name>` / `exec screen -R <name>`), for both the system and built-in SSH engines. [all]
+2. The session name is validated (1–64 letters, digits or . _ -, not starting with -) and invalid names are refused before connecting; the name is never shell-quoted because only safe characters pass. [all]
+3. PROD sessions never auto-reattach: a PROD session with this option is refused at connect time. [all]
+4. Auto-reattach and a saved remote command are mutually exclusive; setting both is refused. [all]
+5. The option round-trips in the session TOML (`[ssh.reattach]`) and is omitted when unset; unknown fields are refused. [all]
+'''
+notes = "Implemented 2027-01-02 (branch feat/ssh-108-reattach): new crates/sessions/src/reattach.rs (Multiplexer, Reattach, valid_session_name, command, summary, resolve_remote_command; 6 unit tests: names, tmux/screen commands, invalid name, PROD refusal, exclusive with remote command, TOML round-trip/omission) and `SshOptions.reattach`; connect::from_entry resolves it into the expanded remote command so both engines use it and reconnects (which go through from_entry) reattach too; one connect test proves the target, built-in command, PROD refusal and invalid/both settings. Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-sessions --lib reattach, cargo test -p myterm-desktop reattach_option, cargo xtask status --check. Limits: no session editor field yet (set by hand in the session TOML or from the editor's file); the remote host must have tmux or screen installed; reconnect is not skipped or retried when the multiplexer is missing; not visually checked."
 
 [[feature]]
 id = "SSH-109"

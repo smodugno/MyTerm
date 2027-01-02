@@ -747,6 +747,8 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
         .remote_command
         .as_deref()
         .map(|c| myterm_sessions::variables::expand(c, &fields));
+    // SSH-108: an opted-in tmux/screen reattach becomes the remote command (never on PROD, exclusive with one).
+    let remote_command = myterm_sessions::reattach::resolve_remote_command(e, remote_command)?;
     let host = e.host.trim();
     if host.is_empty() {
         return Err("host is required".into());
@@ -2316,5 +2318,53 @@ mod tests {
             from_entry(&e).is_err(),
             "an expanded invalid user is refused"
         );
+    }
+
+    /// SSH-108: an opted-in tmux reattach becomes the remote command for both engines, a PROD session is refused,
+    /// and an invalid session name is refused before any connection attempt.
+    #[test]
+    fn reattach_option_reaches_the_target_and_prod_is_refused() {
+        use myterm_sessions::reattach::{Multiplexer, Reattach};
+        let mut e = myterm_sessions::entry("web-1", "203.0.2.10", Some("ops"), None);
+        e.ssh.engine = myterm_sessions::Engine::Builtin;
+        e.ssh.reattach = Some(Reattach {
+            multiplexer: Multiplexer::Tmux,
+            name: "work".into(),
+        });
+        let t = from_entry(&e).expect("valid");
+        assert_eq!(
+            t.options.remote_command.as_deref(),
+            Some("exec tmux new-session -A -s work")
+        );
+        assert_eq!(
+            t.builtin(Some("me")).expect("builtin").command.as_deref(),
+            Some("exec tmux new-session -A -s work")
+        );
+        let cmd = t.command();
+        assert!(
+            cmd.args
+                .iter()
+                .any(|a| a == "RemoteCommand=exec tmux new-session -A -s work"),
+            "system ssh gets the reattach as RemoteCommand: {:?}",
+            cmd.args
+        );
+        // PROD sessions never auto-reattach.
+        let mut prod = e.clone();
+        prod.environment = Some("prod".into());
+        assert!(
+            from_entry(&prod).is_err(),
+            "a PROD session with auto-reattach is refused"
+        );
+        // Invalid session name.
+        let mut bad = e.clone();
+        bad.ssh.reattach = Some(Reattach {
+            multiplexer: Multiplexer::Tmux,
+            name: "a b".into(),
+        });
+        assert!(from_entry(&bad).is_err());
+        // Exclusive with a saved remote command.
+        let mut both = e.clone();
+        both.ssh.remote_command = Some("sudo -i".into());
+        assert!(from_entry(&both).is_err());
     }
 }
