@@ -1594,10 +1594,17 @@ id = "HL-001"
 name = "Graphical keyword-highlighting rules editor"
 area = "terminal"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "partial"
+test_status = "partial"
 mobaxterm = "both"
 source = "DES-001 R2 §1.1"
+acceptance = '''
+1. The editor lists editable rules (role, pattern, rich-only), adds/updates/removes them with validation (empty pattern, invalid regex, empty-match refused), and shows the matches of a sample line. [all]
+2. It saves the rules text (and loads it) without losing valid lines or failing on a bad one; the same text compiles in the terminal through the existing rules-file path. [all]
+3. Tests: the pure editor model (parse/add/update/remove/validate/test/to_text, rich-only round-trip) and the existing rules-file tests. [all]
+Regression requirements: REG-025 (bad lines never break the file), TERM-015 (decoration only), DES-006 F, APP-011. [all]
+'''
+notes = "Partial 2027-01-01 (branch feat/hl-001-rules-editor-model): myterm-highlight gained RuleSpec/RuleSet::specs/from_specs/role_name and a RulesEditor model (parse with bad-line reporting, add/update/remove with validation, validate, highlighter/test, to_text); tests cover add/update/remove/test/to_text, invalid patterns and rich-only round-trips (16 unit + 3 integration pass). GAP: the graphical UI (rules list, role/pattern editor, test pane, save/load) is not wired to a tab/command yet, so the user cannot edit rules from the app; the model and the existing `highlight.rules`/folder rules-file path are ready for it. Also not done: preserving comments/rich-only flags in to_text (rebuilt text is `role pattern` per line) and folder-specific persistence. See docs/features.toml HL-001."
 
 # ---------- P2 ----------
 [[feature]]
