@@ -30,11 +30,13 @@ pub const PORTABLE_PASSWORDS: &str = "Saved passwords stay on this computer: the
 /// "Installed" / "Microsoft Store" / "Portable" for About and version info.
 pub fn install_kind() -> &'static str {
     let l = myterm_paths::layout();
-    match (l.is_portable(), l.read_only().is_some()) {
-        (false, _) if l.is_store_build() => "Microsoft Store",
-        (false, _) => "Installed",
-        (true, false) => "Portable",
-        (true, true) => "Portable (read-only)",
+    match (l.is_portable(), l.is_profile(), l.read_only().is_some()) {
+        (_, true, false) => "Profile",
+        (_, true, true) => "Profile (read-only)",
+        (false, _, _) if l.is_store_build() => "Microsoft Store",
+        (false, _, _) => "Installed",
+        (true, _, false) => "Portable",
+        (true, _, true) => "Portable (read-only)",
     }
 }
 
