@@ -3206,10 +3206,10 @@ id = "SER-103"
 name = "Serial: a disconnected tab releases the port at once"
 area = "serial"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 source = "PR #234 review (BUG-106 follow-up, finding F10)"
-notes = "When the reader ends (device gone, remote end closed) it calls close(), but the writer thread stays in rx.recv() holding the writer half, and with it the port handle, until the session object is dropped. A Disconnected serial tab therefore keeps the COM port open; on Windows a stale handle across a USB replug is a classic cause of 'port in use'. Same before PR #234. Fix: the reader's exit path sends Out::Shutdown (crates/terminal/src/stream.rs)."
+notes = "When the reader ends (device gone, remote end closed) it calls close(), but the writer thread stays in rx.recv() holding the writer half, and with it the port handle, until the session object is dropped. A Disconnected serial tab therefore keeps the COM port open; on Windows a stale handle across a USB replug is a classic cause of 'port in use'. Same before PR #234. Fix: the reader's exit path sends Out::Shutdown (crates/terminal/src/stream.rs). 2027-01-02 (SER-103): Shared keeps a clone of the writer queue (`wake`), and `finish` (the reader's normal exit, disconnect and panic paths) sets closed and sends Out::Shutdown so the writer thread leaves recv() and drops its writer half at once; if the queue is full it drains and sees closed. Test: stream::tests::a_disconnect_releases_the_port_handle_without_closing_the_tab models a shared port handle with a drop guard (port-in-use while held), confirms the writer drops it after the reader's end-of-stream without dropping the session/tab, and opens the same port from a second session; myterm-terminal suite passes."
 acceptance = '''
 1. After the reader reports a disconnect, the writer thread ends and the port handle is closed without closing the tab; reopening the same port from another tab succeeds. [all; pty pair on macOS/Linux, named-pipe stand-in on Windows]
 '''

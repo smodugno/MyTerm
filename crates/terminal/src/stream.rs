@@ -120,6 +120,9 @@ pub(crate) struct Shared {
     resize_pending: AtomicBool,
     exit: Mutex<Option<String>>,
     dropped: AtomicU64,
+    /// SER-103: a clone of the writer queue, so the reader's exit path can send [`Out::Shutdown`] and end the
+    /// writer thread (and with it the writer half, e.g. the serial port handle) at once.
+    wake: OnceLock<SyncSender<Out>>,
 }
 
 /// The session's side of a stream backend.
@@ -241,7 +244,9 @@ pub(crate) fn start(
         resize_pending: AtomicBool::new(true),
         exit: Mutex::new(None),
         dropped: AtomicU64::new(0),
+        wake: OnceLock::new(),
     });
+    let _ = shared.wake.set(tx.clone());
     let reader_shared = shared.clone();
     std::thread::Builder::new()
         .name("MyTerm-stream-read".into())
@@ -296,6 +301,11 @@ fn finish(shared: &Shared, listener: &Listener, reason: Option<String>) {
         }
     }
     shared.closed.store(true, Ordering::Release);
+    // SER-103: wake the writer so it leaves `recv()` and drops its half now, not when the session is dropped. If
+    // the queue is full it has messages to drain; it sees `closed` and stops at the top of its loop.
+    if let Some(tx) = shared.wake.get() {
+        let _ = tx.try_send(Out::Shutdown);
+    }
     listener.send_event(Event::Exit);
 }
 
@@ -886,6 +896,91 @@ mod tests {
         // Writing after the end is a no-op, not a panic.
         r.session.write(b"ignored".to_vec());
         assert!(r.session.send_break(Duration::from_millis(10)).is_err());
+    }
+
+    /// SER-103: when the reader ends (device gone / remote end closed), the writer thread ends and drops the writer
+    /// half (the port handle) at once, while the session tab stays alive; another tab can open the same port.
+    #[test]
+    fn a_disconnect_releases_the_port_handle_without_closing_the_tab() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        struct PortHandle(Arc<AtomicBool>);
+        impl Drop for PortHandle {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Release);
+            }
+        }
+        struct PortWriter {
+            _port: PortHandle,
+        }
+        impl Write for PortWriter {
+            fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        fn open_session(
+            port_open: Arc<AtomicBool>,
+        ) -> (Session, mpsc::Sender<Vec<u8>>, mpsc::Receiver<Notice>) {
+            let (feed, rx) = mpsc::channel::<Vec<u8>>();
+            let (ntx, notices) = mpsc::channel();
+            let spec = StreamSpec {
+                connecting: Some("Opening COM1…".into()),
+                connect: Box::new(move || {
+                    if port_open.swap(true, Ordering::AcqRel) {
+                        return Err(io::Error::new(io::ErrorKind::WouldBlock, "port in use"));
+                    }
+                    Ok(Stream {
+                        reader: Box::new(ChanReader {
+                            rx,
+                            pending: Vec::new(),
+                        }),
+                        writer: Box::new(PortWriter {
+                            _port: PortHandle(port_open.clone()),
+                        }),
+                        control: Arc::new(crate::NoControl),
+                        banner: Some("Opened COM1.".into()),
+                    })
+                }),
+            };
+            let session = Session::spawn_stream(spec, size(80, 24), move |n| {
+                let _ = ntx.send(n);
+            })
+            .expect("spawn_stream");
+            (session, feed, notices)
+        }
+
+        let port_open = Arc::new(AtomicBool::new(false));
+        let (s1, feed1, notices1) = open_session(port_open.clone());
+        wait("first session opened the port", || {
+            port_open.load(Ordering::Acquire)
+        });
+        wait("first session banner", || {
+            screen(&s1).contains("Opened COM1.")
+        });
+        // Remote end disappears: the reader reports the disconnect.
+        drop(feed1);
+        assert!(wait_exit(&notices1), "Exited notice");
+        // The writer thread must end and drop its half without the session object being dropped.
+        wait("port released by the writer thread", || {
+            !port_open.load(Ordering::Acquire)
+        });
+        wait("disconnect line", || {
+            screen(&s1).contains("Disconnected: closed by the remote end")
+        });
+        // The tab is still alive; another tab can open the same port at once.
+        let (s2, feed2, notices2) = open_session(port_open.clone());
+        wait("second session opened the same port", || {
+            screen(&s2).contains("Opened COM1.")
+        });
+        assert!(port_open.load(Ordering::Acquire));
+        drop(feed2);
+        assert!(wait_exit(&notices2), "Exited notice");
+        wait("port released again", || !port_open.load(Ordering::Acquire));
+        // The first session (the old tab) is still a live Session object with its history.
+        assert!(screen(&s1).contains("Disconnected: closed by the remote end"));
     }
 
     #[test]
