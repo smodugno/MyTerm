@@ -160,15 +160,56 @@ impl TunnelStore {
         Ok(Some(new))
     }
 
+    /// Removes a tunnel and keeps it in the trash (SESS-119) so it can be restored with its UUID.
     pub fn remove(&mut self, id: &str) -> Result<bool, Error> {
         let snap = self.tunnels.clone();
-        let before = self.tunnels.len();
-        self.tunnels.retain(|t| t.id != id);
-        let removed = self.tunnels.len() != before;
-        if removed {
-            self.commit(snap)?;
+        let Some(pos) = self.tunnels.iter().position(|t| t.id == id) else {
+            return Ok(false);
+        };
+        let t = self.tunnels.remove(pos);
+        let mut ttrash =
+            myterm_trash::open_limited(myterm_trash::Trash::path_for(&self.path), 200, 30);
+        let payload = serde_json::to_value(&t).expect("a tunnel is serializable");
+        let entry = myterm_trash::Entry {
+            id: t.id.clone(),
+            kind: myterm_trash::Kind::Tunnel,
+            name: t.name.clone(),
+            deleted_at: myterm_trash::now_unix(),
+            parent: t.group.clone().map(|g| vec![g]),
+            children: Vec::new(),
+            payload,
+        };
+        if let Err(e) = ttrash.add(entry) {
+            self.tunnels = snap;
+            return Err(Error::Io(self.path.clone(), std::io::Error::other(e)));
         }
-        Ok(removed)
+        if let Err(e) = self.commit(snap) {
+            let mut ttrash =
+                myterm_trash::open_limited(myterm_trash::Trash::path_for(&self.path), 200, 30);
+            ttrash.remove(&t.id);
+            return Err(e);
+        }
+        Ok(true)
+    }
+
+    /// Restores a trashed tunnel by UUID, keeping its id and group. `Ok(None)` when it isn't in the trash or
+    /// is already saved.
+    pub fn restore_deleted(&mut self, id: &str) -> Result<Option<myterm_trash::Entry>, Error> {
+        let mut ttrash =
+            myterm_trash::open_limited(myterm_trash::Trash::path_for(&self.path), 200, 30);
+        let Some(entry) = ttrash.find(id).cloned() else {
+            return Ok(None);
+        };
+        if self.tunnels.iter().any(|t| t.id == id) {
+            return Ok(None);
+        }
+        let tunnel: Tunnel = serde_json::from_value(entry.payload.clone())
+            .map_err(|e| Error::Parse(self.path.clone(), e.to_string()))?;
+        let snap = self.tunnels.clone();
+        self.tunnels.push(tunnel);
+        self.commit(snap)?;
+        ttrash.remove(id);
+        Ok(Some(entry))
     }
 
     /// Moves a tunnel to `index` (clamped). `Ok(false)` if the id is unknown.
@@ -418,6 +459,29 @@ mod tests {
         assert!(s.remove(&copy).expect("remove"));
         assert!(!s.remove(&copy).expect("remove again"));
         assert!(p.with_extension("toml.bak").exists());
+        let _ = std::fs::remove_dir_all(p.parent().expect("dir"));
+    }
+
+    #[test]
+    fn a_deleted_tunnel_restores_with_its_id_and_group() {
+        let p = tmp("restore-trash");
+        let mut s = TunnelStore::load(&p).expect("load");
+        let ids: Vec<String> = sample()
+            .into_iter()
+            .map(|t| s.add(t).expect("add"))
+            .collect();
+        assert!(s.remove(&ids[0]).expect("remove"));
+        let trash = myterm_trash::open(myterm_trash::Trash::path_for(&p));
+        let entry = trash.find(&ids[0]).expect("trashed");
+        assert_eq!(entry.kind, myterm_trash::Kind::Tunnel);
+        assert_eq!(entry.name, "grafana");
+        assert_eq!(entry.parent, Some(vec!["monitoring".to_string()]));
+        let restored = s.restore_deleted(&ids[0]).expect("restore").expect("some");
+        assert_eq!(restored.id, ids[0]);
+        let back = s.get(&ids[0]).expect("back");
+        assert_eq!(back.name, "grafana");
+        assert_eq!(back.group.as_deref(), Some("monitoring"));
+        assert!(s.restore_deleted(&ids[0]).expect("again").is_none());
         let _ = std::fs::remove_dir_all(p.parent().expect("dir"));
     }
 
