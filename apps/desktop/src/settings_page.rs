@@ -858,6 +858,7 @@ impl Workspace {
     pub(super) fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
         self.env_labels_init(cx);
+        self.external_tools_init(cx);
         self.backups_init(cx);
         self.term_settings_init(window, cx);
         if self.settings_search.is_none() {
@@ -1177,6 +1178,21 @@ impl Workspace {
                     .child(format!("No setting matches “{}”.", query.trim())),
             );
         }
+        // SESS-115: External tools (local program per saved session, structured argv).
+        page = page.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    div()
+                        .text_size(px(size::UI_TEXT))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(color::TEXT))
+                        .child("External tools"),
+                )
+                .child(self.external_tools_card(cx)),
+        );
         // BUG-110: the scroll position lives in `settings_scroll`, which also draws the page's scrollbar.
         self.settings_scroll.wrap(
             div()

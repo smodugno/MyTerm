@@ -52,6 +52,8 @@ mod compose_box;
 mod data_view;
 #[path = "env_labels_page.rs"]
 mod env_labels_page;
+#[path = "external_tools_page.rs"]
+mod external_tools_page;
 #[path = "import_view.rs"]
 mod import_view;
 #[path = "pane_split.rs"]
@@ -453,6 +455,22 @@ impl ImportSource {
     }
 }
 
+/// Fixed element ids for the external-tool items of the session context menu (SESS-115).
+const TOOL_MENU_IDS: [&str; crate::external_tools::MAX_TOOLS] = [
+    "m-tool-0",
+    "m-tool-1",
+    "m-tool-2",
+    "m-tool-3",
+    "m-tool-4",
+    "m-tool-5",
+    "m-tool-6",
+    "m-tool-7",
+    "m-tool-8",
+    "m-tool-9",
+    "m-tool-10",
+    "m-tool-11",
+];
+
 struct ContextMenu {
     target: MenuTarget,
     at: gpui::Point<gpui::Pixels>,
@@ -544,6 +562,9 @@ pub struct Workspace {
     settings_search: Option<Entity<TextInput>>,
     /// Settings > Hosts > Environment labels (discussion #86).
     envl: env_labels_page::EnvLabelsState,
+    /// SESS-115: local external tools and their add form.
+    tools: crate::external_tools::ToolSet,
+    tools_ui: external_tools_page::ToolsState,
     /// Settings → Security → Backups (APP-104).
     backups: settings_page::BackupsState,
     close_focus: FocusHandle,
@@ -1061,6 +1082,8 @@ impl Workspace {
             tab_nav: false,
             settings_search: None,
             envl: Default::default(),
+            tools: crate::external_tools::load(),
+            tools_ui: Default::default(),
             backups: Default::default(),
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
@@ -8749,29 +8772,44 @@ impl Workspace {
                                 ws.check_reachability(id.clone(), window, cx);
                             })
                         }),
-                    )
-                    .child(sep())
-                    .child(
-                        sidebar_tree::with_access_key(
-                            Self::menu_item(
-                                "m-edit",
-                                "",
-                                if read_only {
-                                    "Copy to saved sessions…".into()
-                                } else {
-                                    "Edit…".into()
-                                },
-                                false,
-                            ),
-                            "e",
-                        )
-                        .on_click({
-                            let id = id.clone();
-                            cx.listener(move |ws, _, window, cx| {
-                                ws.open_editor(Some(id.clone()), Vec::new(), window, cx)
-                            })
-                        }),
                     );
+                for (ti, t) in self.tools.menu_tools().iter().enumerate() {
+                    let tid = id.clone();
+                    let tname = t.name.clone();
+                    items = items.child(
+                        Self::menu_item(
+                            TOOL_MENU_IDS[ti],
+                            "",
+                            format!("Run tool: {}", t.name),
+                            false,
+                        )
+                        .on_click(cx.listener(move |ws, _, window, cx| {
+                            ws.menu = None;
+                            ws.external_tool_clicked(&tid, &tname, window, cx);
+                        })),
+                    );
+                }
+                items = items.child(sep()).child(
+                    sidebar_tree::with_access_key(
+                        Self::menu_item(
+                            "m-edit",
+                            "",
+                            if read_only {
+                                "Copy to saved sessions…".into()
+                            } else {
+                                "Edit…".into()
+                            },
+                            false,
+                        ),
+                        "e",
+                    )
+                    .on_click({
+                        let id = id.clone();
+                        cx.listener(move |ws, _, window, cx| {
+                            ws.open_editor(Some(id.clone()), Vec::new(), window, cx)
+                        })
+                    }),
+                );
                 // Only for a saved session with a stored login password (read when the menu opened).
                 if !read_only && self.menu_password.as_deref() == Some(id.as_str()) {
                     items = items.child(
