@@ -7753,6 +7753,37 @@ impl Workspace {
             |ws, _, ev: &EditorEvent, window, cx| match ev {
                 EditorEvent::Cancel => ws.close_editor(window, cx),
                 EditorEvent::CredentialsChanged => ws.credentials_changed(cx),
+                EditorEvent::ConnectOnce { entry } => {
+                    let edited = (**entry).clone();
+                    let saved = ws.store.as_ref().and_then(|s| s.get(&edited.id)).cloned();
+                    let Some(saved) = saved else {
+                        ws.banner = Some("Connect once needs a saved session.".into());
+                        cx.notify();
+                        return;
+                    };
+                    let opts = crate::connect_options::ConnectOptions::diff(&saved, &edited);
+                    match opts.apply(&saved) {
+                        Ok(one) => {
+                            ws.close_editor(window, cx);
+                            if !opts.is_empty() {
+                                ws.banner = Some(format!(
+                                    "Connecting \"{}\" once with overrides: {} (not saved)",
+                                    one.name,
+                                    opts.summary()
+                                ));
+                                crate::audit::record(
+                                    myterm_sessions::audit_log::AuditAction::Connect,
+                                    &format!("{}: one-off override ({})", one.name, opts.summary()),
+                                );
+                            }
+                            ws.open_entry(&one, false, window, cx);
+                        }
+                        Err(e) => {
+                            ws.banner = Some(format!("Can't connect with options: {e}"));
+                            cx.notify();
+                        }
+                    }
+                }
                 EditorEvent::Save { entry, connect } => {
                     let entry = (**entry).clone();
                     let Some(store) = ws.store.as_mut() else {

@@ -29,6 +29,10 @@ pub enum EditorEvent {
         entry: Box<Entry>,
         connect: bool,
     },
+    /// SESS-118: connect once with one-off overrides (username, credential, jump host, environment); never saved.
+    ConnectOnce {
+        entry: Box<Entry>,
+    },
     Cancel,
     /// A stored password was changed or forgotten here: the Credentials tab and the pickers re-read the index.
     CredentialsChanged,
@@ -2011,6 +2015,22 @@ impl SessionEditor {
                 cx.emit(EditorEvent::Save {
                     entry: Box::new(entry),
                     connect,
+                })
+            }
+            Err(e) => {
+                self.error = Some(e);
+                cx.notify();
+            }
+        }
+    }
+
+    /// SESS-118: build the edited entry and connect once without saving (overrides only, applied by the workspace).
+    fn connect_once(&mut self, cx: &mut Context<Self>) {
+        match self.build(cx) {
+            Ok(entry) => {
+                self.error = None;
+                cx.emit(EditorEvent::ConnectOnce {
+                    entry: Box::new(entry),
                 })
             }
             Err(e) => {
@@ -5410,6 +5430,22 @@ impl Render for SessionEditor {
                                             cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Cancel)),
                                         ),
                                     )
+                                    // SESS-118: one-off connection with the edited username, credential, jump
+                                    // host or environment; nothing is written to the saved session.
+                                    .when(!self.base.id.is_empty(), |d| {
+                                        d.child(
+                                            Workspace::button(
+                                                "ed-connect-once",
+                                                "",
+                                                "Connect once",
+                                                false,
+                                            )
+                                            .flex_none()
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| this.connect_once(cx)),
+                                            ),
+                                        )
+                                    })
                                     .child(
                                         self.stop(
                                             Button::Save.into(),
