@@ -400,6 +400,10 @@ pub enum NoteLevel {
 pub enum NoteAction {
     /// macOS: XQuartz is installed but not running (SSH-018): start it (`open -a XQuartz`).
     StartXQuartz,
+    /// SSH-107: PROD login script preview, start it after the user reviewed the steps.
+    StartLogin,
+    /// SSH-107: the login script needs the saved credential once; release it for this prompt.
+    SendLoginSecret,
 }
 
 /// A non-blocking line for the pane (dismissible). Never contains a secret.

@@ -166,6 +166,8 @@ enum Field {
     EnvCustom,
     Key,
     RemoteCmd,
+    /// SSH-107: the login step script (one step per line), stored in `ssh.login_steps`.
+    LoginSteps,
     Keepalive,
     Jump,
     Timeout,
@@ -489,6 +491,7 @@ fn tab_order(s: &Shape) -> Vec<Stop> {
             if s.kind == Kind::Ssh {
                 o.extend([
                     Stop::from(F::RemoteCmd),
+                    Stop::from(F::LoginSteps),
                     G::Become.into(),
                     F::Keepalive.into(),
                     C::Compress.into(),
@@ -788,6 +791,8 @@ pub struct SessionEditor {
     port: Entity<TextInput>,
     key: Entity<TextInput>,
     remote_cmd: Entity<TextInput>,
+    /// SSH-107: the login step script edited in Advanced SSH.
+    login_steps_text: Entity<TextInput>,
     keepalive: Entity<TextInput>,
     jump: Entity<TextInput>,
     timeout: Entity<TextInput>,
@@ -1038,6 +1043,11 @@ pub(crate) fn risky_changes(old: &Entry, new: &Entry, is_new: bool) -> Vec<Strin
         new.ssh.remote_command.as_deref(),
     );
     diff(
+        "login steps",
+        old.ssh.login_steps.as_deref(),
+        new.ssh.login_steps.as_deref(),
+    );
+    diff(
         "credential",
         old.credential.as_deref(),
         new.credential.as_deref(),
@@ -1192,6 +1202,13 @@ impl SessionEditor {
             opt(&e.ssh.remote_command),
             true,
             1024,
+            cx,
+        );
+        let login_steps = field(
+            "one step per line: wait <prompt> / send <text> / send-secret",
+            opt(&e.ssh.login_steps),
+            true,
+            4096,
             cx,
         );
         let keepalive = field("off", &num(e.ssh.keepalive_secs), true, 4, cx);
@@ -1445,6 +1462,7 @@ impl SessionEditor {
             port,
             key,
             remote_cmd,
+            login_steps_text: login_steps,
             keepalive,
             jump,
             timeout,
@@ -1920,6 +1938,7 @@ impl SessionEditor {
                     LegacyOptions::default()
                 };
                 e.ssh.remote_command = none_if_empty(self.text(&self.remote_cmd, cx));
+                e.ssh.login_steps = none_if_empty(self.text(&self.login_steps_text, cx));
                 e.ssh.keepalive_secs = parse_num("keepalive", &self.text(&self.keepalive, cx))?;
                 e.ssh.connect_timeout_secs =
                     parse_num("connect timeout", &self.text(&self.timeout, cx))?;
@@ -2272,6 +2291,7 @@ impl SessionEditor {
             Field::EnvCustom => &self.env_text,
             Field::Key => &self.key,
             Field::RemoteCmd => &self.remote_cmd,
+            Field::LoginSteps => &self.login_steps_text,
             Field::Keepalive => &self.keepalive,
             Field::Jump => &self.jump,
             Field::Timeout => &self.timeout,
@@ -2825,6 +2845,23 @@ impl SessionEditor {
                 })
                 .when(self.kind == Kind::Ssh, |d| d
                 .child(Self::row("Remote command", self.input(Field::RemoteCmd), None))
+                .child(
+                    Self::row(
+                        "Login steps (SSH-107)",
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(self.input(Field::LoginSteps))
+                            .child(
+                                div()
+                                    .text_size(px(size::UI_SECONDARY))
+                                    .text_color(c(color::TEXT_TERTIARY))
+                                    .child("One step per line after sign-in: `wait <prompt>`, `send <text>`, `send-secret`. PROD shows the steps and asks before the first run; non-PROD sends them unless the script has auto-secret off."),
+                            ),
+                        Some("The runner waits for each prompt, never sends by itself on PROD, and never echoes the secret into output or logs."),
+                    )
+                )
                 .child(self.become_choices(cx))
                 .child(Self::row("Keepalive (s)", div().w(px(96.0)).child(self.input(Field::Keepalive)), Some("sends a probe when idle")))
                 .child(
@@ -6552,6 +6589,34 @@ mod env_custom_ui_tests {
             !cx.update(|_, cx| ed.read(cx).tls_forget_shown(cx)),
             "never for a saved PROD session"
         );
+    }
+
+    /// SSH-107: the login step script is saved on Advanced SSH and loaded into the editor (none stays None).
+    #[gpui::test]
+    fn login_steps_save_and_load(cx: &mut TestAppContext) {
+        let (ed, cx) = open(cx, None);
+        ed.update(cx, |e, cx| {
+            e.page = Page::Advanced;
+            e.login_steps_text.update(cx, |t, cx| {
+                t.set_text("wait \"Password:\"\nsend-secret\nauto-secret on", cx)
+            });
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let saved = cx.update(|_, cx| ed.read(cx).build(cx)).expect("valid");
+        assert_eq!(
+            saved.ssh.login_steps.as_deref(),
+            Some("wait \"Password:\"\nsend-secret\nauto-secret on")
+        );
+        let (ed2, cx) = open(cx, None);
+        ed2.update(cx, |e, cx| {
+            e.page = Page::Advanced;
+            e.login_steps_text.update(cx, |t, cx| t.set_text("", cx));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let empty = cx.update(|_, cx| ed2.read(cx).build(cx)).expect("valid");
+        assert_eq!(empty.ssh.login_steps, None);
     }
 
     /// Issue #292: Become root sets the remote command to `su -` or `sudo -i`; "No" clears only what it set.

@@ -21,6 +21,7 @@ use gpui::{
     UnderlineStyle, Window, canvas, div, fill, point, prelude::*, px, size as gsize,
 };
 use myterm_sessions::TitlePolicy;
+use myterm_sessions::login_steps::{Action, LoginSteps, Runner};
 use myterm_sshterm::{Note, NoteAction, NoteLevel};
 use myterm_terminal::export::{ExportFormat, Scope};
 use myterm_terminal::mouse::{self, MouseMode};
@@ -431,6 +432,19 @@ pub enum Launch {
     },
 }
 
+/// SSH-107: the login-step runner and the credential it may release. It lives in the pane, never in the
+/// session file, and is started only by a fresh open (not by a reconnect).
+struct LoginState {
+    runner: Runner,
+    credential: Option<String>,
+    prod: bool,
+    pending_secret: bool,
+    auto_pending: bool,
+    preview: bool,
+    /// Bumped on every reconnect/new launch; a pending vault read from an older run must not write.
+    run: u64,
+}
+
 pub struct TerminalView {
     session: Session,
     focus: FocusHandle,
@@ -585,6 +599,16 @@ pub struct TerminalView {
     saved_password: Option<SavedPassword>,
     /// The keychain read of a press in progress (one at a time).
     _saved_task: Option<Task<()>>,
+    /// SSH-107: login-step runner, None unless the session has a script and is not reconnecting.
+    login: Option<LoginState>,
+    /// Bumped whenever the pane starts a new connection; stale login secrets are discarded.
+    login_run: u64,
+    /// Raw output observer mailbox for the login runner (slot 1 of the session tee).
+    login_tx: Option<std::sync::mpsc::SyncSender<Vec<u8>>>,
+    /// Drains `login_tx` onto the UI thread and feeds the runner.
+    login_reader: Option<Task<()>>,
+    /// The keychain read for a login-step secret in progress.
+    _login_task: Option<Task<()>>,
     /// In-band ZMODEM transfers (XFER-101); `None` where the session's output can't be filtered.
     zm: Option<zmodem_card::Zm>,
     /// Notes for this pane (engine notes, X11 status): a bar under the identity strip that pushes the terminal down,
@@ -639,6 +663,14 @@ impl TypeAhead {
     pub fn is_empty(&self) -> bool {
         self.buf.is_empty() && self.over == 0
     }
+}
+
+/// Current wall-clock milliseconds for the login runner's timeouts (tests can inject a clock).
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 /// Characters in typed bytes, for "N typed characters were not sent" (an escape sequence counts as one key).
@@ -1103,6 +1135,11 @@ impl TerminalView {
             resize_held: false,
             saved_password: None,
             _saved_task: None,
+            login: None,
+            login_run: 0,
+            login_tx: None,
+            login_reader: None,
+            _login_task: None,
             copy_mode: None,
             copy_offset: 0,
             #[cfg(unix)]
@@ -1479,6 +1516,309 @@ impl TerminalView {
         self.saved_password = p;
     }
 
+    /// Install the raw-output observer that feeds the login runner. The I/O thread only hands chunks to a
+    /// bounded mailbox; a full mailbox drops the chunk (the runner is for prompts, not logging) and the pane
+    /// still renders. The reader task pumps the runner on the UI thread.
+    fn attach_login_observer(&mut self, cx: &mut Context<Self>) {
+        if let Some(tx) = self.login_tx.take() {
+            drop(tx);
+        }
+        if let Some(r) = self.login_reader.take() {
+            r.detach();
+        }
+        let _ = self.session.set_login_sink(None);
+        let (tx, rx) = std::sync::mpsc::sync_channel(256);
+        self.login_tx = Some(tx.clone());
+        let _ = self.session.set_login_sink(Some(Box::new(move |b: &[u8]| {
+            let _ = tx.try_send(b.to_vec());
+        })));
+        self.login_reader = Some(cx.spawn(async move |this, cx| {
+            while let Ok(chunk) = rx.recv() {
+                let text = String::from_utf8_lossy(&chunk);
+                let now = now_ms();
+                let _ = this.update(cx, |v, cx| {
+                    if v.login.is_some() {
+                        v.pump_login(&text, now, cx);
+                    }
+                });
+            }
+        }));
+    }
+
+    fn detach_login_observer(&mut self, _cx: &mut Context<Self>) {
+        if let Some(tx) = self.login_tx.take() {
+            drop(tx);
+        }
+        if let Some(r) = self.login_reader.take() {
+            r.detach();
+        }
+        let _ = self.session.set_login_sink(None);
+    }
+
+    /// SSH-107: attach a login step script to this pane. A fresh open only; a reconnect clears it (see
+    /// `restart`). On PROD the runner stops in preview and the user must press "Start login script"; on non-PROD it
+    /// starts waiting for the first prompt. An invalid script is refused with a neutral note and never sent.
+    pub fn attach_login_script(
+        &mut self,
+        script: &str,
+        credential: Option<String>,
+        prod: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.login.is_some() || self.exited {
+            return false;
+        }
+        self.detach_login_observer(cx);
+        let Ok(steps) = LoginSteps::parse(script) else {
+            self.add_note(
+                NoteLevel::Warn,
+                "The login script is invalid; it was not started.".to_string(),
+                cx,
+            );
+            return false;
+        };
+        let runner = Runner::new(steps.clone(), now_ms(), prod);
+        let run = self.login_run;
+        self.login = Some(LoginState {
+            runner,
+            credential,
+            prod,
+            pending_secret: false,
+            auto_pending: false,
+            preview: prod,
+            run,
+        });
+        self.attach_login_observer(cx);
+        if prod {
+            let text = steps.describe().join("\n");
+            push_note(
+                &mut self.notes,
+                Note {
+                    level: NoteLevel::Warn,
+                    text: format!(
+                        "Login script ready (PROD). Press “Start login script” to run it.\n{text}"
+                    ),
+                    action: Some(NoteAction::StartLogin),
+                },
+            );
+            cx.notify();
+        }
+        true
+    }
+
+    /// The SSH host of this pane, for the vault's explicit destination. None for non-SSH.
+    fn ssh_host(&self) -> Option<String> {
+        match &self.identity {
+            Identity::Ssh(target) => Some(target.host.clone()),
+            _ => None,
+        }
+    }
+
+    /// Feed one chunk of pane output to the login runner. Returns when the runner has no action; actions are
+    /// applied here (send, release, stop) and never from the output path alone for a secret.
+    fn pump_login(&mut self, text: &str, now: u64, cx: &mut Context<Self>) {
+        let Some(mut state) = self.login.take() else {
+            return;
+        };
+        if state.preview {
+            self.login = Some(state);
+            return;
+        }
+        let Some(action) = state.runner.feed(text, now) else {
+            self.login = Some(state);
+            return;
+        };
+        self.apply_login_action(action, now, state, cx);
+    }
+
+    /// Apply one runner action, following literal sends until the script waits for output again.
+    fn apply_login_action(
+        &mut self,
+        action: Action,
+        now: u64,
+        mut state: LoginState,
+        cx: &mut Context<Self>,
+    ) {
+        let mut next = Some(action);
+        let run = state.run;
+        let prod = state.prod;
+        while let Some(action) = next {
+            match action {
+                Action::Send(data) => {
+                    self.session.write(data);
+                    next = state.runner.ack(now);
+                }
+                Action::SendSecret { auto } => {
+                    let Some(credential) = state.credential.clone() else {
+                        self.login = None;
+                        self.add_note(
+                            NoteLevel::Warn,
+                            "The login script needs a saved credential, but this session has none. Nothing was sent."
+                                .to_string(),
+                            cx,
+                        );
+                        return;
+                    };
+                    let Some(host) = self.ssh_host() else {
+                        self.login = None;
+                        self.add_note(
+                            NoteLevel::Warn,
+                            "The login script stopped: this pane is not an SSH session."
+                                .to_string(),
+                            cx,
+                        );
+                        return;
+                    };
+                    if auto {
+                        state.auto_pending = true;
+                        state.pending_secret = false;
+                        self.login = Some(state);
+                        self.spawn_login_release(credential, host, prod, run, true, now, cx);
+                        return;
+                    }
+                    state.pending_secret = true;
+                    self.login = Some(state);
+                    push_note(
+                        &mut self.notes,
+                        Note {
+                            level: NoteLevel::Warn,
+                            text: "The login script needs the saved password once. Press “Send saved password” to release it for this prompt.".to_string(),
+                            action: Some(NoteAction::SendLoginSecret),
+                        },
+                    );
+                    cx.notify();
+                    return;
+                }
+                Action::Preview => {
+                    state.preview = true;
+                    self.login = Some(state);
+                    push_note(
+                        &mut self.notes,
+                        Note {
+                            level: NoteLevel::Warn,
+                            text:
+                                "Login script ready (PROD). Press “Start login script” to run it."
+                                    .to_string(),
+                            action: Some(NoteAction::StartLogin),
+                        },
+                    );
+                    cx.notify();
+                    return;
+                }
+                Action::Done => {
+                    self.login = None;
+                    cx.notify();
+                    return;
+                }
+                Action::Stop(stop) => {
+                    self.login = None;
+                    self.add_note(NoteLevel::Warn, stop.message(), cx);
+                    cx.notify();
+                    return;
+                }
+            }
+        }
+        self.login = Some(state);
+    }
+
+    /// Start a PROD preview after the user reviewed it. Any output that arrived before the start is fed to the
+    /// runner, so the first prompt is not lost.
+    fn start_login(&mut self, cx: &mut Context<Self>) {
+        let Some(mut state) = self.login.take() else {
+            return;
+        };
+        if !state.preview {
+            self.login = Some(state);
+            return;
+        }
+        state.preview = false;
+        let now = now_ms();
+        match state.runner.start(now) {
+            Some(action) => self.apply_login_action(action, now, state, cx),
+            None => {
+                self.login = Some(state);
+                cx.notify();
+            }
+        }
+    }
+
+    /// Release a saved credential off the UI thread and write it once (with CR) to the pane. Used by the
+    /// telnet/serial button and by an SSH login script's one-press or auto step; the vault decides whether the
+    /// credential may go to this host over this channel.
+#[allow(clippy::too_many_arguments)]
+    fn spawn_login_release(
+        &mut self,
+        credential: String,
+        host: String,
+        prod: bool,
+        run: u64,
+        auto: bool,
+        now: u64,
+        cx: &mut Context<Self>,
+    ) {
+        let read = cx.background_executor().spawn(async move {
+            crate::ssh_tab::release_to(
+                &credential,
+                &myterm_vault::Destination {
+                    host: &host,
+                    encrypted: true,
+                    prod,
+                    exact_scope: false,
+                },
+            )
+            .map(|r| r.secret)
+            .map_err(|e| e.to_string())
+        });
+        self._login_task = Some(cx.spawn(async move |this, cx| {
+            let result = read.await;
+            let _ = this.update(cx, |v, cx| {
+                v._login_task = None;
+                if !v.login.as_ref().is_some_and(|s| s.run == run) {
+                    cx.notify();
+                    return;
+                }
+                let acked = if let Some(state) = v.login.as_mut() {
+                    if auto {
+                        state.auto_pending = false;
+                    }
+                    let was = state.pending_secret || state.auto_pending;
+                    state.pending_secret = false;
+                    state.auto_pending = false;
+                    if was {
+                        let _ = state.runner.ack(now);
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                };
+                let _ = acked;
+                match result {
+                    Ok(secret) if !v.exited => {
+                        v.session.scroll_to_bottom();
+                        v.line_buf.poison();
+                        v.session.write(saved_password_bytes(secret.expose()));
+                        v.add_note(
+                            NoteLevel::Info,
+                            "Sent the saved password for this login prompt.".to_string(),
+                            cx,
+                        );
+                    }
+                    Ok(_) => v.add_note(
+                        NoteLevel::Warn,
+                        "Not sent: the session ended.".to_string(),
+                        cx,
+                    ),
+                    Err(e) => {
+                        v.add_note(NoteLevel::Warn, format!("Saved password not sent: {e}"), cx)
+                    }
+                }
+                cx.notify();
+            });
+        }));
+    }
+
     /// "Send saved password" (Telnet / serial, VAULT_R1 §5): one press, one release of the session's credential for
     /// exactly this host over an unencrypted channel, written to the session with a carriage return. The vault
     /// refuses a credential without "may be sent unencrypted" or an explicit host, and any PROD session. The keychain
@@ -1492,57 +1832,74 @@ impl TerminalView {
         if !matches!(
             self.identity,
             Identity::Telnet { .. } | Identity::Serial { .. }
-        ) || self.exited
+        ) && !self.login.as_ref().is_some_and(|l| l.pending_secret)
+            || self.exited
             || self._saved_task.is_some()
+            || self._login_task.is_some()
         {
             return;
         }
-        let Some(p) = self.saved_password.clone() else {
+        if let Some(p) = self.saved_password.clone() {
+            let prod = self.link.prod();
+            let read = cx.background_executor().spawn(async move {
+                crate::ssh_tab::release_to(
+                    &p.id,
+                    &myterm_vault::Destination {
+                        host: &p.host,
+                        encrypted: false,
+                        prod,
+                        exact_scope: true,
+                    },
+                )
+                .map(|r| r.secret)
+                .map_err(|e| e.to_string())
+            });
+            let label = self
+                .saved_password
+                .as_ref()
+                .map(|p| p.label.clone())
+                .unwrap_or_default();
+            self._saved_task = Some(cx.spawn(async move |this, cx| {
+                let result = read.await;
+                let _ = this.update(cx, |v, cx| {
+                    v._saved_task = None;
+                    v.break_note = Some(
+                        match result {
+                            Ok(secret) if !v.exited => {
+                                v.session.scroll_to_bottom();
+                                v.line_buf.poison();
+                                v.session.write(saved_password_bytes(secret.expose()));
+                                (
+                                    format!("Sent the saved password of \u{201c}{label}\u{201d}"),
+                                    false,
+                                )
+                            }
+                            Ok(_) => ("Not sent: the session ended".into(), true),
+                            Err(e) => (format!("Saved password not sent: {e}"), true),
+                        }
+                        .into(),
+                    );
+                    cx.notify();
+                });
+            }));
+            cx.notify();
+            return;
+        }
+        let Some(state) = self.login.as_ref() else {
             return;
         };
-        let prod = self.link.prod();
-        let read = cx.background_executor().spawn(async move {
-            crate::ssh_tab::release_to(
-                &p.id,
-                &myterm_vault::Destination {
-                    host: &p.host,
-                    encrypted: false,
-                    prod,
-                    exact_scope: true,
-                },
-            )
-            .map(|r| r.secret)
-            .map_err(|e| e.to_string())
-        });
-        let label = self
-            .saved_password
-            .as_ref()
-            .map(|p| p.label.clone())
-            .unwrap_or_default();
-        self._saved_task = Some(cx.spawn(async move |this, cx| {
-            let result = read.await;
-            let _ = this.update(cx, |v, cx| {
-                v._saved_task = None;
-                v.break_note = Some(
-                    match result {
-                        Ok(secret) if !v.exited => {
-                            v.session.scroll_to_bottom();
-                            v.line_buf.poison();
-                            v.session.write(saved_password_bytes(secret.expose()));
-                            (
-                                format!("Sent the saved password of \u{201c}{label}\u{201d}"),
-                                false,
-                            )
-                        }
-                        Ok(_) => ("Not sent: the session ended".into(), true),
-                        Err(e) => (format!("Saved password not sent: {e}"), true),
-                    }
-                    .into(),
-                );
-                cx.notify();
-            });
-        }));
-        cx.notify();
+        if !state.pending_secret {
+            return;
+        }
+        let Some(credential) = state.credential.clone() else {
+            return;
+        };
+        let Some(host) = self.ssh_host() else {
+            return;
+        };
+        let prod = state.prod;
+        let run = state.run;
+        self.spawn_login_release(credential, host, prod, run, false, now_ms(), cx);
     }
 
     /// The pane's link state (reconnect bar).
@@ -1620,8 +1977,13 @@ impl TerminalView {
         identity: Identity,
         cx: &mut Context<Self>,
     ) -> std::io::Result<()> {
-        // A paced paste never continues into the new connection (TERM-104).
+        // A paced paste never continues into the new connection (TERM-104). A login script is not resumed on a
+        // reconnect (SSH-107): its runner and any pending secret read belong to the old connection.
         self.paced = None;
+        self.detach_login_observer(cx);
+        self.login = None;
+        self.login_run = self.login_run.wrapping_add(1);
+        self._login_task = None;
         let hhmm = crate::reconnect::clock_hhmm();
         let marker = crate::reconnect::marker(&identity, &hhmm);
         let prelude = myterm_terminal::reconnect_prelude(&self.session.transcript(), &marker);
@@ -3993,12 +4355,22 @@ impl TerminalView {
     /// A note's button. "Start XQuartz" starts it off the UI thread, then says what to do next.
     fn note_action(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(n) = self.notes.get(i) else { return };
-        let Some(NoteAction::StartXQuartz) = n.action else {
-            return;
-        };
-        let started = n.clone();
-        window.focus(&self.focus, cx);
-        self.start_xquartz_for(started, cx);
+        match n.action {
+            Some(NoteAction::StartXQuartz) => {
+                let started = n.clone();
+                window.focus(&self.focus, cx);
+                self.start_xquartz_for(started, cx);
+            }
+            Some(NoteAction::StartLogin) => {
+                window.focus(&self.focus, cx);
+                self.start_login(cx);
+            }
+            Some(NoteAction::SendLoginSecret) => {
+                window.focus(&self.focus, cx);
+                self.send_saved_password(&SendSavedPassword, window, cx);
+            }
+            None => {}
+        }
     }
 
     /// The palette's "Start XQuartz" (the keyboard way: Tab in the terminal goes to the shell, X11_R3 G3). Replaces this
@@ -6974,6 +7346,8 @@ pub(crate) fn saved_name(chosen: std::path::PathBuf, format: ExportFormat) -> st
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     /// TERM-126: a pane's zoom is an offset from the Settings size, kept so base + zoom stays within 8–32; reset is 0.
     #[test]
     fn pane_zoom_is_an_offset_from_the_settings_size_within_range() {
@@ -7523,8 +7897,6 @@ mod tests {
         }
     }
 
-    use super::*;
-
     /// VAULT_R1 §5: Telnet and serial never send a saved password by themselves (no prompt matching). The only
     /// callers of `send_saved_password` are the action binding (a key press) and the strip button (a click); the
     /// output path (`handle`) never releases a credential.
@@ -7834,6 +8206,7 @@ mod tests {
 #[cfg(test)]
 mod pane_tests {
     use super::*;
+    use gpui::TestAppContext;
 
     /// APP_REVIEW_R1 #5: in a narrow pane the split and close buttons go first; the identity text always stays.
     #[test]
@@ -7903,6 +8276,58 @@ mod pane_tests {
         );
         let fit = src.find("fn grid_dims(").expect("grid_dims");
         assert!(src[fit..fit + 600].contains("+ 1e-3).floor().clamp(2.0, 1000.0)"));
+    }
+
+    #[gpui::test]
+    fn login_script_prod_preview_and_invalid_script(cx: &mut TestAppContext) {
+        let (term, _wire, _feed, cx) = crate::terminal_view::scrollbar_tests::pane_fed(cx, b"");
+        term.update(cx, |t, cx| {
+            assert!(t.attach_login_script(
+                "wait \"Password:\"\nsend-secret\n",
+                Some("cred-1".to_string()),
+                true,
+                cx,
+            ));
+            let login = t.login.as_ref().expect("PROD preview runner");
+            assert!(login.preview, "PROD starts in preview");
+            assert!(
+                t.notes
+                    .iter()
+                    .any(|n| n.text.contains("PROD") && n.action == Some(NoteAction::StartLogin)),
+                "the PROD preview offers a start"
+            );
+            assert!(!t.attach_login_script("wait\n", Some("cred-1".to_string()), true, cx));
+            assert!(
+                t.notes
+                    .iter()
+                    .any(|n| n.text.contains("invalid") && n.text.contains("not started")),
+                "an invalid script is refused with a neutral note"
+            );
+        });
+    }
+
+    /// SSH-107: a non-PROD script starts waiting, and the runner never sends a secret before the user releases it
+    /// (auto-secret off). The pure runner covers the decision; this pins the pane's starting phase.
+    #[gpui::test]
+    fn login_script_non_prod_starts_waiting(cx: &mut TestAppContext) {
+        let (term, _wire, _feed, cx) = crate::terminal_view::scrollbar_tests::pane_fed(cx, b"");
+        term.update(cx, |t, cx| {
+            assert!(t.attach_login_script(
+                "wait \"Password:\"\nsend-secret\n",
+                Some("cred-1".to_string()),
+                false,
+                cx,
+            ));
+            let login = t.login.as_ref().expect("runner");
+            assert!(!login.preview, "non-PROD starts immediately");
+            assert!(
+                matches!(
+                    login.runner.phase(),
+                    myterm_sessions::login_steps::Phase::Waiting(_)
+                ),
+                "it waits for the first prompt"
+            );
+        });
     }
 }
 

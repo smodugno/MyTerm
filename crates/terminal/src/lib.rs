@@ -678,7 +678,7 @@ impl Session {
         // Before the event loop starts: the child's first output lands after the prelude.
         seed(&term, prelude);
         let cwd = CwdSlot::new();
-        let tee = Arc::new(tee::Tee::default());
+        let tee = Arc::new(tee::Tee::new());
         #[cfg(unix)]
         let filter_slot = Arc::new(filter::FilterSlot::default());
         let cold_tier: Arc<Mutex<Option<ColdTier>>> =
@@ -844,7 +844,7 @@ impl Session {
         seed(&term, prelude);
         let (tx, rx) = std::sync::mpsc::sync_channel(INPUT_QUEUE);
         let _ = sender_cell.set(ReplySink::Stream(tx.clone()));
-        let tee = Arc::new(tee::Tee::default());
+        let tee = Arc::new(tee::Tee::new());
         let reader_tee = tee::TeeReader::new(tee.clone());
         let filter_slot = Arc::new(filter::FilterSlot::default());
         let reader_filter = filter::FilterReader::new(filter_slot.clone());
@@ -1001,12 +1001,28 @@ impl Session {
     pub fn set_output_sink(&self, sink: Option<OutputSink>) -> std::io::Result<()> {
         match &self.tee {
             Some(t) => {
-                t.set(sink);
+                t.set_slot(0, sink);
                 Ok(())
             }
             None => Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
                 "output of local shells can't be logged on this platform yet",
+            )),
+        }
+    }
+
+    /// SSH-107: a second, read-only observer of the same received chunks (the login-step runner). It runs after
+    /// the logging sink and never replaces it; it sees each chunk the VT parser gets next, in order. It must not
+    /// block or allocate per byte, like the logging sink.
+    pub fn set_login_sink(&self, sink: Option<OutputSink>) -> std::io::Result<()> {
+        match &self.tee {
+            Some(t) => {
+                t.set_slot(1, sink);
+                Ok(())
+            }
+            None => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "output of local shells can't be observed on this platform yet",
             )),
         }
     }
