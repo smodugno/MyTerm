@@ -566,6 +566,14 @@ fn main() {
         let args: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(myterm_ssh::proxy::exec_main(&args));
     }
+    // APP-106: opt-in redacted debug log (MYTERM_DEBUG_LOG=1), with a policy kill-switch and rotation.
+    let _ = myterm_dbglog::init();
+    myterm_dbglog::log(&format!(
+        "{} {} starting (pid {})",
+        about::NAME,
+        about::version(),
+        std::process::id()
+    ));
     STARTED.get_or_init(std::time::Instant::now);
     // Before any session or thread: lift the inherited open-file limit (macOS apps from Finder get 256, BUG-045).
     platform::raise_open_file_limit();
