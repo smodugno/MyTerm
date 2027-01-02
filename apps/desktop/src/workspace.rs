@@ -8,6 +8,7 @@ use crate::credentials_view::CredentialsView;
 use crate::file_conn::FileConn;
 use crate::files_panel::{FilesEvent, FilesPanel};
 use crate::help_view::HelpView;
+use crate::highlight_view::HighlightView;
 use crate::keys_view::KeysView;
 use crate::nettools_view::NettoolsView;
 use crate::run_on_view::RunOnView;
@@ -252,6 +253,8 @@ enum Tab {
     Tunnels(Entity<TunnelsView>),
     /// SESS-119: the bounded local trash with one-click restore.
     Trash(Entity<TrashView>),
+    /// HL-001: the graphical keyword-highlighting rules editor.
+    Highlight(Entity<HighlightView>),
     NetTools(Entity<NettoolsView>),
     /// SSH keys, agent and known hosts (SSH-014, SSH-111).
     Keys(Entity<KeysView>),
@@ -303,6 +306,7 @@ impl Tab {
             Tab::Credentials(v) => v.entity_id().as_u64(),
             Tab::Tunnels(v) => v.entity_id().as_u64(),
             Tab::Trash(v) => v.entity_id().as_u64(),
+            Tab::Highlight(v) => v.entity_id().as_u64(),
             Tab::NetTools(v) => v.entity_id().as_u64(),
             Tab::Keys(v) => v.entity_id().as_u64(),
             Tab::RunOn(v) => v.entity_id().as_u64(),
@@ -321,6 +325,7 @@ impl Tab {
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
             Tab::Trash(_) => "Recently deleted".into(),
+            Tab::Highlight(_) => "Highlight rules".into(),
             Tab::NetTools(_) => "Network tools".into(),
             Tab::Keys(_) => "SSH keys".into(),
             Tab::RunOn(_) => "Run on hosts".into(),
@@ -343,6 +348,7 @@ impl Tab {
             Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Tunnels(v) => Some(v.clone().into()),
             Tab::Trash(v) => Some(v.clone().into()),
+            Tab::Highlight(v) => Some(v.clone().into()),
             Tab::NetTools(v) => Some(v.clone().into()),
             Tab::Keys(v) => Some(v.clone().into()),
             Tab::RunOn(v) => Some(v.clone().into()),
@@ -362,6 +368,7 @@ impl Tab {
             Tab::Credentials(_) => "key",
             Tab::Tunnels(_) => "link",
             Tab::Trash(_) => "trash",
+            Tab::Highlight(_) => "eye",
             Tab::NetTools(_) => "globe",
             Tab::Keys(_) => "lock",
             Tab::RunOn(_) => "server",
@@ -3282,6 +3289,7 @@ impl Workspace {
             Some(Tab::Credentials(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Tunnels(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Trash(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Highlight(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::NetTools(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Keys(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::RunOn(v)) => window.focus(&v.focus_handle(cx), cx),
@@ -3327,6 +3335,7 @@ impl Workspace {
             Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Tunnels(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Trash(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::Highlight(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::NetTools(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Keys(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::RunOn(v) => window.focus(&v.focus_handle(cx), cx),
@@ -4039,6 +4048,63 @@ impl Workspace {
         });
         let view = cx.new(|cx| TrashView::new(loader, restorer, cx));
         self.tabs.push(Tab::Trash(view));
+        self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// HL-001: the highlight rules editor tab (one per window); edits the app default or a folder's rules file.
+    fn open_highlight(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        if let Some(i) = self
+            .tabs
+            .iter()
+            .position(|t| matches!(t, Tab::Highlight(_)))
+        {
+            self.activate(i, window, cx);
+            return;
+        }
+        let weak = cx.weak_entity();
+        let folders: crate::highlight_view::FoldersSource = std::rc::Rc::new(move |cx| {
+            weak.upgrade()
+                .map(|w| {
+                    w.read(cx)
+                        .store
+                        .as_ref()
+                        .map(|s| s.folders())
+                        .unwrap_or_default()
+                })
+                .unwrap_or_default()
+        });
+        let weak = cx.weak_entity();
+        let folder_spec: crate::highlight_view::FolderSpecSource =
+            std::rc::Rc::new(move |folder, cx| {
+                let ws = weak.upgrade()?;
+                let ws = ws.read(cx);
+                let rec = ws.store.as_ref()?.folder_record(folder)?;
+                if rec.path == folder {
+                    rec.highlight_rules.clone()
+                } else {
+                    None
+                }
+            });
+        let weak = cx.weak_entity();
+        let saver: crate::highlight_view::FolderRulesSaver =
+            std::rc::Rc::new(move |folder, spec, cx| {
+                weak.update(cx, |ws, cx| -> Result<(), String> {
+                    let store = ws.store.as_mut().ok_or("Saved sessions are unavailable.")?;
+                    store
+                        .apply(myterm_sessions::Op::SetFolderRules {
+                            path: folder,
+                            rules: spec,
+                        })
+                        .map_err(|e| e.to_string())?;
+                    ws.reset_tree_index();
+                    cx.notify();
+                    Ok(())
+                })
+                .map_err(|_| "The window is closing.".to_string())?
+            });
+        let view = cx.new(|cx| HighlightView::new(folders, folder_spec, saver, cx));
+        self.tabs.push(Tab::Highlight(view));
         self.activate(self.tabs.len() - 1, window, cx);
     }
 
@@ -5387,6 +5453,7 @@ impl Workspace {
                 | Tab::Credentials(_)
                 | Tab::Tunnels(_)
                 | Tab::Trash(_)
+                | Tab::Highlight(_)
                 | Tab::NetTools(_)
                 | Tab::Keys(_)
                 | Tab::RunOn(_)
@@ -5783,6 +5850,9 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &OpenTunnels, window, cx| ws.open_tunnels(window, cx)))
             .on_action(cx.listener(|ws, _: &OpenTrash, window, cx| ws.open_trash(window, cx)))
+            .on_action(
+                cx.listener(|ws, _: &OpenHighlight, window, cx| ws.open_highlight(window, cx)),
+            )
             .on_action(cx.listener(|ws, _: &SaveWorkspace, window, cx| {
                 ws.open_name_sheet(workspaces_view::NameMode::SaveWorkspace, window, cx)
             }))
@@ -13504,6 +13574,7 @@ mod settings_scroll_ui_tests {
             Tab::Credentials(v) => ("Credentials", v.read(cx).scroll.clone()),
             Tab::Tunnels(v) => ("Tunnels", v.read(cx).scroll.clone()),
             Tab::Trash(v) => ("Recently deleted", v.read(cx).scroll.clone()),
+            Tab::Highlight(v) => ("Highlight rules", v.read(cx).scroll.clone()),
             Tab::NetTools(v) => ("Network tools", v.read(cx).scroll.clone()),
             Tab::Keys(v) => ("SSH keys", v.read(cx).scroll.clone()),
             Tab::RunOn(v) => ("Run on hosts", v.read(cx).scroll.clone()),
