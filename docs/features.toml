@@ -3077,11 +3077,18 @@ id = "SESS-118"
 name = "Connect with options: one-off override of username, credential, jump host or environment for a single connection without editing the saved session"
 area = "sessions"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "none"
 source = "Royal TSX 'Connect With Options' (royalapps.com/ts/mac/features-all)"
-notes = "The identity strip shows an 'override' state and the real user/hop chain; the override is never written back; host-key checks unchanged; a PROD session cannot have its environment lowered by an override."
+acceptance = '''
+1. A saved session can be connected once with one-off overrides of username, credential, jump host or environment (an empty value clears the field); the override is applied to a copy and never written back to the saved session. [all]
+2. The session editor offers "Connect once" for a saved session: the edited username, credential, jump host and environment are used for one connection and nothing is saved; other fields are not changed by the override. [all]
+3. A PROD session can never have its environment lowered (or cleared) by a one-off override; the connection is refused with a clear message. [all]
+4. Invalid user names and jump hosts are refused before connecting; the override goes through the same connect validation and host-key checks as a normal connect. [all]
+5. When overrides are used, a banner names them ("not saved") and the audit log records the one-off connect. [all]
+'''
+notes = "The identity strip shows an 'override' state and the real user/hop chain; the override is never written back; host-key checks unchanged; a PROD session cannot have its environment lowered by an override. Implemented 2027-01-02 (branch feat/sess-118-connect-options): new apps/desktop/src/connect_options.rs (ConnectOptions diff/apply/summary/is_empty; 5 unit tests: empty keeps fields, copy-only overrides + clearing + summary, invalid user/jump refused, PROD lowering refused while keeping/raising allowed, diff picks only one-off fields and ignores whitespace); session editor Connect once button (existing sessions only) emits EditorEvent::ConnectOnce and the workspace applies the diff to the saved entry without saving, shows the override banner and logs an audit record. Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-desktop connect_options, cargo xtask status --check. Limits: the override state is shown as a banner and the audit record, not as an identity-strip badge; only username, credential, jump host and environment are taken from the editor for Connect once (other unsaved edits need Save); not visually checked."
 
 [[feature]]
 id = "SESS-119"

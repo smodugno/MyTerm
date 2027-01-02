@@ -17,6 +17,7 @@ mod cmd_history;
 mod cold;
 mod commander;
 mod connect;
+mod connect_options;
 mod copy_mode;
 mod credentials_view;
 mod external_tools;
