@@ -22,6 +22,7 @@ update-checker = ["myterm-update/checker"]
 [dependencies]
 myterm-terminal = { path = "../../crates/terminal" }
 myterm-zmodem = { path = "../../crates/zmodem" }
+myterm-dbglog = { path = "../../crates/dbglog" }
 myterm-sessions = { path = "../../crates/sessions" }
 myterm-paths = { path = "../../crates/paths" }
 # Microsoft Store package identity (ADR-0012): the self-check's package folder. The OS calls live in that crate.

@@ -1,0 +1,10 @@
+[package]
+name = "myterm-dbglog"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+
+[dependencies]
+myterm-paths = { path = "../paths" }
+myterm-sessions = { path = "../sessions" }

@@ -4096,6 +4096,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "myterm-dbglog"
+version = "0.1.0"
+dependencies = [
+ "myterm-paths",
+ "myterm-sessions",
+]
+
+[[package]]
 name = "myterm-desktop"
 version = "0.1.5"
 dependencies = [
@@ -4106,6 +4114,7 @@ dependencies = [
  "gpui_platform",
  "image",
  "jiff",
+ "myterm-dbglog",
  "myterm-files",
  "myterm-highlight",
  "myterm-kbd-probe",

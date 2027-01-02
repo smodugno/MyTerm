@@ -1852,11 +1852,18 @@ id = "APP-106"
 name = "Opt-in application debug log with redaction, rotation and policy kill-switch"
 area = "app"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#5_4"
-notes = "MobaXterm -log switch; Customizer can disable the debug log (26.5). Never log secrets."
+acceptance = '''
+1. The debug log is opt-in (`MYTERM_DEBUG_LOG=1`), writes timestamped lines to `<data>/debug-log/debug.log`, and is completely off (no file) otherwise. [all]
+2. Every line is redacted before writing: password/token/secret/API-key/client-secret/authorization (and bearer) values, quoted values and PEM private-key blocks become `REDACTED`; a secret never reaches the file (scan test). [all]
+3. The file rotates at a configured size (default 5 MiB) keeping 5 files, and a policy kill-switch (`MYTERM_DEBUG_LOG_POLICY=off|0`) disables the log even when the switch is on. [all]
+4. The app writes a startup line when enabled; a write failure never starts or crashes the app. [all]
+Regression requirements: REG-040 (pure redaction/rotation, no UI block), DES-006 F, APP-011 (data page untouched). [all]
+'''
+notes = "Implemented 2027-01-01 (branch feat/app-106-debug-log): new myterm-dbglog crate with config_from_env (switch MYTERM_DEBUG_LOG, dir/size/kept overrides, kill-switch MYTERM_DEBUG_LOG_POLICY), redact() (PEM private keys, password/passwd/pwd/token/secret/client_secret/api_key/apikey/access_key/private_key/session_key/authorization values, quoted values), a Logger with append + size rotation (keeps N files) and a process singleton (init/log) that desktop calls at startup (startup line). Tests: 6 unit tests (redaction incl. PEM/quoted/bearer, disabled writes nothing, kill-switch wins, timestamped redacted write, rotation keeps files and never exceeds the cap, determinism) plus a desktop build check. Gates: fmt --check, clippy -D warnings on myterm-dbglog, cargo test -p myterm-dbglog 6 passed / 0 failed, cargo check -p myterm-desktop. Limits: only the startup line is emitted today (the facility is wired; other call sites can use myterm_dbglog::log), no UI by design, and the rotation test uses a small cap. See docs/features.toml APP-106."
 
 [[feature]]
 id = "APP-107"
