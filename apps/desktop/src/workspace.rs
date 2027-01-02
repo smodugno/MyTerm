@@ -500,6 +500,8 @@ pub struct Workspace {
     /// draft survives closing and is kept per pane (`compose_drafts`).
     compose: Option<ComposeBox>,
     compose_drafts: std::collections::HashMap<gpui::EntityId, String>,
+    /// SESS-112: local connection health of saved sessions (never in sessions.toml or shared files).
+    health: crate::health::HealthStore,
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
     /// The Hosts page's rows for the current store and filter (sorted once per store change, never per frame).
@@ -1032,6 +1034,11 @@ impl Workspace {
             palette: None,
             compose: None,
             compose_drafts: std::collections::HashMap::new(),
+            health: if demo {
+                Default::default()
+            } else {
+                crate::health::load()
+            },
             // Saved since issue #212 item 4.
             home_list: settings.home_list,
             home_order: Default::default(),
@@ -1462,6 +1469,75 @@ impl Workspace {
                     None => Some(format!("\"{}\": {}", entry.name, crate::vault_io::LOST)),
                 };
                 open(ws, &entry, window, cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// SESS-112: record a connection attempt's result in the local health file (never in session files).
+    fn record_health(
+        &mut self,
+        session: Option<&str>,
+        result: crate::health::ConnectResult,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(id) = session.filter(|s| !s.is_empty()) else {
+            return;
+        };
+        self.health
+            .record_result(id, result, crate::health::now_unix());
+        crate::health::save(&self.health);
+        cx.notify();
+    }
+
+    /// SESS-112: on-demand reachability check (one TCP connect with a short timeout, off the UI thread). Never
+    /// polls in the background; only the user's menu action starts it.
+    fn check_reachability(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(entry) = self.entry_by_id(&id).cloned() else {
+            return;
+        };
+        if matches!(entry.kind, Kind::Local | Kind::Serial) {
+            self.banner = Some(format!(
+                "\"{}\" is not a network session: nothing to check.",
+                entry.name
+            ));
+            cx.notify();
+            return;
+        }
+        let host = entry.host.trim().to_string();
+        if host.is_empty() {
+            self.banner = Some(format!("\"{}\" has no host to check.", entry.name));
+            cx.notify();
+            return;
+        }
+        let port = entry.port.unwrap_or(if entry.kind == Kind::Telnet {
+            myterm_sessions::TELNET_PORT
+        } else {
+            22
+        });
+        self.banner = Some(format!("Checking {} ({host}:{port})\u{2026}", entry.name));
+        cx.notify();
+        let name = entry.name.clone();
+        let weak = cx.weak_entity();
+        cx.spawn_in(window, async move |_, cx| {
+            let res = cx
+                .background_executor()
+                .spawn(async move {
+                    crate::health::check_reachability(
+                        &host,
+                        port,
+                        std::time::Duration::from_secs(3),
+                    )
+                })
+                .await;
+            let _ = weak.update_in(cx, |ws, _window, cx| {
+                ws.health.record_check(&id, res.is_ok());
+                crate::health::save(&ws.health);
+                ws.banner = Some(match res {
+                    Ok(()) => format!("{name}: reachable"),
+                    Err(e) => format!("{name}: unreachable ({e})"),
+                });
                 cx.notify();
             });
         })
@@ -2052,10 +2128,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Pane {
+        let health_session = session.clone();
         let sub = cx.subscribe_in(
             &view,
             window,
-            |ws, view, ev: &TerminalEvent, window, cx| match ev {
+            move |ws, view, ev: &TerminalEvent, window, cx| match ev {
                 TerminalEvent::TitleChanged => cx.notify(),
                 // A sign-in card shown or answered, signed in, failed, ended: what the bulk-connect queue waits
                 // for. These events drive it; it keeps no timer of its own for them (BUG-076).
@@ -2080,6 +2157,9 @@ impl Workspace {
                 TerminalEvent::Command(cmd) => {
                     let (source, label, prod) = ws.history_source(view, cx);
                     crate::cmd_history::record(cmd, source, label, prod, cx);
+                }
+                TerminalEvent::Health(result) => {
+                    ws.record_health(health_session.as_deref(), *result, cx)
                 }
             },
         );
@@ -8656,6 +8736,19 @@ impl Workspace {
                             ws.menu = None;
                             ws.open_entry(&e2, true, window, cx);
                         })),
+                    )
+                    .child(
+                        sidebar_tree::with_access_key(
+                            Self::menu_item("m-reach", "", "Check reachability".into(), false),
+                            "h",
+                        )
+                        .on_click({
+                            let id = id.clone();
+                            cx.listener(move |ws, _, window, cx| {
+                                ws.menu = None;
+                                ws.check_reachability(id.clone(), window, cx);
+                            })
+                        }),
                     )
                     .child(sep())
                     .child(

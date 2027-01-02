@@ -1382,6 +1382,11 @@ impl Workspace {
             Some(note) => format!("{name}  {detail}  ·  {note}"),
             None => format!("{name}  {detail}"),
         };
+        // SESS-112: last connected / last result, local to this profile, in the row tooltip.
+        let tip = match self.health.summary(&id) {
+            Some(h) => format!("{tip}  ·  {h}"),
+            None => tip,
+        };
         let selected = selected || self.row_in_selection(i);
         let cut = self.row_cut(i);
         let draggable = draggable && !renaming && self.arrangement_locked().is_none();
@@ -1550,6 +1555,25 @@ impl Workspace {
                         .child(detail),
                 )
             })
+            // SESS-112: a small health dot when the session has a recorded result (tooltip carries the details).
+            .when_some(
+                self.health.entry(&id).and_then(|h| h.last_result),
+                |d, r| {
+                    d.child(
+                        div()
+                            .w(px(6.0))
+                            .h(px(6.0))
+                            .flex_none()
+                            .rounded_full()
+                            .bg(c(match r {
+                                crate::health::ConnectResult::Ok => color::OK,
+                                crate::health::ConnectResult::AuthFailed => color::WARN,
+                                crate::health::ConnectResult::HostKeyStop
+                                | crate::health::ConnectResult::Unreachable => color::ERROR,
+                            })),
+                    )
+                },
+            )
             // ENV_COLOUR_R1 §2.1 / §2.2: the marker (PROD plate, quiet marker or label) at the row's right edge,
             // so marks form one column; then the open ring, whose slot is always kept so the column stays straight.
             .children(env_marker(env.as_deref()))

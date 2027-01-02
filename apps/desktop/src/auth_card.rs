@@ -577,6 +577,20 @@ impl AuthPane {
         self.connected.as_ref()
     }
 
+    /// SESS-112: the connection result this attempt reported so far, for the session health record.
+    pub fn health_result(&self) -> Option<crate::health::ConnectResult> {
+        if self.connected.is_some() || self.signed_in {
+            return Some(crate::health::ConnectResult::Ok);
+        }
+        match &self.failure {
+            Some(Failure::HostKey { .. }) => Some(crate::health::ConnectResult::HostKeyStop),
+            Some(Failure::Other { message, category }) => {
+                Some(crate::health::classify_failure(category, message))
+            }
+            None => None,
+        }
+    }
+
     /// What becomes of keys typed into the terminal while [`Self::blocks_input`] (BUG-083). Only the built-in
     /// engine holds them: they are sent once the shell is open, after the host key was verified and the sign-in
     /// completed, and only if no card came up in this attempt (keys typed around a card may be a password, or meant
