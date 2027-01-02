@@ -18,6 +18,7 @@ use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
 use crate::tunnels_view::TunnelsView;
 use crate::*;
+use compose_box::{ComposeBox, ComposeTarget};
 use gpui::{
     AnyView, App, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, MouseButton,
     MouseDownEvent, Subscription, Window, div, prelude::*, px,
@@ -43,6 +44,8 @@ const TRAFFIC_LIGHTS_W: f32 = 78.0;
 
 #[path = "command_bar.rs"]
 mod command_bar;
+#[path = "compose_box.rs"]
+mod compose_box;
 #[path = "data_view.rs"]
 mod data_view;
 #[path = "env_labels_page.rs"]
@@ -479,6 +482,10 @@ pub struct Workspace {
     close_refocus: bool,
     /// The one box (⌘K / Ctrl+Shift+K, alias ⌘⇧P): open tabs, hosts, commands and user@host in one fuzzy list.
     palette: Option<PaletteState>,
+    /// AUTO-102: the compose box, if open. A separate editor, never part of the terminal's keystroke path; its
+    /// draft survives closing and is kept per pane (`compose_drafts`).
+    compose: Option<ComposeBox>,
+    compose_drafts: std::collections::HashMap<gpui::EntityId, String>,
     /// Hosts tab layout: Some(true) = list, Some(false) = cards, None = automatic (list above 200 hosts).
     home_list: Option<bool>,
     /// The Hosts page's rows for the current store and filter (sorted once per store change, never per frame).
@@ -1009,6 +1016,8 @@ impl Workspace {
             rdp_ids: std::collections::HashMap::new(),
             vnc_ids: std::collections::HashMap::new(),
             palette: None,
+            compose: None,
+            compose_drafts: std::collections::HashMap::new(),
             // Saved since issue #212 item 4.
             home_list: settings.home_list,
             home_order: Default::default(),
@@ -3276,6 +3285,10 @@ impl Workspace {
         // already on the new tab, so Esc no longer reached it (found in the phase A pass).
         self.palette = None;
         self.menu = None;
+        // AUTO-102: switching tabs disposes the box and keeps its draft for the pane it was on.
+        if self.compose.is_some() {
+            self.compose_close(window, cx);
+        }
         self.active = i;
         // A session edited to PROD since this cold tab was restored: the card starts on its body, not Connect.
         self.refresh_cold_gate(i);
@@ -5465,6 +5478,7 @@ impl Render for Workspace {
         let bar = self
             .bar_pinned
             .then(|| self.command_bar(false, window, cx).into_any_element());
+        let compose = self.compose_box(cx);
         let peek = (!self.bar_pinned && self.bar_peek)
             .then(|| self.command_bar(true, window, cx).into_any_element());
         let edges = self.csd_resize_edges(window);
@@ -5526,6 +5540,7 @@ impl Render for Workspace {
             }))
             .on_action(cx.listener(|ws, _: &EqualPaneSizes, _, cx| ws.equal_splits(cx)))
             .on_action(cx.listener(|ws, _: &ToggleMultiInput, _, cx| ws.toggle_broadcast(cx)))
+            .on_action(cx.listener(|ws, _: &Compose, window, cx| ws.open_compose(window, cx)))
             // AUTO-108: per-pane exclusion, scope cycling and paste-to-focused-only (acceptance 1-3).
             .on_action(cx.listener(|ws, _: &ExcludeBroadcastPane, _, cx| {
                 let target = ws.tabs.get(ws.active).and_then(|tab| match tab {
@@ -5886,6 +5901,7 @@ impl Render for Workspace {
             .children(self.name_sheet_box(cx))
             .children(self.move_picker_box(cx))
             .when_some(self.palette_box(window, cx), |d, b| d.child(b))
+            .when_some(compose, |d, b| d.child(b))
             .when_some(self.context_menu(cx), |d, m| d.child(m))
             .children(self.toast_stack(cx))
             .when_some(self.notification_center(window, cx), |d, n| d.child(n))
@@ -9061,6 +9077,265 @@ impl Workspace {
         self.activate(self.active, window, cx);
     }
 
+    /// AUTO-102: opens the compose box on the focused pane of the active terminal tab. It is a separate editor:
+    /// keystrokes never reach the PTY, and the draft is only sent through the paste guard (see
+    /// [`Self::compose_fire`] and `TerminalView::send_composed`).
+    fn open_compose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.get(self.active).and_then(|t| match t {
+            Tab::Terminal(t) => Some(t),
+            _ => None,
+        }) else {
+            self.info = Some("Compose needs a terminal tab.".into());
+            cx.notify();
+            return;
+        };
+        let owner = tab.pane().view.entity_id();
+        let draft = self.compose_drafts.get(&owner).cloned().unwrap_or_default();
+        let focus = cx.focus_handle();
+        self.compose = Some(ComposeBox::new(
+            ComposeTarget::Active,
+            owner,
+            draft,
+            Some(focus),
+        ));
+        cx.defer_in(window, |ws, window, cx| {
+            if let Some(focus) = ws.compose.as_ref().and_then(|b| b.focus()) {
+                window.focus(focus, cx);
+            }
+        });
+        self.compose_replan(cx);
+    }
+
+    /// The panes the compose target currently names, in order. `Broadcast` names only the panes that receive
+    /// multi-input (when the scope is off every pane receives, as in the terminal itself).
+    fn compose_targets(&self, target: ComposeTarget) -> Vec<Entity<TerminalView>> {
+        let Some(t) = self.tabs.get(self.active).and_then(|t| match t {
+            Tab::Terminal(t) => Some(t),
+            _ => None,
+        }) else {
+            return Vec::new();
+        };
+        match target {
+            ComposeTarget::Active => vec![t.pane().view.clone()],
+            ComposeTarget::All => t.panes.iter().map(|p| p.view.clone()).collect(),
+            ComposeTarget::Broadcast => t
+                .panes
+                .iter()
+                .filter(|p| self.pane_receives(t, p))
+                .map(|p| p.view.clone())
+                .collect(),
+        }
+    }
+
+    /// `(destinations, PROD destinations)` for `target` in the active tab.
+    fn compose_counts(&self, target: ComposeTarget) -> (usize, usize) {
+        let Some(t) = self.tabs.get(self.active).and_then(|t| match t {
+            Tab::Terminal(t) => Some(t),
+            _ => None,
+        }) else {
+            return (0, 0);
+        };
+        match target {
+            ComposeTarget::Active => (1, usize::from(self.pane_is_prod(t.pane()))),
+            ComposeTarget::All => (
+                t.panes.len(),
+                t.panes.iter().filter(|p| self.pane_is_prod(p)).count(),
+            ),
+            ComposeTarget::Broadcast => {
+                let receiving: Vec<&Pane> = t
+                    .panes
+                    .iter()
+                    .filter(|p| self.pane_receives(t, p))
+                    .collect();
+                (
+                    receiving.len(),
+                    receiving.iter().filter(|p| self.pane_is_prod(p)).count(),
+                )
+            }
+        }
+    }
+
+    /// Recomputes the box's destination count and the paste-guard plan for its current scope and draft.
+    fn compose_replan(&mut self, cx: &mut Context<Self>) {
+        let target = self.compose.as_ref().map(|b| b.target());
+        let (destinations, prod) = target.map_or((0, 0), |t| self.compose_counts(t));
+        let Some(cb) = self.compose.as_mut() else {
+            return;
+        };
+        cb.replan(destinations, prod);
+        cx.notify();
+    }
+
+    /// AUTO-102: switches the scope and keeps the focus in the box.
+    fn compose_set_target(
+        &mut self,
+        target: ComposeTarget,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(cb) = self.compose.as_mut() else {
+            return;
+        };
+        cb.target = target;
+        if let Some(focus) = cb.focus() {
+            window.focus(focus, cx);
+        }
+        self.compose_replan(cx);
+    }
+
+    /// AUTO-102: closes the box, keeps the draft for its pane and gives the keyboard back to the pane.
+    fn compose_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(cb) = self.compose.take() else {
+            return;
+        };
+        self.compose_drafts.insert(cb.owner, cb.draft().to_string());
+        self.refocus_active(window, cx);
+        cx.notify();
+    }
+
+    /// AUTO-102: the one send path. With `require_confirm` it only fires a guarded draft after the explicit
+    /// confirm step; without it a plain Send fires only a draft the guard does not ask for. A guarded draft is
+    /// never sent by the plain button, and an empty draft never reaches a pane.
+    fn compose_fire(&mut self, require_confirm: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(cb) = self.compose.clone() else {
+            return;
+        };
+        if cb.asks != require_confirm {
+            cx.notify();
+            return;
+        }
+        let text = cb.draft().to_string();
+        let panes = self.compose_targets(cb.target());
+        if panes.is_empty() {
+            self.compose_drafts.insert(cb.owner, text);
+            self.info = Some("No pane to send to.".into());
+            cx.notify();
+            return;
+        }
+        for pane in &panes {
+            pane.update(cx, |v, cx| v.send_composed(&text, cx));
+        }
+        self.compose_drafts.insert(cb.owner, text);
+        self.compose = None;
+        self.refocus_active(window, cx);
+        cx.notify();
+    }
+
+    /// AUTO-102: editing keys of the compose box. Every key stops at the box, so the terminal behind it never
+    /// sees it; Escape closes and returns focus to the pane.
+    fn compose_key(
+        &mut self,
+        ev: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(cb) = self.compose.as_mut() else {
+            return false;
+        };
+        let k = &ev.keystroke;
+        let primary = k.modifiers.control || k.modifiers.platform;
+        match k.key.as_str() {
+            "escape" => {
+                self.compose_close(window, cx);
+                true
+            }
+            "enter" if !k.modifiers.shift => {
+                cb.insert("\n");
+                cx.notify();
+                true
+            }
+            "backspace" => {
+                cb.backspace();
+                cx.notify();
+                true
+            }
+            "delete" => {
+                cb.delete();
+                cx.notify();
+                true
+            }
+            "left" => {
+                if k.modifiers.shift {
+                    cb.select_all();
+                } else {
+                    cb.move_left();
+                }
+                cx.notify();
+                true
+            }
+            "right" => {
+                if k.modifiers.shift {
+                    cb.select_all();
+                } else {
+                    cb.move_right();
+                }
+                cx.notify();
+                true
+            }
+            "home" => {
+                cb.move_home();
+                cx.notify();
+                true
+            }
+            "end" => {
+                cb.move_end();
+                cx.notify();
+                true
+            }
+            "up" => {
+                cb.move_vertical(false);
+                cx.notify();
+                true
+            }
+            "down" => {
+                cb.move_vertical(true);
+                cx.notify();
+                true
+            }
+            "tab" => {
+                cb.insert("  ");
+                cx.notify();
+                true
+            }
+            "a" if primary && !k.modifiers.alt => {
+                cb.select_all();
+                cx.notify();
+                true
+            }
+            "c" if primary && !k.modifiers.alt => {
+                if let Some(text) = cb.take_selection(false) {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                }
+                true
+            }
+            "x" if primary && !k.modifiers.alt => {
+                if let Some(text) = cb.take_selection(true) {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+                }
+                true
+            }
+            "v" if primary && !k.modifiers.alt => {
+                if let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) {
+                    cb.insert(&text);
+                    cx.notify();
+                }
+                true
+            }
+            _ if k.key_char.is_some() && !primary && !k.modifiers.alt => {
+                if let Some(ch) = k.key_char.as_deref()
+                    && ch.len() == 1
+                    && ch.chars().next().is_some_and(|c| !c.is_control())
+                {
+                    cb.insert(ch);
+                    cx.notify();
+                    return true;
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
     /// The open-tab list (APP_REVIEW_R1 #6): the palette restricted to open tabs, every one of them in tab-bar
     /// order, the current tab selected. Enter or a click switches to the tab; Esc closes it.
     fn open_tab_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -9289,6 +9564,265 @@ impl Workspace {
         }
         cx.stop_propagation();
         cx.notify();
+    }
+
+    /// AUTO-102: the compose box, when open. A separate, explicitly opened editor; the draft is never in the
+    /// terminal's keystroke path. The scope buttons change the target, the Send button refuses a guarded draft,
+    /// and Confirm send is the only way past the paste guard.
+    fn compose_box(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let cb = self.compose.as_ref()?;
+        let focus = cb.focus()?.clone();
+        let draft = cb.draft().to_string();
+        let asks = cb.asks;
+        let reason = cb.reason;
+        let dest = cb.destinations;
+        let prod = cb.prod;
+
+        let line_count = draft.split('\n').count();
+        let mut editor = div()
+            .id("compose-editor")
+            .flex()
+            .flex_col()
+            .gap_0()
+            .w_full()
+            .max_h(px(220.0))
+            .overflow_y_scroll()
+            .p_1()
+            .bg(c(color::APP))
+            .border_1()
+            .border_color(c(color::BORDER))
+            .rounded(px(4.0));
+        for (i, line) in draft.split('\n').enumerate() {
+            let last = i + 1 == line_count;
+            editor = editor.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .px_2()
+                    .py_0()
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(28.0))
+                            .text_color(c(color::TEXT_TERTIARY))
+                            .text_size(px(size::UI_SECONDARY))
+                            .child(format!("{:>2}", i + 1)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .font_family(theme::MONO_FONT)
+                            .text_size(px(14.0))
+                            .child(if line.is_empty() && last {
+                                " ".to_string()
+                            } else {
+                                line.to_string()
+                            }),
+                    ),
+            );
+        }
+
+        let scope_button = |id: &'static str,
+                            label: &'static str,
+                            target: ComposeTarget,
+                            cx: &mut Context<Self>|
+         -> gpui::AnyElement {
+            let active = cb.target() == target;
+            div()
+                .id(id)
+                .px_3()
+                .h(px(26.0))
+                .rounded(px(5.0))
+                .text_size(px(size::UI_SECONDARY))
+                .text_color(if active {
+                    c(color::ON_FILL)
+                } else {
+                    c(color::TEXT)
+                })
+                .bg(if active {
+                    c(color::ACCENT)
+                } else {
+                    c(color::RAISED)
+                })
+                .border_1()
+                .border_color(if active {
+                    c(color::ACCENT)
+                } else {
+                    c(color::BORDER)
+                })
+                .child(label)
+                .on_click(cx.listener(move |ws, _, window, cx| {
+                    ws.compose_set_target(target, window, cx);
+                }))
+                .into_any_element()
+        };
+
+        let send = div()
+            .id("compose-send")
+            .px_3()
+            .h(px(28.0))
+            .rounded(px(5.0))
+            .bg(c(color::ACCENT))
+            .text_color(c(color::ON_FILL))
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(if asks { "Needs confirm" } else { "Send" })
+            .on_click(cx.listener(move |ws, _, window, cx| ws.compose_fire(false, window, cx)));
+
+        let confirm = if asks {
+            Some(
+                div()
+                    .id("compose-confirm")
+                    .px_3()
+                    .h(px(28.0))
+                    .rounded(px(5.0))
+                    .bg(c(color::WARN))
+                    .text_color(c(color::ON_FILL))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Confirm send")
+                    .on_click(
+                        cx.listener(move |ws, _, window, cx| ws.compose_fire(true, window, cx)),
+                    )
+                    .into_any_element(),
+            )
+        } else {
+            None
+        };
+        let confirm = confirm.unwrap_or_else(|| div().into_any_element());
+
+        let cancel = div()
+            .id("compose-cancel")
+            .px_3()
+            .h(px(28.0))
+            .rounded(px(5.0))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::BORDER))
+            .text_color(c(color::TEXT))
+            .child("Cancel")
+            .on_click(cx.listener(move |ws, _, window, cx| ws.compose_close(window, cx)));
+
+        let destinations = if dest == 1 {
+            "1 pane".to_string()
+        } else {
+            format!("{dest} panes")
+        };
+        let prod_note = if prod == 0 {
+            String::new()
+        } else {
+            format!(" · {prod} PROD")
+        };
+        let warning = match reason {
+            Some(r) => {
+                format!("Needs confirmation ({r}): nothing is sent until you press Confirm send.")
+            }
+            None => String::new(),
+        };
+
+        let card = div()
+            .id("compose-card")
+            .focusable()
+            .track_focus(&focus)
+            .on_key_down(cx.listener(move |ws, ev: &KeyDownEvent, window, cx| {
+                if ws.compose_key(ev, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .w(px(640.0))
+            .max_w(gpui::relative(0.92))
+            .max_h(px(560.0))
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p_4()
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::BORDER))
+            .rounded(px(8.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_0()
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child("Compose"))
+                    .child(
+                        div()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child("Multi-line draft · never typed into the terminal"),
+                    ),
+            )
+            .child(editor)
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap_2()
+                    .child(scope_button(
+                        "compose-scope-active",
+                        "Active",
+                        ComposeTarget::Active,
+                        cx,
+                    ))
+                    .child(scope_button(
+                        "compose-scope-all",
+                        "All panes",
+                        ComposeTarget::All,
+                        cx,
+                    ))
+                    .child(scope_button(
+                        "compose-scope-broadcast",
+                        "Broadcast",
+                        ComposeTarget::Broadcast,
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(px(size::UI_SECONDARY))
+                            .text_color(c(color::TEXT_SECONDARY))
+                            .child(format!("Send to {destinations}{prod_note}")),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .when(!warning.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .text_size(px(size::UI_SECONDARY))
+                                .text_color(c(color::WARN))
+                                .child(warning),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_end()
+                            .gap_2()
+                            .child(cancel)
+                            .child(confirm)
+                            .child(send),
+                    ),
+            );
+
+        Some(
+            div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(c(color::APP))
+                .opacity(0.45)
+                .child(card)
+                .into_any_element(),
+        )
     }
 
     fn palette_box(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {

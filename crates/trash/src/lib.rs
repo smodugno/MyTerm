@@ -123,9 +123,38 @@ impl Trash {
 
     fn prune(entries: &mut Vec<Entry>, max_items: usize, retention_days: u64, now: u64) {
         let keep = retention_days.saturating_mul(86_400);
-        entries.retain(|e| now.saturating_sub(e.deleted_at) < keep);
-        entries.sort_by_key(|a| std::cmp::Reverse(a.deleted_at));
-        entries.truncate(max_items);
+        let keep_ids: std::collections::HashSet<String> = {
+            let candidates: Vec<(usize, &Entry)> = entries
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| now.saturating_sub(e.deleted_at) < keep)
+                .collect();
+            let mut candidates = candidates;
+            candidates.sort_by(|a, b| {
+                b.1.deleted_at
+                    .cmp(&a.1.deleted_at)
+                    .then_with(|| b.0.cmp(&a.0))
+            });
+            candidates
+                .into_iter()
+                .take(max_items)
+                .map(|(_, e)| e.id.clone())
+                .collect()
+        };
+        entries.retain(|e| keep_ids.contains(&e.id));
+    }
+
+    /// Newest first, with later insertions first when deletion timestamps tie (so a same-second
+    /// burst still keeps the newest objects). The storage order is insertion order; only the
+    /// view is sorted.
+    fn newest_first(entries: &[Entry]) -> Vec<Entry> {
+        let mut indexed: Vec<(usize, &Entry)> = entries.iter().enumerate().collect();
+        indexed.sort_by(|a, b| {
+            b.1.deleted_at
+                .cmp(&a.1.deleted_at)
+                .then_with(|| b.0.cmp(&a.0))
+        });
+        indexed.into_iter().map(|(_, e)| (*e).clone()).collect()
     }
 
     /// Appends an entry and trims the trash to its bounds. Returns the entry that was added.
@@ -169,7 +198,7 @@ impl Trash {
 
     /// The entries, newest first (a copy, so callers can sort or filter freely).
     pub fn entries(&self) -> Vec<Entry> {
-        self.entries.clone()
+        Self::newest_first(&self.entries)
     }
 
     pub fn path(&self) -> &Path {
@@ -244,7 +273,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("trash.json");
-        (path.clone(), open_limited(path, 50, 30))
+        (path.clone(), open_limited(path, 5, 30))
     }
 
     #[test]
@@ -291,13 +320,14 @@ mod tests {
     #[test]
     fn purge_removes_only_expired_entries() {
         let (_path, mut trash) = temp_trash("purge");
-        trash
-            .add(Entry {
-                deleted_at: now_unix().saturating_sub(40 * 86_400),
-                ..entry("old", 0)
-            })
-            .unwrap();
+        let old = Entry {
+            deleted_at: now_unix().saturating_sub(40 * 86_400),
+            ..entry("old", 0)
+        };
         trash.add(entry("new", 0)).unwrap();
+        // Seed directly: `add` prunes expired entries on insertion, so it would not
+        // leave an old entry for `purge` to remove.
+        trash.entries.push(old);
         let removed = trash.purge(now_unix());
         assert_eq!(removed, 1);
         assert_eq!(trash.len(), 1);

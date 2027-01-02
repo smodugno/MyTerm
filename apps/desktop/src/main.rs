@@ -117,6 +117,7 @@ actions!(
         ResizePaneDown,
         EqualPaneSizes,
         ToggleMultiInput,
+        Compose,
         ExcludeBroadcastPane,
         CycleBroadcastScope,
         TogglePasteFocusedOnly,
@@ -247,6 +248,8 @@ fn key_bindings_for(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(k("cmd-]", "alt-]"), NextPane, None),
         KeyBinding::new(k("cmd-[", "alt-["), PrevPane, None),
         KeyBinding::new(k("cmd-alt-i", "ctrl-shift-i"), ToggleMultiInput, None),
+        // AUTO-102: the compose box, explicitly opened (never in the keystroke path). Ctrl+Shift+J is free.
+        KeyBinding::new(k("cmd-shift-j", "ctrl-shift-j"), Compose, None),
         // AUTO-108: exclude/include the focused pane, cycle the broadcast scope, and flip paste-to-focused-only.
         // No Ctrl+Shift+Alt chords off macOS (AltGr, BUG-048) and no chord that collides with an existing action.
         KeyBinding::new(k("cmd-shift-x", "ctrl-shift-x"), ExcludeBroadcastPane, None),

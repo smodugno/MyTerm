@@ -2011,6 +2011,18 @@ impl TerminalView {
         cx.notify();
     }
 
+    /// AUTO-102: writes a draft that the compose box already checked (or that needs no check). Only the compose
+    /// box calls this; the terminal's own paste paths keep going through `paste_guard::check`.
+    pub fn send_composed(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.exited || self.input_blocked(cx) {
+            return;
+        }
+        self.settle_type_ahead(cx);
+        self.session.scroll_to_bottom();
+        self.line_buf.poison();
+        self.paste_out(text, cx);
+    }
+
     /// Writes user input to this pane's PTY and, while broadcasting, reports it for the other panes.
     fn typed(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
         if self.input_blocked(cx) {
