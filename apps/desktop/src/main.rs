@@ -9,6 +9,7 @@ mod a11y;
 mod about;
 mod app_settings;
 mod assets;
+mod audit;
 mod auth_card;
 mod backends;
 mod close_sheet;

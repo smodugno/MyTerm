@@ -1511,6 +1511,10 @@ impl Workspace {
         self.health
             .record_result(id, result, crate::health::now_unix());
         crate::health::save(&self.health);
+        crate::audit::record(
+            myterm_sessions::audit_log::AuditAction::Connect,
+            &format!("{id}: {}", result.label()),
+        );
         cx.notify();
     }
 
@@ -1557,6 +1561,13 @@ impl Workspace {
             let _ = weak.update_in(cx, |ws, _window, cx| {
                 ws.health.record_check(&id, res.is_ok());
                 crate::health::save(&ws.health);
+                crate::audit::record(
+                    myterm_sessions::audit_log::AuditAction::Connect,
+                    &format!(
+                        "{name}: reachability {}",
+                        if res.is_ok() { "ok" } else { "unreachable" }
+                    ),
+                );
                 ws.banner = Some(match res {
                     Ok(()) => format!("{name}: reachable"),
                     Err(e) => format!("{name}: unreachable ({e})"),

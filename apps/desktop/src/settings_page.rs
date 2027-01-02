@@ -1556,6 +1556,14 @@ impl Workspace {
                     |ws, _, cx| {
                         ws.log_settings.lock_input = !ws.log_settings.lock_input;
                         ws.save_settings();
+                        crate::audit::record(
+                            myterm_sessions::audit_log::AuditAction::InputLock,
+                            if ws.log_settings.lock_input {
+                                "input lock on"
+                            } else {
+                                "input lock off"
+                            },
+                        );
                         cx.notify();
                     },
                 )

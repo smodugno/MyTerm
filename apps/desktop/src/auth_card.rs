@@ -970,17 +970,37 @@ impl AuthPane {
                 // No shortcut letters and no primary (default-looking) button: BUG-066, UI_SPEC §5.
                 PromptKind::HostKey { .. } => {
                     row.child(btn("hk-save", "check", "Trust and save", false).on_click(
-                        Self::press(cx, |p, w, cx| p.finish(Reply::TrustAndSave, Some(w), cx)),
+                        Self::press(cx, |p, w, cx| {
+                            crate::audit::record(
+                                myterm_sessions::audit_log::AuditAction::HostKeyAccept,
+                                "host key trusted and saved",
+                            );
+                            p.finish(Reply::TrustAndSave, Some(w), cx)
+                        }),
                     ))
                     .child(
-                        btn("hk-once", "check", "Trust once", false)
-                            .on_click(Self::press(cx, |p, w, cx| {
+                        btn("hk-once", "check", "Trust once", false).on_click(Self::press(
+                            cx,
+                            |p, w, cx| {
+                                crate::audit::record(
+                                    myterm_sessions::audit_log::AuditAction::HostKeyAccept,
+                                    "host key trusted once",
+                                );
                                 p.finish(Reply::Answer(Answer::AcceptHostKey), Some(w), cx)
-                            })),
+                            },
+                        )),
                     )
                     .child(
-                        btn("hk-cancel", "close", "Cancel", false)
-                            .on_click(Self::press(cx, |p, w, cx| p.cancel(Some(w), cx))),
+                        btn("hk-cancel", "close", "Cancel", false).on_click(Self::press(
+                            cx,
+                            |p, w, cx| {
+                                crate::audit::record(
+                                    myterm_sessions::audit_log::AuditAction::HostKeyReject,
+                                    "host key not trusted",
+                                );
+                                p.cancel(Some(w), cx)
+                            },
+                        )),
                     )
                 }
                 PromptKind::KeyPassphrase { .. } => row
