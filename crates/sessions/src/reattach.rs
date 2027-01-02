@@ -102,10 +102,10 @@ mod tests {
 
     fn entry(mux: Multiplexer, name: &str) -> crate::Entry {
         let mut e = crate::entry("web-1", "192.0.2.10", Some("ops"), None);
-        e.ssh.reattach = Some(Reattach {
+        e.ssh.reattach = Some(Box::new(Reattach {
             multiplexer: mux,
             name: name.to_string(),
-        });
+        }));
         e
     }
 
