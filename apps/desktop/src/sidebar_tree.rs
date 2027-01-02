@@ -224,7 +224,16 @@ impl Workspace {
             self.tree.index_of = Some(index_key);
         }
         let f = self.filter.trim().to_lowercase();
-        let local = f.is_empty() || "local terminal".contains(&f) || shell_name().contains(&f);
+        // SESS-113: `@<name>` in the sidebar filter applies that saved search (smart folder).
+        let smart: Option<myterm_sessions::smart_folders::SavedSearch> = self
+            .filter
+            .trim()
+            .strip_prefix('@')
+            .and_then(|n| self.smart.get(n))
+            .cloned();
+        let local = (smart.is_none() && f.is_empty())
+            || "local terminal".contains(&f)
+            || shell_name().contains(&f);
         let new_in = match self.tree.edit.as_ref().map(|e| &e.target) {
             Some(EditTarget::NewFolder(p)) => Some(p.clone()),
             _ => None,
@@ -237,13 +246,23 @@ impl Workspace {
             new_in,
         );
         if self.tree.rows_of.as_ref() != Some(&rows_key) {
+            let health_of = |e: &Entry| {
+                use myterm_sessions::smart_folders::HealthState;
+                match self.health.entry(&e.id).and_then(|h| h.last_result) {
+                    None => HealthState::Never,
+                    Some(crate::health::ConnectResult::Ok) => HealthState::Ok,
+                    Some(_) => HealthState::Failing,
+                }
+            };
             self.tree.rows = st::rows(
                 &self.tree.index,
                 &st::ViewOpts {
-                    filter: &self.filter,
+                    filter: if smart.is_some() { "" } else { &self.filter },
                     collapsed: &self.tree.collapsed,
                     local,
                     new_folder_in: rows_key.4.as_deref(),
+                    smart: smart.as_ref(),
+                    health: Some(&health_of),
                 },
             );
             self.tree.rows_of = Some(rows_key);

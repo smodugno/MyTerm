@@ -565,6 +565,8 @@ pub struct Workspace {
     /// SESS-115: local external tools and their add form.
     tools: crate::external_tools::ToolSet,
     tools_ui: external_tools_page::ToolsState,
+    /// SESS-113: local saved searches (smart folders), applied with `@name` in the sidebar filter.
+    smart: myterm_sessions::smart_folders::SavedSearches,
     /// Settings → Security → Backups (APP-104).
     backups: settings_page::BackupsState,
     close_focus: FocusHandle,
@@ -1084,6 +1086,7 @@ impl Workspace {
             envl: Default::default(),
             tools: crate::external_tools::load(),
             tools_ui: Default::default(),
+            smart: myterm_sessions::smart_folders::load(),
             backups: Default::default(),
             close_focus: cx.focus_handle(),
             close_on_confirm: false,
