@@ -304,11 +304,11 @@ mod tests {
         let plain = toml::to_string(&e).expect("serialize");
         assert!(!plain.contains("env_forward"), "{plain}");
         let back: crate::Entry = toml::from_str(&plain).expect("parse");
-        assert!(back.ssh.env_forward.is_default());
-        e.ssh.env_forward = EnvForward {
+        assert!(back.ssh.env_forward.is_none());
+        e.ssh.env_forward = Some(Box::new(EnvForward {
             send_locale: true,
             vars: vars(&[("EDITOR", "vim")]),
-        };
+        }));
         let text = toml::to_string(&e).expect("serialize");
         assert!(text.contains("[ssh.env_forward]"), "{text}");
         assert!(text.contains("send_locale = true"), "{text}");

@@ -206,10 +206,12 @@ impl SshTarget {
         }
         // SSH-103: locale and custom variables go through SendEnv; the custom values are in the child environment
         // below, so OpenSSH has something to send. Nothing is shell-interpreted.
-        for name in o.env_forward.send_env_values() {
-            opt("SendEnv", name);
+        if let Some(f) = &o.env_forward {
+            for name in f.send_env_values() {
+                opt("SendEnv", name);
+            }
+            env.extend(f.local_env());
         }
-        env.extend(o.env_forward.local_env());
         if let Some(s) = o.keepalive_secs {
             opt("ServerAliveInterval", s.to_string());
         }
@@ -782,7 +784,9 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
         clean_text("remote command", cmd, 1024)?;
     }
     e.ssh.validate_proxy()?;
-    e.ssh.env_forward.validate()?;
+    if let Some(f) = &e.ssh.env_forward {
+        f.validate()?;
+    }
     for (what, v) in [
         ("keepalive", e.ssh.keepalive_secs),
         ("connect timeout", e.ssh.connect_timeout_secs),
@@ -1021,7 +1025,7 @@ pub fn builtin_unsupported(o: &SshOptions) -> Option<String> {
     if o.agent_forwarding {
         v.push("agent forwarding");
     }
-    if !o.env_forward.is_default() {
+    if o.env_forward.is_some() {
         v.push("environment forwarding");
     }
     (!v.is_empty()).then(|| {
@@ -2337,10 +2341,10 @@ mod tests {
         use myterm_sessions::reattach::{Multiplexer, Reattach};
         let mut e = myterm_sessions::entry("web-1", "203.0.2.10", Some("ops"), None);
         e.ssh.engine = myterm_sessions::Engine::Builtin;
-        e.ssh.reattach = Some(Reattach {
+        e.ssh.reattach = Some(Box::new(Reattach {
             multiplexer: Multiplexer::Tmux,
             name: "work".into(),
-        });
+        }));
         let t = from_entry(&e).expect("valid");
         assert_eq!(
             t.options.remote_command.as_deref(),
@@ -2367,10 +2371,10 @@ mod tests {
         );
         // Invalid session name.
         let mut bad = e.clone();
-        bad.ssh.reattach = Some(Reattach {
+        bad.ssh.reattach = Some(Box::new(Reattach {
             multiplexer: Multiplexer::Tmux,
             name: "a b".into(),
-        });
+        }));
         assert!(from_entry(&bad).is_err());
         // Exclusive with a saved remote command.
         let mut both = e.clone();
@@ -2385,12 +2389,12 @@ mod tests {
         use myterm_sessions::env_forward::EnvForward;
         let mut e = myterm_sessions::entry("web-1", "203.0.2.10", Some("ops"), None);
         e.ssh.engine = myterm_sessions::Engine::System;
-        e.ssh.env_forward = EnvForward {
+        e.ssh.env_forward = Some(Box::new(EnvForward {
             send_locale: true,
             vars: [("EDITOR".to_string(), "vim".to_string())]
                 .into_iter()
                 .collect(),
-        };
+        }));
         let t = from_entry(&e).expect("valid");
         let cmd = t.command();
         for want in ["SendEnv=LANG", "SendEnv=LC_*", "SendEnv=EDITOR"] {
@@ -2407,20 +2411,28 @@ mod tests {
         );
         // Locale off: no LANG/LC_* options, custom var still sent.
         let mut only_var = e.clone();
-        only_var.ssh.env_forward.send_locale = false;
+        if let Some(f) = only_var.ssh.env_forward.as_mut() {
+            f.send_locale = false;
+        }
         let cmd = from_entry(&only_var).expect("valid").command();
         assert!(!cmd.args.iter().any(|a| a == "SendEnv=LANG"));
         assert!(cmd.args.iter().any(|a| a == "SendEnv=EDITOR"));
         // Invalid and secret-looking variables are refused before connecting.
         let mut bad = e.clone();
-        bad.ssh.env_forward.vars = [("DB_PASSWORD".to_string(), "x".to_string())]
-            .into_iter()
-            .collect();
+        bad.ssh.env_forward = Some(Box::new(EnvForward {
+            send_locale: false,
+            vars: [("DB_PASSWORD".to_string(), "x".to_string())]
+                .into_iter()
+                .collect(),
+        }));
         assert!(from_entry(&bad).is_err());
         let mut bad_value = e.clone();
-        bad_value.ssh.env_forward.vars = [("EDITOR".to_string(), "vi\nrm -rf /".to_string())]
-            .into_iter()
-            .collect();
+        bad_value.ssh.env_forward = Some(Box::new(EnvForward {
+            send_locale: false,
+            vars: [("EDITOR".to_string(), "vi\nrm -rf /".to_string())]
+                .into_iter()
+                .collect(),
+        }));
         assert!(from_entry(&bad_value).is_err());
         // Built-in engine refuses environment forwarding with a clear message.
         let mut builtin = e.clone();

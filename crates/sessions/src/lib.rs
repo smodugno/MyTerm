@@ -251,10 +251,10 @@ pub struct SshOptions {
     /// SSH-108: opt-in auto-reattach to a named remote tmux/screen session on connect and reconnect. Never used on
     /// a PROD session; exclusive with `remote_command`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reattach: Option<reattach::Reattach>,
+    pub reattach: Option<Box<reattach::Reattach>>,
     /// SSH-103: per-session locale (`LANG`, `LC_*`) and custom environment forwarding. Off and omitted by default.
-    #[serde(default, skip_serializing_if = "env_forward::EnvForward::is_default")]
-    pub env_forward: env_forward::EnvForward,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env_forward: Option<Box<env_forward::EnvForward>>,
 }
 
 /// Proxy protocol (SSH-010).
