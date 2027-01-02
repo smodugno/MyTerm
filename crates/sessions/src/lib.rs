@@ -24,6 +24,8 @@ pub mod linked;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+use myterm_trash::{self as trash};
+
 /// Where a session comes from; imported entries are read-only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -1905,6 +1907,14 @@ impl Store {
             self.adopt_disk();
             return Err(e);
         }
+        // Best effort: the session file is saved; the trash is a local convenience and never blocks it.
+        Self::record_deletions(
+            &self.path,
+            &undo.entries,
+            &undo.folder_records,
+            &self.entries,
+            &self.folder_records,
+        );
         Ok(Some(undo))
     }
 
@@ -2164,6 +2174,7 @@ impl Store {
     /// same session.
     pub fn undo(&mut self, undo: Undo) -> Result<(), Error> {
         self.writable()?;
+        let before_entries = self.entries.clone();
         let entries =
             myterm_paths::store::merge_keyed(&undo.after.0, &undo.entries, &self.entries, |e| {
                 e.id.as_str()
@@ -2189,6 +2200,21 @@ impl Store {
             (self.entries, self.folders, self.folder_records) = redo;
             self.adopt_disk();
             return Err(e);
+        }
+        let restored: Vec<String> = undo
+            .entries
+            .iter()
+            .filter(|a| {
+                self.entries.iter().any(|c| c.id == a.id)
+                    && !before_entries.iter().any(|b| b.id == a.id)
+            })
+            .map(|a| a.id.clone())
+            .collect();
+        if !restored.is_empty() {
+            let mut t = self.trash();
+            for id in restored {
+                t.remove(&id);
+            }
         }
         Ok(())
     }
@@ -2217,6 +2243,180 @@ impl Store {
             }
         }
         Ok(removed)
+    }
+
+    fn trash(&self) -> trash::Trash {
+        trash::open(trash::Trash::path_for(&self.path))
+    }
+
+    fn folder_id(path: &[String]) -> String {
+        format!("folder:{}", path.join("/"))
+    }
+
+    fn ensure_folder(
+        folders: &mut Vec<Vec<String>>,
+        records: &mut Vec<FolderRecord>,
+        path: &[String],
+    ) {
+        let mut prefix: Vec<String> = Vec::new();
+        for part in path {
+            prefix.push(part.clone());
+            if !folders.iter().any(|f| f == &prefix) {
+                folders.push(prefix.clone());
+                if !records.iter().any(|r| r.path == prefix) {
+                    records.push(FolderRecord {
+                        path: prefix.clone(),
+                        highlight_rules: None,
+                    });
+                }
+            }
+        }
+        folders.sort();
+        folders.dedup();
+    }
+
+    /// Records what `before` lost by this operation in the trash, keeping UUIDs and parent paths (SESS-119).
+    /// Best effort: the session file itself is already saved.
+    fn record_deletions(
+        path: &Path,
+        before_entries: &[Entry],
+        before_records: &[FolderRecord],
+        after_entries: &[Entry],
+        after_records: &[FolderRecord],
+    ) {
+        let mut t = trash::open(trash::Trash::path_for(path));
+        let deleted_sessions: Vec<&Entry> = before_entries
+            .iter()
+            .filter(|b| !after_entries.iter().any(|a| a.id == b.id))
+            .collect();
+        let deleted_folders: Vec<&FolderRecord> = before_records
+            .iter()
+            .filter(|b| !after_records.iter().any(|a| a.path == b.path))
+            .collect();
+        let now = trash::now_unix();
+        for e in &deleted_sessions {
+            let Ok(payload) = serde_json::to_value(e) else {
+                continue;
+            };
+            let _ = t.add(trash::Entry {
+                id: e.id.clone(),
+                kind: trash::Kind::Session,
+                name: e.name.clone(),
+                deleted_at: now,
+                parent: Some(e.folder.clone()),
+                children: Vec::new(),
+                payload,
+            });
+        }
+        for f in &deleted_folders {
+            let mut children: Vec<String> = deleted_sessions
+                .iter()
+                .filter(|e| e.folder.starts_with(&f.path))
+                .map(|e| e.id.clone())
+                .collect();
+            children.extend(
+                deleted_folders
+                    .iter()
+                    .filter(|g| g.path.starts_with(&f.path) && g.path != f.path)
+                    .map(|g| Self::folder_id(&g.path)),
+            );
+            children.sort();
+            children.dedup();
+            let Ok(payload) = serde_json::to_value(f) else {
+                continue;
+            };
+            let _ = t.add(trash::Entry {
+                id: Self::folder_id(&f.path),
+                kind: trash::Kind::Folder,
+                name: f.path.last().cloned().unwrap_or_default(),
+                deleted_at: now,
+                parent: None,
+                children,
+                payload,
+            });
+        }
+    }
+
+    /// Restores one deleted object (and, for a folder, everything deleted with it) from the trash by UUID.
+    /// `Ok(None)` when the id isn't in the trash or is already in the store; a missing parent folder means root.
+    pub fn restore_deleted(&mut self, id: &str) -> Result<Option<trash::Entry>, Error> {
+        let mut t = self.trash();
+        let Some(entry) = t.find(id).cloned() else {
+            return Ok(None);
+        };
+        if self.entries.iter().any(|e| e.id == id) {
+            return Ok(None);
+        }
+        self.restore_trash(&mut t, id, 0)?;
+        self.revision = next_revision();
+        self.save()?;
+        Ok(Some(entry))
+    }
+
+    fn restore_trash(
+        &mut self,
+        t: &mut trash::Trash,
+        id: &str,
+        depth: usize,
+    ) -> Result<bool, Error> {
+        if depth > 64 {
+            return Err(Error::Invalid(
+                "The trash nesting is too deep to restore.".into(),
+            ));
+        }
+        let Some(entry) = t.find(id).cloned() else {
+            return Ok(false);
+        };
+        match entry.kind {
+            trash::Kind::Session => {
+                let mut e: Entry =
+                    serde_json::from_value(entry.payload.clone()).map_err(|err| {
+                        Error::Invalid(format!(
+                            "The trash entry can't be read back as a session: {err}"
+                        ))
+                    })?;
+                if !e.folder.is_empty() && !self.folder_exists(&e.folder) {
+                    e.folder.clear();
+                }
+                if self.entries.iter().any(|x| x.id == e.id) {
+                    t.remove(id);
+                    return Ok(false);
+                }
+                self.entries.push(e);
+                t.remove(id);
+                Ok(true)
+            }
+            trash::Kind::Folder => {
+                let rec: FolderRecord =
+                    serde_json::from_value(entry.payload.clone()).map_err(|err| {
+                        Error::Invalid(format!(
+                            "The trash entry can't be read back as a folder: {err}"
+                        ))
+                    })?;
+                Self::ensure_folder(&mut self.folders, &mut self.folder_records, &rec.path);
+                let mut ids: Vec<String> = entry.children.clone();
+                ids.extend(
+                    t.entries()
+                        .iter()
+                        .filter(|e| {
+                            e.kind == trash::Kind::Session
+                                && e.parent.as_deref() == Some(rec.path.as_slice())
+                        })
+                        .map(|e| e.id.clone()),
+                );
+                ids.sort();
+                ids.dedup();
+                for child in ids {
+                    self.restore_trash(t, &child, depth + 1)?;
+                }
+                t.remove(id);
+                Ok(true)
+            }
+            trash::Kind::Tunnel | trash::Kind::Template => Err(Error::Invalid(format!(
+                "The trash has a {} that this build doesn't restore yet.",
+                entry.kind.label()
+            ))),
+        }
     }
 
     /// Writes the file (atomic, durable, 0600, previous version kept as `.bak`; `myterm_paths::store`). If another
@@ -2462,6 +2662,106 @@ mod tests {
             s.add(e).expect("add");
         }
         s
+    }
+
+    #[test]
+    fn a_deleted_folder_trashes_its_sessions_and_restores_them() {
+        let mut s = store_with("trash-folder", &[]);
+        s.apply(Op::CreateFolder(path(&["DC"]))).expect("DC");
+        s.apply(Op::CreateFolder(path(&["DC", "Inner"])))
+            .expect("nested folder");
+        for (id, folder) in [("a", vec!["DC"]), ("b", vec!["DC", "Inner"])] {
+            let mut e = entry(id, "192.0.2.1", Some("ops"), None);
+            e.folder = folder.iter().map(|s| s.to_string()).collect();
+            s.add(e).expect("add");
+        }
+        let ids: std::collections::HashMap<String, String> = s
+            .entries()
+            .iter()
+            .map(|e| (e.name.clone(), e.id.clone()))
+            .collect();
+        s.apply(Op::DeleteFolder(path(&["DC"])))
+            .expect("delete folder");
+        let t = trash::open(trash::Trash::path_for(s.path()));
+        let entries = t.entries();
+        let folder = entries
+            .iter()
+            .find(|e| e.kind == trash::Kind::Folder && e.name == "DC")
+            .expect("folder in the trash");
+        let children: Vec<&str> = folder.children.iter().map(String::as_str).collect();
+        assert!(
+            children.contains(&ids["a"].as_str()) && children.contains(&ids["b"].as_str()),
+            "{children:?}"
+        );
+        let restored = s
+            .restore_deleted(&folder.id)
+            .expect("restore")
+            .expect("restored");
+        assert_eq!(restored.kind, trash::Kind::Folder);
+        assert!(
+            s.entries()
+                .iter()
+                .any(|e| e.id == ids["a"] && e.folder == path(&["DC"]))
+        );
+        assert!(
+            s.entries()
+                .iter()
+                .any(|e| { e.id == ids["b"] && e.folder == path(&["DC", "Inner"]) })
+        );
+        assert!(s.folders().contains(&path(&["DC", "Inner"])));
+        assert!(trash::open(s.path()).find(&folder.id).is_none());
+        assert!(s.restore_deleted(&folder.id).expect("again").is_none());
+    }
+
+    #[test]
+    fn a_deleted_session_restores_in_its_old_folder() {
+        let mut s = store_with("trash-session", &[("a", &[], None), ("b", &[], None)]);
+        s.apply(Op::CreateFolder(path(&["DC"]))).expect("DC");
+        let id = s
+            .entries()
+            .iter()
+            .find(|e| e.name == "a")
+            .expect("a")
+            .id
+            .clone();
+        s.move_to(std::slice::from_ref(&id), &path(&["DC"]))
+            .expect("move into DC");
+        s.apply(Op::DeleteSessions(vec![id.clone()]))
+            .expect("delete");
+        let restored = s.restore_deleted(&id).expect("restore").expect("some");
+        assert_eq!(restored.kind, trash::Kind::Session);
+        let e = s.entries().iter().find(|e| e.id == id).expect("back");
+        assert_eq!(e.folder, path(&["DC"]));
+        assert_eq!(e.name, "a");
+        assert!(s.restore_deleted(&id).expect("again").is_none());
+    }
+
+    #[test]
+    fn undo_of_a_delete_takes_the_trash_entry_away() {
+        let mut s = store_with("trash-undo", &[("a", &[], None), ("b", &[], None)]);
+        let id = s
+            .entries()
+            .iter()
+            .find(|e| e.name == "a")
+            .expect("a")
+            .id
+            .clone();
+        let undo = s
+            .apply(Op::DeleteSessions(vec![id.clone()]))
+            .expect("delete")
+            .expect("changed");
+        assert!(
+            trash::open(trash::Trash::path_for(s.path()))
+                .find(&id)
+                .is_some()
+        );
+        s.undo(undo).expect("undo");
+        assert!(s.entries().iter().any(|e| e.id == id));
+        assert!(
+            trash::open(trash::Trash::path_for(s.path()))
+                .find(&id)
+                .is_none()
+        );
     }
 
     #[test]

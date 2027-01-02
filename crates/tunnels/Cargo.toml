@@ -13,6 +13,8 @@ toml = "0.9"
 # Saved-session carriers (`Via::Session`) and the shared per-user data directory.
 myterm-sessions = { path = "../sessions" }
 myterm-paths = { path = "../paths" }
+myterm-trash = { path = "../trash" }
+serde_json = "1"
 # The relay between a tab tunnel's `ssh -W` and its protocol helper (std only).
 myterm-remote-display = { path = "../remote-display" }
 
