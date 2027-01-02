@@ -102,6 +102,7 @@ const SIZE_LIMIT: usize = 1 << 20;
 
 pub struct Rule {
     role: Role,
+    pattern: String,
     re: Regex,
     /// Drawn only in [`Profile::Rich`]. Always true for [`Role::rich_only`] roles.
     rich_only: bool,
@@ -125,6 +126,7 @@ impl Rule {
         }
         Ok(Rule {
             role,
+            pattern: pattern.to_string(),
             re,
             rich_only: role.rich_only(),
         })
@@ -132,6 +134,16 @@ impl Rule {
 
     pub fn role(&self) -> Role {
         self.role
+    }
+
+    /// The pattern text (for a rules editor; the compiled regex is not editable).
+    pub fn pattern(&self) -> &str {
+        &self.pattern
+    }
+
+    /// Whether the rule is rich-only (not drawn in the Standard profile).
+    pub fn rich_only(&self) -> bool {
+        self.rich_only
     }
 }
 
@@ -433,6 +445,141 @@ impl RuleSet {
     }
 }
 
+/// One editable rule: a role, its pattern and whether it is rich-only (not drawn in the Standard profile).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleSpec {
+    pub role: Role,
+    pub pattern: String,
+    pub rich_only: bool,
+}
+
+impl RuleSet {
+    /// The editable rules (role, pattern, rich-only) in order.
+    pub fn specs(&self) -> Vec<RuleSpec> {
+        self.rules
+            .iter()
+            .map(|r| RuleSpec {
+                role: r.role,
+                pattern: r.pattern.clone(),
+                rich_only: r.rich_only,
+            })
+            .collect()
+    }
+
+    /// Builds a set from editable rules; an invalid pattern is an error (not a skipped line).
+    pub fn from_specs(name: &str, specs: &[RuleSpec]) -> Result<RuleSet, String> {
+        let mut rules = Vec::new();
+        for s in specs {
+            let mut rule = Rule::new(s.role, &s.pattern)?;
+            rule.rich_only |= s.rich_only;
+            rules.push(rule);
+        }
+        Ok(RuleSet {
+            name: name.into(),
+            rules,
+        })
+    }
+}
+
+/// The stable text name of a role (the same words [`Role::parse`] accepts).
+pub fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Error => "error",
+        Role::Warning => "warning",
+        Role::Success => "success",
+        Role::Address => "address",
+        Role::Interface => "interface",
+        Role::Url => "url",
+        Role::Muted => "muted",
+    }
+}
+
+/// A graphical editor model for a rules text: add/update/remove rules, validate and test a line.
+/// It owns user rules only (rich-only is a built-in flag; edited rules start plain).
+#[derive(Debug, Clone)]
+pub struct RulesEditor {
+    name: String,
+    specs: Vec<RuleSpec>,
+}
+
+impl RulesEditor {
+    /// Parses a rules text (`role  regex` per line, `#` comments); bad lines are reported with their number.
+    pub fn parse(name: &str, text: &str) -> (RulesEditor, Vec<BadLine>) {
+        let (set, bad) = RuleSet::parse(name, text);
+        (
+            RulesEditor {
+                name: name.into(),
+                specs: set.specs(),
+            },
+            bad,
+        )
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn specs(&self) -> &[RuleSpec] {
+        &self.specs
+    }
+
+    /// Appends a rule after validating it (empty pattern, invalid regex and empty-match patterns are errors).
+    pub fn add(&mut self, role: Role, pattern: &str) -> Result<(), String> {
+        Rule::new(role, pattern)?;
+        self.specs.push(RuleSpec {
+            role,
+            pattern: pattern.to_string(),
+            rich_only: false,
+        });
+        Ok(())
+    }
+
+    /// Replaces rule `index` after validating the new role/pattern.
+    pub fn update(&mut self, index: usize, role: Role, pattern: &str) -> Result<(), String> {
+        let spec = self.specs.get_mut(index).ok_or("rule index out of range")?;
+        Rule::new(role, pattern)?;
+        spec.role = role;
+        spec.pattern = pattern.to_string();
+        Ok(())
+    }
+
+    pub fn remove(&mut self, index: usize) {
+        if index < self.specs.len() {
+            self.specs.remove(index);
+        }
+    }
+
+    /// Compiles every rule; `Ok` when the editor is usable.
+    pub fn validate(&self) -> Result<(), String> {
+        RuleSet::from_specs(&self.name, &self.specs).map(|_| ())
+    }
+
+    pub fn highlighter(&self) -> Highlighter {
+        let set =
+            RuleSet::from_specs(&self.name, &self.specs).unwrap_or_else(|_| RuleSet::generic());
+        Highlighter::new([set])
+    }
+
+    /// The roles that match `line`, in span order (empty when nothing matches or the rules are invalid).
+    pub fn test(&self, line: &str) -> Vec<Span> {
+        let mut out = Vec::new();
+        self.highlighter().spans(line, &mut out);
+        out
+    }
+
+    /// The rules as a text file (`role  pattern` per line); comments and rich-only flags are not preserved.
+    pub fn to_text(&self) -> String {
+        let mut text = String::new();
+        for spec in &self.specs {
+            text.push_str(role_name(spec.role));
+            text.push(' ');
+            text.push_str(&spec.pattern);
+            text.push('\n');
+        }
+        text
+    }
+}
+
 /// Matches lines against one or more rule sets. User rules are added first, so they win over built-ins.
 pub struct Highlighter {
     rules: Vec<Rule>,
@@ -727,6 +874,49 @@ mod tests {
             roles(&h, "OOPS so slow"),
             [("OOPS".into(), Role::Error), ("slow".into(), Role::Warning)]
         );
+    }
+
+    #[test]
+    fn the_rules_editor_adds_updates_removes_and_tests() {
+        let (mut editor, bad) =
+            RulesEditor::parse("mine", "error  \\bOOPS\\b\nwarning  \\bslow\\b\n");
+        assert!(bad.is_empty());
+        assert_eq!(editor.specs().len(), 2);
+        editor.add(Role::Success, "\\bOK\\b").expect("add");
+        assert_eq!(editor.specs().len(), 3);
+        assert!(editor.add(Role::Error, "").is_err());
+        assert!(editor.add(Role::Error, "(").is_err());
+        editor.update(0, Role::Warning, "\\bUP\\b").expect("update");
+        assert_eq!(editor.specs()[0].role, Role::Warning);
+        assert!(editor.update(99, Role::Error, "x").is_err());
+        editor.remove(2);
+        assert_eq!(editor.specs().len(), 2);
+        assert!(editor.validate().is_ok());
+        let h = editor.highlighter();
+        assert_eq!(
+            roles(&h, "UP slow"),
+            [("UP".into(), Role::Warning), ("slow".into(), Role::Warning)]
+        );
+        assert_eq!(editor.test("UP here").len(), 1);
+        assert_eq!(editor.to_text(), "warning \\bUP\\b\nwarning \\bslow\\b\n");
+    }
+
+    #[test]
+    fn the_rules_editor_keeps_rich_only_flags() {
+        let specs = RuleSet::generic().specs();
+        let rebuilt = RuleSet::from_specs("generic", &specs).expect("rebuild");
+        assert_eq!(rebuilt.specs(), specs);
+        let editor = RulesEditor {
+            name: "rich".into(),
+            specs: vec![RuleSpec {
+                role: Role::Success,
+                pattern: "\\bOK\\b".into(),
+                rich_only: true,
+            }],
+        };
+        assert!(editor.validate().is_ok());
+        assert!(editor.specs()[0].rich_only);
+        assert_eq!(role_name(Role::Url), "url");
     }
 
     #[test]
