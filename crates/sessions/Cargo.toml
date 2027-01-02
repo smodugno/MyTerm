@@ -21,7 +21,5 @@ serde_json = "1.0.157"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 toml_edit = "0.25.22"
 notify = "9.0.1"
-
-[dev-dependencies]
-# APP-104 tests: name planted snapshots as myterm-paths does (the version it uses).
+# SAFE-102: SHA-256 hash chain of the local audit log (APP-104 tests use it too).
 sha2 = "0.10"

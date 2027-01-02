@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod audit_log;
 pub mod backup;
 pub mod csv_json;
 pub mod demo;
