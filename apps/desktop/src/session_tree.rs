@@ -52,16 +52,7 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
 
 /// The lower-cased text the filter searches (same fields as `Entry::matches`).
 pub fn haystack(e: &Entry) -> String {
-    format!(
-        "{} {} {} {} {} {}",
-        e.name,
-        e.host,
-        e.serial.port,
-        e.user.as_deref().unwrap_or(""),
-        e.folder.join("/"),
-        e.environment.as_deref().unwrap_or("")
-    )
-    .to_lowercase()
+    e.search_text()
 }
 
 fn is_prod(e: &Entry) -> bool {
@@ -104,6 +95,8 @@ pub struct Index {
     pub favorites: Vec<u32>,
     /// Imported entries, natural order.
     pub imported: Vec<u32>,
+    /// SESS-113: the entries the index was built from, for smart-folder matching.
+    entries: Vec<Entry>,
     hay: Vec<String>,
     imported_hay: Vec<String>,
 }
@@ -112,6 +105,7 @@ impl Index {
     /// `folders` is the store's folder set (explicit records ∪ every prefix of every entry's path).
     pub fn build(entries: &[Entry], folders: &[Vec<String>], imported: &[Entry]) -> Index {
         let mut ix = Index {
+            entries: entries.to_vec(),
             hay: entries.iter().map(haystack).collect(),
             imported_hay: imported.iter().map(haystack).collect(),
             ..Index::default()
@@ -301,6 +295,10 @@ pub struct ViewOpts<'a> {
     pub local: bool,
     /// Where an inline "new folder" row goes (the parent path; empty = top level).
     pub new_folder_in: Option<&'a [String]>,
+    /// SESS-113: a smart folder (saved search) applied through the filter (`@name` in the sidebar).
+    pub smart: Option<&'a myterm_sessions::smart_folders::SavedSearch>,
+    /// SESS-112: local connection health of one session, used by the health filter of a smart folder.
+    pub health: Option<&'a dyn Fn(&Entry) -> myterm_sessions::smart_folders::HealthState>,
 }
 
 fn words(filter: &str) -> Vec<String> {
@@ -322,14 +320,27 @@ fn hit(hay: &str, words: &[String]) -> bool {
 /// the duration of the filter (the saved collapse state is untouched), and folders without a match are hidden.
 pub fn rows(ix: &Index, o: &ViewOpts<'_>) -> Vec<Row> {
     let w = words(o.filter);
-    let filtering = !w.is_empty();
+    let filtering = o.smart.is_some() || !w.is_empty();
     let mut out = Vec::with_capacity(ix.hay.len() + ix.folders.len() + 8);
     if o.local {
         out.push(Row::Group(Group::Local, 0));
         out.push(Row::Local);
     }
     let matched: Vec<bool> = if filtering {
-        ix.hay.iter().map(|h| hit(h, &w)).collect()
+        if let Some(search) = o.smart {
+            ix.entries
+                .iter()
+                .map(|e| {
+                    let h = o
+                        .health
+                        .map(|f| f(e))
+                        .unwrap_or(myterm_sessions::smart_folders::HealthState::Never);
+                    search.matches(e, h)
+                })
+                .collect()
+        } else {
+            ix.hay.iter().map(|h| hit(h, &w)).collect()
+        }
     } else {
         Vec::new()
     };
@@ -682,6 +693,8 @@ mod tests {
                 collapsed,
                 local: false,
                 new_folder_in: None,
+                smart: None,
+                health: None,
             },
         )
     }
@@ -803,6 +816,8 @@ mod tests {
                 collapsed: &collapsed,
                 local: false,
                 new_folder_in: Some(&dc),
+                smart: None,
+                health: None,
             },
         );
         assert!(matches!(r[1], Row::Folder { expanded: true, .. }));
@@ -926,5 +941,90 @@ mod tests {
             prod: _,
             subfolders: _,
         } = dc;
+    }
+
+    /// SESS-113: a smart folder (saved search) filters the tree by environment, kind, tags and health, and the
+    /// sidebar applies a saved search with `@name`.
+    #[test]
+    fn smart_folder_filter_matches_environment_kind_tags_and_health() {
+        use myterm_sessions::smart_folders::{HealthFilter, SavedSearch};
+        let mut a = e("web-prod", &["DC"]);
+        a.environment = Some("prod".into());
+        a.fields.insert("site".into(), "DC-East".into());
+        let mut b = e("web-lab", &["Lab"]);
+        b.environment = Some("lab".into());
+        let mut c = e("local-prod", &[]);
+        c.kind = myterm_sessions::Kind::Local;
+        c.environment = Some("prod".into());
+        let entries = vec![a, b, c];
+        let ix = Index::build(&entries, &folders_of(&entries, &[]), &[]);
+        let collapsed = HashSet::new();
+        // The sidebar maps the SESS-112 health store to this state; here the mapping is fixed per name.
+        let health_fn = |e: &Entry| {
+            use myterm_sessions::smart_folders::HealthState;
+            match e.name.as_str() {
+                "web-prod" => HealthState::Ok,
+                "web-lab" => HealthState::Failing,
+                _ => HealthState::Never,
+            }
+        };
+        let run = |search: &SavedSearch| -> Vec<String> {
+            let r = rows(
+                &ix,
+                &ViewOpts {
+                    filter: "",
+                    collapsed: &collapsed,
+                    local: false,
+                    new_folder_in: None,
+                    smart: Some(search),
+                    health: Some(&health_fn),
+                },
+            );
+            r.iter()
+                .filter_map(|row| match row {
+                    Row::Session { entry, .. } => Some(entries[*entry as usize].name.clone()),
+                    _ => None,
+                })
+                .collect()
+        };
+        let prod_ssh_ok = SavedSearch {
+            name: "prod ssh ok".into(),
+            environment: Some("prod".into()),
+            kind: Some(myterm_sessions::Kind::Ssh),
+            health: Some(HealthFilter::Ok),
+            ..Default::default()
+        };
+        assert_eq!(run(&prod_ssh_ok), vec!["web-prod"]);
+        let tag_only = SavedSearch {
+            name: "dc tag".into(),
+            tags: vec!["dc-east".into()],
+            ..Default::default()
+        };
+        assert_eq!(run(&tag_only), vec!["web-prod"]);
+        let failing_only = SavedSearch {
+            name: "failing".into(),
+            health: Some(HealthFilter::Failing),
+            ..Default::default()
+        };
+        assert_eq!(run(&failing_only), vec!["web-lab"]);
+        let lab_failing = SavedSearch {
+            name: "lab failing".into(),
+            environment: Some("lab".into()),
+            health: Some(HealthFilter::Failing),
+            ..Default::default()
+        };
+        assert_eq!(run(&lab_failing), vec!["web-lab"]);
+        let prod_local = SavedSearch {
+            name: "prod local".into(),
+            environment: Some("prod".into()),
+            kind: Some(myterm_sessions::Kind::Local),
+            ..Default::default()
+        };
+        assert_eq!(run(&prod_local), vec!["local-prod"]);
+        // A name lookup with the `@` prefix (the sidebar filter rule).
+        let mut set = myterm_sessions::smart_folders::SavedSearches::default();
+        set.add(prod_ssh_ok.clone()).expect("add");
+        let from_filter = "@prod ssh ok".strip_prefix('@').and_then(|n| set.get(n));
+        assert!(from_filter.is_some_and(|s| s == &prod_ssh_ok));
     }
 }

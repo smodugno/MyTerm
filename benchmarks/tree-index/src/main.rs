@@ -122,6 +122,8 @@ fn main() {
         collapsed: &none,
         local: true,
         new_folder_in: None,
+        smart: None,
+        health: None,
     };
     let mut all = Vec::new();
     let mut count = 0;

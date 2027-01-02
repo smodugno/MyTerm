@@ -19,6 +19,7 @@ pub mod putty;
 pub mod reattach;
 pub mod royal_ts;
 pub mod securecrt;
+pub mod smart_folders;
 pub mod ssh_config;
 pub mod variables;
 pub mod workspaces;

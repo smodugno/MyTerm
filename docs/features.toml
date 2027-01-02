@@ -2923,10 +2923,18 @@ id = "SESS-113"
 name = "Saved searches / smart folders (tag, environment, kind, text, health) in the sidebar and the box"
 area = "sessions"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "none"
 source = "iTerm2 taggable searchable profiles (iterm2.com/features.html); owner request 'how connections are organized'"
+acceptance = '''
+1. A saved search has a unique name (case-insensitive, at most 48 characters) and any combination of filters: tags (matched against custom field keys/values, environment and folder names), exact environment, kind, free text and health (never / ok / failing); at least one filter is required and all given filters must match. [all]
+2. Definitions live in the local profile `saved-searches.toml` (never in shared session files); at most 32 searches, tags/values bounded, invalid or duplicate files are refused whole, atomic save. [all]
+3. `SavedSearches::filter` returns the matching sessions in input order using the same `SavedSearch::matches` rules; health state comes from the existing SESS-112 health store. [all]
+4. The sidebar applies a saved search when the filter starts with `@<name>` (e.g. `@prod ssh ok`): the session tree shows the matching sessions and their ancestor folders, using the stored health state. [all]
+5. Smart folders appear only in the sidebar filter for now; the command box does not list them yet. [all]
+'''
+notes = "Implemented 2027-01-02 (branch feat/sess-113-smart-folders): new crates/sessions/src/smart_folders.rs (SavedSearch tags/environment/kind/text/health, validate, matches, summary; SavedSearches add/remove/get/filter and saved-searches.toml load/save; 5 unit tests: validation, AND filters + health matrix, tags, set operations/filter, file round-trip and invalid/duplicate/unknown/cap files); session_tree Index keeps the entries, haystack uses Entry::search_text (custom fields included), ViewOpts.smart/health filter rows through the saved search with SESS-112 health states; workspace loads saved searches and the sidebar filter applies `@<name>` (one session_tree test covers environment, kind, tags, health and the @name lookup). Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-sessions --lib smart_folders, cargo test -p myterm-desktop session_tree, cargo xtask status --check. Limits: no settings/editor UI to manage saved searches yet (edit saved-searches.toml by hand); the command box does not show smart folders yet; rows are not rebuilt on health changes while the same `@name` filter stays typed; not visually checked."
 
 [[feature]]
 id = "SESS-114"
