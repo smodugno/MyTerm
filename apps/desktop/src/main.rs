@@ -61,6 +61,7 @@ mod term_fonts;
 mod terminal_view;
 mod text_input;
 mod theme;
+mod trash_view;
 mod tunnels_view;
 #[cfg(test)]
 mod ui_motion;
@@ -133,6 +134,7 @@ actions!(
         MoveTabLeft,
         MoveTabRight,
         OpenTunnels,
+        OpenTrash,
         SendBreak,
         SpecialKeys,
         SendSavedPassword,

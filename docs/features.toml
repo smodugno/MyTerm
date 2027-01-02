@@ -3038,8 +3038,8 @@ id = "SESS-119"
 name = "Recently deleted: deleted sessions, folders, templates and tunnels kept in a bounded local trash (N days / N items) with one-click restore"
 area = "sessions"
 tier = "P1"
-status = "partial"
-test_status = "partial"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "none"
 source = "Royal TSX restore deleted objects with retention (royalapps.com/ts/mac/features-all)"
 acceptance = '''
@@ -3048,7 +3048,7 @@ acceptance = '''
 3. Tests: 6 trash unit tests (count bound, retention, remove, purge, corrupt-file quarantine, round-trip) and 4 integration tests (folder delete trashes children and restores them with their UUIDs, session restore in its old folder, undo drops the entry, tunnel restore with id/group and duplicate refusal). [all]
 Regression requirements: REG-040 (pure bounds and restore logic, no UI block), DES-006 F, APP-011 (data page untouched). [all]
 '''
-notes = "Partial 2027-01-01 (branch feat/sess-119-recently-deleted): new myterm-trash crate (bounded JSON trash, quarantine of a corrupt file, no secrets) wired into sessions Store::apply (DeleteSessions/DeleteFolder/Batch record sessions and folders with children) and TunnelStore::remove (tunnels), with Store::restore_deleted and TunnelStore::restore_deleted restoring UUIDs, original folders or root, folders with their children, and undo removing the restored entries. Tests: 6 trash unit tests, 3 sessions integration tests, 1 tunnel test; clippy/fmt green. GAP: no desktop UI yet (no 'Recently deleted' list/one-click restore), so the user cannot restore from the app; the API and both stores are ready for it. Not implemented: templates (no template store yet; SESS-117), linked-folder deletions (left to files/git per the ticket), and a permanent delete/purge command. See docs/features.toml SESS-119."
+notes = "Implemented 2027-01-02 (branch feat/sess-119-trash-restore-ui): the desktop now wires myterm-trash into the UI. New trash_view.rs lists deleted sessions, folders and tunnels newest first from the shared trash.json (kind, name, folder, age, UUID), filters by name/kind/folder/UUID, and restores one item with one click by UUID through sessions::Store::restore_deleted (sessions and folders, with children) or TunnelStore::restore_deleted (tunnels, reloading an open Tunnels tab), then refreshes the list with a success/error notice. Reachable from a trash button in the Sessions sidebar header and the palette command 'Recently deleted' (a-trashes palette-only; Tools menu is full). Pure TrashModel/Row logic (rows, filter, refresh, notice, relative age) is unit-tested without GPUI (4 tests pass). Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-trash -p myterm-sessions (199 sessions + 6 trash passed), cargo test -p myterm-desktop trash_view (4 passed), cargo xtask status --check. Limits: not visually checked (no GPUI window run here); templates have no store yet (SESS-117) and return a clear message; no permanent delete/purge command; linked-folder deletions stay with files/git. See docs/features.toml SESS-119."
 
 [[feature]]
 id = "SESS-120"

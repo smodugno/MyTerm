@@ -588,6 +588,15 @@ pub fn commands() -> Vec<Cmd> {
             OpenSshKeys
         ),
         c!("a-tunnels", "Tools", "link", "Tunnels", "", OpenTunnels),
+        // SESS-119: palette only (Tools is at its 12-row menu cap).
+        p!(
+            "a-trash",
+            "Tools",
+            "trash",
+            "Recently deleted",
+            "",
+            OpenTrash
+        ),
         c!(
             "a-nettools",
             "Tools",

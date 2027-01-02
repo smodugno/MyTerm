@@ -4133,6 +4133,7 @@ dependencies = [
  "myterm-terminal",
  "myterm-title-bar",
  "myterm-tlstrust",
+ "myterm-trash",
  "myterm-tunnels",
  "myterm-update",
  "myterm-vault",

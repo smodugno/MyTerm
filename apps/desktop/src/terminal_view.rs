@@ -1745,7 +1745,7 @@ impl TerminalView {
     /// Release a saved credential off the UI thread and write it once (with CR) to the pane. Used by the
     /// telnet/serial button and by an SSH login script's one-press or auto step; the vault decides whether the
     /// credential may go to this host over this channel.
-#[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)]
     fn spawn_login_release(
         &mut self,
         credential: String,
