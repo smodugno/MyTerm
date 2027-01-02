@@ -18,6 +18,7 @@ mod commander;
 mod connect;
 mod copy_mode;
 mod credentials_view;
+mod external_tools;
 mod file_conn;
 mod file_list;
 mod files_auto;

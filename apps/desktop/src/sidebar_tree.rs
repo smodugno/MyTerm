@@ -67,6 +67,11 @@ pub(super) enum ConfirmAction {
     Import(Box<import_view::PendingImport>),
     /// Restore a MyTerm backup in place of the saved sessions and labels (SESS-007).
     RestoreBackup(Box<import_view::PendingBackup>),
+    /// SESS-115: first run of an external tool for saved session `session`.
+    ExternalTool {
+        session: String,
+        tool: crate::external_tools::ExternalTool,
+    },
 }
 
 /// A tree confirmation (R1 §1.5 / F7): default focus on Cancel; Enter on Cancel never acts.
@@ -832,6 +837,9 @@ impl Workspace {
                 a @ ConfirmAction::Delete { .. } => self.run_delete(a, cx),
                 ConfirmAction::Import(p) => self.finish_import(*p, cx),
                 ConfirmAction::RestoreBackup(b) => self.finish_backup_restore(*b, cx),
+                ConfirmAction::ExternalTool { session, tool } => {
+                    self.run_external_tool(&session, &tool, cx)
+                }
             }
         }
         cx.notify();

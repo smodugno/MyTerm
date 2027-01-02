@@ -2992,11 +2992,18 @@ id = "SESS-115"
 name = "External tools: run a user-defined local program for the selected session with ${host}/${port}/${user}/${session} variables (structured argv, no secret variables)"
 area = "sessions"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "none"
 source = "GAP_ANALYSIS_2026-11-28 §5; Royal TSX command tasks and External Apps (royalapps.com/ts/mac/features-all); mRemoteNG External Tools; SecureCRT button bar external programs"
-notes = "Never shell-interpolated; no password/secret variable (mRemoteNG %PASSWORD% is the anti-pattern); first run of each tool confirmed; the card names the session and host; policy-lockable (POL-001)."
+acceptance = '''
+1. External tools are defined in Settings > External tools (name, local program, arguments line split into a structured argv with quote handling), stored only in the local profile file external-tools.toml, with unique names and at most 12 tools.
+2. Arguments expand only ${host}, ${port}, ${user} and ${session}; password/secret/token/credential/keychain names, unknown variables, unclosed ${ and variables in the program path are refused. The program is spawned directly with Command::args, never through a shell.
+3. The saved-session context menu lists the tools; the first run of each tool shows a confirmation card that names the session, the host and the expanded arguments, and after it is accepted the tool is marked confirmed (later runs go directly). Tools can be removed.
+4. No secret is ever passed: the tool context carries only host, port, user and session name.
+5. Pure tests in apps/desktop/src/external_tools.rs cover argv parsing/quotes, variable expansion and refusals, entry context and port defaults, toolset validation/removal/cap, first-run confirmation lines and file round-trip.
+'''
+notes = "Never shell-interpolated; no password/secret variable (mRemoteNG %PASSWORD% is the anti-pattern); first run of each tool confirmed; the card names the session and host; policy-lockable (POL-001). 2027-01-02 (SESS-115): new pure apps/desktop/src/external_tools.rs (ExternalTool, ToolSet add/remove/menu_tools, parse_args, check_template/expand_arg with strict allowed variables and secret-name refusal, ToolContext::for_entry with port defaults, argv/confirm_lines/needs_confirm/run via std::process::Command, local external-tools.toml load/save; 7 unit tests) and external_tools_page.rs (Settings > External tools card with list/Remove and add form, session context menu Run tool entries, first-run confirmation through the tree Confirm sheet, run_external_tool marking confirmed and reporting in the banner). Limits: no real policy file yet (POL-001) so the definitions are local and not policy-locked; the arguments line is single-line and quoting follows simple single/double-quote rules; not visually checked on screen."
 
 [[feature]]
 id = "AUTO-107"
