@@ -408,7 +408,9 @@ mod tests {
 
     /// Every way pasted text reaches a session goes through this guard: `paste_text` (keyboard, menu and the mouse
     /// paste) and `send_paste` (multi-input) check first; `pasted` and the card's Enter are the only other writers,
-    /// and all three write through `paste_out` (at once, or paced: TERM-104). A new paste path (a mouse
+    /// and all three write through `paste_out` (at once, or paced: TERM-104). The compose box is the one
+    /// non-terminal writer: it checks the whole draft first (`compose_box::compose_plan`) and calls
+    /// `TerminalView::send_composed`, so nothing is written without the guard. A new paste path (a mouse
     /// button, drag and drop) must call `paste_guard::check` too, or this count changes.
     #[test]
     fn every_paste_path_in_the_terminal_goes_through_the_guard() {
@@ -421,8 +423,8 @@ mod tests {
         );
         assert_eq!(
             code.matches("self.paste_out(").count(),
-            3,
-            "send_paste, pasted, mirrored Enter"
+            4,
+            "send_paste, pasted, mirrored Enter, compose"
         );
         assert_eq!(
             code.matches("session.paste(").count(),

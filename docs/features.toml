@@ -2647,9 +2647,11 @@ id = "AUTO-102"
 name = "Compose box: explicitly opened tool for drafting multi-line input, sent via paste guard or Run-on-N; never in the keystroke path"
 area = "automation"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
+acceptance = "Ctrl+Shift+J opens a line-numbered compose box on the focused pane with an editable draft; Enter/Ctrl+J appends a line while the box stays open and Esc/Ctrl+Shift+J closes without sending; a draft is only sent through the paste guard after an explicit confirm, and the guard's multi-line, hidden-character and PROD rules apply unchanged; a plain Send refuses a guarded draft; the compose box never shares the terminal keystroke path so typing in the box does not reach the PTY"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+notes = "2027-01-02: apps/desktop/src/compose_box.rs (ComposeTarget, ComposePlan, compose_plan, ComposeBox editor), workspace.rs (open_compose, compose_targets/counts/replan/set_target/close/fire/key, overlay, shortcut Ctrl+Shift+J), terminal_view.rs send_composed, paste_guard invariant count (paste_out 4). Tests: 10 compose_box unit tests. Limits: no Run-on-N integration yet, no persistent draft across restarts, overlay is a monospace line-numbered editor (single caret, no selection ranges beyond Select All)."
 
 [[feature]]
 id = "API-102"
