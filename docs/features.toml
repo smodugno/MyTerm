@@ -2047,11 +2047,18 @@ id = "TERM-108"
 name = "Live per-pane overrides (font, charset, colours, highlighting, read-only) from the pane context menu without reconnect"
 area = "terminal"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/download-home-edition.html"
-notes = "MobaXterm right-click menu reconfigures the running terminal (8.0); 'Live terminal configuration' (23.3)."
+acceptance = '''
+1. A pane has live overrides for font size (plus pane zoom), charset, colour scheme (five built-in schemes or the app choice), keyword highlighting (follow/on/off) and read-only; every change applies to the running session with no reconnect and no restart.
+2. The overrides open from the pane's identity-strip gear button, from Shift+right-click on the pane, and from a right-click when the mouse-paste setting leaves right-click unused.
+3. The identity strip shows a READ-ONLY or OVERRIDES badge while any override is active, and the pane menu has a Reset action back to app/session settings.
+4. Read-only blocks every input path (typing, IME composition, paste, pasted text, insert-command and terminal mouse reports) with a visible note, while output, scrolling and selection keep working.
+5. Pure model tests in apps/desktop/src/pane_overrides.rs cover defaults, effective values (override wins, font size clamped), the summary, reset and charset mapping; myterm-desktop pure tests and workspace gates pass.
+'''
+notes = "MobaXterm right-click menu reconfigures the running terminal (8.0); 'Live terminal configuration' (23.3). 2027-01-02 (TERM-108): new pure module apps/desktop/src/pane_overrides.rs (PaneOverrides: font_size, charset, scheme, highlight, read_only; effective_size/charset/scheme/highlight, summary, reset, terminal_charset; 4 unit tests). terminal_view.rs applies it live: render uses the override scheme for the palette, effective font size (clamping with zoom) and effective highlight; set_overrides/set_term_settings call session.set_charset without reconnect; gear button in the identity strip, Shift+right-click and right-click when ClickPaste::Ignore toggle a pane menu overlay (font size presets, charset, 5 schemes + App, highlight Follow/On/Off, read-only toggle, Reset overrides); strip badge OVERRIDES/READ-ONLY. Read-only blocks typed, pasted, send_input, send_paste, send_composed, paste_text, insert_command and mouse reports with a strip note. Limits: font family stays the app setting (the font override is the per-pane size); not visually checked on screen."
 
 [[feature]]
 id = "TERM-109"

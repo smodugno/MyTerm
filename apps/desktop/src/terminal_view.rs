@@ -4,6 +4,7 @@ use crate::auth_card::{AuthEvent, AuthPane, TypeAheadFate};
 use crate::connect::SshTarget;
 use crate::copy_mode::{Hints, Motion, ViCopy, ViMode};
 use crate::keys::{self, Mods};
+use crate::pane_overrides::{PaneOverrides, charset_name, terminal_charset};
 use crate::reconnect::{Ask, Link, Phase, Press, Request};
 use crate::theme::{self, c, color, lit, size};
 use crate::{
@@ -520,6 +521,10 @@ pub struct TerminalView {
     /// Keyword highlighting of output for this pane (TERM-015): `None` follows the app switch, `Some` is the
     /// saved session's own flag.
     highlight_override: Option<bool>,
+    /// TERM-108: live overrides of this pane (font size, charset, colours, highlighting, read-only).
+    overrides: PaneOverrides,
+    /// TERM-108: the pane overrides menu is open.
+    pane_menu: bool,
     /// TERM-015: the highlight rules file of this pane's folder (absolute, or relative to the config folder);
     /// `None` = built-ins plus the app-level custom file. Set when the pane opens and when saved sessions change.
     rules_spec: Option<String>,
@@ -1126,6 +1131,8 @@ impl TerminalView {
             environment: None,
             paste_pacing: None,
             highlight_override: None,
+            overrides: PaneOverrides::default(),
+            pane_menu: false,
             rules_spec: None,
             term_settings: myterm_sessions::TermSettings::default(),
             paced: None,
@@ -1292,12 +1299,17 @@ impl TerminalView {
     pub fn set_term_settings(&mut self, settings: myterm_sessions::TermSettings) {
         // Unsupported where the session's output parser isn't ours (local shells on Windows): the rest still applies.
         let _ = self.session.set_answerback(settings.answerback.clone());
-        let _ = self.session.set_charset(match settings.charset {
-            myterm_sessions::Charset::Iso8859_1 => myterm_terminal::Charset::Iso8859_1,
-            myterm_sessions::Charset::Cp437 => myterm_terminal::Charset::Cp437,
-            myterm_sessions::Charset::Cp1252 => myterm_terminal::Charset::Cp1252,
-        });
+        let charset = self.overrides.effective_charset(settings.charset);
+        let _ = self.session.set_charset(terminal_charset(charset));
         self.term_settings = settings;
+    }
+
+    /// TERM-108: changes this pane's live overrides without reconnecting and applies them at once.
+    pub fn set_overrides(&mut self, f: impl FnOnce(&mut PaneOverrides), cx: &mut Context<Self>) {
+        f(&mut self.overrides);
+        let charset = self.overrides.effective_charset(self.term_settings.charset);
+        let _ = self.session.set_charset(terminal_charset(charset));
+        cx.notify();
     }
 
     /// The live key encoding settings `key_down` and the Special keys menu share (TERM-016): the session's runtime
@@ -2338,7 +2350,7 @@ impl TerminalView {
 
     /// Input mirrored from another pane (multi-input). Never re-broadcast.
     pub fn send_input(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
-        if self.exited || self.input_blocked(cx) {
+        if self.exited || self.input_blocked(cx) || self.overrides.read_only {
             return;
         }
         self.session.scroll_to_bottom();
@@ -2350,7 +2362,7 @@ impl TerminalView {
     /// A paste mirrored from another pane (multi-input), confirmed there by that pane's rules. A PROD pane asks again
     /// for anything its own guard would ask for (BUG-021): a non-PROD source never asks for one line ending in Enter.
     pub fn send_paste(&mut self, text: &str, cx: &mut Context<Self>) {
-        if self.exited || self.input_blocked(cx) {
+        if self.exited || self.input_blocked(cx) || self.overrides.read_only {
             return;
         }
         let prod = self.link.prod();
@@ -2376,7 +2388,7 @@ impl TerminalView {
     /// AUTO-102: writes a draft that the compose box already checked (or that needs no check). Only the compose
     /// box calls this; the terminal's own paste paths keep going through `paste_guard::check`.
     pub fn send_composed(&mut self, text: &str, cx: &mut Context<Self>) {
-        if self.exited || self.input_blocked(cx) {
+        if self.exited || self.input_blocked(cx) || self.overrides.read_only {
             return;
         }
         self.settle_type_ahead(cx);
@@ -2387,6 +2399,14 @@ impl TerminalView {
 
     /// Writes user input to this pane's PTY and, while broadcasting, reports it for the other panes.
     fn typed(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
+        if self.overrides.read_only {
+            self.break_note = Some(StripNote::new(
+                "Read-only pane: input is blocked until you turn it off in the pane menu",
+                true,
+            ));
+            cx.notify();
+            return;
+        }
         if self.input_blocked(cx) {
             if !self.hold_type_ahead(&bytes, cx) {
                 self.input_held_back(cx);
@@ -2429,6 +2449,14 @@ impl TerminalView {
     }
 
     fn pasted(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.overrides.read_only {
+            self.break_note = Some(StripNote::new(
+                "Read-only pane: input is blocked until you turn it off in the pane menu",
+                true,
+            ));
+            cx.notify();
+            return;
+        }
         if self.input_blocked(cx) {
             // A paste isn't kept (how it is framed depends on the remote shell's mode); keys typed around it would
             // then arrive without it, so they go too (BUG-083).
@@ -3685,6 +3713,9 @@ impl TerminalView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if self.overrides.read_only {
+            return false;
+        }
         if ev.modifiers.secondary(cx) {
             return false;
         }
@@ -4077,6 +4108,13 @@ impl TerminalView {
     fn mouse_paste(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let right = ev.button == MouseButton::Right;
         let was_focused = self.mouse_focused(window, cx);
+        // TERM-108: Shift+right-click opens the pane overrides menu whatever the mouse-paste setting is.
+        if right && ev.modifiers.shift {
+            window.focus(&self.focus, cx);
+            self.pane_menu = !self.pane_menu;
+            cx.notify();
+            return;
+        }
         // A program that asked for the mouse gets the button instead (mc's menus, tmux); Shift pastes as before.
         let button = if right {
             mouse::Button::Right
@@ -4089,7 +4127,14 @@ impl TerminalView {
         // The same PROD state as every other guard of the pane (kept current by `rebind_safety`).
         let prod = self.link.prod();
         match click_paste(mouse_paste_setting(), right, prod) {
-            ClickPaste::Ignore => {}
+            ClickPaste::Ignore => {
+                // TERM-108: a right-click not used for paste opens the pane overrides menu.
+                if right {
+                    window.focus(&self.focus, cx);
+                    self.pane_menu = !self.pane_menu;
+                    cx.notify();
+                }
+            }
             ClickPaste::RefusedProd => {
                 window.focus(&self.focus, cx);
                 self.break_note = Some(prod_paste_note(cfg!(target_os = "macos")));
@@ -4524,6 +4569,9 @@ impl TerminalView {
         if self.exited {
             return Err("That terminal has ended: nothing was inserted.");
         }
+        if self.overrides.read_only {
+            return Err("This pane is read-only: nothing was inserted.");
+        }
         if self.input_blocked(cx) || self.link_card.is_some() || self.link_focus.is_some() {
             return Err("That terminal can't take input right now: nothing was inserted.");
         }
@@ -4537,6 +4585,14 @@ impl TerminalView {
         };
         // Nothing reaches the shell while a link card or the link list has the keyboard (R2 S3).
         if self.exited || text.is_empty() || self.link_card.is_some() || self.link_focus.is_some() {
+            return;
+        }
+        if self.overrides.read_only {
+            self.break_note = Some(StripNote::new(
+                "Read-only pane: input is blocked until you turn it off in the pane menu",
+                true,
+            ));
+            cx.notify();
             return;
         }
         // Paste guard (TERM-009 / SAFE-101, UI_SPEC §5): never send multi-line or hidden-character pastes without a
@@ -5191,6 +5247,21 @@ impl TerminalView {
                                     )
                                 })
                                 .child(
+                                    Self::pane_button("pane-menu", "gear", focused)
+                                        .tooltip(crate::files_panel::tip(
+                                            "Pane overrides (font size, charset, colours, highlighting, read-only)",
+                                            if crate::platform::IS_MAC {
+                                                &["⇧", "right-click"]
+                                            } else {
+                                                &["Shift", "right-click"]
+                                            },
+                                        ))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.pane_menu = !this.pane_menu;
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(
                                     Self::pane_button("pane-close", "close", focused)
                                         .tooltip(crate::files_panel::tip(
                                             "Close pane",
@@ -5203,6 +5274,28 @@ impl TerminalView {
                                             cx.emit(TerminalEvent::Pane(PaneAction::Close))
                                         })),
                                 ),
+                        )
+                    })
+                    .when(!self.overrides.is_default(), |d| {
+                        d.child(
+                            div()
+                                .id("pane-overrides-badge")
+                                .flex_none()
+                                .h(px(18.0))
+                                .px(px(4.0))
+                                .rounded(px(3.0))
+                                .bg(c(color::ACCENT))
+                                .text_color(c(color::ON_FILL))
+                                .text_xs()
+                                .child(if self.overrides.read_only {
+                                    "READ-ONLY"
+                                } else {
+                                    "OVERRIDES"
+                                })
+                                .tooltip(crate::files_panel::tip(
+                                    self.overrides.summary(),
+                                    &[],
+                                )),
                         )
                     })
                     .when(
@@ -5294,6 +5387,197 @@ impl TerminalView {
                 } else {
                     color::TEXT_TERTIARY
                 },
+            ))
+    }
+
+    /// TERM-108: the pane overrides menu (font size, charset, colours, highlighting, read-only).
+    fn pane_overrides_menu(&self, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        let ov = self.overrides.clone();
+        let chip =
+            |id: (&'static str, usize), on: bool, label: String| -> gpui::Stateful<gpui::Div> {
+                crate::workspace::focusable(div().id(id))
+                    .h(px(24.0))
+                    .px_2()
+                    .flex()
+                    .items_center()
+                    .rounded(px(size::R_MD))
+                    .cursor_pointer()
+                    .border_1()
+                    .border_color(c(if on {
+                        color::ACCENT
+                    } else {
+                        color::SEPARATOR_STRONG
+                    }))
+                    .when(on, |d| d.bg(c(color::SELECTED)))
+                    .hover(|s| s.bg(c(color::HOVER)))
+                    .text_size(px(size::UI_SECONDARY))
+                    .text_color(c(color::TEXT))
+                    .child(label)
+            };
+        let section = |title: &'static str, body: gpui::Div| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .text_size(px(size::CAPTION))
+                        .text_color(c(color::TEXT_SECONDARY))
+                        .child(title),
+                )
+                .child(body)
+        };
+        let mut font_row = div().flex().flex_wrap().gap_1();
+        font_row = font_row.child(
+            chip(("ov-font-app", 0), ov.font_size.is_none(), "App".into()).on_click(
+                cx.listener(|this, _, _, cx| this.set_overrides(|o| o.font_size = None, cx)),
+            ),
+        );
+        for (i, sz) in [10.0f32, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0]
+            .into_iter()
+            .enumerate()
+        {
+            let on = ov.font_size == Some(sz);
+            font_row = font_row.child(chip(("ov-font", i), on, format!("{sz:.0}")).on_click(
+                cx.listener(move |this, _, _, cx| {
+                    this.set_overrides(|o| o.font_size = Some(sz), cx)
+                }),
+            ));
+        }
+        let mut charset_row = div().flex().flex_wrap().gap_1();
+        charset_row = charset_row.child(
+            chip(("ov-charset-app", 0), ov.charset.is_none(), "App".into()).on_click(
+                cx.listener(|this, _, _, cx| this.set_overrides(|o| o.charset = None, cx)),
+            ),
+        );
+        for (i, cset) in [
+            myterm_sessions::Charset::Iso8859_1,
+            myterm_sessions::Charset::Cp437,
+            myterm_sessions::Charset::Cp1252,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let on = ov.charset == Some(cset);
+            charset_row = charset_row.child(
+                chip(("ov-charset", i), on, charset_name(cset).to_string()).on_click(cx.listener(
+                    move |this, _, _, cx| this.set_overrides(|o| o.charset = Some(cset), cx),
+                )),
+            );
+        }
+        let mut scheme_row = div().flex().flex_wrap().gap_1();
+        scheme_row = scheme_row.child(
+            chip(("ov-scheme-app", 0), ov.scheme.is_none(), "App".into()).on_click(
+                cx.listener(|this, _, _, cx| this.set_overrides(|o| o.scheme = None, cx)),
+            ),
+        );
+        for (i, s) in myterm_terminal::Scheme::ALL.into_iter().enumerate() {
+            let on = ov.scheme == Some(s);
+            scheme_row = scheme_row.child(
+                chip(("ov-scheme", i), on, s.name().to_string()).on_click(cx.listener(
+                    move |this, _, _, cx| this.set_overrides(|o| o.scheme = Some(s), cx),
+                )),
+            );
+        }
+        let mut highlight_row = div().flex().flex_wrap().gap_1();
+        highlight_row = highlight_row.child(
+            chip(("ov-hl-follow", 0), ov.highlight.is_none(), "Follow".into()).on_click(
+                cx.listener(|this, _, _, cx| this.set_overrides(|o| o.highlight = None, cx)),
+            ),
+        );
+        for (i, on) in [true, false].into_iter().enumerate() {
+            let active = ov.highlight == Some(on);
+            highlight_row = highlight_row.child(
+                chip(
+                    ("ov-hl", i),
+                    active,
+                    if on { "On" } else { "Off" }.to_string(),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.set_overrides(|o| o.highlight = Some(on), cx)
+                })),
+            );
+        }
+        let read_only = ov.read_only;
+        let ro_row = div().flex().gap_1().child(
+            chip(
+                ("ov-readonly", 0),
+                read_only,
+                if read_only {
+                    "Read-only: on"
+                } else {
+                    "Read-only: off"
+                }
+                .to_string(),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.set_overrides(|o| o.read_only = !read_only, cx)
+            })),
+        );
+        div()
+            .id("pane-overrides-menu")
+            .occlude()
+            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                this.pane_menu = false;
+                cx.notify();
+            }))
+            .w(px(340.0))
+            .p_3()
+            .rounded(px(size::R_LG))
+            .bg(c(color::RAISED))
+            .border_1()
+            .border_color(c(color::BORDER))
+            .shadow(theme::elevation(2))
+            .flex()
+            .flex_col()
+            .gap_2()
+            .text_size(px(size::UI_TEXT))
+            .text_color(c(color::TEXT))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Pane overrides · live"),
+                    )
+                    .child(
+                        div()
+                            .id("ov-close")
+                            .size(px(20.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(size::R_SM))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(c(color::HOVER)))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.pane_menu = false;
+                                cx.notify();
+                            }))
+                            .child(crate::assets::icon("close", 12.0, color::TEXT_SECONDARY)),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(px(size::CAPTION))
+                    .text_color(c(color::TEXT_TERTIARY))
+                    .child(ov.summary()),
+            )
+            .child(section("Font size", font_row))
+            .child(section("Charset", charset_row))
+            .child(section("Colours", scheme_row))
+            .child(section("Highlighting", highlight_row))
+            .child(section("Input", ro_row))
+            .child(div().flex().justify_end().child(
+                chip(("ov-reset", 0), false, "Reset overrides".into()).on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.set_overrides(|o| o.reset(), cx);
+                    },
+                )),
             ))
     }
 
@@ -5587,12 +5871,23 @@ impl Render for TerminalView {
         // Follow the app theme and Settings → Terminal (cheap: compares two bytes and a counter; rebuilds the palette,
         // or takes the new font, only after a change).
         let look = crate::theme::terminal_look(cx);
-        let key = (crate::theme::theme(), look.scheme, look.colors);
+        // TERM-108: a live per-pane colour scheme override wins over the app choice.
+        let scheme = self.overrides.effective_scheme(look.scheme);
+        let key = (crate::theme::theme(), scheme, look.colors);
         let (look_generation, base) = (look.generation, look.size);
         let new_font = (self.look_generation != Some(look_generation)).then(|| look.font.clone());
         if self.palette_key != key {
             self.palette_key = key;
-            self.palette = look.palette_for(key.0);
+            self.palette = match scheme {
+                Some(s) => {
+                    let p = s.palette();
+                    match &key.2 {
+                        Some(o) => p.with_overrides(o),
+                        None => p,
+                    }
+                }
+                None => look.palette_for(key.0),
+            };
         }
         if let Some(font) = new_font {
             self.font = font;
@@ -5602,7 +5897,7 @@ impl Render for TerminalView {
             }
             self.look_generation = Some(look_generation);
         }
-        self.font_size = crate::theme::TerminalLook::clamp_size(base + self.zoom);
+        self.font_size = self.overrides.effective_size(base, self.zoom);
         let mono = self.font.clone();
         let font_size = px(self.font_size);
         let font_id = window.text_system().resolve_font(&mono);
@@ -5686,7 +5981,7 @@ impl Render for TerminalView {
         let sel_dragging = self.selecting;
         let sb_entity = cx.entity();
         let marked = self.marked.clone();
-        let highlight_override = self.highlight_override;
+        let highlight_override = self.overrides.effective_highlight(self.highlight_override);
         let rules_spec = self.rules_spec.clone();
         let plain_hover = self
             .hover_plain
@@ -5702,6 +5997,14 @@ impl Render for TerminalView {
             cx.defer_in(window, move |_, window, cx| window.focus(&target, cx));
         }
 
+        let pane_menu = self.pane_menu.then(|| {
+            div()
+                .absolute()
+                .top(px(8.0))
+                .right(px(12.0))
+                .child(self.pane_overrides_menu(cx))
+                .into_any_element()
+        });
         div()
             .flex()
             .flex_col()
@@ -5903,7 +6206,8 @@ impl Render for TerminalView {
                         )
                     })
                     .on_action(cx.listener(Self::enter_copy_mode_action))
-                    .when_some(copy_overlay, |d, o| d.child(o)),
+                    .when_some(copy_overlay, |d, o| d.child(o))
+                    .when_some(pane_menu, |d, m| d.child(m)),
             )
             .when(self.exited, |d| d.child(self.reconnect_bar(cx)))
     }
