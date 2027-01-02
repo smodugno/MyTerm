@@ -1184,9 +1184,16 @@ id = "TUN-002"
 name = "Tunnel topology view"
 area = "tunnels"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
+mobaxterm = "both"
 source = "DES-001 R1 §2.28"
+acceptance = '''
+1. The Tunnels tab has a Topology/List toggle (header); Topology groups the saved tunnels by group in first-seen order with "Ungrouped" last and shows each tunnel's state, name, summary and carrier (or "missing session"). [all]
+2. The grouping is pure and ordered (groups first-seen, ungrouped last, members in store order) and is unit-tested; the view builds from the same helper and the desktop compiles. [all]
+Regression requirements: DES-006 F, REG-050 (no count cap), APP-011 (data page untouched). [all]
+'''
+notes = "Implemented 2027-01-01 (branch feat/tun-002-tunnel-topology-view): myterm_tunnels::topology groups tunnels by group (first-seen order, ungrouped last) and TunnelsView gains a Topology/List header toggle plus a grouped overview (group header with count, then each tunnel's state chip, name and 'summary · via carrier'); the List view keeps its actions. Tests: 1 tunnels unit test for grouping/order; clippy --workspace-affected crates -D warnings and cargo check -p myterm-desktop. Limits: no GPUI test of the panel and no manual on-screen pass in this session (the toggle/panel are compile-checked), and the topology view is read-only (start/stop/edit/delete stay in List). See docs/features.toml TUN-002."
 
 [[feature]]
 id = "SER-001"
