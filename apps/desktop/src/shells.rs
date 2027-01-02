@@ -197,7 +197,8 @@ pub fn session_command(
             "",
             0,
             &env,
-        );
+        )
+        .with_fields(&e.fields);
         myterm_sessions::variables::expand(d, &f)
     });
     let dir = working_dir

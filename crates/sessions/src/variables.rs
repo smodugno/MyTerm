@@ -25,6 +25,8 @@ pub struct Fields<'a> {
     pub port: u16,
     /// The process environment for `${env:VAR}` (`${env:...}`).
     pub env: &'a HashMap<String, String>,
+    /// SESS-116: custom fields for `${field:KEY}` (`${field:...}`); absent = every field is empty.
+    pub field_values: Option<&'a std::collections::BTreeMap<String, String>>,
 }
 
 impl<'a> Fields<'a> {
@@ -43,7 +45,14 @@ impl<'a> Fields<'a> {
             user,
             port,
             env,
+            field_values: None,
         }
+    }
+
+    /// Adds the session's custom fields (own plus folder-inherited) for `${field:KEY}` expansion (SESS-116).
+    pub fn with_fields(mut self, fields: &'a std::collections::BTreeMap<String, String>) -> Self {
+        self.field_values = Some(fields);
+        self
     }
 
     /// The fields of a saved session: its name/host/user/port (SSH port 22 when none) and the given local user
@@ -61,6 +70,7 @@ impl<'a> Fields<'a> {
             user: e.user.as_deref().unwrap_or(""),
             port: e.port.unwrap_or(22),
             env,
+            field_values: Some(&e.fields),
         }
     }
 }
@@ -92,6 +102,13 @@ pub fn expand(template: &str, f: &Fields<'_>) -> String {
 fn resolve(name: &str, f: &Fields<'_>) -> String {
     if let Some(var) = name.strip_prefix("env:") {
         return f.env.get(var).cloned().unwrap_or_default();
+    }
+    if let Some(key) = name.strip_prefix("field:") {
+        return f
+            .field_values
+            .and_then(|m| m.get(key))
+            .cloned()
+            .unwrap_or_default();
     }
     match name {
         "local_user" => f.local_user.to_string(),
@@ -220,6 +237,32 @@ mod tests {
         assert_eq!(f2.port, 22);
         assert_eq!(f2.user, "");
         assert_eq!(f2.local_user, "");
+    }
+
+    #[test]
+    fn field_variables_expand_from_custom_fields_and_missing_ones_are_empty() {
+        let env = HashMap::new();
+        let mut map = std::collections::BTreeMap::new();
+        map.insert("site".to_string(), "DC-East".to_string());
+        map.insert("rack".to_string(), "B7".to_string());
+        let f = fields("alice", "web-1", "203.0.113.9", "deploy", 22, &env).with_fields(&map);
+        assert_eq!(
+            expand("${field:site}/${field:rack}/${field:nope}/${session}", &f),
+            "DC-East/B7//web-1"
+        );
+        // Without fields every ${field:...} is empty, never an error.
+        let plain = fields("alice", "web-1", "203.0.113.9", "deploy", 22, &env);
+        assert_eq!(expand("x${field:site}y", &plain), "xy");
+        // for_entry reads the session's own fields.
+        let mut e = Entry {
+            id: "s1".into(),
+            name: "web-1".into(),
+            host: "h".into(),
+            ..Default::default()
+        };
+        e.fields.insert("vendor".to_string(), "ACME".to_string());
+        let fe = Fields::for_entry(&e, None, &env);
+        assert_eq!(expand("${field:vendor}", &fe), "ACME");
     }
 
     #[test]

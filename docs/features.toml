@@ -3055,11 +3055,18 @@ id = "SESS-116"
 name = "Custom fields per session/folder (site, asset tag, vendor, rack…): typed key/values, inherited from folders, searchable, usable as ${field} variables"
 area = "sessions"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "none"
 source = "Royal TSX custom properties and custom fields (royalapps.com/ts/mac/features-all)"
-notes = "Never holds secrets (a field that looks like a secret is refused, like inline secrets in UI_SPEC §7); stored in the session TOML so linked folders share it; filterable in the box and SESS-113 smart folders."
+acceptance = '''
+1. A session (`fields`) and a folder record (`FolderRecord::fields`) hold plain key/value custom fields, optional and round-tripped in TOML, omitted when empty; at most 16 fields, keys 1–32 letters/digits/._- starting with a letter, values one line of at most 200 characters. [all]
+2. Secret-looking keys (password, passwd, secret, token, key, credential parts) are refused with a clear message; a field never holds a secret. [all]
+3. Inheritance: a session inherits the fields of its folder and every ancestor folder (root down, nearer folder wins), and its own fields win over all; other folders and look-alike prefix paths are not inherited. [all]
+4. Custom fields are searchable: a session's own fields (keys and values) match the sidebar/box filter through `Entry::search_text`/`Entry::matches`. [all]
+5. `${field:NAME}` expands in usernames and remote commands (and local working directories) through `myterm_sessions::variables`, using the effective fields (own plus folder-inherited, resolved by `Store::entry_with_fields` when connecting); an unknown field is empty and an expanded invalid user is refused. [all]
+'''
+notes = "Never holds secrets (a field that looks like a secret is refused, like inline secrets in UI_SPEC §7); stored in the session TOML so linked folders share it; filterable in the box and SESS-113 smart folders. Implemented 2027-01-02 (branch feat/sess-116-custom-fields): new crates/sessions/src/fields.rs (validate_key/value/fields, effective_fields root-to-leaf with session override, 6 unit tests incl. Store::entry_with_fields and search); Entry.fields and FolderRecord.fields (TOML round-trip, omitted when empty); Entry::search_text includes field keys and values; variables::Fields gains with_fields and `${field:NAME}` (unknown = empty); connect::from_entry and shells::session_command expand with the session's fields; Workspace::open_entry merges folder-inherited fields into a connect copy without changing the store. Desktop test custom_fields_expand_in_username_and_remote_command. Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-sessions --lib fields / variables, cargo test -p myterm-desktop custom_fields_expand, cargo xtask status --check. Limits: no key/value editor UI yet (fields are set in the session or folder TOML); inherited folder fields are resolved for variables and not merged into the sidebar search text; not visually checked."
 
 [[feature]]
 id = "SESS-117"

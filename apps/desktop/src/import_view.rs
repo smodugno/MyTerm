@@ -669,10 +669,12 @@ mod tests {
                 myterm_sessions::FolderRecord {
                     path: vec!["DC".into()],
                     highlight_rules: None,
+                    fields: Default::default(),
                 },
                 myterm_sessions::FolderRecord {
                     path: vec!["Lab".into()],
                     highlight_rules: None,
+                    fields: Default::default(),
                 },
             ],
             labels: Default::default(),

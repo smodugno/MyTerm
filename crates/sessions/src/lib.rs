@@ -12,6 +12,7 @@ pub mod csv_json;
 pub mod demo;
 pub mod env_forward;
 pub mod env_labels;
+pub mod fields;
 pub mod mobaxterm;
 pub mod mremoteng;
 pub mod putty;
@@ -26,6 +27,7 @@ pub mod linked;
 pub mod login_steps;
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use myterm_trash::{self as trash};
@@ -859,6 +861,10 @@ pub struct Entry {
     /// first in that order, the rest follow by name. Absent = by name. Cleared when the session leaves the folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<u32>,
+    /// SESS-116: custom fields of this session (plain key/value text, never secrets); a folder can add inherited
+    /// fields (see `fields::effective_fields`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fields: BTreeMap<String, String>,
     #[serde(skip)]
     pub origin: Origin,
 }
@@ -937,6 +943,23 @@ impl Store {
     pub fn highlight_for(&self, entry: &Entry, app_enabled: bool) -> HighlightResolution {
         let folder = self.folder_record(&entry.folder);
         resolve_highlight(Some(entry), folder, app_enabled)
+    }
+
+    /// SESS-116: the custom fields of `entry` with the fields inherited from its folders merged in.
+    pub fn effective_fields(&self, entry: &Entry) -> BTreeMap<String, String> {
+        fields::effective_fields(entry, &self.folder_records)
+    }
+
+    /// SESS-116: a copy of `entry` whose `fields` are the effective fields (own plus inherited); used when connecting
+    /// so `${field:NAME}` sees the inherited values. The store is never changed.
+    pub fn entry_with_fields(&self, entry: &Entry) -> Entry {
+        let merged = self.effective_fields(entry);
+        if merged == entry.fields {
+            return entry.clone();
+        }
+        let mut out = entry.clone();
+        out.fields = merged;
+        out
     }
 }
 
@@ -1172,7 +1195,7 @@ impl Entry {
     /// The lower-cased text [`Entry::matches`] searches. A list that filters many entries per keystroke keeps
     /// this per entry and calls [`search_text_matches`], instead of building it again for every entry.
     pub fn search_text(&self) -> String {
-        format!(
+        let mut s = format!(
             "{} {} {} {} {} {}",
             self.name,
             self.host,
@@ -1180,8 +1203,15 @@ impl Entry {
             self.user.as_deref().unwrap_or(""),
             self.folder.join("/"),
             self.environment.as_deref().unwrap_or("")
-        )
-        .to_lowercase()
+        );
+        // SESS-116: custom fields are searchable by key and value.
+        for (k, v) in &self.fields {
+            s.push(' ');
+            s.push_str(k);
+            s.push(' ');
+            s.push_str(v);
+        }
+        s.to_lowercase()
     }
 }
 
@@ -1212,6 +1242,9 @@ pub struct FolderRecord {
     /// `None` inherits the session/app setting. Absent in older files, so they keep reading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub highlight_rules: Option<String>,
+    /// SESS-116: custom fields inherited by every session under this folder (nearer folders and the session win).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fields: BTreeMap<String, String>,
 }
 
 /// The persisted state of the store: sessions, their explicit folders and those folders' highlight rules.
@@ -1965,6 +1998,7 @@ impl Store {
                 self.folder_records.push(FolderRecord {
                     path: full,
                     highlight_rules: None,
+                    fields: BTreeMap::new(),
                 });
                 true
             }
@@ -2099,6 +2133,7 @@ impl Store {
                     None => self.folder_records.push(FolderRecord {
                         path: path.clone(),
                         highlight_rules: rules,
+                        fields: BTreeMap::new(),
                     }),
                 }
                 true
@@ -2290,6 +2325,7 @@ impl Store {
                     records.push(FolderRecord {
                         path: prefix.clone(),
                         highlight_rules: None,
+                        fields: BTreeMap::new(),
                     });
                 }
             }
