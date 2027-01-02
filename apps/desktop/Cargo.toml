@@ -39,6 +39,8 @@ myterm-sshterm = { path = "../../crates/sshterm" }
 myterm-runon = { path = "../../crates/runon" }
 myterm-sessionlog = { path = "../../crates/sessionlog" }
 myterm-highlight = { path = "../../crates/highlight" }
+# The bounded local trash behind Recently deleted (SESS-119).
+myterm-trash = { path = "../../crates/trash" }
 # RDP in a tab (PROTO-003): the helper-process client and the shared certificate pins. IronRDP itself is in the
 # separate myterm-rdp-engine executable, never linked here (RDP_EMBED_R1 B1).
 myterm-rdp = { path = "../../crates/rdp" }

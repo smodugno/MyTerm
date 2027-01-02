@@ -16,6 +16,7 @@ use crate::splits::Splits;
 use crate::terminal_view::{Identity, PaneAction, TerminalEvent, TerminalView};
 use crate::text_input::TextInput;
 use crate::theme::{self, c, color, size};
+use crate::trash_view::TrashView;
 use crate::tunnels_view::TunnelsView;
 use crate::*;
 use compose_box::{ComposeBox, ComposeTarget};
@@ -249,6 +250,8 @@ enum Tab {
     Help(Entity<HelpView>),
     Credentials(Entity<CredentialsView>),
     Tunnels(Entity<TunnelsView>),
+    /// SESS-119: the bounded local trash with one-click restore.
+    Trash(Entity<TrashView>),
     NetTools(Entity<NettoolsView>),
     /// SSH keys, agent and known hosts (SSH-014, SSH-111).
     Keys(Entity<KeysView>),
@@ -299,6 +302,7 @@ impl Tab {
             Tab::Help(v) => v.entity_id().as_u64(),
             Tab::Credentials(v) => v.entity_id().as_u64(),
             Tab::Tunnels(v) => v.entity_id().as_u64(),
+            Tab::Trash(v) => v.entity_id().as_u64(),
             Tab::NetTools(v) => v.entity_id().as_u64(),
             Tab::Keys(v) => v.entity_id().as_u64(),
             Tab::RunOn(v) => v.entity_id().as_u64(),
@@ -316,6 +320,7 @@ impl Tab {
             Tab::Help(_) => "Help".into(),
             Tab::Credentials(_) => "Credentials".into(),
             Tab::Tunnels(_) => "Tunnels".into(),
+            Tab::Trash(_) => "Recently deleted".into(),
             Tab::NetTools(_) => "Network tools".into(),
             Tab::Keys(_) => "SSH keys".into(),
             Tab::RunOn(_) => "Run on hosts".into(),
@@ -337,6 +342,7 @@ impl Tab {
             Tab::Help(v) => Some(v.clone().into()),
             Tab::Credentials(v) => Some(v.clone().into()),
             Tab::Tunnels(v) => Some(v.clone().into()),
+            Tab::Trash(v) => Some(v.clone().into()),
             Tab::NetTools(v) => Some(v.clone().into()),
             Tab::Keys(v) => Some(v.clone().into()),
             Tab::RunOn(v) => Some(v.clone().into()),
@@ -355,6 +361,7 @@ impl Tab {
             Tab::Help(_) => "book",
             Tab::Credentials(_) => "key",
             Tab::Tunnels(_) => "link",
+            Tab::Trash(_) => "trash",
             Tab::NetTools(_) => "globe",
             Tab::Keys(_) => "lock",
             Tab::RunOn(_) => "server",
@@ -3274,6 +3281,7 @@ impl Workspace {
             Some(Tab::Home) => window.focus(&self.home_focus, cx),
             Some(Tab::Credentials(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Tunnels(v)) => window.focus(&v.focus_handle(cx), cx),
+            Some(Tab::Trash(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::NetTools(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::Keys(v)) => window.focus(&v.focus_handle(cx), cx),
             Some(Tab::RunOn(v)) => window.focus(&v.focus_handle(cx), cx),
@@ -3318,6 +3326,7 @@ impl Workspace {
             Tab::Help(v) => window.focus(&v.read(cx).focus_handle(cx), cx),
             Tab::Credentials(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Tunnels(v) => window.focus(&v.focus_handle(cx), cx),
+            Tab::Trash(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::NetTools(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::Keys(v) => window.focus(&v.focus_handle(cx), cx),
             Tab::RunOn(v) => window.focus(&v.focus_handle(cx), cx),
@@ -4006,6 +4015,80 @@ impl Workspace {
         }
         self.tabs.push(Tab::Tunnels(view));
         self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// SESS-119: the "Recently deleted" tab (one per window); lists the shared trash and restores by UUID.
+    fn open_trash(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
+        if let Some(i) = self.tabs.iter().position(|t| matches!(t, Tab::Trash(_))) {
+            if let Some(Tab::Trash(v)) = self.tabs.get(i) {
+                v.update(cx, |v, cx| v.refresh(cx));
+            }
+            self.activate(i, window, cx);
+            return;
+        }
+        let loader: crate::trash_view::Loader = std::rc::Rc::new(|_| {
+            crate::trash_view::trash_path()
+                .map(|p| myterm_trash::open(p).entries())
+                .unwrap_or_default()
+        });
+        let weak = cx.weak_entity();
+        let restorer: crate::trash_view::Restorer = std::rc::Rc::new(move |id, cx| {
+            weak.update(cx, |ws, cx| ws.restore_deleted_entry(id, cx))
+                .map_err(|_| "The window is closing.".to_string())?
+        });
+        let view = cx.new(|cx| TrashView::new(loader, restorer, cx));
+        self.tabs.push(Tab::Trash(view));
+        self.activate(self.tabs.len() - 1, window, cx);
+    }
+
+    /// Restores one trashed object by UUID through its store (sessions/folders or tunnels).
+    fn restore_deleted_entry(
+        &mut self,
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> Result<String, String> {
+        let Some(path) = crate::trash_view::trash_path() else {
+            return Err("No data folder is available.".into());
+        };
+        let Some(entry) = myterm_trash::open(&path).find(id).cloned() else {
+            return Err("That item is no longer in Recently deleted.".into());
+        };
+        let name = entry.name.clone();
+        match entry.kind {
+            myterm_trash::Kind::Session | myterm_trash::Kind::Folder => {
+                let store = self
+                    .store
+                    .as_mut()
+                    .ok_or("Saved sessions are unavailable.")?;
+                match store.restore_deleted(id) {
+                    Ok(Some(_)) => {
+                        self.reset_tree_index();
+                        Ok(format!("Restored \u{201c}{name}\u{201d}."))
+                    }
+                    Ok(None) => Err(format!(
+                        "\u{201c}{name}\u{201d} is already saved or no longer in the trash."
+                    )),
+                    Err(e) => Err(format!("Couldn't restore \u{201c}{name}\u{201d}: {e}")),
+                }
+            }
+            myterm_trash::Kind::Tunnel => {
+                let mut store = crate::tunnels_view::open_store()?;
+                match store.restore_deleted(id) {
+                    Ok(Some(_)) => {
+                        if let Some(v) = self.tunnels.clone() {
+                            v.update(cx, |v, cx| v.reload_store(cx));
+                        }
+                        Ok(format!("Restored \u{201c}{name}\u{201d}."))
+                    }
+                    Ok(None) => Err(format!(
+                        "\u{201c}{name}\u{201d} is already saved or no longer in the trash."
+                    )),
+                    Err(e) => Err(format!("Couldn't restore \u{201c}{name}\u{201d}: {e}")),
+                }
+            }
+            myterm_trash::Kind::Template => Err("Templates can't be restored yet.".to_string()),
+        }
     }
 
     /// The sessions the sidebar selection stands for: selected sessions, then every session in selected folders
@@ -4754,6 +4837,22 @@ impl Workspace {
                             )
                             .child(
                                 div()
+                                    .id("sidebar-trash")
+                                    .size(px(24.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(size::R_SM))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(c(color::HOVER)))
+                                    .tooltip(crate::files_panel::tip("Recently deleted", &[]))
+                                    .on_click(
+                                        cx.listener(|ws, _, window, cx| ws.open_trash(window, cx)),
+                                    )
+                                    .child(icon("trash", 16.0, color::TEXT_SECONDARY)),
+                            )
+                            .child(
+                                div()
                                     .id("sidebar-new")
                                     .size(px(24.0))
                                     .flex()
@@ -5287,6 +5386,7 @@ impl Workspace {
                 | Tab::Help(_)
                 | Tab::Credentials(_)
                 | Tab::Tunnels(_)
+                | Tab::Trash(_)
                 | Tab::NetTools(_)
                 | Tab::Keys(_)
                 | Tab::RunOn(_)
@@ -5682,6 +5782,7 @@ impl Render for Workspace {
                 window.focus_prev(cx)
             }))
             .on_action(cx.listener(|ws, _: &OpenTunnels, window, cx| ws.open_tunnels(window, cx)))
+            .on_action(cx.listener(|ws, _: &OpenTrash, window, cx| ws.open_trash(window, cx)))
             .on_action(cx.listener(|ws, _: &SaveWorkspace, window, cx| {
                 ws.open_name_sheet(workspaces_view::NameMode::SaveWorkspace, window, cx)
             }))
@@ -13402,6 +13503,7 @@ mod settings_scroll_ui_tests {
             Tab::Help(v) => ("Help", v.read(cx).scroll().clone()),
             Tab::Credentials(v) => ("Credentials", v.read(cx).scroll.clone()),
             Tab::Tunnels(v) => ("Tunnels", v.read(cx).scroll.clone()),
+            Tab::Trash(v) => ("Recently deleted", v.read(cx).scroll.clone()),
             Tab::NetTools(v) => ("Network tools", v.read(cx).scroll.clone()),
             Tab::Keys(v) => ("SSH keys", v.read(cx).scroll.clone()),
             Tab::RunOn(v) => ("Run on hosts", v.read(cx).scroll.clone()),

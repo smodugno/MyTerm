@@ -60,7 +60,7 @@ impl Focusable for TunnelsView {
     }
 }
 
-fn open_store() -> Result<TunnelStore, String> {
+pub(crate) fn open_store() -> Result<TunnelStore, String> {
     let path = if std::env::var_os("myterm_DEMO").is_some() {
         Some(
             std::env::temp_dir()
@@ -153,6 +153,12 @@ impl TunnelsView {
         self.form = None;
         self.confirm_delete = None;
         self.notice = None;
+        cx.notify();
+    }
+
+    /// Re-reads tunnels.toml after a tunnel was restored from the trash outside this tab (SESS-119).
+    pub fn reload_store(&mut self, cx: &mut Context<Self>) {
+        self.store = open_store();
         cx.notify();
     }
 
