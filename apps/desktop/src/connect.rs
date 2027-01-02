@@ -745,7 +745,8 @@ pub fn from_entry(e: &Entry) -> Result<SshTarget, String> {
     // expanded before validation, so what is checked is what will be used.
     let local = local_user();
     let env: HashMap<String, String> = std::env::vars().collect();
-    let fields = myterm_sessions::variables::Fields::for_entry(e, local.as_deref(), &env);
+    let fields = myterm_sessions::variables::Fields::for_entry(e, local.as_deref(), &env)
+        .with_fields(&e.fields);
     let user = e
         .user
         .as_deref()
@@ -2380,6 +2381,22 @@ mod tests {
         let mut both = e.clone();
         both.ssh.remote_command = Some("sudo -i".into());
         assert!(from_entry(&both).is_err());
+    }
+
+    /// SESS-116: custom fields expand as `${field:NAME}` in the username and the remote command; an unknown
+    /// field is empty, and the effective fields (own plus folder-inherited) are what connect sees.
+    #[test]
+    fn custom_fields_expand_in_username_and_remote_command() {
+        let mut e = myterm_sessions::entry("web-1", "203.0.2.10", Some("${field:login}"), None);
+        e.fields.insert("login".to_string(), "deploy".to_string());
+        e.fields.insert("site".to_string(), "DC-East".to_string());
+        e.ssh.remote_command = Some("echo ${field:site} ${field:missing}".into());
+        let t = from_entry(&e).expect("valid");
+        assert_eq!(t.user.as_deref(), Some("deploy"));
+        assert_eq!(t.options.remote_command.as_deref(), Some("echo DC-East "));
+        // A field value that expands to an invalid user is refused.
+        e.fields.insert("login".to_string(), "bad user".to_string());
+        assert!(from_entry(&e).is_err());
     }
 
     /// SSH-103: locale and custom environment forwarding reach the system ssh command as SendEnv options and

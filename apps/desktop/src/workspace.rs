@@ -1382,6 +1382,14 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // SESS-116: connecting uses the session's own fields plus those inherited from its folders, so
+        // `${field:NAME}` expands in usernames and commands; the store is never changed.
+        let with_fields = self
+            .store
+            .as_ref()
+            .filter(|_| !entry.folder.is_empty() || !entry.fields.is_empty())
+            .map(|s| s.entry_with_fields(entry));
+        let entry = with_fields.as_ref().unwrap_or(entry);
         if !entry.id.is_empty() {
             crate::app_settings::push_recent(&mut self.recent, &entry.id);
             self.save_settings();
