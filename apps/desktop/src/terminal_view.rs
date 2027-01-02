@@ -402,6 +402,8 @@ pub enum TerminalEvent {
     Pane(PaneAction),
     /// TERM-125: the user ran this command line here (echo-checked; see `cmd_history`). The workspace records it.
     Command(String),
+    /// SESS-112: a connection attempt reached a result (ok, auth failed, host-key stop, unreachable).
+    Health(crate::health::ConnectResult),
 }
 
 /// The identity strip's pane buttons (APP_REVIEW_R1 #5). The workspace runs them through the same split and close
@@ -578,6 +580,8 @@ pub struct TerminalView {
     _find_events: Option<Subscription>,
     /// Built-in-engine SSH: progress, sign-in cards and notes for this pane's connection (auth_card.rs).
     auth: Option<Entity<AuthPane>>,
+    /// SESS-112: the last connection result this pane reported (to record session health once per change).
+    health: Option<crate::health::ConnectResult>,
     /// When the pane's current session started (the first open, or the last reconnect).
     opened: std::time::Instant,
     _auth_events: Option<Subscription>,
@@ -1123,6 +1127,7 @@ impl TerminalView {
             find: None,
             _find_events: None,
             auth: None,
+            health: None,
             opened: std::time::Instant::now(),
             _auth_events: None,
             _io: io,
@@ -1202,27 +1207,37 @@ impl TerminalView {
         let auth = cx.new(|cx| AuthPane::new(requests, prod, pty, focus, cx));
         // Type-ahead belongs to one connection attempt.
         self.drop_type_ahead(cx);
-        self._auth_events = Some(cx.subscribe(&auth, |this, _, ev: &AuthEvent, cx| match ev {
-            AuthEvent::Changed => {
-                this.settle_type_ahead(cx);
-                cx.emit(TerminalEvent::Attention);
-                cx.notify();
-            }
-            AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
-            AuthEvent::Remembered {
-                session,
-                credential,
-                label,
-            } => cx.emit(TerminalEvent::AssignCredential {
-                session: session.clone(),
-                credential: credential.clone(),
-                label: label.clone(),
+        self.health = None;
+        self._auth_events = Some(
+            cx.subscribe(&auth, |this, pane, ev: &AuthEvent, cx| match ev {
+                AuthEvent::Changed => {
+                    this.settle_type_ahead(cx);
+                    let got = pane.read(cx).health_result();
+                    if got.is_some() && got != this.health {
+                        this.health = got;
+                        if let Some(h) = got {
+                            cx.emit(TerminalEvent::Health(h));
+                        }
+                    }
+                    cx.emit(TerminalEvent::Attention);
+                    cx.notify();
+                }
+                AuthEvent::CloseRequested => cx.emit(TerminalEvent::CloseRequested),
+                AuthEvent::Remembered {
+                    session,
+                    credential,
+                    label,
+                } => cx.emit(TerminalEvent::AssignCredential {
+                    session: session.clone(),
+                    credential: credential.clone(),
+                    label: label.clone(),
+                }),
+                AuthEvent::Note(n) => {
+                    push_note(&mut this.notes, n.clone());
+                    cx.notify();
+                }
             }),
-            AuthEvent::Note(n) => {
-                push_note(&mut this.notes, n.clone());
-                cx.notify();
-            }
-        }));
+        );
         self.auth = Some(auth);
     }
 

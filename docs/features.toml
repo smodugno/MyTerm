@@ -2876,11 +2876,18 @@ id = "SESS-112"
 name = "Connection health in the session tree: last connected, last result (ok / auth failed / host-key stop / unreachable), on-demand reachability check"
 area = "sessions"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "MobaXterm ping from session menu (changelog 10.0, 24.1); owner request 'cool ssh/connections manager'"
-notes = "No background polling (ENGINEERING_RULES §4 idle 0 %); check only on user action or on connect; metadata is local, never in shared/linked files."
+acceptance = '''
+1. Each saved session row shows a health dot for its last recorded result (ok, auth failed, host-key stop, unreachable) and its tooltip shows last connected (UTC) and last result.
+2. A connection attempt reports its result once (built-in and system SSH sign-in): ok stamps last connected, Failure::Other classifies to auth failed or unreachable and Failure::HostKey to host-key stop.
+3. The session context menu has "Check reachability": one on-demand TCP connect with a short timeout run off the UI thread, updating last result (never last connected) and reporting reachable/unreachable in the banner; nothing polls in the background.
+4. Health metadata is stored only in the local profile data folder (health.json), never in sessions.toml, linked folders or shared files; demo mode never persists it.
+5. Pure tests in apps/desktop/src/health.rs cover recording/timestamps/summary, failure classification, UTC formatting, file round-trip and a TCP reachability check against a local listener.
+'''
+notes = "No background polling (ENGINEERING_RULES §4 idle 0 %); check only on user action or on connect; metadata is local, never in shared/linked files. 2027-01-02 (SESS-112): new pure apps/desktop/src/health.rs (ConnectResult, classify_failure, HealthEntry, HealthStore record_result/record_check/summary, format_utc, check_reachability via TcpStream::connect_timeout, local health.json load/save through myterm_paths::store::write_atomic; 5 unit tests). AuthPane::health_result maps connected/signed_in to ok, Failure::HostKey to host-key stop and Failure::Other via classify_failure; TerminalView emits TerminalEvent::Health once per change and Workspace records it under the saved session id. Session tree row shows a coloured dot and the tooltip appends last connected/last result; session context menu adds Check reachability (background TCP check, banner result). Limits: non-SSH stream/local sessions don't report connect outcomes (only the menu check); reachability check is a TCP connect, not an application-level probe; not visually checked on screen."
 
 [[feature]]
 id = "SESS-113"

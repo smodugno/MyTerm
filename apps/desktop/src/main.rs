@@ -22,6 +22,7 @@ mod file_conn;
 mod file_list;
 mod files_auto;
 mod files_panel;
+mod health;
 mod help_view;
 mod highlight_view;
 mod host_index;
