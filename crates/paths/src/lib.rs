@@ -77,6 +77,58 @@ pub const MARKER: &str = "MyTerm.portable";
 pub const DATA: &str = "data";
 /// The portable data folder of a macOS app bundle, next to the bundle (never inside it).
 pub const MAC_DATA: &str = "MyTerm Data";
+/// APP-103: environment variable that selects an explicit profile/data folder.
+pub const PROFILE_ENV: &str = "MYTERM_PROFILE_DIR";
+
+/// A `--profile <dir>` given on the command line (set before the first `layout()` call).
+static PROFILE: OnceLock<PathBuf> = OnceLock::new();
+
+/// APP-103: select the profile folder from the command line (`--profile <dir>`). Wins over [`PROFILE_ENV`] and
+/// portable mode. Call before anything uses [`layout()`].
+pub fn set_profile(path: PathBuf) {
+    let _ = PROFILE.set(path);
+}
+
+/// APP-103: parse `--profile <dir>` / `--profile=<dir>` from the process arguments. The folder must be a full path.
+pub fn parse_profile_arg<I>(args: I) -> Result<Option<PathBuf>, String>
+where
+    I: IntoIterator<Item = OsString>,
+{
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        let text = arg.to_string_lossy();
+        let value = if text == "--profile" {
+            Some(
+                args.next()
+                    .ok_or_else(|| "--profile needs a folder".to_string())?,
+            )
+        } else {
+            text.strip_prefix("--profile=").map(OsString::from)
+        };
+        if let Some(v) = value {
+            let s = v.to_string_lossy();
+            let s = s.trim();
+            if s.is_empty() {
+                return Err("--profile needs a folder".into());
+            }
+            let p = PathBuf::from(s);
+            if !p.is_absolute() {
+                return Err("--profile needs a full path".into());
+            }
+            return Ok(Some(p));
+        }
+    }
+    Ok(None)
+}
+
+/// The profile folder: the CLI value wins, then a full path in [`PROFILE_ENV`].
+fn profile_dir(cli: Option<PathBuf>, env: Option<OsString>) -> Option<PathBuf> {
+    cli.or_else(|| {
+        env.filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    })
+}
 
 /// The operating-system conventions to resolve for (a parameter, so every OS's layout is unit-tested on every OS).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,6 +159,10 @@ pub enum Mode {
     Portable {
         root: PathBuf,
     },
+    /// APP-103: an explicit profile/data folder (CLI `--profile` or [`PROFILE_ENV`]).
+    Profile {
+        root: PathBuf,
+    },
 }
 
 /// What [`Layout::resolve`] looks at: the OS rules, the executable's path and the environment.
@@ -117,6 +173,8 @@ pub struct Probe<'a> {
     pub var: &'a dyn Fn(&str) -> Option<OsString>,
     /// The Windows package (MSIX) this process runs from: its full name; `None` = not packaged.
     pub package: Option<String>,
+    /// APP-103: the explicit profile folder, when one was chosen (wins over portable mode).
+    pub profile: Option<PathBuf>,
 }
 
 impl Probe<'static> {
@@ -127,6 +185,7 @@ impl Probe<'static> {
             exe: std::env::current_exe().ok(),
             var: &|k| std::env::var_os(k),
             package: myterm_package_identity::current().map(|p| p.display_name().to_owned()),
+            profile: profile_dir(PROFILE.get().cloned(), std::env::var_os(PROFILE_ENV)),
         }
     }
 }
@@ -164,6 +223,38 @@ impl Layout {
                 && p.exe.as_deref().is_some_and(|exe| {
                     var("ProgramFiles").is_some_and(|pf| in_store_folder(exe, Path::new(&pf)))
                 }));
+        // APP-103: an explicit profile folder (CLI flag or env var) wins over portable mode. A folder that can't
+        // be written is loaded read-only: shared configs are read, never modified, and nothing falls back to the
+        // profile directories.
+        if let Some(root) = p.profile.clone() {
+            let read_only = check_writable(&root).err().map(|e| {
+                if root.exists() {
+                    format!(
+                        "The profile folder {} is read-only ({e}). MyTerm loads it read-only: changes to settings, sessions and logs are not saved, and nothing is written to another folder instead.",
+                        root.display()
+                    )
+                } else {
+                    format!(
+                        "The profile folder {} can't be created or written ({e}). MyTerm is running read-only: changes to settings, sessions and logs are not saved.",
+                        root.display()
+                    )
+                }
+            });
+            return Layout {
+                mode: Mode::Profile { root: root.clone() },
+                read_only,
+                note: None,
+                marker_ignored: false,
+                package: p.package.clone(),
+                store,
+                home,
+                config: Some(root.clone()),
+                logs: Some(root.join("logs")),
+                cache: Some(root.join("cache")),
+                known_hosts: None,
+                vault: Some(root.join("vault")),
+            };
+        }
         let found = match p.exe.as_deref().filter(|_| !store) {
             Some(exe) => find_portable(p.os, exe, home.as_deref()),
             None => Found::default(),
@@ -237,6 +328,11 @@ impl Layout {
         matches!(self.mode, Mode::Portable { .. })
     }
 
+    /// True when an explicit profile folder is used (APP-103: `--profile` or [`PROFILE_ENV`]).
+    pub fn is_profile(&self) -> bool {
+        matches!(self.mode, Mode::Profile { .. })
+    }
+
     /// The Windows package (MSIX, Microsoft Store) this process runs from, by full name; `None` = Windows reports
     /// no package identity. For "is this the Store copy" ask [`Layout::is_store_build`].
     pub fn package(&self) -> Option<&str> {
@@ -254,7 +350,7 @@ impl Layout {
     pub fn portable_root(&self) -> Option<&Path> {
         match &self.mode {
             Mode::Portable { root } => Some(root),
-            Mode::Installed => None,
+            Mode::Installed | Mode::Profile { .. } => None,
         }
     }
 
@@ -326,6 +422,10 @@ impl Layout {
             (Mode::Portable { root }, None) => format!("Portable: {}", root.display()),
             (Mode::Portable { root }, Some(_)) => {
                 format!("Portable, read-only: {}", root.display())
+            }
+            (Mode::Profile { root }, None) => format!("Profile: {}", root.display()),
+            (Mode::Profile { root }, Some(_)) => {
+                format!("Profile, read-only: {}", root.display())
             }
         }
     }
@@ -563,11 +663,22 @@ mod tests {
         vars: &HashMap<String, OsString>,
         package: Option<&str>,
     ) -> Layout {
+        resolve_with_profile(os, exe, vars, package, None)
+    }
+
+    fn resolve_with_profile(
+        os: Os,
+        exe: Option<&Path>,
+        vars: &HashMap<String, OsString>,
+        package: Option<&str>,
+        profile: Option<&Path>,
+    ) -> Layout {
         Layout::resolve(&Probe {
             os,
             exe: exe.map(Path::to_path_buf),
             var: &|k| vars.get(k).cloned(),
             package: package.map(str::to_owned),
+            profile: profile.map(Path::to_path_buf),
         })
     }
 
@@ -586,6 +697,76 @@ mod tests {
             std::fs::write(dir.join(MARKER), b"").expect("marker");
         }
         (t, exe)
+    }
+
+    #[test]
+    fn profile_flag_and_env_select_the_data_folder() {
+        let root = if cfg!(windows) { r"C:\" } else { "/" };
+        let shared = format!("{root}shared/myterm");
+        let (cli, envp) = (format!("{root}cli"), format!("{root}env"));
+        assert_eq!(
+            parse_profile_arg([OsString::from("--profile"), OsString::from(&shared)]).unwrap(),
+            Some(PathBuf::from(&shared))
+        );
+        assert_eq!(
+            parse_profile_arg([OsString::from(format!("--profile={shared}"))]).unwrap(),
+            Some(PathBuf::from(&shared))
+        );
+        assert_eq!(
+            parse_profile_arg([OsString::from("--version")]).unwrap(),
+            None
+        );
+        assert!(parse_profile_arg([OsString::from("--profile")]).is_err());
+        assert!(
+            parse_profile_arg([OsString::from("--profile"), OsString::from("relative")]).is_err()
+        );
+        // CLI wins over the environment variable; a relative env value is ignored.
+        assert_eq!(
+            profile_dir(Some(PathBuf::from(&cli)), Some(OsString::from(&envp))),
+            Some(PathBuf::from(&cli))
+        );
+        assert_eq!(
+            profile_dir(None, Some(OsString::from(&envp))),
+            Some(PathBuf::from(&envp))
+        );
+        assert_eq!(profile_dir(None, Some(OsString::from("relative"))), None);
+        assert_eq!(profile_dir(None, None), None);
+    }
+
+    #[test]
+    fn profile_folder_wins_over_portable_and_can_be_read_only() {
+        let (t, exe) = folder("app", true);
+        let vars = env(&[("APPDATA", "/appdata"), ("HOME", "/home/u")]);
+        let profile = t.path().join("shared-profile");
+        let l = resolve_with_profile(Os::Linux, Some(&exe), &vars, None, Some(&profile));
+        assert!(l.is_profile());
+        assert!(
+            !l.is_portable(),
+            "explicit profile wins over a portable marker"
+        );
+        assert_eq!(
+            l.mode(),
+            &Mode::Profile {
+                root: profile.clone()
+            }
+        );
+        assert_eq!(l.config_dir(), Some(profile.as_path()));
+        assert_eq!(l.logs_dir(), Some(profile.join("logs").as_path()));
+        assert_eq!(l.cache_dir(), Some(profile.join("cache").as_path()));
+        assert_eq!(l.vault_dir(), Some(profile.join("vault").as_path()));
+        assert_eq!(l.known_hosts(), None);
+        assert_eq!(l.read_only(), None);
+        assert_eq!(l.summary(), format!("Profile: {}", profile.display()));
+        // A profile path under a regular file can't be created: the folder is read-only, never swapped for APPDATA.
+        let blocker = t.path().join("blocker");
+        std::fs::write(&blocker, b"x").unwrap();
+        let bad = blocker.join("profile");
+        let ro = resolve_with_profile(Os::Linux, Some(&exe), &vars, None, Some(&bad));
+        assert!(ro.is_profile());
+        assert_eq!(ro.config_dir(), Some(bad.as_path()));
+        assert!(ro.read_only().is_some(), "unwritable profile is read-only");
+        assert!(ro.summary().starts_with("Profile, read-only:"));
+        assert!(ro.ensure_writable().is_err());
     }
 
     #[test]

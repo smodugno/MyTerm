@@ -1819,11 +1819,17 @@ id = "APP-103"
 name = "Configurable profile/data location (CLI flag, env var, portable dir), incl. read-only shared config"
 area = "app"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 mobaxterm = "both"
 source = "https://mobaxterm.mobatek.net/documentation.html#6_7"
-notes = "Equivalent of MobaXterm -i <ini> (local, UNC or HTTP URL) and persistent-home setting. Remote URL config should be read-only + signed (see SESS-108)."
+acceptance = '''
+1. `--profile <dir>` (or `--profile=<dir>`) selects the profile/data folder at launch; it must be a full path, and a missing or empty value is an error. The `MYTERM_PROFILE_DIR` environment variable selects it too; the CLI flag wins over the env var and both win over the portable marker. Portable mode and the installed per-OS layout stay unchanged.
+2. In profile mode the folder itself holds config (settings.toml, sessions.toml…), with logs/, cache/ and vault/ under it; known_hosts stays the OpenSSH default; --paths, About and the layout summary report "Profile" (and "profile" for --paths).
+3. A profile folder that exists but can't be written (shared read-only config) is loaded read-only with a clear reason: the app shows it, refuses every write, and never falls back to the OS profile folders. A folder that can't be created or written is reported read-only the same way.
+4. Pure tests in myterm-paths cover CLI/env parsing and precedence, the profile layout paths, the read-only profile case, and the existing installed/portable layout tests still pass.
+'''
+notes = "Equivalent of MobaXterm -i <ini> (local, UNC or HTTP URL) and persistent-home setting. Remote URL config should be read-only + signed (see SESS-108). 2027-01-02 (APP-103): myterm-paths adds Mode::Profile, Probe.profile, set_profile/parse_profile_arg, MYTERM_PROFILE_DIR and read-only detection via check_writable with no fallback; main parses --profile before the layout is resolved and --paths/About report the profile mode. Tests: 2 new paths unit tests (flag/env parsing and precedence, profile layout and unwritable read-only profile) beside the existing suite. Limits: remote HTTP config locations and signed remote config are not implemented (SESS-108); local or UNC read-only folders work when the OS mounts them; not manually verified with a real shared folder on screen."
 
 [[feature]]
 id = "APP-104"

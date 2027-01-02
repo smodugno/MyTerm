@@ -576,6 +576,15 @@ fn main() {
         let args: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(myterm_ssh::proxy::exec_main(&args));
     }
+    // APP-103: `--profile <dir>` picks the profile/data folder before anything resolves the layout.
+    match myterm_paths::parse_profile_arg(std::env::args_os().skip(1)) {
+        Ok(Some(p)) => myterm_paths::set_profile(p),
+        Ok(None) => {}
+        Err(e) => {
+            eprintln!("MyTerm: {e}");
+            std::process::exit(2);
+        }
+    }
     // APP-106: opt-in redacted debug log (MYTERM_DEBUG_LOG=1), with a policy kill-switch and rotation.
     let _ = myterm_dbglog::init();
     myterm_dbglog::log(&format!(
@@ -607,6 +616,8 @@ fn main() {
             "mode: {}",
             if l.is_portable() {
                 "portable"
+            } else if l.is_profile() {
+                "profile"
             } else {
                 "installed"
             }

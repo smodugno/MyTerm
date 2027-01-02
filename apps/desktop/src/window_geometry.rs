@@ -1215,6 +1215,7 @@ mod tests {
             exe: Some(exe),
             var: &none,
             package: None,
+            profile: None,
         });
         assert!(layout.is_portable(), "{layout:?}");
         let path = path_in(&layout).expect("a config folder");
