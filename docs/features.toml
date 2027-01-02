@@ -2658,9 +2658,17 @@ id = "AUTO-101"
 name = "Output triggers: regex on output → highlight / notify / mark; 'send text' opt-in, never on PROD, never credentials"
 area = "automation"
 tier = "P1"
-status = "planned"
-test_status = "none"
+status = "implemented"
+test_status = "passing"
 source = "docs/research/COMPETITIVE_ANALYSIS.md; T1.5"
+acceptance = '''
+1. A trigger rule has a unique name (case-insensitive, at most 48 characters), a regular expression (non-empty, one line, at most 256 characters, compiled and checked on save) and an action: highlight, notify, mark or send text; at most 32 rules live in the local profile `output-triggers.toml`, invalid or duplicate files are refused whole. [all]
+2. `TriggerSet::evaluate(line, prod)` returns one hit per matching rule (regex on the output line) for highlight, notify and mark, and no hit for non-matching lines. [all]
+3. Send text is opt-in (`send_opt_in = true` is required to save it and is re-checked at evaluation), carries one literal text of at most 200 characters (at most one trailing Enter, no variables with `$`, no credential-looking words), and never fires on a PROD session (the send is dropped while highlight/notify/mark still fire). [all]
+4. The engine never uses credentials and never substitutes variables into send text; hand-edited rules with opt-in off or a secret-looking/variable text never send. [all]
+5. Limits: the rule engine and its local storage are complete and tested, but the live terminal output stream and the notification/highlight/mark UI are not wired to it yet, and there is no trigger editor UI. [all]
+'''
+notes = "Implemented 2027-01-02 (branch feat/auto-101-output-triggers): new apps/desktop/src/output_triggers.rs (TriggerAction, OutputTrigger validate, TriggerSet add/remove/get/evaluate/summary, output-triggers.toml load/save; 5 unit tests: names/regex/actions validation, send-text opt-in/literal/secret refusal, highlight/notify/mark matching, send-text never on PROD and defensive guards, set operations/file round-trip/bad files/cap). Gates: fmt --check, clippy --workspace --all-targets -D warnings, cargo test -p myterm-desktop output_triggers, cargo xtask status --check. Limits: not yet connected to the live terminal output stream (no highlight/notify/mark/send side effects at runtime), no rule editor UI, no manual on-screen pass."
 
 [[feature]]
 id = "AUTO-102"

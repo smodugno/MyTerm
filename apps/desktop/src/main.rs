@@ -36,6 +36,9 @@ mod keys_view;
 mod legacy_hint;
 mod list_picker;
 mod nettools_view;
+// AUTO-101: the rule engine is complete and tested; the live output/UI wiring is still open, so allow dead code.
+#[allow(dead_code)]
+mod output_triggers;
 mod page_scroll;
 mod palette;
 mod pane_overrides;
