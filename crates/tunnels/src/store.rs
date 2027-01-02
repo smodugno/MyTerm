@@ -486,6 +486,20 @@ mod tests {
     }
 
     #[test]
+    fn topology_groups_by_group_and_puts_ungrouped_last() {
+        let mut tunnels = sample();
+        tunnels[0].group = Some("ops".into());
+        tunnels[1].group = None;
+        tunnels[2].group = Some("ops".into());
+        let groups = crate::topology(&tunnels);
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0].0.as_deref(), Some("ops"));
+        assert_eq!(groups[0].1.len(), 2);
+        assert_eq!(groups[1].0, None);
+        assert_eq!(groups[1].1.len(), 1);
+    }
+
+    #[test]
     fn autostart_skips_prod_carriers() {
         let p = tmp("autostart");
         let mut s = TunnelStore::load(&p).expect("load");

@@ -48,6 +48,7 @@ pub struct TunnelsView {
     form: Option<Form>,
     confirm_delete: Option<String>,
     notice: Option<String>,
+    topology: bool,
     focus: FocusHandle,
     _events: gpui::Task<()>,
     _query_sub: Option<gpui::Subscription>,
@@ -131,6 +132,7 @@ impl TunnelsView {
             form: None,
             confirm_delete: None,
             notice: None,
+            topology: false,
             focus: cx.focus_handle(),
             _events: events,
             _query_sub: None,
@@ -707,6 +709,55 @@ impl Render for TunnelsView {
                     .border_1()
                     .border_color(c(color::SEPARATOR))
                     .overflow_hidden();
+                if self.topology {
+                    let groups = myterm_tunnels::topology(store.tunnels());
+                    let mut panel = div().flex().flex_col().gap_2();
+                    for (g, items) in &groups {
+                        let title = g.clone().unwrap_or_else(|| "Ungrouped".to_string());
+                        panel = panel.child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .child(div().text_color(c(color::TEXT_SECONDARY)).child(title))
+                                .child(
+                                    div()
+                                        .text_size(px(size::CAPTION))
+                                        .text_color(c(color::TEXT_TERTIARY))
+                                        .child(format!("{} tunnels", items.len())),
+                                ),
+                        );
+                        for t in items {
+                            let state = self.states.get(&t.id).cloned().unwrap_or(State::Stopped);
+                            let carrier = match &t.via {
+                                Via::Session(id) => {
+                                    self.sessions.iter().find(|e| &e.id == id).map_or_else(
+                                        || "missing session".to_string(),
+                                        |e| e.name.clone(),
+                                    )
+                                }
+                                Via::Ssh(v) => v.destination.clone(),
+                            };
+                            panel = panel.child(
+                                div()
+                                    .pl_3()
+                                    .flex()
+                                    .items_center()
+                                    .gap_2()
+                                    .child(state_chip(&state))
+                                    .child(div().flex_1().min_w_0().child(t.name.clone()))
+                                    .child(
+                                        div()
+                                            .font_family(theme::MONO_FONT)
+                                            .text_size(px(size::CAPTION))
+                                            .text_color(c(color::TEXT_TERTIARY))
+                                            .child(format!("{} · via {carrier}", t.summary())),
+                                    ),
+                            );
+                        }
+                    }
+                    body = body.child(panel);
+                }
                 for (i, t) in store.tunnels().iter().enumerate() {
                     let state = self.states.get(&t.id).cloned().unwrap_or(State::Stopped);
                     let active = state.is_active();
@@ -903,6 +954,20 @@ impl Render for TunnelsView {
                                 d.child(
                                     Workspace::button("t-new", "plus", "New tunnel", true)
                                         .on_click(cx.listener(|this, _, window, cx| this.open_form(None, window, cx))),
+                                )
+                            })
+                            .when(
+                                self.form.is_none()
+                                    && self.store.as_ref().is_ok_and(|st| !st.tunnels().is_empty()),
+                                |d| {
+                                d.child(
+                                    Workspace::button(
+                                        "t-mode",
+                                        "list",
+                                        if self.topology { "List" } else { "Topology" },
+                                        false,
+                                    )
+                                    .on_click(cx.listener(|this, _, _, _| this.topology = !this.topology)),
                                 )
                             }),
                     )

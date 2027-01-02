@@ -434,6 +434,18 @@ fn listen_side(t: &Tunnel) -> Option<String> {
 
 /// Every pair of tunnels in `tunnels` that would listen on the same address (wildcard and `localhost`
 /// overlaps included). Remote listeners only clash on the same SSH server.
+/// Tunnels grouped by group for a topology view: groups in first-seen order, ungrouped last.
+pub fn topology<'a>(tunnels: &'a [Tunnel]) -> Vec<(Option<String>, Vec<&'a Tunnel>)> {
+    let mut groups: Vec<(Option<String>, Vec<&'a Tunnel>)> = Vec::new();
+    for t in tunnels {
+        match groups.iter_mut().find(|(g, _)| *g == t.group) {
+            Some((_, items)) => items.push(t),
+            None => groups.push((t.group.clone(), vec![t])),
+        }
+    }
+    groups
+}
+
 pub fn conflicts(tunnels: &[Tunnel]) -> Vec<Conflict> {
     let mut out = Vec::new();
     for (i, a) in tunnels.iter().enumerate() {
