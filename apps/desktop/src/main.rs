@@ -34,6 +34,7 @@ mod list_picker;
 mod nettools_view;
 mod page_scroll;
 mod palette;
+mod pane_overrides;
 mod password_change;
 mod paste_guard;
 mod platform;
